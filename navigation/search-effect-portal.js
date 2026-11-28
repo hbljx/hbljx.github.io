@@ -315,6 +315,56 @@ function drawLocks(ctx, state, energy, ignition, opacity) {
   }
 }
 
+export function drawClick(ctx, { ink, light }, x, y, progress) {
+  if (progress >= 1) return;
+  const fade = (1 - progress) ** 1.45;
+  const radius = mix(9, 86, 1 - (1 - progress) ** 2.6);
+  const spin = -.45 + progress * 3.8;
+  const violet = '#b48bf5';
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-.24);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+  halo(ctx, 0, 0, 13 + radius * .42, violet, fade * .53);
+
+  ctx.beginPath();
+  ctx.ellipse(0, 0, radius, radius * .65, 0, spin, spin + Math.PI * 1.52);
+  stroke(ctx, violet, 8, fade * .30);
+  stroke(ctx, light, 2, fade * .86);
+
+  ctx.beginPath();
+  ctx.ellipse(0, 0, radius * .76, radius * .49, 0, spin + Math.PI, spin + Math.PI * 2.66);
+  stroke(ctx, ink, 4, fade * .31);
+  stroke(ctx, violet, 1.5, fade * .78);
+
+  ctx.beginPath();
+  for (let arm = 0; arm < 2; arm++) {
+    for (let step = 0; step <= 12; step++) {
+      const distance = step / 12;
+      const angle = spin + arm * Math.PI + distance * 2.8;
+      const orbit = radius * (.09 + distance * .67);
+      const trailX = Math.cos(angle) * orbit;
+      const trailY = Math.sin(angle) * orbit * .65;
+      if (step === 0) ctx.moveTo(trailX, trailY);
+      else ctx.lineTo(trailX, trailY);
+    }
+  }
+  stroke(ctx, violet, 6, fade * .25);
+  stroke(ctx, ink, 1.6, fade * .88);
+
+  ctx.fillStyle = light;
+  ctx.globalAlpha = fade * .88;
+  for (let index = 0; index < 5; index++) {
+    const angle = spin * 1.35 + index * 2.4;
+    const orbit = radius * (.63 + index * .09);
+    const size = (index % 2 ? 2.4 : 3.6) * (1 - progress * .58);
+    ctx.fillRect(Math.cos(angle) * orbit - size / 2, Math.sin(angle) * orbit * .65 - size / 2, size, size);
+  }
+  ctx.restore();
+}
+
 export function drawPortal(ctx, state, drawArtwork) {
   const { light, ink, focus, charge, signal, launch, reduced, breath = .5 } = state;
   const launchProgress = reduced ? 0 : launch ?? 0;

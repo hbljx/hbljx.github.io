@@ -75,6 +75,7 @@
 }
 
 /* Search effects are composited above the island artwork, behind the native form. */
+.stage-art[data-search-effect-hover] { cursor: url("cursors/hand.svg") 7 2, pointer; }
 .search-observatory {
   position: absolute;
   z-index: 1;

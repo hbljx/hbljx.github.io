@@ -347,3 +347,46 @@ export function drawOptics(ctx, state, drawArtwork) {
   drawEngineSocket(ctx, state, energy, opacity);
   ctx.restore();
 }
+
+const REFRACTED_RAYS = [-.46, -.22, 0, .24, .51];
+
+export function drawClick(ctx, { ink, light }, x, y, progress) {
+  const flash = 1 - smooth(progress / .48);
+  const sweep = 1 - (1 - progress) ** 3;
+  const fade = 1 - smooth(progress);
+  const reach = 15 + sweep * 108;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(.1);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineCap = 'round';
+
+  if (flash > 0) {
+    bloom(ctx, 0, 0, 27 + sweep * 16, ink, flash * .45);
+    ctx.beginPath();
+    ctx.moveTo(-38 - sweep * 62, 0);
+    ctx.lineTo(0, 0);
+    stroke(ctx, ink, 7, flash * .26);
+    stroke(ctx, light, 2.2, flash * .88);
+  }
+
+  ctx.beginPath();
+  for (const slope of REFRACTED_RAYS) {
+    const tip = reach * (1 - Math.abs(slope) * .36);
+    const tail = tip * smooth((progress - .22) / .78);
+    ctx.moveTo(tail, tail * slope);
+    ctx.lineTo(tip, tip * slope);
+  }
+  stroke(ctx, ink, 7, fade * .27);
+  stroke(ctx, light, 1.8, fade * .93);
+
+  const prism = 8 + sweep * 4;
+  ctx.beginPath();
+  ctx.moveTo(-prism, 0);
+  ctx.lineTo(0, -prism * 1.35);
+  ctx.lineTo(prism, 0);
+  ctx.lineTo(0, prism * 1.35);
+  ctx.closePath();
+  stroke(ctx, light, 2, fade ** 2 * .92);
+  ctx.restore();
+}

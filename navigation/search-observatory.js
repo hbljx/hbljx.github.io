@@ -6,6 +6,8 @@ const ART_HEIGHT = WIDTH * 5 / 6;
 const ART_TOP = (HEIGHT - ART_HEIGHT) / 2;
 const ENTRANCE_DURATION = 1.15;
 const LAUNCH_DURATION = 1.35;
+const CLICK_DURATION = 700;
+const MAX_CLICKS = 4;
 const THEME_DURATION = .64;
 const BREATH_DURATION = 6.8;
 const ROTATION_KEY = 'li-search-effect-rotation.v1';
@@ -15,17 +17,17 @@ const EFFECTS = {
     artwork: new URL('../assets/scenes/search-optics.webp', import.meta.url),
     tone: 'brightness(.91) saturate(.85)',
     themeDuration: .78,
-    load: async () => (await import('./search-effect-optics.js')).drawOptics,
+    load: () => import('./search-effect-optics.js').then(({ drawOptics: draw, drawClick }) => ({ draw, drawClick })),
   },
   b: {
     artwork: new URL('../assets/scenes/search-index.webp', import.meta.url),
     tone: 'brightness(.90) saturate(.86)',
-    load: async () => (await import('./search-effect-index.js')).drawIndex,
+    load: () => import('./search-effect-index.js').then(({ drawIndex: draw, drawClick }) => ({ draw, drawClick })),
   },
   c: {
     artwork: new URL('../assets/scenes/search-portal.webp', import.meta.url),
     tone: 'brightness(.96) saturate(.9)',
-    load: async () => (await import('./search-effect-portal.js')).drawPortal,
+    load: () => import('./search-effect-portal.js').then(({ drawPortal: draw, drawClick }) => ({ draw, drawClick })),
   },
 };
 const ENGINES = {
@@ -95,6 +97,7 @@ function toneArtwork(image, tone) {
 
 export function mountSearchObservatory(environment) {
   const stage = environment.closest('.hero-stage');
+  const surface = environment.parentElement;
   const canvas = document.createElement('canvas');
   canvas.className = 'search-observatory';
   canvas.setAttribute('aria-hidden', 'true');
@@ -114,13 +117,14 @@ export function mountSearchObservatory(environment) {
     parallaxX: 0, parallaxY: 0, reduced: reducedMotion.matches, compact: false,
     engine: 'baidu', previousEngine: 'baidu', engineProgress: 1, launch: null,
   };
-  let drawVariant, artwork;
+  let variant, artwork;
   let frameId = 0, idleTimer = 0, lastFrame = 0, time = 0, motionTime = 0;
   let visible = true, focused = false, hovering = false;
   let entranceAge = 0, launchAt = -Infinity, launchCharge = 0, targetCharge = 0, signalTarget = 0;
   let themeDuration = THEME_DURATION, themeAge = THEME_DURATION;
   let colorFrom = ENGINES.baidu, color = ENGINES.baidu;
   let pointerX = 0, pointerY = 0;
+  const clicks = [];
 
   function updateTheme(progress) {
     phase.engineProgress = progress;
@@ -138,8 +142,8 @@ export function mountSearchObservatory(environment) {
     context.restore();
   }
 
-  function draw() {
-    if (!drawVariant || !canvas.width || !canvas.height) return;
+  function draw(now = performance.now()) {
+    if (!variant || !canvas.width || !canvas.height) return;
     context.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0);
     context.clearRect(0, 0, WIDTH, HEIGHT);
     context.save();
@@ -151,9 +155,13 @@ export function mountSearchObservatory(environment) {
     const arrival = (1 - smooth(entry)) * 5;
     context.translate(phase.parallaxX * 5, ART_TOP + phase.parallaxY * 4 + arrival);
     drawSearchParticles(context, phase, canvas.dataset.effect);
-    drawVariant(context, phase, drawArtwork);
+    variant.draw(context, phase, drawArtwork);
     drawSearchParticles(context, phase, canvas.dataset.effect, true);
     context.restore();
+    for (const click of clicks) {
+      const progress = (now - click.at) / CLICK_DURATION;
+      if (progress < 1) variant.drawClick(context, phase, click.x, click.y, clamp(progress));
+    }
   }
 
   function stop() {
@@ -168,7 +176,7 @@ export function mountSearchObservatory(environment) {
     const delta = lastFrame ? Math.max(0, Math.min((now - lastFrame) / 1000, .09)) : 0;
     lastFrame = now;
     time += delta;
-    if (drawVariant) entranceAge = Math.min(ENTRANCE_DURATION, entranceAge + delta);
+    if (variant) entranceAge = Math.min(ENTRANCE_DURATION, entranceAge + delta);
     const ease = 1 - Math.exp(-delta * 7);
     const focusTarget = focused ? 1 : hovering ? .48 : 0;
     phase.focus = settle(phase.focus, focusTarget, ease);
@@ -187,12 +195,13 @@ export function mountSearchObservatory(environment) {
       themeAge = Math.min(themeDuration, themeAge + delta);
       updateTheme(smooth(themeAge / themeDuration));
     }
-    draw();
-    if ((drawVariant && (focused || hovering || entranceAge < ENTRANCE_DURATION)) ||
-        phase.signal > 0 || signalTarget > 0 || themeAge < themeDuration || phase.launch !== null ||
+    while (clicks.length && now - clicks[0].at >= CLICK_DURATION) clicks.shift();
+    draw(now);
+    if ((variant && (focused || hovering || entranceAge < ENTRANCE_DURATION)) ||
+        clicks.length || phase.signal > 0 || signalTarget > 0 || themeAge < themeDuration || phase.launch !== null ||
         phase.charge !== charge || phase.focus !== focusTarget || phase.parallaxX !== pointerX || phase.parallaxY !== pointerY) {
       frameId = requestAnimationFrame(frame);
-    } else if (drawVariant) {
+    } else if (variant) {
       // Slow ambience needs fewer canvas updates than an active interaction.
       idleTimer = setTimeout(() => { idleTimer = 0; frame(performance.now()); }, 1000 / (phase.compact ? 16 : 24));
     } else {
@@ -210,6 +219,7 @@ export function mountSearchObservatory(environment) {
       signalTarget = phase.signal = phase.parallaxX = phase.parallaxY = 0;
       launchAt = -Infinity;
       phase.launch = null;
+      clicks.length = 0;
       entranceAge = ENTRANCE_DURATION;
       draw();
     } else if (!frameId) {
@@ -231,29 +241,49 @@ export function mountSearchObservatory(environment) {
   function resetPointer() {
     if (!hovering) return;
     hovering = false;
+    surface.removeAttribute('data-search-effect-hover');
     pointerX = pointerY = 0;
     start();
   }
 
-  stage?.addEventListener('pointermove', event => {
-    if (event.pointerType === 'touch' || !finePointer.matches || phase.reduced || !visible) return;
+  function positionOnEffect(event) {
+    if (!variant || !visible || document.hidden || phase.reduced || event.target.closest?.('a, button, form')) return null;
     const { left, top, width, height } = canvas.getBoundingClientRect();
-    if (!width || !height) { resetPointer(); return; }
+    if (!width || !height) return null;
     const x = (event.clientX - left) / width * 2 - 1;
     const y = (event.clientY - top) / height * 2 - 1;
-    if (Math.abs(x) > .92 || Math.abs(y) > .85) { resetPointer(); return; }
+    return Math.abs(x) <= .92 && Math.abs(y) <= .85 ? { x, y } : null;
+  }
+
+  surface.addEventListener('pointermove', event => {
+    if (event.pointerType === 'touch' || !finePointer.matches) return;
+    const position = positionOnEffect(event);
+    if (!position) { resetPointer(); return; }
+    if (!hovering) surface.setAttribute('data-search-effect-hover', '');
     hovering = true;
-    pointerX = x;
-    pointerY = y;
+    pointerX = position.x;
+    pointerY = position.y;
     start();
   }, { passive: true });
-  stage?.addEventListener('pointerleave', resetPointer, { passive: true });
+  surface.addEventListener('pointerleave', resetPointer, { passive: true });
+  // The artwork is below the form, so its hit area never intercepts form controls.
+  surface.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button !== 0 || event.detail === 0) return;
+    const position = positionOnEffect(event);
+    if (!position) return;
+    if (clicks.length === MAX_CLICKS) clicks.shift();
+    clicks.push({ x: (position.x + 1) * WIDTH / 2, y: (position.y + 1) * HEIGHT / 2, at: performance.now() });
+    signalTarget = 1;
+    start();
+  }, { passive: true });
   finePointer.addEventListener('change', resetPointer);
   new ResizeObserver(resize).observe(canvas);
   resize();
 
   function suspend() {
     environment.removeAttribute('data-effect-visible');
+    clicks.length = 0;
+    resetPointer();
     stop();
   }
   function resume() {
@@ -279,9 +309,9 @@ export function mountSearchObservatory(environment) {
     themeAge = themeAge / themeDuration * nextDuration;
     themeDuration = nextDuration;
     canvas.dataset.effect = environment.dataset.effect = id;
-    Promise.all([effect.load(), loadArtwork(effect.artwork)]).then(([render, image]) => {
+    Promise.all([effect.load(), loadArtwork(effect.artwork)]).then(([loadedVariant, image]) => {
       artwork = toneArtwork(image, effect.tone);
-      drawVariant = render;
+      variant = loadedVariant;
       environment.setAttribute('data-effect-ready', '');
       start();
     }).catch(() => {
@@ -315,7 +345,7 @@ export function mountSearchObservatory(environment) {
     visibility(value) {
       visible = value;
       if (visible) resume();
-      else { hovering = false; pointerX = pointerY = 0; suspend(); }
+      else suspend();
     },
     stop,
   };

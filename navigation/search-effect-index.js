@@ -18,6 +18,12 @@ const ENGINE_BRANCHES = {
   google: makeRoute([JUNCTION, [336, 198], [383, 169], [411, 146], [429, 105]]),
   yuanbao: makeRoute([JUNCTION, [354, 221], [408, 233], [478, 240], [503, 223], [509, 210]]),
 };
+const CLICK_BRANCHES = [
+  [[0, 0], [25, 0], [25, -19], [64, -19], [64, -34], [88, -34]],
+  [[0, 0], [0, 20], [18, 20], [18, 50], [42, 50]],
+  [[0, 0], [-23, 0], [-23, 17], [-62, 17], [-62, 31], [-82, 31]],
+  [[0, 0], [0, -24], [-23, -24], [-23, -53], [-42, -53]],
+].map(points => makeRoute(points));
 // Keep light traveling through the actual housing behind its metal rim.
 const HOUSING = [[196, 203], [200, 188], [210, 176], [216, 159], [276, 145], [321, 161],
   [340, 171], [342, 205], [352, 211], [352, 221], [342, 224], [326, 237],
@@ -325,5 +331,48 @@ export function drawIndex(ctx, state, drawArtwork) {
   drawIndexVolumes(ctx, state, true);
   drawIndexJunction(ctx, state);
   drawImpact(ctx, state, launch);
+  ctx.restore();
+}
+
+export function drawClick(ctx, state, x, y, progress) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.lineJoin = 'miter';
+
+  const core = 1 - clamp(progress / .43);
+  if (core > 0) {
+    ctx.fillStyle = state.ink;
+    ctx.globalAlpha = core * .35;
+    ctx.fillRect(-11, -11, 22, 22);
+    ctx.strokeStyle = state.light;
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = core;
+    ctx.strokeRect(-7, -7, 14, 14);
+    ctx.fillStyle = state.light;
+    ctx.fillRect(-2, -2, 4, 4);
+  }
+
+  const opacity = 1 - smooth(clamp((progress - .36) / .64));
+  const count = state.compact ? 3 : CLICK_BRANCHES.length;
+  for (let index = 0; index < count; index++) {
+    const route = CLICK_BRANCHES[index];
+    const age = clamp((progress - index * .045) / .45);
+    const distance = 1 - (1 - age) ** 2;
+    if (!distance) continue;
+    const point = drawTrace(ctx, route, 0, distance);
+    line(ctx, state.ink, 8, opacity * .24);
+    line(ctx, state.ink, 3, opacity * .72);
+    line(ctx, state.light, 1, opacity * .8);
+
+    ctx.fillStyle = state.ink;
+    ctx.globalAlpha = opacity * .94;
+    for (let node = 1; node < route.points.length - 1; node += 2) {
+      if (route.offsets[node] > distance * route.length) break;
+      const [nodeX, nodeY] = route.points[node];
+      ctx.fillRect(nodeX - 2, nodeY - 2, 4, 4);
+    }
+    if (point) cube(ctx, point[0], point[1], 4.6, state.light, opacity);
+  }
   ctx.restore();
 }
