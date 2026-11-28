@@ -90,7 +90,8 @@
 .search-environment[data-effect="a"] { --desktop-effect-width: min(47vw, 670px); }
 .search-environment[data-effect="b"] {
   --desktop-effect-width: min(50vw, 720px);
-  --short-effect-width: clamp(157px,calc((100svh - 535px)*1.185),262px);
+  --mobile-effect-width: min(94vw, clamp(146px, calc((100svh - 542px) * 1.21), 460px));
+  --short-effect-width: var(--mobile-effect-width);
 }
 .search-environment[data-effect="c"] {
   --desktop-effect-width: min(46vw, 650px);
@@ -125,7 +126,7 @@
 .hero-stage .search-environment:not([data-effect-ready])::after { opacity: 0; animation: none; }
 @keyframes search-effect-halo { from { opacity: .22; } to { opacity: .62; } }
 @media (max-width: 700px) {
-  .search-observatory { left:50%;top:calc(var(--header) + 10px);width:min(94vw,460px);transform:translateX(-50%); }
+  .search-observatory { left:50%;top:calc(var(--header) + 10px);width:var(--mobile-effect-width,min(94vw,460px));transform:translateX(-50%); }
   .hero-stage .search-environment::before,
   .hero-stage .search-environment::after {left:50%;top:calc(var(--header) + 44px);width:min(105vw,500px);transform:translateX(-50%)}
 }

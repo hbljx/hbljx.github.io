@@ -1,3 +1,5 @@
+import { drawOpticsGem } from './search-optics-gem.js';
+
 // Lens, iris, and jewel positions are measured against the untrimmed concept artwork.
 const TAU = Math.PI * 2;
 const LENSES = [
@@ -6,12 +8,14 @@ const LENSES = [
   { x: 503, y: 280, rx: 70, ry: 145, tilt: .12 },
 ];
 const BEAM = [[146, 251], [215, 258], [296, 264], [371, 272], [447, 277], [549, 285]];
-const SOCKET = [108, 260];
+const SOCKET = [109, 259];
+const SOCKET_RECESS = [[87, 245], [95, 236.5], [130, 237], [130, 280], [95.5, 281], [86.5, 273]];
+const SEATED_ANGLE = { yaw: .38, pitch: -.22, roll: -.09 };
 const GEMS = {
-  baidu: { source: [235, 88], color: '#43f6b2', shadow: '#0a765b' },
-  bing: { source: [268, 111], color: '#55b7ff', shadow: '#1848aa' },
-  google: { source: [347, 77], color: '#d388ff', shadow: '#6d32aa' },
-  yuanbao: { source: [429, 61], color: '#ffc174', shadow: '#b65c27' },
+  baidu: { source: [235, 88], color: '#43f6b2', body: '#098d70', shadow: '#063832', light: '#c8fff1' },
+  bing: { source: [268, 111], color: '#55b7ff', body: '#145dc8', shadow: '#142b65', light: '#d7f3ff' },
+  google: { source: [347, 77], color: '#d388ff', body: '#8b38c1', shadow: '#381d65', light: '#f3daff' },
+  yuanbao: { source: [429, 61], color: '#ffb767', body: '#c2621e', shadow: '#60290e', light: '#fff1c1' },
 };
 
 const clamp = value => Math.max(0, Math.min(1, value));
@@ -178,77 +182,131 @@ function drawBeam(ctx, state, energy, arrival, opacity) {
   }
 }
 
-function gem(ctx, x, y, size, style, opacity) {
+function drawSocketRecess(ctx, skin, opacity, power) {
   ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(size, size);
   ctx.beginPath();
-  ctx.moveTo(-.3, -1);
-  ctx.lineTo(.36, -1);
-  ctx.lineTo(.36, -.72);
-  ctx.lineTo(.7, -.72);
-  ctx.lineTo(.7, -.4);
-  ctx.lineTo(1, -.4);
-  ctx.lineTo(1, .4);
-  ctx.lineTo(.69, .4);
-  ctx.lineTo(.69, .72);
-  ctx.lineTo(.3, .72);
-  ctx.lineTo(.3, 1);
-  ctx.lineTo(-.38, 1);
-  ctx.lineTo(-.38, .69);
-  ctx.lineTo(-.72, .69);
-  ctx.lineTo(-.72, .39);
-  ctx.lineTo(-.99, .39);
-  ctx.lineTo(-.99, -.35);
-  ctx.lineTo(-.69, -.35);
-  ctx.lineTo(-.69, -.71);
-  ctx.lineTo(-.3, -.71);
+  ctx.moveTo(...SOCKET_RECESS[0]);
+  for (const point of SOCKET_RECESS.slice(1)) ctx.lineTo(...point);
   ctx.closePath();
-  const tint = ctx.createLinearGradient(-1, -1, .9, .86);
-  tint.addColorStop(0, '#f6ffeb');
-  tint.addColorStop(.4, style.color);
-  tint.addColorStop(1, style.shadow);
+  ctx.clip();
+
+  // Replace the painted gem inside the aperture with a dark, recessed seat.
+  const well = ctx.createLinearGradient(89, 238, 128, 282);
+  well.addColorStop(0, '#041018');
+  well.addColorStop(.63, '#081b25');
+  well.addColorStop(1, '#17363b');
   ctx.globalAlpha = opacity;
-  ctx.fillStyle = tint;
-  ctx.fill();
-  stroke(ctx, style.color, .055, opacity);
+  ctx.fillStyle = well;
+  ctx.fillRect(86, 235, 45, 47);
+  bloom(ctx, SOCKET[0] + 3, SOCKET[1] + 6, 25, skin.color, opacity * (.09 + power * .34));
+
   ctx.beginPath();
-  ctx.moveTo(-.74, -.35);
-  ctx.lineTo(-.43, -.54);
-  ctx.lineTo(.44, -.54);
-  ctx.lineTo(.67, -.29);
-  ctx.moveTo(-.42, .52);
-  ctx.lineTo(.44, .52);
-  stroke(ctx, '#fffbe9', .075, opacity * .79);
+  ctx.moveTo(91, 249);
+  ctx.lineTo(96, 243);
+  ctx.lineTo(122, 243);
+  ctx.moveTo(91.5, 270);
+  ctx.lineTo(98, 276);
+  ctx.lineTo(123, 275.5);
+  stroke(ctx, '#366066', 1.4, opacity * .55);
+  stroke(ctx, skin.light, .62, opacity * (.12 + power * .47));
   ctx.restore();
 }
 
-function drawEngineSocket(ctx, state, energy, opacity) {
-  const { engine, previousEngine, engineProgress, reduced } = state;
-  const style = GEMS[engine] || GEMS.baidu;
-  const previous = GEMS[previousEngine] || GEMS.baidu;
-  const changing = !reduced && style !== previous && engineProgress < 1;
-  const docking = changing ? easeOut(clamp((engineProgress - .06) / .86)) : 1;
-  const [socketX, socketY] = SOCKET;
-  const hue = docking < .75 ? previous : style;
-  bloom(ctx, socketX, socketY, 29 + energy * 9, hue.color, opacity * (.18 + energy * .24));
-  if (hue !== GEMS.baidu) gem(ctx, socketX, socketY, 13.8, hue, opacity * .97);
-  if (!changing || docking <= 0 || docking >= 1) return;
-
-  const [fromX, fromY] = style.source;
-  const at = phase => [lerp(fromX, socketX, phase), lerp(fromY, socketY, phase) - Math.sin(Math.PI * phase) * 27];
-  const [x, y] = at(docking);
-  const [trailX, trailY] = at(Math.max(0, docking - .24));
-  const fade = opacity * Math.min(1, docking * 8, (1 - docking) * 10);
-  ctx.beginPath();
-  ctx.moveTo(trailX, trailY);
-  ctx.quadraticCurveTo(lerp(trailX, x, .53), lerp(trailY, y, .53) - 4, x, y);
-  stroke(ctx, style.color, 7, fade * .2);
-  stroke(ctx, style.color, 1.8, fade * .93);
-  bloom(ctx, x, y, 28, style.color, fade * .68);
-  gem(ctx, x, y, 11.5, style, fade);
+function flightPoint(source, t) {
+  const [x0, y0] = source;
+  const [x3, y3] = SOCKET;
+  const x1 = lerp(x0, x3, .24), y1 = y0 - 27;
+  const x2 = x3 + 17, y2 = y3 - 61;
+  const u = 1 - t;
+  return [
+    u ** 3 * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t ** 3 * x3,
+    u ** 3 * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t ** 3 * y3,
+  ];
 }
 
+function drawGemWake(ctx, skin, travel, swing, opacity) {
+  const start = Math.max(0, travel - .17);
+  const source = skin.source;
+  const [x0, y0] = flightPoint(source, start);
+  const [x1, y1] = flightPoint(source, travel);
+  const trail = ctx.createLinearGradient(x0, y0, x1, y1);
+  trail.addColorStop(0, 'transparent');
+  trail.addColorStop(.65, skin.color);
+  trail.addColorStop(1, skin.light);
+
+  ctx.beginPath();
+  ctx.moveTo(x0, y0);
+  for (let step = 1; step <= 7; step++) ctx.lineTo(...flightPoint(source, lerp(start, travel, step / 7)));
+  stroke(ctx, trail, 8.5, opacity * swing * .25);
+  stroke(ctx, trail, 1.35, opacity * swing * .84);
+
+  for (let mote = 1; mote <= 3; mote++) {
+    const t = travel - mote * .055;
+    if (t <= 0) break;
+    const [x, y] = flightPoint(source, t);
+    ctx.globalAlpha = opacity * swing * (.8 - mote * .15);
+    ctx.fillStyle = mote === 1 ? skin.light : skin.color;
+    ctx.fillRect(x - 1, y + (mote % 2 ? 3 : -6), 2.25, 2.25);
+  }
+}
+
+function drawEngineSocket(ctx, state, energy, opacity) {
+  const { engine, previousEngine, engineProgress, reduced, focus, parallaxX, parallaxY } = state;
+  const skin = GEMS[engine] || GEMS.baidu;
+  const previous = GEMS[previousEngine] || GEMS.baidu;
+  const changing = !reduced && skin !== previous && engineProgress < 1;
+  const progress = changing ? engineProgress : 1;
+  const entrance = clamp((progress - .10) / .90);
+  const travel = 1 - (1 - entrance) ** 1.25;
+  const swing = Math.sin(Math.PI * travel);
+  const contact = changing ? Math.sin(Math.PI * clamp((progress - .76) / .24)) : 0;
+  const socketSkin = progress < .48 ? previous : skin;
+  const [socketX, socketY] = SOCKET;
+  bloom(ctx, socketX, socketY, 24 + contact * 9, socketSkin.color, opacity * (.11 + energy * .13 + contact * .24));
+  drawSocketRecess(ctx, socketSkin, opacity, (.21 + energy * .64) * (changing ? .57 + travel * .43 : 1));
+
+  if (!changing) {
+    drawOpticsGem(ctx, {
+      x: socketX, y: socketY, size: 16, skin, opacity, energy,
+      yaw: SEATED_ANGLE.yaw + (reduced ? 0 : parallaxX * focus * .11),
+      pitch: SEATED_ANGLE.pitch + (reduced ? 0 : parallaxY * focus * .08),
+      roll: SEATED_ANGLE.roll,
+    });
+    return;
+  }
+
+  const leaving = clamp(progress / .27);
+  if (leaving < 1) {
+    drawOpticsGem(ctx, {
+      x: socketX + leaving * 2, y: socketY + leaving * 2, size: lerp(16, 10, leaving),
+      skin: previous, opacity: opacity * (1 - leaving), energy: energy * (1 - leaving),
+      yaw: SEATED_ANGLE.yaw - leaving * .43, pitch: SEATED_ANGLE.pitch + leaving * .21, roll: SEATED_ANGLE.roll,
+    });
+  }
+  if (travel <= 0) return;
+
+  const [x, y] = flightPoint(skin.source, travel);
+  const alpha = opacity * clamp(entrance * 8);
+  drawGemWake(ctx, skin, travel, swing, alpha);
+  bloom(ctx, x, y, 17 + swing * 13, skin.color, alpha * (.26 * swing + .13 * contact));
+  drawOpticsGem(ctx, {
+    x, y, size: lerp(12, 16, travel) + swing * 6.5,
+    skin, opacity: alpha, energy: clamp(energy + .24 * swing + .31 * contact),
+    yaw: SEATED_ANGLE.yaw + (1 - travel) ** 1.18 * TAU * .81,
+    pitch: SEATED_ANGLE.pitch + swing * .76,
+    roll: SEATED_ANGLE.roll + swing * Math.cos(travel * Math.PI) * .49,
+  });
+
+  if (contact > .01) {
+    ctx.beginPath();
+    ctx.moveTo(125, 241);
+    ctx.lineTo(134, 237 - contact * 5);
+    ctx.moveTo(127, 275);
+    ctx.lineTo(135, 278 + contact * 4);
+    stroke(ctx, skin.color, 3.9, opacity * contact * .24);
+    stroke(ctx, skin.light, 1, opacity * contact * .78);
+  }
+}
 export function drawOptics(ctx, state, drawArtwork) {
   const { focus, charge, signal, launch, reduced } = state;
   const arrival = reduced || launch === null ? 0 : clamp(1 - Math.abs(launch - .43) / .35);

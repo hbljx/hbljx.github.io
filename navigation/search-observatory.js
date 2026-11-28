@@ -1,3 +1,5 @@
+import { drawSearchParticles } from './search-effect-particles.js';
+
 const WIDTH = 640;
 const HEIGHT = 540;
 const ART_HEIGHT = WIDTH * 5 / 6;
@@ -10,6 +12,7 @@ const EFFECT_IDS = ['a', 'b', 'c'];
 const EFFECTS = {
   a: {
     artwork: new URL('../assets/scenes/search-optics.webp', import.meta.url),
+    themeDuration: .78,
     load: async () => (await import('./search-effect-optics.js')).drawOptics,
   },
   b: {
@@ -94,7 +97,8 @@ export function mountSearchObservatory(environment) {
   let drawVariant;
   let frameId = 0, lastFrame = 0, time = 0, visible = true, focused = false, hovering = false;
   let entranceAge = 0, launchAge = Infinity, launchCharge = 0, targetCharge = 0;
-  let themeAge = THEME_DURATION, colorFrom = ENGINES.baidu, color = ENGINES.baidu;
+  let themeDuration = THEME_DURATION, themeAge = THEME_DURATION;
+  let colorFrom = ENGINES.baidu, color = ENGINES.baidu;
   let pointerX = 0, pointerY = 0;
 
   function updateTheme(progress) {
@@ -123,7 +127,9 @@ export function mountSearchObservatory(environment) {
     phase.launch = launchAge < LAUNCH_DURATION && !phase.reduced ? launchAge / LAUNCH_DURATION : null;
     const float = Math.sin(time * 1.65) * phase.focus * 2.5;
     context.translate(phase.parallaxX * 9, ART_TOP + phase.parallaxY * 7 + (1 - phase.entrance) * 11 + (phase.reduced ? 0 : float));
+    drawSearchParticles(context, phase, canvas.dataset.effect);
     drawVariant(context, phase, drawArtwork);
+    drawSearchParticles(context, phase, canvas.dataset.effect, true);
     context.restore();
   }
 
@@ -148,14 +154,14 @@ export function mountSearchObservatory(environment) {
     launchAge += delta;
     const charge = launchAge < LAUNCH_DURATION ? Math.max(launchCharge, targetCharge) : targetCharge;
     phase.charge = Math.abs(phase.charge - charge) < .002 ? charge : lerp(phase.charge, charge, ease);
-    if (themeAge < THEME_DURATION) {
-      themeAge = Math.min(THEME_DURATION, themeAge + delta);
-      const progress = themeAge / THEME_DURATION;
+    if (themeAge < themeDuration) {
+      themeAge = Math.min(themeDuration, themeAge + delta);
+      const progress = themeAge / themeDuration;
       updateTheme(progress ** 2 * (3 - 2 * progress));
     }
     draw();
     if ((drawVariant && (focused || hovering || entranceAge < ENTRANCE_DURATION)) ||
-        phase.signal > 0 || themeAge < THEME_DURATION || launchAge < LAUNCH_DURATION ||
+        phase.signal > 0 || themeAge < themeDuration || launchAge < LAUNCH_DURATION ||
         phase.charge !== targetCharge || Math.abs(phase.focus - focusTarget) > .006 ||
         Math.abs(phase.parallaxX - pointerX) + Math.abs(phase.parallaxY - pointerY) > .007) {
       frameId = requestAnimationFrame(frame);
@@ -167,7 +173,7 @@ export function mountSearchObservatory(environment) {
   function start() {
     if (!visible || document.hidden) return;
     if (phase.reduced) {
-      themeAge = THEME_DURATION;
+      themeAge = themeDuration;
       updateTheme(1);
       phase.charge = targetCharge;
       phase.focus = Number(focused);
@@ -235,6 +241,9 @@ export function mountSearchObservatory(environment) {
   function selectEffect() {
     const id = nextEffect();
     const effect = EFFECTS[id];
+    const nextDuration = effect.themeDuration ?? THEME_DURATION;
+    themeAge = themeAge / themeDuration * nextDuration;
+    themeDuration = nextDuration;
     canvas.dataset.effect = environment.dataset.effect = id;
     Promise.all([effect.load(), loadArtwork(artwork, effect.artwork)]).then(([render]) => {
       drawVariant = render;
@@ -263,8 +272,8 @@ export function mountSearchObservatory(environment) {
       phase.previousEngine = phase.engine;
       phase.engine = id;
       colorFrom = color;
-      themeAge = animate && !phase.reduced ? 0 : THEME_DURATION;
-      if (themeAge === THEME_DURATION) { updateTheme(1); draw(); }
+      themeAge = animate && !phase.reduced ? 0 : themeDuration;
+      if (themeAge === themeDuration) { updateTheme(1); draw(); }
       else { updateTheme(0); phase.signal = Math.max(phase.signal, .72); start(); }
     },
     launch() { launchCharge = Math.max(phase.charge, targetCharge); launchAge = 0; start(); },

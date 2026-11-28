@@ -87,6 +87,104 @@ function foldLine(ctx, side, opening, strength, time, offset = 0) {
   }
 }
 
+function traceTexture(ctx, point, vertices) {
+  ctx.moveTo(...point(...vertices[0]));
+  for (let index = 1; index < vertices.length; index++) {
+    ctx.lineTo(...point(...vertices[index]));
+  }
+}
+
+function drawSteppedLattice(ctx, point, phase, compact, opacity) {
+  const count = compact ? 5 : 8;
+  const drift = Math.sin(phase * .8) * .024;
+  ctx.beginPath();
+  for (let index = 0; index < count; index++) {
+    const row = .13 + index / count * .74 + drift;
+    const turn = index % 2 ? .55 : .35;
+    traceTexture(ctx, point, [[.06, row], [turn, row], [turn, row - .035], [.94, row - .035]]);
+    traceTexture(ctx, point, [[turn, row], [turn, row + .043], [turn + .15, row + .043]]);
+  }
+  stroke(ctx, '#97f9d2', 1.5, opacity * .78);
+  ctx.beginPath();
+  traceTexture(ctx, point, [[.18, .08], [.18, .36], [.27, .36], [.27, .64], [.18, .64], [.18, .91]]);
+  traceTexture(ctx, point, [[.75, .11], [.75, .42], [.64, .42], [.64, .68], [.75, .68], [.75, .94]]);
+  stroke(ctx, '#60e6bb', .9, opacity * .54);
+}
+
+function drawDoubleStream(ctx, point, phase, compact, opacity) {
+  const segments = compact ? 14 : 20;
+  ctx.beginPath();
+  for (let band = 0; band < 2; band++) {
+    for (let step = 0; step <= segments; step++) {
+      const row = mix(.08, .95, step / segments);
+      const wave = Math.sin(row * 11 - phase * 1.9 + band * 2.2);
+      const [x, y] = point(.36 + band * .30 + wave * .13, row);
+      if (step === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+  }
+  stroke(ctx, '#4997ff', 6.8, opacity * .25);
+  stroke(ctx, '#b3e8ff', 1.65, opacity * .90);
+}
+
+function drawPrismTexture(ctx, point, phase, compact, opacity) {
+  const count = compact ? 3 : 5;
+  const colors = ['#d1abff', '#a4e4ff', '#ffa8dc'];
+  for (let tint = 0; tint < colors.length; tint++) {
+    ctx.beginPath();
+    for (let index = 0; index < count; index++) {
+      const row = .23 + index / count * .60;
+      const center = .5 + Math.sin(phase * .84 - index * .75) * .095;
+      const offset = (tint - 1) * .08;
+      traceTexture(ctx, point, [
+        [center - .28 + offset, row + .048], [center + offset, row - .086],
+        [center + .28 + offset, row + .048], [center - .28 + offset, row + .048],
+      ]);
+    }
+    stroke(ctx, colors[tint], tint === 0 ? 1.5 : .95, opacity * (tint === 0 ? .81 : .47));
+  }
+}
+
+function drawAmberRipples(ctx, point, phase, compact, opacity) {
+  const count = compact ? 3 : 5;
+  for (let index = 0; index < count; index++) {
+    const radius = (index / count + .08 + phase * .075) % 1;
+    const width = mix(.06, .48, radius), height = mix(.046, .32, radius);
+    const y = .57;
+    const edge = .5 - width, far = .5 + width;
+    ctx.beginPath();
+    traceTexture(ctx, point, [
+      [edge, y - height * .72], [edge + width * .32, y - height],
+      [far - width * .32, y - height], [far, y - height * .72],
+      [far, y + height * .72], [far - width * .32, y + height],
+      [edge + width * .32, y + height], [edge, y + height * .72], [edge, y - height * .72],
+    ]);
+    stroke(ctx, '#ffb164', 4.2, opacity * Math.sin(radius * Math.PI) * .22);
+    stroke(ctx, '#ffdaad', 1.55, opacity * Math.sin(radius * Math.PI) * .90);
+  }
+}
+
+const TEXTURES = {
+  baidu: drawSteppedLattice,
+  bing: drawDoubleStream,
+  google: drawPrismTexture,
+  yuanbao: drawAmberRipples,
+};
+
+function drawCurtainTexture(ctx, side, outer, state, opening, strength, phase, energy, opacity) {
+  const { compact, engine, previousEngine, engineProgress, reduced } = state;
+  const point = (across, row) => [
+    mix(outer, foldX(side, row, opening, strength, phase), across),
+    mix(151, 480, row) + side * (1 - across) * 5,
+  ];
+  const amount = opacity * (.36 + energy * .43) * (1 - opening * .47);
+  const current = TEXTURES[engine] || TEXTURES.baidu;
+  const previous = TEXTURES[previousEngine];
+  const blend = !reduced && previous && previous !== current ? clamp(engineProgress) : 1;
+  if (blend < 1) previous(ctx, point, phase, compact, amount * (1 - blend));
+  if (blend > 0) current(ctx, point, phase, compact, amount * blend);
+}
+
 function drawCurtain(ctx, side, state, opening, energy, opacity) {
   const { time, reduced, compact, ink, light } = state;
   const phase = reduced ? 0 : time;
@@ -117,7 +215,7 @@ function drawCurtain(ctx, side, state, opening, energy, opacity) {
     ctx.beginPath();
     foldLine(ctx, side, opening, strength, phase, side * rib * 8);
     const ripple = reduced ? .65 : .55 + .45 * Math.sin(phase * 2.4 - rib * .82);
-    stroke(ctx, rib % 3 ? ink : light, rib % 3 ? .9 : 1.25, opacity * (.13 + .32 * energy) * ripple);
+    stroke(ctx, rib % 3 ? ink : light, rib % 3 ? .9 : 1.25, opacity * (.10 + .23 * energy) * ripple);
   }
 
   const segmentCount = compact ? 7 : 11;
@@ -131,8 +229,9 @@ function drawCurtain(ctx, side, state, opening, energy, opacity) {
     ctx.lineTo(edge + side * 15, y + 2);
     ctx.lineTo(edge + side * 15, y + steps * 3);
     ctx.lineTo(edge + side * 72, y + steps * 3 + 6);
-    stroke(ctx, light, .74, opacity * (.14 + energy * .24));
+    stroke(ctx, light, .74, opacity * (.09 + energy * .16));
   }
+  drawCurtainTexture(ctx, side, outer, state, opening, strength, phase, energy, opacity);
   ctx.restore();
 
   ctx.beginPath();

@@ -1,10 +1,10 @@
 // Engine clusters are registered to the route, with depth measured relative to its screen plane.
 const CLUSTERS = [
-  { id: 'bing', x: 105, y: 96, size: 24, depth: -.78, tint: '#62aaff', light: '#d7eeff', shade: '#101e3b' },
-  { id: 'google', x: 400, y: 176, size: 27, depth: -.46, tint: '#bc96ff', light: '#f2ddff', shade: '#281d40' },
-  { id: 'yuanbao', x: 467, y: 243, size: 22, depth: .06, tint: '#ffb475', light: '#fff0cb', shade: '#382618' },
-  { id: 'baidu', x: 156, y: 338, size: 29, depth: .28, tint: '#52e4b5', light: '#d5ffee', shade: '#112e2d' },
-  { id: 'terminal', x: 490, y: 382, size: 38, depth: .86, tint: '#52e1fa', light: '#d7fbff', shade: '#112c40' },
+  { id: 'bing', x: 97, y: 79, size: 15, depth: -.78, tint: '#62aaff', light: '#d7eeff', shade: '#101e3b' },
+  { id: 'google', x: 429, y: 105, size: 16, depth: -.46, tint: '#bc96ff', light: '#f2ddff', shade: '#281d40' },
+  { id: 'yuanbao', x: 509, y: 210, size: 15, depth: .06, tint: '#ffb475', light: '#fff0cb', shade: '#382618' },
+  { id: 'baidu', x: 150, y: 288, size: 17, depth: .28, tint: '#52e4b5', light: '#d5ffee', shade: '#112e2d' },
+  { id: 'terminal', x: 467, y: 375, size: 28, depth: .86, tint: '#52e1fa', light: '#d7fbff', shade: '#112c40' },
 ];
 
 const CORNERS = [
@@ -25,8 +25,8 @@ function createProjection(cluster, state, index) {
   const pitch = .37 + hoverY * .22;
   const turn = Math.cos(yaw), swing = Math.sin(yaw);
   const tip = Math.cos(pitch), lift = Math.sin(pitch);
-  const x0 = cluster.x + hoverX * cluster.depth * 17;
-  const y0 = cluster.y + hoverY * cluster.depth * 10 + Math.sin(motion * 1.47 + index) * focus * 3;
+  const x0 = cluster.x + hoverX * cluster.depth * 7;
+  const y0 = cluster.y + hoverY * cluster.depth * 4 + Math.sin(motion * 1.47 + index) * focus * 1.6;
   return (x, y, z) => {
     const x1 = x * turn + z * swing;
     const z1 = z * turn - x * swing;
@@ -51,11 +51,6 @@ function stroke(ctx, color, width, alpha) {
   ctx.stroke();
 }
 
-function connect(ctx, from, to) {
-  ctx.moveTo(from.x, from.y);
-  ctx.lineTo(to.x, to.y);
-}
-
 function box(project, x, y, z, halfX, halfY, halfZ) {
   const vertices = CORNERS.map(([a, b, c]) => project(x + a * halfX, y + b * halfY, z + c * halfZ));
   return SIDES.map(side => {
@@ -66,92 +61,77 @@ function box(project, x, y, z, halfX, halfY, halfZ) {
   }).sort((a, b) => a.depth - b.depth);
 }
 
-function shell(ctx, faces, shade, tint, light, energy, alpha, glass = false) {
+function drawChip(ctx, faces, shade, tint, light, energy, alpha) {
   for (const { points, area } of faces) {
     if (area > 0) continue;
     outline(ctx, points);
-    if (glass) {
-      const [a, , c] = points;
-      const gradient = ctx.createLinearGradient(a.x, a.y, c.x, c.y);
-      gradient.addColorStop(0, shade);
-      gradient.addColorStop(.3, tint);
-      gradient.addColorStop(.48, light);
-      gradient.addColorStop(.57, tint);
-      gradient.addColorStop(1, shade);
-      ctx.fillStyle = gradient;
-      ctx.globalAlpha = alpha * (.08 + energy * .1);
-    } else {
-      ctx.fillStyle = shade;
-      ctx.globalAlpha = alpha * .62;
-    }
+    ctx.fillStyle = shade;
+    ctx.globalAlpha = alpha * .69;
     ctx.fill();
-    stroke(ctx, tint, glass ? 4.2 : 2.7, alpha * (.06 + energy * .1));
-    stroke(ctx, glass ? light : tint, glass ? .95 : .72, alpha * (.39 + energy * .27));
+    stroke(ctx, tint, 2.4, alpha * (.06 + energy * .1));
+    stroke(ctx, light, .7, alpha * (.41 + energy * .31));
   }
 }
 
-function terminalLight(ctx, project, cluster, state, energy, tint) {
-  const { x, y } = project(0, 0, 0);
-  const radius = cluster.size * (1.8 + energy * .64);
-  const glow = ctx.createRadialGradient(x, y, 2, x, y, radius);
-  glow.addColorStop(0, tint);
-  glow.addColorStop(.17, tint);
+function drawBacklight(ctx, cluster, opacity, energy, tint) {
+  const { x, y, size } = cluster;
+  const radius = size * (2.85 + energy * .52);
+  const glow = ctx.createRadialGradient(x, y, 2, x, y + 4, radius);
+  glow.addColorStop(0, '#d8f5ff');
+  glow.addColorStop(.28, tint);
   glow.addColorStop(1, 'transparent');
   ctx.fillStyle = glow;
-  ctx.globalAlpha = state.entrance * (.2 + energy * .24);
+  ctx.globalAlpha = opacity * (.11 + energy * .2);
   ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
 }
 
-function drawLayers(ctx, project, cluster, state, energy, tint, light) {
-  const size = cluster.size;
-  const alpha = state.entrance;
-  const faces = box(project, 0, 1, 0, size * .78, size * .75, size * .78);
-
-  for (const { points, area } of faces) {
-    if (area <= 0) continue;
-    outline(ctx, points);
-    stroke(ctx, tint, .85, alpha * (.19 + energy * .12));
-  }
-
-  const layers = state.compact ? 3 : 5;
-  const stack = box(project, 0, 0, 0, size * .48, size * .47, size * .48);
-  shell(ctx, stack, cluster.shade, tint, light, energy, alpha * .91);
-  const active = state.reduced ? layers - 1 : Math.floor((state.time * (1.1 + energy) * layers) % layers);
-  for (let index = 0; index < layers; index++) {
-    const height = mix(-size * .4, size * .41, index / (layers - 1));
-    const spread = size * (.48 + (index % 2) * .07);
-    const bright = index === active ? .82 : .47;
-    const corners = [[-spread, -spread], [spread, -spread], [spread, spread], [-spread, spread]];
-    outline(ctx, corners.map(([x, z]) => project(x, height, z)));
-    ctx.fillStyle = tint;
-    ctx.globalAlpha = alpha * (.07 + energy * .12);
-    ctx.fill();
-    stroke(ctx, light, index === active ? 1.18 : .76, alpha * bright);
-    ctx.beginPath();
-    for (let trace = 1; trace <= (state.compact ? 2 : 4); trace++) {
-      const z = -spread + (trace / 5) * spread * 2;
-      connect(ctx, project(-spread * .79, height, z), project(spread * (.29 + (trace % 3) * .18), height, z));
-    }
-    stroke(ctx, tint, .65, alpha * (.21 + energy * .28));
-  }
-
-  shell(ctx, faces, cluster.shade, tint, light, energy, alpha, true);
-  const [front] = faces.filter(face => face.area < 0).sort((a, b) => a.area - b.area);
-  if (!front || state.compact) return;
+function drawWindowCaustics(ctx, cluster, state, energy, tint, light, index) {
+  const { x, y, size } = cluster;
+  const pulse = state.reduced ? .52 : .5 + Math.sin(state.time * 2.2 + index * 1.47) * .5;
+  const parallax = state.reduced ? 0 : (state.parallaxX || 0);
+  const alpha = state.entrance * (.13 + energy * .3);
+  const seam = y + mix(-size * .49, size * .52, pulse);
+  ctx.save();
+  // Keep the scan inside the front planes already painted in the material artwork.
   ctx.beginPath();
-  front.points.forEach((corner, index, points) => {
-    const near = points[(index + 1) % points.length];
-    const far = points[(index + points.length - 1) % points.length];
-    ctx.moveTo(mix(corner.x, near.x, .1), mix(corner.y, near.y, .1));
-    ctx.lineTo(corner.x, corner.y);
-    ctx.lineTo(mix(corner.x, far.x, .1), mix(corner.y, far.y, .1));
-  });
-  stroke(ctx, light, 1.7, alpha * (.57 + energy * .32));
+  ctx.moveTo(x, y - size * .88);
+  ctx.lineTo(x + size * .8, y - size * .34);
+  ctx.lineTo(x + size * .8, y + size * .40);
+  ctx.lineTo(x, y + size * .85);
+  ctx.lineTo(x - size * .8, y + size * .40);
+  ctx.lineTo(x - size * .8, y - size * .34);
+  ctx.closePath();
+  ctx.clip();
+  ctx.globalCompositeOperation = 'screen';
+
+  const scan = ctx.createLinearGradient(0, seam - size * .29, 0, seam + size * .29);
+  scan.addColorStop(0, 'transparent');
+  scan.addColorStop(.44, light);
+  scan.addColorStop(.58, tint);
+  scan.addColorStop(1, 'transparent');
+  ctx.globalAlpha = alpha * .46;
+  ctx.fillStyle = scan;
+  ctx.fillRect(x - size, seam - size * .29, size * 2, size * .58);
+
+  const offset = size * (.14 + parallax * .13);
+  ctx.beginPath();
+  ctx.moveTo(x - size * .69, seam - size * .31);
+  ctx.lineTo(x + offset, seam + size * .2);
+  ctx.lineTo(x + size * .65, seam - size * .23);
+  stroke(ctx, tint, 3.1, alpha * .31);
+  stroke(ctx, light, .7, alpha);
+  if (!state.compact) {
+    ctx.beginPath();
+    ctx.moveTo(x + offset, seam + size * .2);
+    ctx.lineTo(x + offset + parallax * 2, seam + size * .52);
+    stroke(ctx, light, .62, alpha * .54);
+  }
+  ctx.restore();
 }
 
 function drawSatellites(ctx, project, cluster, state, energy, tint, light, foreground) {
-  const count = state.compact ? 2 : 4;
-  const phase = state.reduced ? 0 : state.time * (.31 + state.focus * .35 + state.signal * .29);
+  const count = state.compact ? 2 : 3;
+  const phase = state.reduced ? 0 : state.time * .62;
   const alpha = state.entrance;
   const size = cluster.size;
   for (let index = 0; index < count; index++) {
@@ -161,16 +141,15 @@ function drawSatellites(ctx, project, cluster, state, energy, tint, light, foreg
     const y = size * (.12 + Math.sin(angle * 1.9 + index) * .66);
     const node = project(x, y, z);
     if ((node.depth >= 0) !== foreground) continue;
-    const connector = project(x * .52, y * .42, z * .63);
-    const dock = project(x * .45, y * .75, z * .48);
-    const strength = foreground ? .72 : .38;
+    const trail = project(Math.cos(angle - .19) * radius, y - size * .06, Math.sin(angle - .19) * radius);
+    const strength = foreground ? .73 : .44;
     ctx.beginPath();
-    connect(ctx, node, connector);
-    ctx.lineTo(dock.x, dock.y);
-    stroke(ctx, tint, 3, alpha * strength * .16);
-    stroke(ctx, tint, .8, alpha * strength);
-    const chip = box(project, x, y, z, size * .13, size * .12, size * .13);
-    shell(ctx, chip, cluster.shade, tint, light, energy, alpha * strength);
+    ctx.moveTo(trail.x, trail.y);
+    ctx.lineTo(node.x, node.y);
+    stroke(ctx, tint, 2.2, alpha * strength * .19);
+    stroke(ctx, tint, .7, alpha * strength * .81);
+    const chip = box(project, x, y, z, size * .12, size * .095, size * .12);
+    drawChip(ctx, chip, cluster.shade, tint, light, energy, alpha * strength);
     if (foreground) {
       ctx.fillStyle = light;
       ctx.globalAlpha = alpha * strength * (.48 + energy * .48);
@@ -193,16 +172,9 @@ export function drawIndexVolumes(ctx, state, foreground = false) {
     const tint = active > .58 || arrival > .24 ? state.ink : cluster.tint;
     const light = active > .58 || arrival > .24 ? state.light : cluster.light;
     const project = createProjection(cluster, state, index);
-    if (foreground) {
-      drawLayers(ctx, project, cluster, state, energy, tint, light);
-      drawSatellites(ctx, project, cluster, state, energy, tint, light, true);
-    } else {
-      terminalLight(ctx, project, cluster, state, energy, tint);
-      const size = cluster.size;
-      const base = box(project, 0, -size * .94, 0, size * .94, size * .09, size * .94);
-      shell(ctx, base, cluster.shade, tint, light, energy, state.entrance * .82);
-      drawSatellites(ctx, project, cluster, state, energy, tint, light, false);
-    }
+    if (foreground) drawWindowCaustics(ctx, cluster, state, energy, tint, light, index);
+    else drawBacklight(ctx, cluster, state.entrance, energy, tint);
+    drawSatellites(ctx, project, cluster, state, energy, tint, light, foreground);
   }
   ctx.restore();
 }

@@ -2,29 +2,33 @@ import { drawIndexJunction } from './search-index-junction.js';
 import { drawIndexVolumes } from './search-index-volumes.js';
 
 // Coordinates are traced from the index artwork in its 640-unit canvas space.
-const ORIGIN = [105, 96];
-const JUNCTION = [282, 212];
-const BEACON = [490, 382];
+const ORIGIN = [97, 79];
+const JUNCTION = [276, 194];
+const BEACON = [467, 375];
+const INBOUND = [ORIGIN, [96, 94], [129, 108], [129, 125], [174, 140], [174, 144], [201, 150], [201, 172], [214, 178]];
 const SPINE = makeRoute([
-  ORIGIN, [139, 110], [139, 123], [213, 152], [213, 177], [263, 196],
-  [263, 205], JUNCTION, [292, 218], [292, 254], [363, 276], [363, 298],
-  [377, 304], [452, 332], [452, 362], [462, 367], BEACON,
+  ...INBOUND, JUNCTION, [287, 238], [293, 259], [350, 285], [350, 302], [368, 311],
+  [422, 329], [422, 350], [440, 359], BEACON,
 ]);
 const ENGINE_BRANCHES = {
-  baidu: makeRoute([JUNCTION, [211, 269], [149, 286], [156, 338]]),
-  bing: makeRoute([JUNCTION, ...SPINE.points.slice(0, 7).reverse()]),
-  google: makeRoute([JUNCTION, [374, 161], [400, 176], [460, 157]]),
-  yuanbao: makeRoute([JUNCTION, [325, 212], [395, 237], [467, 243], [498, 211], [544, 224]]),
+  baidu: makeRoute([JUNCTION, [241, 257], [198, 273], [174, 284], [150, 288]]),
+  bing: makeRoute([JUNCTION, ...INBOUND.slice().reverse()]),
+  google: makeRoute([JUNCTION, [336, 198], [383, 169], [411, 146], [429, 105]]),
+  yuanbao: makeRoute([JUNCTION, [354, 221], [408, 233], [478, 240], [503, 223], [509, 210]]),
 };
+// Keep light traveling through the actual housing behind its metal rim.
+const HOUSING = [[196, 203], [200, 188], [210, 176], [216, 159], [276, 145], [321, 161],
+  [340, 171], [342, 205], [352, 211], [352, 221], [342, 224], [326, 237],
+  [300, 246], [294, 256], [276, 275], [237, 265], [218, 243], [197, 233]];
 const TAU = Math.PI * 2;
 const GRID_PLANES = [
-  { corners: [[64, 153], [235, 56], [459, 108], [284, 203]], depth: -.65, color: '#5587ed' },
-  { corners: [[94, 292], [329, 164], [575, 240], [341, 372]], depth: .24, color: '#54bed8' },
-  { corners: [[237, 388], [412, 286], [611, 366], [444, 469]], depth: .8, color: '#67f1fd' },
+  { corners: [[55, 136], [192, 58], [425, 113], [286, 191]], depth: -.65, color: '#5587ed' },
+  { corners: [[89, 306], [329, 178], [575, 244], [333, 372]], depth: .24, color: '#54bed8' },
+  { corners: [[276, 403], [423, 312], [608, 390], [465, 481]], depth: .8, color: '#67f1fd' },
 ];
 const IMPACT_AT = .53;
 const JUNCTION_AT = .27;
-const JUNCTION_DISTANCE = SPINE.offsets[7] / SPINE.length;
+const JUNCTION_DISTANCE = SPINE.offsets[INBOUND.length] / SPINE.length;
 const FRAGMENTS = Array.from({ length: 22 }, (_, index) => ({
   angle: index * 2.3999632,
   speed: .55 + (index * 31 % 19) / 35,
@@ -44,7 +48,7 @@ function makeRoute(points) {
   return { points, offsets, length: offsets.at(-1) };
 }
 
-function drawTrace(ctx, route, from, to, lower = false) {
+function drawTrace(ctx, route, from, to) {
   const start = from * route.length;
   const end = to * route.length;
   ctx.beginPath();
@@ -57,12 +61,10 @@ function drawTrace(ctx, route, from, to, lower = false) {
     const [x1, y1] = route.points[index];
     if (!cursor) {
       const position = (Math.max(start, left) - left) / (right - left);
-      const depth = lower ? lerp(4, 13, Math.max(start, left) / route.length) : 0;
-      ctx.moveTo(lerp(x0, x1, position) + depth * .58, lerp(y0, y1, position) + depth);
+      ctx.moveTo(lerp(x0, x1, position), lerp(y0, y1, position));
     }
     const position = (Math.min(end, right) - left) / (right - left);
-    const depth = lower ? lerp(4, 13, Math.min(end, right) / route.length) : 0;
-    cursor = [lerp(x0, x1, position) + depth * .58, lerp(y0, y1, position) + depth];
+    cursor = [lerp(x0, x1, position), lerp(y0, y1, position)];
     ctx.lineTo(...cursor);
   }
   return cursor;
@@ -101,7 +103,7 @@ function drawDepthPlanes(ctx, state) {
   const x = state.reduced ? 0 : state.parallaxX;
   const y = state.reduced ? 0 : state.parallaxY;
   for (const { corners: [a, b, c, d], color, depth } of GRID_PLANES) {
-    const opacity = state.entrance * (depth < 0 ? .29 : .44) * (.8 + activity * .36);
+    const opacity = state.entrance * (depth < 0 ? .15 : .24) * (.8 + activity * .36);
     ctx.save();
     ctx.translate(x * depth * 18, y * depth * 15 + (1 - state.entrance) * depth * 22);
     ctx.beginPath();
@@ -148,24 +150,13 @@ function drawDepthPlanes(ctx, state) {
   }
 }
 
-function drawRailBed(ctx, state) {
-  const opacity = state.entrance * (.57 + state.focus * .18);
-  drawTrace(ctx, SPINE, 0, 1, true);
-  line(ctx, '#092842', 10, opacity * .58);
-  line(ctx, '#479de3', 2, opacity * .68);
-  line(ctx, '#a5eeff', .65, opacity * .72);
-
-  drawTrace(ctx, SPINE, 0, 1);
-  line(ctx, '#60d6ff', 10, opacity * .27);
-  line(ctx, '#81e7ff', 2, opacity * .8);
+function clipConduits(ctx) {
   ctx.beginPath();
-  for (let index = 1; index < SPINE.points.length; index++) {
-    const [x, y] = SPINE.points[index];
-    const depth = lerp(4, 13, SPINE.offsets[index] / SPINE.length);
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + depth * .58, y + depth);
-  }
-  line(ctx, '#75d5fd', .8, opacity * .56);
+  ctx.rect(0, 0, 640, 534);
+  ctx.moveTo(...HOUSING[0]);
+  for (const vertex of HOUSING.slice(1)) ctx.lineTo(...vertex);
+  ctx.closePath();
+  ctx.clip('evenodd');
 }
 
 function drawBranch(ctx, route, progress, state, strength) {
@@ -232,6 +223,14 @@ function jolt(ctx, state, launch) {
   const impulse = Math.min(1, time * 14) * Math.exp(-time * 4.8) * (1 - time);
   const amplitude = impulse * (state.compact ? 5.5 : 11.5);
   ctx.translate(Math.sin(time * 23) * amplitude, Math.sin(time * 19 + .6) * amplitude * .54);
+}
+
+function tiltIndex(ctx, state) {
+  if (state.reduced) return;
+  const { parallaxX: yaw, parallaxY: pitch } = state;
+  ctx.translate(320, 267);
+  ctx.transform(1 - Math.abs(yaw) * .026, yaw * .043, pitch * .063, 1 - Math.abs(pitch) * .022, 0, 0);
+  ctx.translate(-320, -267);
 }
 
 function drawImpact(ctx, state, launch) {
@@ -320,12 +319,17 @@ export function drawIndex(ctx, state, drawArtwork) {
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   jolt(ctx, state, launch);
+  tiltIndex(ctx, state);
   drawDepthPlanes(ctx, state);
   drawIndexVolumes(ctx, state);
-  drawArtwork(.40 + state.focus * .15 + charge * .12);
-  drawRailBed(ctx, state);
+  drawArtwork(.99);
+
+  ctx.save();
+  clipConduits(ctx);
   drawBranches(ctx, state);
   drawSpine(ctx, state, charge, travel);
+  ctx.restore();
+
   ctx.globalAlpha = 1;
   drawIndexVolumes(ctx, state, true);
   drawIndexJunction(ctx, state);
