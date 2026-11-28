@@ -1,8 +1,7 @@
-/* One interpolated engine color drives the console and the spatial canvas.
-   Neutral, opaque surfaces keep the search controls readable under the glow. */
+/* The console tracks the selected engine color over neutral, opaque surfaces. */
 .hero-stage {--search-energy:#46f0a6}
 .hero-stage .site-search[data-energy-mounted] {position:relative;isolation:isolate;--search-charge:0;background:linear-gradient(135deg,#ffffff09,transparent 48%),color-mix(in srgb,var(--search-energy) 7%,#29454f);border-color:color-mix(in srgb,var(--search-energy) 45%,#a5b8b8) #213944 #152c37 color-mix(in srgb,var(--search-energy) 28%,#708b91);box-shadow:inset 2px 2px #ffffff18,inset -3px -3px #10252e80,5px 6px 0 #132b36,0 12px 28px #0005,0 0 24px color-mix(in srgb,var(--search-energy) 8%,transparent)}
-.hero-stage .site-search[data-energy-mounted]:focus-within {border-top-color:var(--search-energy);border-left-color:var(--search-energy);box-shadow:inset 2px 2px #ffffff20,inset -3px -3px #10252e80,5px 6px 0 #132b36,0 0 18px color-mix(in srgb,var(--search-energy) 25%,transparent),0 0 42px color-mix(in srgb,var(--search-energy) 12%,transparent)}
+.hero-stage .site-search[data-energy-mounted]:focus-within {border-top-color:color-mix(in srgb,var(--search-energy) 76%,#a5b8b8);border-left-color:color-mix(in srgb,var(--search-energy) 60%,#708b91);box-shadow:inset 2px 2px #ffffff20,inset -3px -3px #10252e80,5px 6px 0 #132b36,0 0 16px color-mix(in srgb,var(--search-energy) 17%,transparent),0 0 34px color-mix(in srgb,var(--search-energy) 8%,transparent)}
 .site-search[data-energy-mounted] .search-engines {gap:8px;margin-bottom:10px}
 .site-search[data-energy-mounted] .search-engines label>span {gap:6px;min-height:55px;padding:7px 5px;font-size:17px;font-weight:800}
 .hero-stage .site-search[data-energy-mounted] .search-engines label>span {transition:transform .15s;}
@@ -21,17 +20,17 @@
 .site-search .search-trigger-face img {width:30px;height:30px;filter:drop-shadow(1px 0 #172c38) drop-shadow(0 1px #172c38)}
 .site-search[data-energy-mounted] button[type=submit]:is(:hover,:focus-visible) .search-trigger-face::after {animation:search-button-glass .7s ease-out}
 @keyframes search-button-glass {to {transform:translateX(130%)}}
-.site-search[data-energy-mounted] button[type=submit]:is(:hover,:focus-visible) .search-trigger-face {box-shadow:inset 0 -4px #132c3844,inset 0 0 0 1px color-mix(in srgb,var(--search-energy) 20%,white),0 3px #132c38,0 0 14px color-mix(in srgb,var(--search-energy) 65%,transparent),0 0 30px color-mix(in srgb,var(--search-energy) 25%,transparent)}
+.site-search[data-energy-mounted] button[type=submit]:is(:hover,:focus-visible) .search-trigger-face {box-shadow:inset 0 -4px #132c3844,inset 0 0 0 1px color-mix(in srgb,var(--search-energy) 30%,white),0 3px #132c38,0 0 12px color-mix(in srgb,var(--search-energy) 37%,transparent),0 0 24px color-mix(in srgb,var(--search-energy) 14%,transparent)}
 .hero-stage .site-search[data-energy-mounted] button[type=submit]:focus-visible {outline-color:var(--search-energy)}
 .site-search[data-energy-mounted] button[type=submit]:active {transform:none}
 .site-search[data-energy-mounted] button[type=submit]:active .search-trigger-face {translate:0 2px}
 .search-edge-light {position:absolute;inset:-4px;pointer-events:none;z-index:4;border:3px solid var(--search-energy);opacity:0;mask-image:radial-gradient(100px circle at var(--pointer-x,50%) var(--pointer-y,50%),#000,transparent);transition:opacity .18s}
-@media(hover:hover) and (pointer:fine) {.site-search:hover .search-edge-light {opacity:1}}
+@media(hover:hover) and (pointer:fine) {.site-search:hover .search-edge-light {opacity:.58}}
 .search-scan-track {position:absolute;inset:-2px;overflow:hidden;pointer-events:none;z-index:2}
 .search-scan {position:absolute;inset:0;pointer-events:none;opacity:0;background:linear-gradient(90deg,transparent 38%,color-mix(in srgb,var(--search-energy) 30%,transparent) 48%,color-mix(in srgb,var(--search-energy) 25%,white) 50%,var(--search-energy) 50.6%,transparent 53%)}
 .search-charge {display:grid;grid-template-columns:repeat(12,1fr);gap:4px;height:7px;margin-top:12px;pointer-events:none}
-.search-charge i {background:#294a56}
-.search-charge i.charged {background:var(--search-energy);box-shadow:inset 0 1px color-mix(in srgb,var(--search-energy) 20%,white),0 0 9px color-mix(in srgb,var(--search-energy) 60%,transparent)}
+.search-charge i {background:#294a56;transition:background-color .24s ease,box-shadow .24s ease}
+.search-charge i.charged {background:color-mix(in srgb,var(--search-energy) 84%,#67838a);box-shadow:inset 0 1px color-mix(in srgb,var(--search-energy) 35%,white),0 0 7px color-mix(in srgb,var(--search-energy) 32%,transparent)}
 .search-energy-status {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:23px;margin-top:7px;color:#effff9;font:700 12px/1.5 Consolas,'Microsoft YaHei',monospace}
 .search-energy-status>span::before {content:'';display:inline-block;width:5px;height:5px;margin-right:7px;background:var(--search-energy);vertical-align:1px}
 .search-energy-status kbd {font:inherit;color:var(--search-energy);white-space:nowrap}
@@ -108,23 +107,23 @@
   transform: translate(-50%, calc(-50% + 26px));
 }
 .hero-stage .search-environment::before {
-  background: radial-gradient(ellipse at 50% 52%,#071c27db 0%,#0e2837ad 38%,#162f3b55 59%,transparent 75%);
-  opacity: .8;
-  transition: opacity .65s ease;
+  background: radial-gradient(ellipse at 50% 55%,#102b398a 0%,#16313d64 31%,#19343e32 52%,transparent 75%);
+  opacity: .62;
+  transition: opacity .8s ease;
 }
 .hero-stage .search-environment[data-effect="b"]::before {
-  background: radial-gradient(ellipse at 48% 51%,#041229ed 0%,#091b33c9 38%,#0d253b65 62%,transparent 79%);
+  background: radial-gradient(ellipse at 48% 55%,#101f3b9e 0%,#152b416b 34%,#18304338 55%,transparent 78%);
 }
 .hero-stage .search-environment::after {
-  background: radial-gradient(ellipse at 51% 50%,color-mix(in srgb,var(--search-energy) 19%,transparent),transparent 62%);
-  opacity: .26;
-  animation: search-effect-halo 5.8s ease-in-out infinite alternate paused;
+  background: radial-gradient(ellipse at 51% 55%,color-mix(in srgb,var(--search-energy) 13%,transparent),transparent 59%);
+  opacity: .25;
+  animation: search-effect-halo 6.8s ease-in-out infinite paused;
 }
 .hero-stage .search-environment[data-effect-visible]::after { animation-play-state: running; }
-.search-focused .search-environment::before { opacity: 1; }
+.hero-stage.search-focused .search-environment::before { opacity: .78; }
 .hero-stage .search-environment:not([data-effect-ready])::before,
 .hero-stage .search-environment:not([data-effect-ready])::after { opacity: 0; animation: none; }
-@keyframes search-effect-halo { from { opacity: .22; } to { opacity: .62; } }
+@keyframes search-effect-halo {0%,100% {opacity:.23}50% {opacity:.46}}
 @media (max-width: 700px) {
   .search-observatory { left:50%;top:calc(var(--header) + 10px);width:var(--mobile-effect-width,min(94vw,460px));transform:translateX(-50%); }
   .hero-stage .search-environment::before,

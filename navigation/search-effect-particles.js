@@ -5,17 +5,17 @@ const INDEX_PATH = [
   [229, 186], [276, 194], [276, 228], [295, 247], [295, 263], [351, 286],
   [352, 307], [422, 333], [423, 354], [467, 375],
 ];
-const OPTICAL_MINT = '#69f5cd';
-const INDEX_CYAN = '#66c8ff';
-const PORTAL_VIOLET = '#b497ff';
-const WARM_GLINT = '#ffe2ac';
+const OPTICAL_MINT = '#84d8bf';
+const INDEX_CYAN = '#84c8e6';
+const PORTAL_VIOLET = '#ae97dc';
+const WARM_GLINT = '#efd6b2';
 
 const clamp = value => Math.max(0, Math.min(1, value));
 const mix = (from, to, amount) => from + (to - from) * amount;
 const fraction = value => value - Math.floor(value);
-const envelope = progress => Math.sin(Math.PI * clamp(progress));
+const envelope = progress => Math.sin(Math.PI * clamp(progress)) ** 2;
 
-const PARTICLES = Array.from({ length: 16 }, (_, index) => ({
+const PARTICLES = Array.from({ length: 12 }, (_, index) => ({
   offset: fraction((index + 1) * .61803399),
   speed: .13 + fraction((index + 1) * .413) * .18,
   phase: fraction((index + 1) * .75487766) * TAU,
@@ -117,14 +117,14 @@ function drawOpticalParticles(ctx, state, foreground, count, action, launch) {
     const sample = PARTICLES[index];
     const depth = fraction(sample.offset + index * .27);
     if ((depth >= .5) !== foreground) continue;
-    const progress = fraction(sample.offset + state.time * sample.speed);
+    const progress = fraction(sample.offset + state.motionTime * sample.speed);
     const [x, center] = onPath(BEAM, progress * reach);
     const wave = Math.sin(sample.phase + progress * TAU * 1.6);
     const y = center + wave * (16 + sample.spread * 23) * (1 - progress * .48);
-    const alpha = state.entrance * envelope(progress) * (.14 + action * .20 + launch * .38) * (foreground ? 1 : .55);
-    const size = sample.size * (.8 + depth * .55 + launch * .34);
-    const tint = action > .42 && index % 4 === 1 ? state.ink : OPTICAL_MINT;
-    trace(ctx, x, y, 4 + launch * 15 + depth * 4, wave * 1.5, .68 + depth * .35, tint, alpha * .68);
+    const alpha = state.entrance * envelope(progress) * (.06 + state.breath * .05 + action * .15 + launch * .22) * (foreground ? 1 : .55);
+    const size = sample.size * (.76 + depth * .48 + launch * .25);
+    const tint = index % 4 === 1 ? state.ink : OPTICAL_MINT;
+    trace(ctx, x, y, 4 + launch * 9 + depth * 4, wave * 1.5, .62 + depth * .33, tint, alpha * .62);
     chip(ctx, x, y, size, wave, tint, state.light, alpha);
   }
 
@@ -132,24 +132,23 @@ function drawOpticalParticles(ctx, state, foreground, count, action, launch) {
   const dock = clamp((state.engineProgress - .71) / .29);
   if (!foreground || dock === 0 || dock === 1) return;
   const radius = 10 + dock * 29;
-  for (let index = 0; index < (state.compact ? 3 : 6); index++) {
+  for (let index = 0; index < (state.compact ? 2 : 4); index++) {
     const sample = PARTICLES[index];
     const dx = Math.cos(sample.phase + .2) * radius;
     const dy = Math.sin(sample.phase + .2) * radius * .72;
-    const alpha = state.entrance * switchPulse * envelope(dock) * 1.2;
+    const alpha = state.entrance * switchPulse * envelope(dock) * .62;
     trace(ctx, 109 + dx, 259 + dy, dx * .22, dy * .22, .72, state.ink, alpha);
     chip(ctx, 109 + dx, 259 + dy, .9 + sample.size * .46, .52, state.ink, state.light, alpha);
   }
 }
 
 function drawIndexParticles(ctx, state, foreground, count, action, launch) {
-  const switchPulse = envelope(state.engineProgress);
   const reach = clamp(.4 + state.charge * .6 + launch * .7);
   for (let index = 0; index < count; index++) {
     const sample = PARTICLES[index];
     const depth = sample.spread;
     if ((depth >= .69) !== foreground) continue;
-    const progress = fraction(sample.offset + state.time * (sample.speed + .03));
+    const progress = fraction(sample.offset + state.motionTime * (sample.speed + .03));
     const position = progress * reach;
     const [baseX, baseY] = onPath(NETWORK, position);
     const [lastX, lastY] = onPath(NETWORK, position - .026);
@@ -157,28 +156,30 @@ function drawIndexParticles(ctx, state, foreground, count, action, launch) {
     const offset = Math.cos(sample.phase + progress * TAU) * depth;
     const x = baseX + offset * 14;
     const y = baseY + offset * 17 - 10 - depth * 9;
-    const alpha = state.entrance * envelope(progress) * (.15 + action * .25 + launch * .38) * (foreground ? 1 : .55);
-    const tint = index % 4 === 0 && switchPulse > .2 ? state.ink : INDEX_CYAN;
+    const alpha = state.entrance * envelope(progress) * (.055 + state.breath * .04 + action * .17 + launch * .20) * (foreground ? 1 : .55);
+    const tint = index % 4 === 0 ? state.ink : INDEX_CYAN;
     trace(ctx, x, y, baseX - lastX, baseY - lastY, .9, tint, alpha * .73);
     voxel(ctx, x, y, sample.size * scale, tint, '#d9f6ff', alpha);
   }
 }
 
 function drawPortalParticles(ctx, state, foreground, count, action, launch) {
-  const switchPulse = envelope(state.engineProgress);
   const opening = clamp(state.charge * .55 + launch * .85);
   for (let index = 0; index < count; index++) {
     const sample = PARTICLES[index];
-    const depth = fraction(sample.offset + state.time * (sample.speed + .09));
-    if ((depth >= .62) !== foreground) continue;
+    const depth = fraction(sample.offset + state.motionTime * (sample.speed + .06));
+    const blend = clamp((depth - .54) / .20);
+    const front = blend * blend * (3 - 2 * blend);
+    const layer = foreground ? front * .86 : (1 - front) * .58;
+    if (layer <= .001) continue;
     const trail = Math.sin(sample.phase + depth * 5.8);
     const perspective = depth ** 1.4;
     const radius = (16 + perspective * (47 + opening * 31)) * sample.spread;
     const x = mix(327, 253, perspective) + trail * radius;
     const y = Math.min(516, mix(289, 462 + opening * 30, perspective) + Math.cos(sample.phase) * radius * .48);
-    const alpha = state.entrance * envelope(depth) * (.13 + action * .25 + launch * .55 + switchPulse * .12) * (foreground ? .86 : .58);
+    const alpha = state.entrance * envelope(depth) * (.06 + state.breath * .04 + action * .21 + launch * .33) * layer;
     const size = sample.size * (.56 + perspective * 1.32 + launch * .28);
-    const tint = switchPulse > .25 && index % 3 === 1 ? state.ink : PORTAL_VIOLET;
+    const tint = index % 3 === 1 ? state.ink : PORTAL_VIOLET;
     trace(ctx, x, y, trail * (3 + launch * 9), (3 + depth * 8 + launch * 13), .84 + depth * .38, tint, alpha * .74);
     ember(ctx, x, y, size, tint, index % 7 === 0 ? WARM_GLINT : '#e9ddff', alpha);
   }
@@ -190,7 +191,7 @@ export function drawSearchParticles(ctx, state, effectId, foreground = false) {
   if (state.reduced || state.entrance <= .01 || !Object.hasOwn(RENDERERS, effectId)) return;
   const action = clamp(state.focus * .42 + state.signal * .25 + state.charge * .43);
   const launch = state.launch === null ? 0 : envelope((state.launch - .025) / .91);
-  const count = state.compact ? 8 : PARTICLES.length;
+  const count = state.compact ? 6 : PARTICLES.length;
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   RENDERERS[effectId](ctx, state, foreground, count, action, launch);

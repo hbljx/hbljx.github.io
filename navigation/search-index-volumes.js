@@ -15,6 +15,16 @@ const SIDES = [[0, 3, 2, 1], [4, 5, 6, 7], [0, 4, 7, 3], [1, 2, 6, 5], [3, 7, 6,
 const TAU = Math.PI * 2;
 const limit = value => Math.max(0, Math.min(1, value));
 const mix = (left, right, amount) => left + (right - left) * amount;
+const smooth = value => value * value * (3 - 2 * value);
+
+function blendColor(base, accent, amount) {
+  if (amount <= .001 || !accent) return base;
+  const packed = Number.parseInt(base.slice(1), 16);
+  const red = Math.round(mix(packed >> 16, accent[0], amount));
+  const green = Math.round(mix(packed >> 8 & 255, accent[1], amount));
+  const blue = Math.round(mix(packed & 255, accent[2], amount));
+  return `rgb(${red},${green},${blue})`;
+}
 
 function createProjection(cluster, state, index) {
   const { time, reduced, focus, parallaxX, parallaxY } = state;
@@ -81,15 +91,15 @@ function drawBacklight(ctx, cluster, opacity, energy, tint) {
   glow.addColorStop(.28, tint);
   glow.addColorStop(1, 'transparent');
   ctx.fillStyle = glow;
-  ctx.globalAlpha = opacity * (.11 + energy * .2);
+  ctx.globalAlpha = opacity * (.085 + energy * .145);
   ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
 }
 
 function drawWindowCaustics(ctx, cluster, state, energy, tint, light, index) {
   const { x, y, size } = cluster;
-  const pulse = state.reduced ? .52 : .5 + Math.sin(state.time * 2.2 + index * 1.47) * .5;
+  const pulse = state.reduced ? .52 : .5 + Math.sin(state.time * 1.34 + index * .91) * .34;
   const parallax = state.reduced ? 0 : (state.parallaxX || 0);
-  const alpha = state.entrance * (.13 + energy * .3);
+  const alpha = state.entrance * (.105 + energy * .24);
   const seam = y + mix(-size * .49, size * .52, pulse);
   ctx.save();
   // Keep the scan inside the front planes already painted in the material artwork.
@@ -140,9 +150,10 @@ function drawSatellites(ctx, project, cluster, state, energy, tint, light, foreg
     const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
     const y = size * (.12 + Math.sin(angle * 1.9 + index) * .66);
     const node = project(x, y, z);
-    if ((node.depth >= 0) !== foreground) continue;
+    const front = smooth(limit(.5 + node.depth / (size * .44)));
+    const strength = foreground ? front * .67 : (1 - front) * .44;
+    if (strength <= .005) continue;
     const trail = project(Math.cos(angle - .19) * radius, y - size * .06, Math.sin(angle - .19) * radius);
-    const strength = foreground ? .73 : .44;
     ctx.beginPath();
     ctx.moveTo(trail.x, trail.y);
     ctx.lineTo(node.x, node.y);
@@ -163,14 +174,17 @@ export function drawIndexVolumes(ctx, state, foreground = false) {
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
+  const ink = state.ink.match(/\d+/g)?.map(Number);
+  const highlight = state.light.match(/\d+/g)?.map(Number);
   for (const [index, cluster] of CLUSTERS.entries()) {
     const active = cluster.id === state.engine ? state.engineProgress :
       cluster.id === state.previousEngine ? 1 - state.engineProgress : 0;
     const arrival = cluster.id === 'terminal' && state.launch !== null && !state.reduced ?
-      limit(1 - Math.abs(state.launch - .59) * 3.5) : 0;
-    const energy = limit(.23 + state.focus * .25 + active * .27 + state.signal * .17 + arrival * .66);
-    const tint = active > .58 || arrival > .24 ? state.ink : cluster.tint;
-    const light = active > .58 || arrival > .24 ? state.light : cluster.light;
+      smooth(limit((state.launch - .45) / .14)) * (1 - smooth(limit((state.launch - .59) / .34))) : 0;
+    const energy = limit(.18 + (state.breath ?? .5) * .09 + state.focus * .22 + active * .24 + state.signal * .12 + arrival * .52);
+    const accent = smooth(limit(active * .88 + arrival * .63));
+    const tint = blendColor(cluster.tint, ink, accent);
+    const light = blendColor(cluster.light, highlight, accent);
     const project = createProjection(cluster, state, index);
     if (foreground) drawWindowCaustics(ctx, cluster, state, energy, tint, light, index);
     else drawBacklight(ctx, cluster, state.entrance, energy, tint);

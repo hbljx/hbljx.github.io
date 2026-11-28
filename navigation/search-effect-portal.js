@@ -1,5 +1,4 @@
 // The portal surfaces are registered to the untrimmed 640 × 533 concept image.
-const TAU = Math.PI * 2;
 const APERTURE = [
   [204, 158], [226, 173], [292, 153], [352, 145], [352, 169], [369, 177],
   [382, 176], [382, 193], [399, 202], [399, 224], [413, 230], [407, 407],
@@ -13,6 +12,9 @@ const LOCKS = [[282, 103, 16], [157, 249, 7], [433, 230, 8]];
 const clamp = value => Math.max(0, Math.min(1, value));
 const mix = (from, to, amount) => from + (to - from) * amount;
 const smooth = value => value * value * (3 - 2 * value);
+const easeBetween = (start, end, value) => smooth(clamp((value - start) / (end - start)));
+const pulse = (value, start, rise, fall, end) =>
+  easeBetween(start, rise, value) * (1 - easeBetween(fall, end, value));
 
 function stroke(ctx, color, width, alpha) {
   ctx.strokeStyle = color;
@@ -53,28 +55,29 @@ function depthArch(ctx, x, y, width, height) {
   ctx.lineTo(x + width, y + height * .83);
 }
 
-function drawDepth(ctx, state, opening, flash, opacity) {
-  const { compact, time, reduced, ink, light } = state;
+function drawDepth(ctx, state, opening, bloom, opacity) {
+  const { compact, reduced, ink, light, motionTime = state.time } = state;
   const depthCount = compact ? 3 : 5;
-  halo(ctx, 326, 338, 95, ink, opacity * (.09 + opening * .25 + flash * .16));
+  halo(ctx, 326, 338, 95, ink, opacity * (.05 + opening * .20 + bloom * .13));
   for (let index = 0; index < depthCount; index++) {
     const depth = index / (depthCount - 1);
-    const tick = reduced ? .45 : .55 + .45 * Math.sin(time * 2 - depth * 8);
+    const tick = reduced ? .55 : .57 + .23 * Math.sin(motionTime * 1.32 - depth * 6);
     const scale = mix(.32, 1, depth);
     const x = mix(334, 296, depth) + (reduced ? 0 : (state.parallaxX || 0) * depth * 4);
     const y = mix(326, 315, depth);
     depthArch(ctx, x, y, 88 * scale, 111 * scale);
-    stroke(ctx, ink, 8 * scale, opacity * (.035 + opening * .13 + flash * .13));
-    stroke(ctx, light, 1.25 * scale, opacity * (.055 + opening * .19) * tick * (1 - depth * .24));
+    stroke(ctx, ink, 8 * scale, opacity * (.025 + opening * .12 + bloom * .08));
+    stroke(ctx, light, 1.1 * scale, opacity * (.04 + opening * .18) * tick * (1 - depth * .24));
   }
 }
 
+const seamX = row => 291 - 10 * Math.sin(row * Math.PI) + row * 13;
+
 function foldX(side, row, opening, strength, time) {
-  const seam = 291 - 10 * Math.sin(row * Math.PI) + row * 13;
   const swell = Math.sin(Math.PI * row) ** .75;
   const spread = opening * (12 + 73 * swell + 38 * row);
-  const flutter = strength * (2 + 4 * swell) * Math.sin(row * 11 - time * 2.8 + side * .78);
-  return seam + side * (spread + flutter);
+  const flutter = strength * (1.5 + 3 * swell) * Math.sin(row * 9 - time * 2 + side * .78);
+  return seamX(row) + side * (spread + flutter);
 }
 
 function foldLine(ctx, side, opening, strength, time, offset = 0) {
@@ -85,6 +88,21 @@ function foldLine(ctx, side, opening, strength, time, offset = 0) {
     if (step === 0) ctx.moveTo(x, y);
     else ctx.lineTo(x, y);
   }
+}
+
+function drawSeam(ctx, state, strength, opacity) {
+  const { ink, light } = state;
+  const gradient = ctx.createLinearGradient(0, 151, 0, 480);
+  gradient.addColorStop(0, 'transparent');
+  gradient.addColorStop(.20, ink);
+  gradient.addColorStop(.56, light);
+  gradient.addColorStop(.82, ink);
+  gradient.addColorStop(1, 'transparent');
+  ctx.beginPath();
+  foldLine(ctx, 0, 0, 0, 0);
+  stroke(ctx, gradient, 17, opacity * strength * .24);
+  stroke(ctx, gradient, 5.5, opacity * strength * .52);
+  stroke(ctx, gradient, 1.6, opacity * strength);
 }
 
 function traceTexture(ctx, point, vertices) {
@@ -177,7 +195,7 @@ function drawCurtainTexture(ctx, side, outer, state, opening, strength, phase, e
     mix(outer, foldX(side, row, opening, strength, phase), across),
     mix(151, 480, row) + side * (1 - across) * 5,
   ];
-  const amount = opacity * (.36 + energy * .43) * (1 - opening * .47);
+  const amount = opacity * (.27 + energy * .34) * (1 - opening * .47);
   const current = TEXTURES[engine] || TEXTURES.baidu;
   const previous = TEXTURES[previousEngine];
   const blend = !reduced && previous && previous !== current ? clamp(engineProgress) : 1;
@@ -186,16 +204,15 @@ function drawCurtainTexture(ctx, side, outer, state, opening, strength, phase, e
 }
 
 function drawCurtain(ctx, side, state, opening, energy, opacity) {
-  const { time, reduced, compact, ink, light } = state;
-  const phase = reduced ? 0 : time;
-  const strength = reduced ? 0 : .25 + energy * .75;
+  const { reduced, compact, ink, light, motionTime = state.time } = state;
+  const phase = reduced ? 0 : motionTime;
+  const strength = reduced ? 0 : .18 + energy * .52;
   const outer = side === -1 ? 154 : 428;
   const mid = foldX(side, .52, opening, strength, phase);
   const membrane = ctx.createLinearGradient(outer, 0, mid, 0);
   membrane.addColorStop(0, '#102133');
   membrane.addColorStop(.62, '#221847');
-  membrane.addColorStop(.91, '#362863');
-  membrane.addColorStop(1, ink);
+  membrane.addColorStop(1, '#483a6c');
 
   ctx.save();
   ctx.beginPath();
@@ -205,7 +222,7 @@ function drawCurtain(ctx, side, state, opening, energy, opacity) {
   ctx.closePath();
   ctx.clip();
   ctx.fillStyle = '#0d122c';
-  ctx.globalAlpha = opacity * (.77 - opening * .28);
+  ctx.globalAlpha = opacity * (.70 - opening * .26);
   ctx.fillRect(156, 149, 276, 332);
   ctx.fillStyle = membrane;
   ctx.globalAlpha = opacity * (.43 + energy * .18);
@@ -214,8 +231,8 @@ function drawCurtain(ctx, side, state, opening, energy, opacity) {
   for (let rib = 1; rib <= (compact ? 3 : 6); rib++) {
     ctx.beginPath();
     foldLine(ctx, side, opening, strength, phase, side * rib * 8);
-    const ripple = reduced ? .65 : .55 + .45 * Math.sin(phase * 2.4 - rib * .82);
-    stroke(ctx, rib % 3 ? ink : light, rib % 3 ? .9 : 1.25, opacity * (.10 + .23 * energy) * ripple);
+    const ripple = reduced ? .65 : .57 + .27 * Math.sin(phase * 1.7 - rib * .82);
+    stroke(ctx, rib % 3 ? ink : light, rib % 3 ? .9 : 1.25, opacity * (.08 + .18 * energy) * ripple);
   }
 
   const segmentCount = compact ? 7 : 11;
@@ -229,16 +246,16 @@ function drawCurtain(ctx, side, state, opening, energy, opacity) {
     ctx.lineTo(edge + side * 15, y + 2);
     ctx.lineTo(edge + side * 15, y + steps * 3);
     ctx.lineTo(edge + side * 72, y + steps * 3 + 6);
-    stroke(ctx, light, .74, opacity * (.09 + energy * .16));
+    stroke(ctx, light, .74, opacity * (.07 + energy * .13));
   }
   drawCurtainTexture(ctx, side, outer, state, opening, strength, phase, energy, opacity);
   ctx.restore();
 
   ctx.beginPath();
   foldLine(ctx, side, opening, strength, phase);
-  stroke(ctx, ink, 13, opacity * (.11 + energy * .25));
-  stroke(ctx, ink, 4.1, opacity * (.24 + energy * .49));
-  stroke(ctx, light, 1.28, opacity * (.31 + energy * .57));
+  stroke(ctx, ink, 12, opacity * (.065 + energy * .18));
+  stroke(ctx, ink, 3.8, opacity * (.16 + energy * .35));
+  stroke(ctx, light, 1.2, opacity * (.19 + energy * .42));
 }
 
 function cube(ctx, x, y, size, ink, light, opacity) {
@@ -258,33 +275,37 @@ function cube(ctx, x, y, size, ink, light, opacity) {
   stroke(ctx, light, .72, opacity * .83);
 }
 
-function drawPixels(ctx, state, opening, flash, opacity, foreground = false) {
-  const { time, compact, launch, reduced, ink, light, signal } = state;
-  const count = compact ? 7 : 16;
-  const source = reduced ? .39 : time * (.24 + signal * .17 + flash * .85);
+function drawPixels(ctx, state, opening, bloom, opacity, foreground = false) {
+  const { compact, reduced, ink, light, motionTime = state.time } = state;
+  const foregroundStrength = bloom * easeBetween(.33, .65, opening);
+  if (foreground && foregroundStrength <= 0) return;
+  const count = compact ? 6 : 12;
+  const source = reduced ? .39 : motionTime * .24;
   for (let index = 0; index < count; index++) {
     const depth = (source + index * .618) % 1;
-    if ((depth > .76) !== foreground) continue;
+    const near = easeBetween(.63, .86, depth);
+    const layer = foreground ? near * foregroundStrength : 1 - near;
+    const life = Math.sin(Math.PI * depth) ** 2;
+    const fade = life * layer * opacity * (.19 + opening * .27 + bloom * .26);
+    if (fade <= .001) continue;
     const wobble = Math.sin(index * 2.4 + depth * 5) * (3 + depth * (7 + opening * 25));
     const x = mix(333, 228, depth) + wobble;
     const y = mix(320, 478, depth) + Math.cos(index * 1.6) * (4 + depth * 16);
-    const fade = Math.sin(Math.PI * depth) * opacity * (.29 + opening * .37 + flash * .33);
-    const size = 1.2 + depth * (3.3 + opening * 3);
-    if (foreground && (reduced || launch === null || opening < .37)) continue;
-    if (!compact && fade > .24 && index % 4 === 0) halo(ctx, x, y, size * 4.8, ink, fade * .36);
+    const size = .9 + depth * (3 + opening * 2.7);
+    if (!compact && index % 4 === 0) halo(ctx, x, y, size * 4.4, ink, fade * .29);
     cube(ctx, x, y, size, ink, light, fade);
   }
 }
 
-function drawLocks(ctx, state, energy, flash, opacity) {
-  const { time, ink, light, engineProgress, reduced, charge } = state;
-  const pulse = reduced ? .6 : .66 + .34 * Math.sin(time * 2.7);
+function drawLocks(ctx, state, energy, ignition, opacity) {
+  const { ink, light, engineProgress, reduced, charge, motionTime = state.time } = state;
   const changing = Math.sin(clamp(engineProgress) * Math.PI);
   for (let index = 0; index < LOCKS.length; index++) {
     const [x, y, radius] = LOCKS[index];
-    const arrival = clamp(charge * 2.2 - index * .31 + energy * .33 + flash * .46);
-    const strength = opacity * (.16 + arrival * .43 + changing * .24);
-    halo(ctx, x, y, radius * (2 + pulse * .35), ink, strength * .61);
+    const flicker = reduced ? .65 : .68 + .17 * Math.sin(motionTime * 1.35 - index * .72);
+    const arrival = smooth(clamp(charge * 1.9 - index * .30 + energy * .30 + ignition * .37));
+    const strength = opacity * (.12 + arrival * .33 + changing * .17) * flicker;
+    halo(ctx, x, y, radius * (2 + flicker * .30), ink, strength * .58);
     polygon(ctx, [[x, y - radius], [x + radius * .66, y - radius * .43],
       [x + radius * .61, y + radius * .48], [x - 1, y + radius], [x - radius * .66, y + radius * .35], [x - radius * .6, y - radius * .38]]);
     ctx.fillStyle = ink;
@@ -295,12 +316,20 @@ function drawLocks(ctx, state, energy, flash, opacity) {
 }
 
 export function drawPortal(ctx, state, drawArtwork) {
-  const { time, light, ink, focus, charge, signal, launch, reduced } = state;
-  const activeLaunch = !reduced && launch !== null;
-  const release = activeLaunch ? smooth(clamp(launch / .33)) * (1 - smooth(clamp((launch - .71) / .29))) : 0;
-  const opening = mix(.055 + focus * .12 + charge * .51, 1, release);
-  const flash = activeLaunch ? Math.sin(Math.PI * clamp((launch - .03) / .85)) : 0;
-  const energy = clamp(.18 + focus * .23 + charge * .26 + signal * .24 + flash * .35);
+  const { light, ink, focus, charge, signal, launch, reduced, breath = .5 } = state;
+  const launchProgress = reduced ? 0 : launch ?? 0;
+  const ignition = pulse(launchProgress, 0, .13, .25, .48);
+  const bloom = pulse(launchProgress, .23, .46, .60, .96);
+  const response = clamp(focus * .42 + charge * .78);
+  const idleOpening = .048 + breath * .012;
+  const left = mix(idleOpening + .58 * easeBetween(.12, 1, response), .98,
+    pulse(launchProgress, .09, .32, .64, .93));
+  const right = mix(idleOpening + .58 * easeBetween(.20, 1, response), .98,
+    pulse(launchProgress, .16, .40, .69, 1));
+  const opening = (left + right) * .5;
+  const energy = clamp(.13 + breath * .10 + focus * .18 + charge * .23 + signal * .14 + bloom * .22);
+  const seamLight = (.12 + breath * .13 + focus * .14 + charge * .11) *
+    (1 - easeBetween(.14, .53, opening)) + ignition * .52;
   ctx.save();
   const opacity = state.entrance;
   drawArtwork();
@@ -311,20 +340,20 @@ export function drawPortal(ctx, state, drawArtwork) {
   ctx.save();
   polygon(ctx, APERTURE);
   ctx.clip();
-  drawDepth(ctx, state, opening, flash, opacity);
-  drawPixels(ctx, state, opening, flash, opacity);
-  drawCurtain(ctx, -1, state, opening, energy, opacity);
-  drawCurtain(ctx, 1, state, opening, energy, opacity);
-  if (flash > 0) {
-    const swell = 1 + .27 * (reduced ? 0 : Math.sin(time * 4));
-    halo(ctx, 329, 337, 79 * swell, ink, opacity * flash * .34);
-    depthArch(ctx, 324, 325, 54 + 29 * release, 79 + 32 * release);
-    stroke(ctx, ink, 8, opacity * flash * .14);
-    stroke(ctx, light, 1.45, opacity * flash * .69);
+  drawDepth(ctx, state, opening, bloom, opacity);
+  if (bloom > 0) {
+    halo(ctx, 329, 337, 72 + 15 * opening, ink, opacity * bloom * .23);
+    depthArch(ctx, 324, 325, 54 + 29 * opening, 79 + 32 * opening);
+    stroke(ctx, ink, 7, opacity * bloom * .12);
+    stroke(ctx, light, 1.25, opacity * bloom * .48);
   }
+  drawPixels(ctx, state, opening, bloom, opacity);
+  drawCurtain(ctx, -1, state, left, energy, opacity);
+  drawCurtain(ctx, 1, state, right, energy, opacity);
+  drawSeam(ctx, state, seamLight, opacity);
   ctx.restore();
 
-  drawLocks(ctx, state, energy, flash, opacity);
-  drawPixels(ctx, state, opening, flash, opacity, true);
+  drawLocks(ctx, state, energy, ignition, opacity);
+  drawPixels(ctx, state, opening, bloom, opacity, true);
   ctx.restore();
 }

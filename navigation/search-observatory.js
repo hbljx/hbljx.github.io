@@ -4,23 +4,27 @@ const WIDTH = 640;
 const HEIGHT = 540;
 const ART_HEIGHT = WIDTH * 5 / 6;
 const ART_TOP = (HEIGHT - ART_HEIGHT) / 2;
-const ENTRANCE_DURATION = 1.25;
-const LAUNCH_DURATION = 1.65;
-const THEME_DURATION = .5;
+const ENTRANCE_DURATION = 1.15;
+const LAUNCH_DURATION = 1.35;
+const THEME_DURATION = .64;
+const BREATH_DURATION = 6.8;
 const ROTATION_KEY = 'li-search-effect-rotation.v1';
 const EFFECT_IDS = ['a', 'b', 'c'];
 const EFFECTS = {
   a: {
     artwork: new URL('../assets/scenes/search-optics.webp', import.meta.url),
+    tone: 'brightness(.91) saturate(.85)',
     themeDuration: .78,
     load: async () => (await import('./search-effect-optics.js')).drawOptics,
   },
   b: {
     artwork: new URL('../assets/scenes/search-index.webp', import.meta.url),
+    tone: 'brightness(.90) saturate(.86)',
     load: async () => (await import('./search-effect-index.js')).drawIndex,
   },
   c: {
     artwork: new URL('../assets/scenes/search-portal.webp', import.meta.url),
+    tone: 'brightness(.96) saturate(.9)',
     load: async () => (await import('./search-effect-portal.js')).drawPortal,
   },
 };
@@ -30,7 +34,11 @@ const ENGINES = {
   google: [187, 130, 255],
   yuanbao: [255, 162, 76],
 };
+const AMBIENT_COLOR = [142, 184, 193];
+const clamp = value => Math.max(0, Math.min(1, value));
 const lerp = (from, to, progress) => from + (to - from) * progress;
+const smooth = value => value ** 2 * (3 - 2 * value);
+const settle = (from, to, amount) => Math.abs(from - to) < .003 ? to : lerp(from, to, amount);
 const rgb = channels => `rgb(${channels.map(Math.round).join(',')})`;
 
 function nextEffect() {
@@ -64,12 +72,25 @@ function nextEffect() {
   return choice;
 }
 
-function loadArtwork(image, url) {
+function loadArtwork(url) {
   return new Promise((resolve, reject) => {
-    image.onload = resolve;
+    const image = new Image();
+    image.onload = () => resolve(image);
     image.onerror = reject;
     image.src = url.href;
   });
+}
+
+function toneArtwork(image, tone) {
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d');
+  if (!context || !('filter' in context)) return image;
+  canvas.width = image.naturalWidth;
+  canvas.height = image.naturalHeight;
+  // Tint the static artwork once so the moving highlights can keep their local contrast.
+  context.filter = tone;
+  context.drawImage(image, 0, 0);
+  return canvas;
 }
 
 export function mountSearchObservatory(environment) {
@@ -88,15 +109,15 @@ export function mountSearchObservatory(environment) {
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
-  const artwork = new Image();
   const phase = {
-    time: 0, ink: rgb(ENGINES.baidu), light: '#dffff0', entrance: 0, focus: 0, signal: 0, charge: 0,
+    time: 0, motionTime: 0, breath: .5, ink: '', light: '', entrance: 0, focus: 0, signal: 0, charge: 0,
     parallaxX: 0, parallaxY: 0, reduced: reducedMotion.matches, compact: false,
     engine: 'baidu', previousEngine: 'baidu', engineProgress: 1, launch: null,
   };
-  let drawVariant;
-  let frameId = 0, lastFrame = 0, time = 0, visible = true, focused = false, hovering = false;
-  let entranceAge = 0, launchAge = Infinity, launchCharge = 0, targetCharge = 0;
+  let drawVariant, artwork;
+  let frameId = 0, idleTimer = 0, lastFrame = 0, time = 0, motionTime = 0;
+  let visible = true, focused = false, hovering = false;
+  let entranceAge = 0, launchAt = -Infinity, launchCharge = 0, targetCharge = 0, signalTarget = 0;
   let themeDuration = THEME_DURATION, themeAge = THEME_DURATION;
   let colorFrom = ENGINES.baidu, color = ENGINES.baidu;
   let pointerX = 0, pointerY = 0;
@@ -104,14 +125,15 @@ export function mountSearchObservatory(environment) {
   function updateTheme(progress) {
     phase.engineProgress = progress;
     color = ENGINES[phase.engine].map((channel, index) => lerp(colorFrom[index], channel, progress));
-    phase.ink = rgb(color);
-    phase.light = rgb(color.map(channel => lerp(channel, 255, .68)));
-    if (stage?.style.getPropertyValue('--search-energy') !== phase.ink) stage?.style.setProperty('--search-energy', phase.ink);
+    const artworkColor = color.map((channel, index) => lerp(channel, AMBIENT_COLOR[index], .17));
+    phase.ink = rgb(artworkColor);
+    phase.light = rgb(artworkColor.map(channel => lerp(channel, 255, .58)));
+    stage?.style.setProperty('--search-energy', rgb(color));
   }
 
   function drawArtwork(opacity = 1) {
     context.save();
-    context.globalAlpha *= opacity * phase.entrance;
+    context.globalAlpha *= opacity * smooth(entranceAge / ENTRANCE_DURATION);
     context.drawImage(artwork, 0, 0, WIDTH, ART_HEIGHT);
     context.restore();
   }
@@ -122,11 +144,12 @@ export function mountSearchObservatory(environment) {
     context.clearRect(0, 0, WIDTH, HEIGHT);
     context.save();
     const entry = entranceAge / ENTRANCE_DURATION;
-    phase.entrance = 1 - (1 - entry) ** 3;
+    phase.entrance = smooth(clamp((entry - .14) / .86));
     phase.time = phase.reduced ? 0 : time;
-    phase.launch = launchAge < LAUNCH_DURATION && !phase.reduced ? launchAge / LAUNCH_DURATION : null;
-    const float = Math.sin(time * 1.65) * phase.focus * 2.5;
-    context.translate(phase.parallaxX * 9, ART_TOP + phase.parallaxY * 7 + (1 - phase.entrance) * 11 + (phase.reduced ? 0 : float));
+    phase.motionTime = phase.reduced ? 0 : motionTime;
+    phase.breath = phase.reduced ? .5 : .5 - .5 * Math.cos(time * 2 * Math.PI / BREATH_DURATION);
+    const arrival = (1 - smooth(entry)) * 5;
+    context.translate(phase.parallaxX * 5, ART_TOP + phase.parallaxY * 4 + arrival);
     drawSearchParticles(context, phase, canvas.dataset.effect);
     drawVariant(context, phase, drawArtwork);
     drawSearchParticles(context, phase, canvas.dataset.effect, true);
@@ -135,36 +158,43 @@ export function mountSearchObservatory(environment) {
 
   function stop() {
     cancelAnimationFrame(frameId);
-    frameId = lastFrame = 0;
+    clearTimeout(idleTimer);
+    frameId = idleTimer = lastFrame = 0;
   }
 
   function frame(now) {
     frameId = 0;
     if (!visible || document.hidden || phase.reduced) { lastFrame = 0; return; }
-    const delta = lastFrame ? Math.min((now - lastFrame) / 1000, .05) : 0;
+    const delta = lastFrame ? Math.max(0, Math.min((now - lastFrame) / 1000, .09)) : 0;
     lastFrame = now;
     time += delta;
     if (drawVariant) entranceAge = Math.min(ENTRANCE_DURATION, entranceAge + delta);
-    const ease = 1 - Math.exp(-delta * 8);
-    const focusTarget = focused ? 1 : hovering ? .6 : 0;
-    phase.focus = lerp(phase.focus, focusTarget, ease);
-    phase.parallaxX = lerp(phase.parallaxX, pointerX, ease);
-    phase.parallaxY = lerp(phase.parallaxY, pointerY, ease);
-    phase.signal = Math.max(0, phase.signal - delta * 1.35);
-    launchAge += delta;
-    const charge = launchAge < LAUNCH_DURATION ? Math.max(launchCharge, targetCharge) : targetCharge;
-    phase.charge = Math.abs(phase.charge - charge) < .002 ? charge : lerp(phase.charge, charge, ease);
+    const ease = 1 - Math.exp(-delta * 7);
+    const focusTarget = focused ? 1 : hovering ? .48 : 0;
+    phase.focus = settle(phase.focus, focusTarget, ease);
+    phase.parallaxX = settle(phase.parallaxX, pointerX, ease);
+    phase.parallaxY = settle(phase.parallaxY, pointerY, ease);
+    phase.signal = settle(phase.signal, signalTarget, 1 - Math.exp(-delta * (signalTarget > phase.signal ? 13 : 7)));
+    signalTarget = Math.max(0, signalTarget - delta * 1.8);
+    const launchAge = Math.max(0, (now - launchAt) / 1000);
+    phase.launch = launchAge < LAUNCH_DURATION ? launchAge / LAUNCH_DURATION : null;
+    const launchPulse = phase.launch === null ? 0 : Math.sin(Math.PI * phase.launch);
+    // Integrate speed over time so typing or launching never relocates a moving highlight.
+    motionTime += delta * (1 + phase.signal * .4 + launchPulse * .22);
+    const charge = phase.launch === null ? targetCharge : Math.max(launchCharge, targetCharge);
+    phase.charge = settle(phase.charge, charge, ease);
     if (themeAge < themeDuration) {
       themeAge = Math.min(themeDuration, themeAge + delta);
-      const progress = themeAge / themeDuration;
-      updateTheme(progress ** 2 * (3 - 2 * progress));
+      updateTheme(smooth(themeAge / themeDuration));
     }
     draw();
     if ((drawVariant && (focused || hovering || entranceAge < ENTRANCE_DURATION)) ||
-        phase.signal > 0 || themeAge < themeDuration || launchAge < LAUNCH_DURATION ||
-        phase.charge !== targetCharge || Math.abs(phase.focus - focusTarget) > .006 ||
-        Math.abs(phase.parallaxX - pointerX) + Math.abs(phase.parallaxY - pointerY) > .007) {
+        phase.signal > 0 || signalTarget > 0 || themeAge < themeDuration || phase.launch !== null ||
+        phase.charge !== charge || phase.focus !== focusTarget || phase.parallaxX !== pointerX || phase.parallaxY !== pointerY) {
       frameId = requestAnimationFrame(frame);
+    } else if (drawVariant) {
+      // Slow ambience needs fewer canvas updates than an active interaction.
+      idleTimer = setTimeout(() => { idleTimer = 0; frame(performance.now()); }, 1000 / (phase.compact ? 16 : 24));
     } else {
       lastFrame = 0;
     }
@@ -177,11 +207,14 @@ export function mountSearchObservatory(environment) {
       updateTheme(1);
       phase.charge = targetCharge;
       phase.focus = Number(focused);
-      phase.signal = phase.parallaxX = phase.parallaxY = 0;
-      launchAge = Infinity;
+      signalTarget = phase.signal = phase.parallaxX = phase.parallaxY = 0;
+      launchAt = -Infinity;
+      phase.launch = null;
       entranceAge = ENTRANCE_DURATION;
       draw();
     } else if (!frameId) {
+      clearTimeout(idleTimer);
+      idleTimer = 0;
       frameId = requestAnimationFrame(frame);
     }
   }
@@ -236,6 +269,7 @@ export function mountSearchObservatory(environment) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); else resume(); });
   window.addEventListener('pagehide', suspend);
   window.addEventListener('pageshow', resume);
+  updateTheme(1);
   resume();
 
   function selectEffect() {
@@ -245,7 +279,8 @@ export function mountSearchObservatory(environment) {
     themeAge = themeAge / themeDuration * nextDuration;
     themeDuration = nextDuration;
     canvas.dataset.effect = environment.dataset.effect = id;
-    Promise.all([effect.load(), loadArtwork(artwork, effect.artwork)]).then(([render]) => {
+    Promise.all([effect.load(), loadArtwork(effect.artwork)]).then(([render, image]) => {
+      artwork = toneArtwork(image, effect.tone);
       drawVariant = render;
       environment.setAttribute('data-effect-ready', '');
       start();
@@ -263,7 +298,7 @@ export function mountSearchObservatory(environment) {
     input(value, burst = true) {
       const count = Array.from(value.trim()).length;
       targetCharge = Math.min(1, count / 18);
-      if (burst && count) phase.signal = 1;
+      if (burst && count) signalTarget = Math.max(signalTarget, .82);
       start();
     },
     engine(id, animate = true) {
@@ -274,9 +309,9 @@ export function mountSearchObservatory(environment) {
       colorFrom = color;
       themeAge = animate && !phase.reduced ? 0 : themeDuration;
       if (themeAge === themeDuration) { updateTheme(1); draw(); }
-      else { updateTheme(0); phase.signal = Math.max(phase.signal, .72); start(); }
+      else { updateTheme(0); signalTarget = Math.max(signalTarget, .62); start(); }
     },
-    launch() { launchCharge = Math.max(phase.charge, targetCharge); launchAge = 0; start(); },
+    launch() { launchCharge = Math.max(phase.charge, targetCharge); launchAt = performance.now(); start(); },
     visibility(value) {
       visible = value;
       if (visible) resume();

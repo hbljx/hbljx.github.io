@@ -40,7 +40,7 @@ export function mountSearchEnergy(form, query) {
 
   const animations = new Set();
   const particleAnimations = new Map();
-  let composing = false, pointerFrame = 0, lastInput = 0, lastSubmit = 0, lastHover = -1000;
+  let composing = false, pointerFrame = 0, lastInput = 0, lastSubmit = 0;
   let pointerX = 0, pointerY = 0, engine = '', resetTimer = 0, visible = true;
   const canAnimate = () => visible && !reduced.matches && !document.hidden;
   function animate(node, frames, duration = 450, delay = 0) {
@@ -50,9 +50,10 @@ export function mountSearchEnergy(form, query) {
     animation.finished.then(() => animations.delete(animation), () => animations.delete(animation));
     return animation;
   }
-  function sweep() {
+  function sweep(intensity) {
     scan.getAnimations().forEach(a => a.cancel());
-    animate(scan, [{transform:'translateX(-100%)',opacity:0}, {opacity:1,offset:.2}, {transform:'translateX(100%)',opacity:0}], 520);
+    animate(scan, [{transform:'translateX(-100%)',opacity:0,easing:'ease-in-out'},
+      {opacity:intensity,offset:.38}, {transform:'translateX(100%)',opacity:0}], 650);
   }
   function sparks(mode, count) {
     if (!canAnimate()) return;
@@ -65,7 +66,7 @@ export function mountSearchEnergy(form, query) {
     for (let i = 0; i < count; i++) {
       const node = create('search-spark', particles, 'i');
       node.classList.add(i % 4 === 0 ? 'search-spark-glint' : i % 3 === 0 ? 'search-spark-chip' : 'search-spark-grain');
-      const angle = i / count * Math.PI * 2, distance = 42 + Math.random() * (fine.matches ? 100 : 48);
+      const angle = i / count * Math.PI * 2, distance = 26 + Math.random() * (fine.matches ? 64 : 34);
       const x = mode === 'gather' ? q.left - r.left + q.width * (.35 + Math.random() * .55) : bx;
       // Input particles skim the field edge so they do not cross typed characters.
       const y = mode === 'gather' ? by + (i % 2 ? -1 : 1) * (q.height / 2 - 3) : by;
@@ -74,9 +75,9 @@ export function mountSearchEnergy(form, query) {
       const dy = mode === 'gather' ? by - y : Math.sin(angle) * distance;
       const curl = (i % 2 ? -1 : 1) * (mode === 'gather' ? 8 : 16);
       const a = animate(node, [{transform:'translate(0,0) rotate(0deg) scale(.45)',opacity:0},
-        {transform:`translate(${dx*.38}px,${dy*.38+curl}px) rotate(35deg) scale(1)`,opacity:1,offset:.3},
-        {transform:`translate(${dx*.7}px,${dy*.7+curl*.5}px) rotate(65deg) scale(.8)`,opacity:.9,offset:.6},
-        {transform:`translate(${dx}px,${dy}px) rotate(100deg) scale(.15)`,opacity:0}], mode === 'gather' ? 640 : 1000, i % 4 * 16);
+        {transform:`translate(${dx*.38}px,${dy*.38+curl}px) rotate(25deg) scale(.8)`,opacity:.6,offset:.3},
+        {transform:`translate(${dx*.7}px,${dy*.7+curl*.5}px) rotate(45deg) scale(.62)`,opacity:.35,offset:.6},
+        {transform:`translate(${dx}px,${dy}px) rotate(70deg) scale(.15)`,opacity:0}], mode === 'gather' ? 600 : 770, i % 4 * 22);
       if (!a) { node.remove(); continue; }
       particleAnimations.set(node, a);
       const remove = () => { node.remove(); particleAnimations.delete(node); };
@@ -95,9 +96,9 @@ export function mountSearchEnergy(form, query) {
     // The observatory interpolates the shared color for CSS and canvas together.
     form.dataset.energy = next;
     if (flash && next !== engine) {
-      animate(choice.parentElement.querySelector('.search-gem'), [{transform:'rotateY(0deg) translateY(0)'},
-        {transform:'rotateY(180deg) translateY(-5px)',offset:.5}, {transform:'rotateY(360deg) translateY(0)'}], 520);
-      sweep();
+      animate(choice.parentElement.querySelector('.search-gem'), [{transform:'translateY(0)'},
+        {transform:'translateY(-2px) scale(1.06)',offset:.45}, {transform:'translateY(0)'}], 455);
+      sweep(.5);
     }
     observatory.engine(next, flash && next !== engine);
     observatory.input(query.value, false);
@@ -105,19 +106,14 @@ export function mountSearchEnergy(form, query) {
     charge();
   }
   query.addEventListener('compositionstart', () => { composing = true; });
-  query.addEventListener('compositionend', () => { composing = false; charge(); observatory.input(query.value); sparks('gather', 5); });
+  query.addEventListener('compositionend', () => { composing = false; charge(); observatory.input(query.value); if (query.value.trim()) sparks('gather', 3); });
   query.addEventListener('input', () => {
     charge();
     observatory.input(query.value, !composing);
     if (composing) return;
-    if (query.value && performance.now() - lastInput > 100) { sparks('gather', 4); lastInput = performance.now(); }
+    if (query.value.trim() && performance.now() - lastInput > 155) { sparks('gather', 2); lastInput = performance.now(); }
   });
-  query.addEventListener('focus', sweep);
-  submit.addEventListener('pointerenter', event => {
-    const now = performance.now();
-    if (event.pointerType === 'touch' || !fine.matches || now - lastHover < 900) return;
-    lastHover = now; sparks('burst', 12);
-  }, {passive:true});
+  query.addEventListener('focus', () => sweep(.34));
   form.addEventListener('focusin', () => { stage.classList.add('search-focused'); observatory.focus(true); });
   form.addEventListener('focusout', event => { if (!form.contains(event.relatedTarget)) { stage.classList.remove('search-focused'); observatory.focus(false); } });
   form.addEventListener('change', event => { if (event.target.name === 'engine') selectEngine(); });
@@ -127,13 +123,13 @@ export function mountSearchEnergy(form, query) {
     const now = performance.now();
     if (now - lastSubmit < 160) return; // Throttle decoration only; preserve every native submission.
     lastSubmit = now;
-    sweep(); sparks('burst', fine.matches ? 28 : 16);
+    sweep(.64); sparks('burst', fine.matches ? 12 : 7);
     // Keep the native hit area still while its face moves, including rapid repeated searches.
     animate(face, [{translate:'0 0'}, {translate:'0 3px',offset:.25}, {translate:'0 0'}], 230);
     animate(face, [{boxShadow:'inset 0 -4px #234a5044,0 3px #18343e'},
       {boxShadow:'inset 0 3px #234a5066,0 0 #18343e',offset:.25}, {boxShadow:'inset 0 -4px #234a5044,0 3px #18343e'}], 230);
-    [...burst.children].forEach((ring,i) => animate(ring, [{transform:'scale(.2) rotate(0deg)',opacity:0},
-      {opacity:.8,offset:.15}, {transform:'scale(1.9) rotate(45deg)',opacity:0}], 620, i * 60));
+    [...burst.children].forEach((ring,i) => animate(ring, [{transform:'scale(.38) rotate(0deg)',opacity:0},
+      {opacity:.28 - i * .09,offset:.28}, {transform:'scale(1.62) rotate(24deg)',opacity:0}], 600, i * 75));
     observatory.launch();
     message.textContent = '传送已启动 · 探索世界'; live.textContent = '正在新标签页中搜索';
     clearTimeout(resetTimer); resetTimer = setTimeout(charge, 1000);
