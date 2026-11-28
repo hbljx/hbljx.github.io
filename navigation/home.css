@@ -82,6 +82,19 @@ input,button {font:inherit}
 .solid-link:hover {background:#3c5b32}
 .home-footer {padding:28px var(--gutter);background:var(--night);color:#d6e0cf;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:20px;font-size:14px}
 .footer-icp {text-align:center;white-space:nowrap}
+#back-to-top {
+  position:fixed;z-index:6;right:calc(16px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));
+  align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 12px;
+  border:2px solid var(--coast-edge);border-radius:2px;background:var(--coast-deep);color:var(--coast-text);
+  box-shadow:0 3px var(--coast-recess);font:700 13px/1 system-ui,sans-serif;
+}
+#back-to-top:not([hidden]) {display:inline-flex}
+#back-to-top:hover {background:var(--coast-raised)}
+#back-to-top span {color:var(--coast-mint);font-size:18px}
+@media(prefers-reduced-motion:no-preference) {
+  #back-to-top:not([hidden]) {animation:back-to-top-reveal .2s ease-out}
+  @keyframes back-to-top-reveal {from {opacity:0;transform:translateY(6px)}}
+}
 .world-mode {background:#7fb2e8}
 .world-mode :is(.site-header,#flat-home) {display:none}
 @media(max-width:950px) { .brand small {display:none} }

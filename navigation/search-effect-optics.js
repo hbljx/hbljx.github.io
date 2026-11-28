@@ -1,4 +1,4 @@
-import { drawOpticsGem } from './search-optics-gem.js';
+import { drawOpticsGem } from './search-optics-gem.js?v=20261129-optics-switch';
 
 // Lens, iris, and jewel positions are measured against the untrimmed concept artwork.
 const TAU = Math.PI * 2;
@@ -13,20 +13,50 @@ const BEAM = [[146, 251], [215, 258], [296, 264], [371, 272], [447, 277], [549, 
 const SOCKET = [109, 259];
 const SOCKET_RECESS = [[87, 245], [95, 236.5], [130, 237], [130, 280], [95.5, 281], [86.5, 273]];
 const SEATED_ANGLE = { yaw: .38, pitch: -.22, roll: -.09 };
+const SWITCH_TURN = Math.PI / 15;
 const GEMS = {
-  baidu: { source: [235, 88], color: '#43f6b2', body: '#098d70', shadow: '#063832', light: '#c8fff1' },
-  bing: { source: [268, 111], color: '#55b7ff', body: '#145dc8', shadow: '#142b65', light: '#d7f3ff' },
-  google: { source: [347, 77], color: '#d388ff', body: '#8b38c1', shadow: '#381d65', light: '#f3daff' },
-  yuanbao: { source: [429, 61], color: '#ffb767', body: '#c2621e', shadow: '#60290e', light: '#fff1c1' },
+  baidu: {
+    source: [235, 88], radius: 15,
+    color: [67, 246, 178], body: [9, 141, 112], shadow: [6, 56, 50], light: [200, 255, 241],
+  },
+  bing: {
+    source: [268, 111], radius: 23,
+    color: [85, 183, 255], body: [20, 93, 200], shadow: [20, 43, 101], light: [215, 243, 255],
+  },
+  google: {
+    source: [347, 77], radius: 23,
+    color: [211, 136, 255], body: [139, 56, 193], shadow: [56, 29, 101], light: [243, 218, 255],
+  },
+  yuanbao: {
+    source: [429, 61], radius: 23,
+    color: [255, 183, 103], body: [194, 98, 30], shadow: [96, 41, 14], light: [255, 241, 193],
+  },
 };
 
 const clamp = value => Math.max(0, Math.min(1, value));
 const lerp = (from, to, fraction) => from + (to - from) * fraction;
 const wrap = (value, range) => ((value % range) + range) % range;
+const rgb = color => `rgb(${color.map(Math.round).join(',')})`;
 
 function smooth(fraction) {
   const progress = clamp(fraction);
   return progress ** 2 * (3 - 2 * progress);
+}
+
+const ease = (from, to, progress) => smooth((progress - from) / (to - from));
+const pulse = (progress, start, rise, fall, end) =>
+  ease(start, rise, progress) * (1 - ease(fall, end, progress));
+
+function mixSkins(from, to, amount) {
+  if (amount <= 0) return from;
+  if (amount >= 1) return to;
+  const channels = (left, right) => left.map((value, index) => lerp(value, right[index], amount));
+  return {
+    color: channels(from.color, to.color),
+    body: channels(from.body, to.body),
+    shadow: channels(from.shadow, to.shadow),
+    light: channels(from.light, to.light),
+  };
 }
 
 function stroke(ctx, color, width, opacity) {
@@ -236,116 +266,115 @@ function drawSocketRecess(ctx, ink, light, opacity, power) {
   ctx.restore();
 }
 
-function flightPoint(source, t) {
-  const [x0, y0] = source;
-  const [x3, y3] = SOCKET;
-  const x1 = lerp(x0, x3, .24), y1 = y0 - 27;
-  const x2 = x3 + 17, y2 = y3 - 61;
-  const u = 1 - t;
-  return [
-    u ** 3 * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t ** 3 * x3,
-    u ** 3 * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t ** 3 * y3,
-  ];
-}
-
-function drawGemWake(ctx, skin, travel, swing, opacity) {
-  const start = Math.max(0, travel - .17);
-  const source = skin.source;
-  const [x0, y0] = flightPoint(source, start);
-  const [x1, y1] = flightPoint(source, travel);
-  const trail = ctx.createLinearGradient(x0, y0, x1, y1);
-  trail.addColorStop(0, 'transparent');
-  trail.addColorStop(.65, skin.color);
-  trail.addColorStop(1, skin.light);
-
-  ctx.beginPath();
-  ctx.moveTo(x0, y0);
-  for (let step = 1; step <= 7; step++) ctx.lineTo(...flightPoint(source, lerp(start, travel, step / 7)));
-  stroke(ctx, trail, 8.5, opacity * swing * .25);
-  stroke(ctx, trail, 1.35, opacity * swing * .84);
-
-  for (let mote = 1; mote <= 3; mote++) {
-    const t = travel - mote * .055;
-    if (t <= 0) break;
-    const [x, y] = flightPoint(source, t);
-    ctx.globalAlpha = opacity * swing * (.8 - mote * .15);
-    ctx.fillStyle = mote === 1 ? skin.light : skin.color;
-    ctx.fillRect(x - 1, y + (mote % 2 ? 3 : -6), 2.25, 2.25);
-  }
-}
-
-function drawEngineSocket(ctx, state, energy, opacity) {
-  const { engine, previousEngine, engineProgress, ink, light, reduced, focus, parallaxX, parallaxY } = state;
-  const skin = GEMS[engine] || GEMS.baidu;
-  const previous = GEMS[previousEngine] || GEMS.baidu;
-  const changing = !reduced && skin !== previous && engineProgress < 1;
-  const progress = changing ? engineProgress : 1;
-  const entrance = clamp((progress - .10) / .90);
-  const travel = 1 - (1 - entrance) ** 1.25;
-  const swing = Math.sin(Math.PI * travel);
-  const contact = changing ? Math.sin(Math.PI * clamp((progress - .76) / .24)) ** 2 : 0;
-  const [socketX, socketY] = SOCKET;
-  const yaw = SEATED_ANGLE.yaw + (reduced ? 0 : parallaxX * focus * .11);
-  const pitch = SEATED_ANGLE.pitch + (reduced ? 0 : parallaxY * focus * .08);
-  bloom(ctx, socketX, socketY, 24 + contact * 7, ink, opacity * (.09 + energy * .11 + contact * .16));
-  drawSocketRecess(ctx, ink, light, opacity, (.21 + energy * .64) * (changing ? 1 - .35 * swing : 1));
-
-  if (!changing) {
-    drawOpticsGem(ctx, {
-      x: socketX, y: socketY, size: 16, skin, opacity, energy,
-      yaw, pitch,
-      roll: SEATED_ANGLE.roll,
-    });
-    return;
-  }
-
-  const leaving = smooth(progress / .31);
-  if (leaving < 1) {
-    drawOpticsGem(ctx, {
-      x: socketX + leaving * 2, y: socketY + leaving * 2, size: lerp(16, 10, leaving),
-      skin: previous, opacity: opacity * (1 - leaving), energy: energy * (1 - leaving),
-      yaw: SEATED_ANGLE.yaw - leaving * .43, pitch: SEATED_ANGLE.pitch + leaving * .21, roll: SEATED_ANGLE.roll,
-    });
-  }
-  if (travel <= 0) return;
-
-  const [x, y] = flightPoint(skin.source, travel);
-  const alpha = opacity * smooth(entrance * 6);
-  drawGemWake(ctx, skin, travel, swing, alpha);
-  bloom(ctx, x, y, 17 + swing * 11, skin.color, alpha * (.17 * swing + .10 * contact));
-  drawOpticsGem(ctx, {
-    x, y, size: lerp(12, 16, travel) + swing * 5,
-    skin, opacity: alpha, energy: clamp(energy + .17 * swing + .24 * contact),
-    yaw: yaw + (1 - travel) ** 1.18 * TAU * .67,
-    pitch: pitch + swing * .61,
-    roll: SEATED_ANGLE.roll + swing * Math.cos(travel * Math.PI) * .49,
-  });
-
-  if (contact > .01) {
-    ctx.beginPath();
-    ctx.moveTo(125, 241);
-    ctx.lineTo(134, 237 - contact * 5);
-    ctx.moveTo(127, 275);
-    ctx.lineTo(135, 278 + contact * 4);
-    stroke(ctx, skin.color, 3.9, opacity * contact * .24);
-    stroke(ctx, skin.light, 1, opacity * contact * .78);
-  }
-}
-export function drawOptics(ctx, state, drawArtwork) {
-  const { focus, charge, signal, launch, reduced, breath = .5 } = state;
-  const arrival = reduced || launch === null ? 0 : smooth((launch - .1) / .27) * (1 - smooth((launch - .46) / .54));
-  const energy = clamp(.13 + .07 * breath + .19 * focus + .29 * charge + .13 * signal + .36 * arrival);
+function drawSourceFlash(ctx, gem, ink, light, opacity) {
+  const [x, y] = gem.source;
   ctx.save();
-  const opacity = state.entrance;
-  drawArtwork(.94);
-  ctx.globalCompositeOperation = 'source-over';
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  drawIris(ctx, state, energy, arrival, opacity);
-  drawBeam(ctx, state, energy, arrival, opacity);
-  drawLensCoatings(ctx, state, energy, opacity);
-  drawEngineSocket(ctx, state, energy, opacity);
+  ctx.globalCompositeOperation = 'screen';
+  bloom(ctx, x, y, gem.radius, ink, opacity * .62);
+  bloom(ctx, x - 2, y - 3, gem.radius * .46, light, opacity * .49);
   ctx.restore();
+}
+
+function drawSwitchBeam(ctx, progress, ink, light, opacity) {
+  const head = (progress - .46) / .46;
+  const strength = opacity * pulse(progress, .46, .53, .90, 1);
+  if (strength <= 0) return;
+  const start = clamp(head - .20);
+  const end = clamp(head);
+  const [endX, endY] = traceBeam(ctx, start, end);
+  const beam = ctx.createLinearGradient(...beamPoint(start), endX, endY);
+  beam.addColorStop(0, 'transparent');
+  beam.addColorStop(.62, ink);
+  beam.addColorStop(1, light);
+
+  ctx.save();
+  // Tint the mint ray baked into the illustration under the moving highlight.
+  ctx.globalCompositeOperation = 'color';
+  stroke(ctx, beam, 7, strength * .86);
+  ctx.restore();
+  stroke(ctx, beam, 5, strength * .28);
+  stroke(ctx, beam, 1.65, strength * .94);
+
+  const firstX = BEAM[0][0], lastX = BEAM.at(-1)[0];
+  for (const lens of LENSES) {
+    const center = (lens.x - firstX) / (lastX - firstX);
+    const intensity = strength * (1 - smooth(Math.abs(head - center - .045) / .16));
+    if (intensity <= .001) continue;
+
+    ctx.save();
+    ctx.translate(lens.x, lens.y);
+    ctx.rotate(lens.tilt);
+    ctx.save();
+    ellipseArc(ctx, lens, 0, TAU, .975);
+    ctx.clip();
+    bloom(ctx, 0, 5, lens.rx * .83, ink, intensity * .48);
+    ctx.restore();
+
+    ellipseArc(ctx, lens, -.47, .52, .98);
+    const rim = ctx.createLinearGradient(0, -lens.ry * .49, 0, lens.ry * .52);
+    rim.addColorStop(0, 'transparent');
+    rim.addColorStop(.40, ink);
+    rim.addColorStop(.60, light);
+    rim.addColorStop(1, 'transparent');
+    stroke(ctx, rim, 5, intensity * .35);
+    stroke(ctx, rim, 1.3, intensity * .90);
+    ctx.restore();
+  }
+}
+
+function drawEngineSocket(ctx, state, energy, opacity, skin, turn, sweep) {
+  const { ink, light, reduced, focus, parallaxX, parallaxY } = state;
+  const [x, y] = SOCKET;
+  const yaw = SEATED_ANGLE.yaw + turn + (reduced ? 0 : parallaxX * focus * .11);
+  const pitch = SEATED_ANGLE.pitch + (reduced ? 0 : parallaxY * focus * .08);
+  bloom(ctx, x, y, 24, ink, opacity * (.09 + energy * .11));
+  drawSocketRecess(ctx, ink, light, opacity, .21 + energy * .64);
+  drawOpticsGem(ctx, {
+    x, y, size: 16, skin, opacity, energy, yaw, pitch, roll: SEATED_ANGLE.roll, sweep,
+    crownLight: 1 - smooth(turn / SWITCH_TURN) * .78,
+  });
+}
+
+export function createOpticsEffect() {
+  let skin, skinFrom;
+  let turn = 0, turnFrom = 0;
+  return {
+    engineChanged() {
+      // Interruptions start at the color and angle in the last painted frame.
+      skinFrom = skin;
+      turnFrom = turn;
+    },
+    draw(ctx, state, drawArtwork) {
+      const { focus, charge, signal, launch, reduced, breath = .5 } = state;
+      const target = GEMS[state.engine] || GEMS.baidu;
+      const progress = reduced ? 1 : state.engineTime;
+      const arrival = reduced || launch === null ? 0 : pulse(launch, .1, .37, .46, 1);
+      const energy = clamp(.13 + .07 * breath + .19 * focus + .29 * charge + .13 * signal + .36 * arrival);
+      const opacity = state.entrance;
+      skin = mixSkins(skinFrom || GEMS[state.previousEngine] || target, target, ease(.15, .51, progress));
+      turn = lerp(turnFrom, SWITCH_TURN, ease(.11, .36, progress)) * (1 - ease(.40, .70, progress));
+      const shine = pulse(progress, .12, .24, .40, .57);
+      const sweep = shine ? { position: lerp(-1.18, 1.18, clamp((progress - .12) / .43)), strength: shine } : null;
+
+      ctx.save();
+      drawArtwork(.94);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      drawIris(ctx, state, energy, arrival, opacity);
+      drawBeam(ctx, state, energy, arrival, opacity);
+      drawLensCoatings(ctx, state, energy, opacity);
+      if (progress < 1) {
+        const ink = rgb(target.color), light = rgb(target.light);
+        const flash = pulse(progress, 0, .065, .12, .29);
+        if (flash) drawSourceFlash(ctx, target, ink, light, opacity * flash);
+        drawSwitchBeam(ctx, progress, ink, light, opacity);
+      }
+      drawEngineSocket(ctx, state, energy, opacity, skin, turn, sweep);
+      ctx.restore();
+    },
+    drawClick,
+  };
 }
 
 const REFRACTED_RAYS = [-.46, -.22, 0, .24, .51];

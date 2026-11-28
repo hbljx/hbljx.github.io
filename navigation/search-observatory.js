@@ -16,8 +16,8 @@ const EFFECTS = {
   a: {
     artwork: new URL('../assets/scenes/search-optics.webp', import.meta.url),
     tone: 'brightness(.91) saturate(.85)',
-    themeDuration: .78,
-    load: () => import('./search-effect-optics.js').then(({ drawOptics: draw, drawClick }) => ({ draw, drawClick })),
+    themeDuration: .55,
+    load: () => import('./search-effect-optics.js?v=20261129-optics-switch').then(({ createOpticsEffect }) => createOpticsEffect()),
   },
   b: {
     artwork: new URL('../assets/scenes/search-index.webp', import.meta.url),
@@ -27,7 +27,7 @@ const EFFECTS = {
   c: {
     artwork: new URL('../assets/scenes/search-portal.webp', import.meta.url),
     tone: 'brightness(.96) saturate(.9)',
-    load: () => import('./search-effect-portal.js').then(({ drawPortal: draw, drawClick }) => ({ draw, drawClick })),
+    load: () => import('./search-effect-portal.js?v=20261129-curtain-light').then(({ drawPortal: draw, drawClick }) => ({ draw, drawClick })),
   },
 };
 const ENGINES = {
@@ -115,7 +115,7 @@ export function mountSearchObservatory(environment) {
   const phase = {
     time: 0, motionTime: 0, breath: .5, ink: '', light: '', entrance: 0, focus: 0, signal: 0, charge: 0,
     parallaxX: 0, parallaxY: 0, reduced: reducedMotion.matches, compact: false,
-    engine: 'baidu', previousEngine: 'baidu', engineProgress: 1, launch: null,
+    engine: 'baidu', previousEngine: 'baidu', engineTime: 1, engineProgress: 1, engineAccent: rgb(ENGINES.baidu), launch: null,
   };
   let variant, artwork;
   let frameId = 0, idleTimer = 0, lastFrame = 0, time = 0, motionTime = 0;
@@ -126,7 +126,9 @@ export function mountSearchObservatory(environment) {
   let pointerX = 0, pointerY = 0;
   const clicks = [];
 
-  function updateTheme(progress) {
+  function updateTheme(engineTime) {
+    const progress = smooth(engineTime);
+    phase.engineTime = engineTime;
     phase.engineProgress = progress;
     color = ENGINES[phase.engine].map((channel, index) => lerp(colorFrom[index], channel, progress));
     const artworkColor = color.map((channel, index) => lerp(channel, AMBIENT_COLOR[index], .17));
@@ -193,7 +195,7 @@ export function mountSearchObservatory(environment) {
     phase.charge = settle(phase.charge, charge, ease);
     if (themeAge < themeDuration) {
       themeAge = Math.min(themeDuration, themeAge + delta);
-      updateTheme(smooth(themeAge / themeDuration));
+      updateTheme(themeAge / themeDuration);
     }
     while (clicks.length && now - clicks[0].at >= CLICK_DURATION) clicks.shift();
     draw(now);
@@ -336,7 +338,9 @@ export function mountSearchObservatory(environment) {
       canvas.dataset.engine = id;
       phase.previousEngine = phase.engine;
       phase.engine = id;
+      phase.engineAccent = rgb(ENGINES[id]);
       colorFrom = color;
+      variant?.engineChanged?.();
       themeAge = animate && !phase.reduced ? 0 : themeDuration;
       if (themeAge === themeDuration) { updateTheme(1); draw(); }
       else { updateTheme(0); signalTarget = Math.max(signalTarget, .62); start(); }

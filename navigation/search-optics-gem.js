@@ -16,7 +16,8 @@ const unit = vector => {
 const mix = (a, b, fraction) => a.map((value, index) => value + (b[index] - value) * fraction);
 const rgb = values => `rgb(${values.map(value => Math.round(value)).join(',')})`;
 
-function hex(value, fallback) {
+function colorChannels(value, fallback) {
+  if (Array.isArray(value)) return value;
   const parsed = /^#([a-f0-9]{6}|[a-f0-9]{3})$/i.exec(value)?.[1];
   if (!parsed) return fallback;
   const digits = parsed.length === 3 ? [...parsed].map(character => character.repeat(2)) : parsed.match(/../g);
@@ -155,12 +156,14 @@ function crownGlint(ctx, faces, points, light, size, opacity, power) {
   edge(ctx, glint, size * .057, opacity * (.62 + power * .30));
 }
 
-export function drawOpticsGem(ctx, { x, y, size, yaw = 0, pitch = 0, roll = 0, skin, opacity = 1, energy = 0 }) {
+export function drawOpticsGem(ctx, {
+  x, y, size, yaw = 0, pitch = 0, roll = 0, skin, opacity = 1, energy = 0, sweep, crownLight = 1,
+}) {
   if (opacity <= .001 || size <= 0) return;
-  const color = hex(skin?.color, [72, 237, 174]);
-  const shadow = mix([3, 10, 15], hex(skin?.shadow, [5, 34, 37]), .57);
-  const light = hex(skin?.light, mix(color, [248, 253, 255], .82));
-  const body = hex(skin?.body, mix(shadow, color, .54));
+  const color = colorChannels(skin?.color, [72, 237, 174]);
+  const shadow = mix([3, 10, 15], colorChannels(skin?.shadow, [5, 34, 37]), .57);
+  const light = colorChannels(skin?.light, mix(color, [248, 253, 255], .82));
+  const body = colorChannels(skin?.body, mix(shadow, color, .54));
   const palette = { color, shadow, light };
   const power = clamp(energy);
   const shape = optics(x, y, size, yaw, pitch, roll);
@@ -173,7 +176,11 @@ export function drawOpticsGem(ctx, { x, y, size, yaw = 0, pitch = 0, roll = 0, s
     const facing = dot(normal, view);
     if (facing <= .02) continue;
     const halfway = unit(mix(KEY, view, .5));
-    const specular = Math.max(0, dot(normal, halfway)) ** (face.kind === 'table' ? 14 : 9);
+    const reflection = Math.max(0, dot(normal, halfway)) ** (face.kind === 'table' ? 14 : 9);
+    // The moving highlight follows the projected position of each visible facet.
+    const across = center[0] * CAMERA / (CAMERA - center[2]);
+    const glint = sweep ? clamp(1 - Math.abs(across - sweep.position) / .59) ** 2 * sweep.strength : 0;
+    const specular = clamp(reflection + glint * .72);
     faces.push({ ...face, depth: center[2], diffuse: Math.max(0, dot(normal, KEY)), reflected: Math.max(0, dot(normal, BOUNCE)), specular, facing });
   }
   faces.sort((a, b) => a.depth - b.depth);
@@ -204,6 +211,6 @@ export function drawOpticsGem(ctx, { x, y, size, yaw = 0, pitch = 0, roll = 0, s
     const rim = kind === 'table' ? .39 : .075;
     edge(ctx, rgb(mix(lit, light, .53)), size * (kind === 'table' ? .048 : .033), opacity * (rim + specular * .61 + (1 - facing) * .2));
   }
-  crownGlint(ctx, faces, points, light, size, opacity, power);
+  crownGlint(ctx, faces, points, light, size, opacity * crownLight, power);
   ctx.restore();
 }

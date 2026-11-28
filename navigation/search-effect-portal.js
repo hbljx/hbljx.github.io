@@ -105,114 +105,63 @@ function drawSeam(ctx, state, strength, opacity) {
   stroke(ctx, gradient, 1.6, opacity * strength);
 }
 
-function traceTexture(ctx, point, vertices) {
-  ctx.moveTo(...point(...vertices[0]));
-  for (let index = 1; index < vertices.length; index++) {
-    ctx.lineTo(...point(...vertices[index]));
-  }
+function switchCast(ctx, { reduced, engineProgress: progress, engineAccent: accent }) {
+  if (reduced || progress <= 0 || progress >= 1) return null;
+
+  const head = mix(146, 486, easeBetween(.045, .84, progress));
+  const seam = ctx.createLinearGradient(0, head - 100, 0, head + 8);
+  seam.addColorStop(0, 'transparent');
+  seam.addColorStop(.63, accent);
+  seam.addColorStop(.88, '#edf1ff');
+  seam.addColorStop(.95, accent);
+  seam.addColorStop(1, 'transparent');
+
+  // The reflected color trails the seam light and falls off across the folds.
+  const folds = ctx.createLinearGradient(0, head - 153, 0, head - 11);
+  folds.addColorStop(0, 'transparent');
+  folds.addColorStop(.55, accent);
+  folds.addColorStop(1, 'transparent');
+  return {
+    accent, seam, folds,
+    crownFlash: pulse(progress, 0, .075, .15, .52),
+    seamStrength: pulse(progress, .035, .14, .80, 1),
+    foldStrength: pulse(progress, .13, .34, .76, 1),
+  };
 }
 
-function drawSteppedLattice(ctx, point, phase, compact, opacity) {
-  const count = compact ? 5 : 8;
-  const drift = Math.sin(phase * .8) * .024;
+function drawSwitchSeam(ctx, cast, opacity) {
+  ctx.save();
+  ctx.lineCap = 'butt';
+  ctx.lineJoin = 'miter';
   ctx.beginPath();
-  for (let index = 0; index < count; index++) {
-    const row = .13 + index / count * .74 + drift;
-    const turn = index % 2 ? .55 : .35;
-    traceTexture(ctx, point, [[.06, row], [turn, row], [turn, row - .035], [.94, row - .035]]);
-    traceTexture(ctx, point, [[turn, row], [turn, row + .043], [turn + .15, row + .043]]);
+  let x = seamX(0);
+  ctx.moveTo(x, 151);
+  for (let step = 1; step <= 24; step++) {
+    const row = step / 24;
+    const y = mix(151, 480, row);
+    ctx.lineTo(x, y);
+    x = Math.round(seamX(row) / 3) * 3;
+    ctx.lineTo(x, y);
   }
-  stroke(ctx, '#97f9d2', 1.5, opacity * .78);
-  ctx.beginPath();
-  traceTexture(ctx, point, [[.18, .08], [.18, .36], [.27, .36], [.27, .64], [.18, .64], [.18, .91]]);
-  traceTexture(ctx, point, [[.75, .11], [.75, .42], [.64, .42], [.64, .68], [.75, .68], [.75, .94]]);
-  stroke(ctx, '#60e6bb', .9, opacity * .54);
+  stroke(ctx, cast.seam, 11, opacity * cast.seamStrength * .19);
+  stroke(ctx, cast.seam, 4.2, opacity * cast.seamStrength * .60);
+  stroke(ctx, cast.seam, 1.7, opacity * cast.seamStrength);
+  ctx.restore();
 }
 
-function drawDoubleStream(ctx, point, phase, compact, opacity) {
-  const segments = compact ? 14 : 20;
-  ctx.beginPath();
-  for (let band = 0; band < 2; band++) {
-    for (let step = 0; step <= segments; step++) {
-      const row = mix(.08, .95, step / segments);
-      const wave = Math.sin(row * 11 - phase * 1.9 + band * 2.2);
-      const [x, y] = point(.36 + band * .30 + wave * .13, row);
-      if (step === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-  }
-  stroke(ctx, '#4997ff', 6.8, opacity * .25);
-  stroke(ctx, '#b3e8ff', 1.65, opacity * .90);
-}
-
-function drawPrismTexture(ctx, point, phase, compact, opacity) {
-  const count = compact ? 3 : 5;
-  const colors = ['#d1abff', '#a4e4ff', '#ffa8dc'];
-  for (let tint = 0; tint < colors.length; tint++) {
-    ctx.beginPath();
-    for (let index = 0; index < count; index++) {
-      const row = .23 + index / count * .60;
-      const center = .5 + Math.sin(phase * .84 - index * .75) * .095;
-      const offset = (tint - 1) * .08;
-      traceTexture(ctx, point, [
-        [center - .28 + offset, row + .048], [center + offset, row - .086],
-        [center + .28 + offset, row + .048], [center - .28 + offset, row + .048],
-      ]);
-    }
-    stroke(ctx, colors[tint], tint === 0 ? 1.5 : .95, opacity * (tint === 0 ? .81 : .47));
-  }
-}
-
-function drawAmberRipples(ctx, point, phase, compact, opacity) {
-  const count = compact ? 3 : 5;
-  for (let index = 0; index < count; index++) {
-    const radius = (index / count + .08 + phase * .075) % 1;
-    const width = mix(.06, .48, radius), height = mix(.046, .32, radius);
-    const y = .57;
-    const edge = .5 - width, far = .5 + width;
-    ctx.beginPath();
-    traceTexture(ctx, point, [
-      [edge, y - height * .72], [edge + width * .32, y - height],
-      [far - width * .32, y - height], [far, y - height * .72],
-      [far, y + height * .72], [far - width * .32, y + height],
-      [edge + width * .32, y + height], [edge, y + height * .72], [edge, y - height * .72],
-    ]);
-    stroke(ctx, '#ffb164', 4.2, opacity * Math.sin(radius * Math.PI) * .22);
-    stroke(ctx, '#ffdaad', 1.55, opacity * Math.sin(radius * Math.PI) * .90);
-  }
-}
-
-const TEXTURES = {
-  baidu: drawSteppedLattice,
-  bing: drawDoubleStream,
-  google: drawPrismTexture,
-  yuanbao: drawAmberRipples,
-};
-
-function drawCurtainTexture(ctx, side, outer, state, opening, strength, phase, energy, opacity) {
-  const { compact, engine, previousEngine, engineProgress, reduced } = state;
-  const point = (across, row) => [
-    mix(outer, foldX(side, row, opening, strength, phase), across),
-    mix(151, 480, row) + side * (1 - across) * 5,
-  ];
-  const amount = opacity * (.27 + energy * .34) * (1 - opening * .47);
-  const current = TEXTURES[engine] || TEXTURES.baidu;
-  const previous = TEXTURES[previousEngine];
-  const blend = !reduced && previous && previous !== current ? clamp(engineProgress) : 1;
-  if (blend < 1) previous(ctx, point, phase, compact, amount * (1 - blend));
-  if (blend > 0) current(ctx, point, phase, compact, amount * blend);
-}
-
-function drawCurtain(ctx, side, state, opening, energy, opacity) {
+function drawCurtain(ctx, side, state, opening, energy, opacity, cast) {
   const { reduced, compact, ink, light, motionTime = state.time } = state;
   const phase = reduced ? 0 : motionTime;
   const strength = reduced ? 0 : .18 + energy * .52;
   const outer = side === -1 ? 154 : 428;
   const mid = foldX(side, .52, opening, strength, phase);
   const membrane = ctx.createLinearGradient(outer, 0, mid, 0);
-  membrane.addColorStop(0, '#102133');
-  membrane.addColorStop(.62, '#221847');
-  membrane.addColorStop(1, '#483a6c');
+  membrane.addColorStop(0, '#11182b');
+  membrane.addColorStop(.35, '#302347');
+  membrane.addColorStop(.49, '#1b1537');
+  membrane.addColorStop(.76, '#3d2c5d');
+  membrane.addColorStop(.90, '#241c42');
+  membrane.addColorStop(1, '#4d3c6d');
 
   ctx.save();
   ctx.beginPath();
@@ -222,40 +171,33 @@ function drawCurtain(ctx, side, state, opening, energy, opacity) {
   ctx.closePath();
   ctx.clip();
   ctx.fillStyle = '#0d122c';
-  ctx.globalAlpha = opacity * (.70 - opening * .26);
+  ctx.globalAlpha = opacity * (.73 - opening * .26);
   ctx.fillRect(156, 149, 276, 332);
   ctx.fillStyle = membrane;
-  ctx.globalAlpha = opacity * (.43 + energy * .18);
+  ctx.globalAlpha = opacity * (.52 + energy * .16);
   ctx.fillRect(156, 149, 276, 332);
 
-  for (let rib = 1; rib <= (compact ? 3 : 6); rib++) {
+  for (let rib = 1; rib <= (compact ? 4 : 6); rib++) {
     ctx.beginPath();
-    foldLine(ctx, side, opening, strength, phase, side * rib * 8);
-    const ripple = reduced ? .65 : .57 + .27 * Math.sin(phase * 1.7 - rib * .82);
-    stroke(ctx, rib % 3 ? ink : light, rib % 3 ? .9 : 1.25, opacity * (.08 + .18 * energy) * ripple);
+    foldLine(ctx, side, opening, strength, phase, side * rib * (compact ? 18 : 13));
+    stroke(ctx, '#110e28', 7, opacity * .19);
+    stroke(ctx, '#baa6e4', 2.4, opacity * (.05 + energy * .08));
+    ctx.setLineDash([2, 6 + rib]);
+    stroke(ctx, '#d4c5f0', .9, opacity * .15);
+    ctx.setLineDash([]);
+    if (cast?.foldStrength && rib <= 4) {
+      const glint = opacity * cast.foldStrength * (1 - opening) * (1 - (rib - 1) * .19);
+      stroke(ctx, cast.folds, 7, glint * .18);
+      stroke(ctx, cast.folds, 2, glint * .45);
+    }
   }
-
-  const segmentCount = compact ? 7 : 11;
-  for (let index = 1; index < segmentCount; index++) {
-    const row = index / segmentCount;
-    const edge = foldX(side, row, opening, strength, phase);
-    const y = mix(151, 480, row);
-    const steps = 1 + index % 3;
-    ctx.beginPath();
-    ctx.moveTo(edge, y);
-    ctx.lineTo(edge + side * 15, y + 2);
-    ctx.lineTo(edge + side * 15, y + steps * 3);
-    ctx.lineTo(edge + side * 72, y + steps * 3 + 6);
-    stroke(ctx, light, .74, opacity * (.07 + energy * .13));
-  }
-  drawCurtainTexture(ctx, side, outer, state, opening, strength, phase, energy, opacity);
   ctx.restore();
 
   ctx.beginPath();
   foldLine(ctx, side, opening, strength, phase);
-  stroke(ctx, ink, 12, opacity * (.065 + energy * .18));
-  stroke(ctx, ink, 3.8, opacity * (.16 + energy * .35));
-  stroke(ctx, light, 1.2, opacity * (.19 + energy * .42));
+  stroke(ctx, ink, 9, opacity * (.045 + energy * .16));
+  stroke(ctx, ink, 3, opacity * (.13 + energy * .32));
+  stroke(ctx, light, 1.15, opacity * (.16 + energy * .38));
 }
 
 function cube(ctx, x, y, size, ink, light, opacity) {
@@ -297,21 +239,40 @@ function drawPixels(ctx, state, opening, bloom, opacity, foreground = false) {
   }
 }
 
-function drawLocks(ctx, state, energy, ignition, opacity) {
-  const { ink, light, engineProgress, reduced, charge, motionTime = state.time } = state;
-  const changing = Math.sin(clamp(engineProgress) * Math.PI);
+function drawLocks(ctx, state, energy, ignition, opacity, cast) {
+  const { ink, light, reduced, charge, motionTime = state.time } = state;
   for (let index = 0; index < LOCKS.length; index++) {
     const [x, y, radius] = LOCKS[index];
     const flicker = reduced ? .65 : .68 + .17 * Math.sin(motionTime * 1.35 - index * .72);
     const arrival = smooth(clamp(charge * 1.9 - index * .30 + energy * .30 + ignition * .37));
-    const strength = opacity * (.12 + arrival * .33 + changing * .17) * flicker;
+    const strength = opacity * (.12 + arrival * .33) * flicker;
+    const flash = index === 0 ? cast?.crownFlash ?? 0 : 0;
     halo(ctx, x, y, radius * (2 + flicker * .30), ink, strength * .58);
+    if (flash) halo(ctx, x, y, radius * 2.2, cast.accent, opacity * flash * .38);
     polygon(ctx, [[x, y - radius], [x + radius * .66, y - radius * .43],
       [x + radius * .61, y + radius * .48], [x - 1, y + radius], [x - radius * .66, y + radius * .35], [x - radius * .6, y - radius * .38]]);
-    ctx.fillStyle = ink;
-    ctx.globalAlpha = strength * (.43 + changing * .3);
-    ctx.fill();
-    stroke(ctx, light, index === 0 ? 1.25 : .8, strength * .93);
+    if (index === 0) {
+      // Recolor the illustrated facets while preserving their individual values.
+      ctx.save();
+      ctx.globalCompositeOperation = 'color';
+      ctx.fillStyle = ink;
+      ctx.globalAlpha = opacity * .90;
+      ctx.fill();
+      if (flash) {
+        ctx.fillStyle = cast.accent;
+        ctx.globalAlpha = opacity * flash * .90;
+        ctx.fill();
+      }
+      ctx.globalCompositeOperation = 'screen';
+      ctx.globalAlpha = strength * .34 + opacity * flash * .20;
+      ctx.fill();
+      ctx.restore();
+    } else {
+      ctx.fillStyle = ink;
+      ctx.globalAlpha = strength * .43;
+      ctx.fill();
+    }
+    stroke(ctx, light, index === 0 ? 1.15 : .8, strength * .85 + opacity * flash * .24);
   }
 }
 
@@ -370,12 +331,9 @@ export function drawPortal(ctx, state, drawArtwork) {
   const launchProgress = reduced ? 0 : launch ?? 0;
   const ignition = pulse(launchProgress, 0, .13, .25, .48);
   const bloom = pulse(launchProgress, .23, .46, .60, .96);
-  const response = clamp(focus * .42 + charge * .78);
   const idleOpening = .048 + breath * .012;
-  const left = mix(idleOpening + .58 * easeBetween(.12, 1, response), .98,
-    pulse(launchProgress, .09, .32, .64, .93));
-  const right = mix(idleOpening + .58 * easeBetween(.20, 1, response), .98,
-    pulse(launchProgress, .16, .40, .69, 1));
+  const left = mix(idleOpening, .98, pulse(launchProgress, .09, .32, .64, .93));
+  const right = mix(idleOpening, .98, pulse(launchProgress, .16, .40, .69, 1));
   const opening = (left + right) * .5;
   const energy = clamp(.13 + breath * .10 + focus * .18 + charge * .23 + signal * .14 + bloom * .22);
   const seamLight = (.12 + breath * .13 + focus * .14 + charge * .11) *
@@ -390,6 +348,7 @@ export function drawPortal(ctx, state, drawArtwork) {
   ctx.save();
   polygon(ctx, APERTURE);
   ctx.clip();
+  const cast = switchCast(ctx, state);
   drawDepth(ctx, state, opening, bloom, opacity);
   if (bloom > 0) {
     halo(ctx, 329, 337, 72 + 15 * opening, ink, opacity * bloom * .23);
@@ -398,12 +357,13 @@ export function drawPortal(ctx, state, drawArtwork) {
     stroke(ctx, light, 1.25, opacity * bloom * .48);
   }
   drawPixels(ctx, state, opening, bloom, opacity);
-  drawCurtain(ctx, -1, state, left, energy, opacity);
-  drawCurtain(ctx, 1, state, right, energy, opacity);
+  drawCurtain(ctx, -1, state, left, energy, opacity, cast);
+  drawCurtain(ctx, 1, state, right, energy, opacity, cast);
   drawSeam(ctx, state, seamLight, opacity);
+  if (cast?.seamStrength) drawSwitchSeam(ctx, cast, opacity * (1 - easeBetween(.13, .43, opening)));
   ctx.restore();
 
-  drawLocks(ctx, state, energy, ignition, opacity);
+  drawLocks(ctx, state, energy, ignition, opacity, cast);
   drawPixels(ctx, state, opening, bloom, opacity, true);
   ctx.restore();
 }

@@ -19,7 +19,7 @@ if (worldMode) {
       loading.showLoading('正在加载世界资源', 0);
       const assets = [
         'engine/style.css',
-        'navigation/world-ui.css?v=20261114-location-startup',
+        'navigation/world-ui.css?v=20261129-home-controls',
         'navigation/activities.css?v=20261107-airplane-controls',
       ];
       await Promise.all(assets.map(stylesheet));
@@ -46,6 +46,21 @@ if (worldMode) {
     }
   }
 } else {
+  const backToTop = document.querySelector('#back-to-top');
+  const homeLink = document.querySelector('.site-header .brand');
+  const updateBackToTop = () => {
+    const hidden = window.scrollY <= window.innerHeight;
+    if (backToTop.hidden !== hidden) backToTop.hidden = hidden;
+  };
+  window.addEventListener('scroll', updateBackToTop, { passive: true });
+  window.addEventListener('resize', updateBackToTop);
+  window.addEventListener('pageshow', updateBackToTop);
+  backToTop.addEventListener('click', () => {
+    if (document.activeElement === backToTop) homeLink.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  });
+  updateBackToTop();
+
   const { mountWebSearch } = await import('./web-search.js');
   mountWebSearch();
   const { mountIntroTypewriter } = await import('./intro-typewriter.js');
