@@ -43,7 +43,7 @@
 .search-burst {position:absolute;inset:-60px -30px;pointer-events:none;z-index:-1;overflow:hidden}
 .search-burst i {position:absolute;left:calc(50% - 100px);top:calc(50% - 100px);width:200px;height:200px;border:3px solid var(--search-energy);opacity:0;box-shadow:0 0 16px color-mix(in srgb,var(--search-energy) 65%,transparent)}
 .search-burst i:last-child {border-style:dashed}
-.search-environment {position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;color:var(--search-energy);opacity:var(--fade);contain:layout paint}
+.search-environment {position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden;color:var(--search-energy);opacity:var(--fade);contain:layout paint}
 /* Extend existing card tilt/reveal and the scene's scroll-driven depth, without another loop. */
 .directory-fx .room-card {translate:0 0;transition:transform .18s,translate .2s,border-color .2s,box-shadow .2s}
 @media(hover:hover) and (pointer:fine) {.directory-fx .room-card:hover {translate:0 -3px}}
@@ -75,43 +75,78 @@
   .scene-depth-blocks {display:none}
 }
 
-/* Full-resolution procedural search optics, behind the native form. */
+/* Search effects are composited above the island artwork, behind the native form. */
 .search-observatory {
   position: absolute;
+  z-index: 1;
   left: 74%;
   top: 51%;
-  width: min(54vw, 760px);
+  width: var(--desktop-effect-width, min(48vw, 690px));
   aspect-ratio: 32 / 27;
-  transform: translate(-50%, calc(-50% + 40px));
+  transform: translate(-50%, calc(-50% + 26px));
   display: block;
   pointer-events: none;
-  opacity: 1;
-  transition: opacity .65s ease;
 }
-.hero-stage .search-environment::before {
+.search-environment[data-effect="a"] { --desktop-effect-width: min(47vw, 670px); }
+.search-environment[data-effect="b"] {
+  --desktop-effect-width: min(50vw, 720px);
+  --short-effect-width: clamp(157px,calc((100svh - 535px)*1.185),262px);
+}
+.search-environment[data-effect="c"] {
+  --desktop-effect-width: min(46vw, 650px);
+  --short-effect-width: clamp(154px,calc((100svh - 535px)*1.185),260px);
+}
+.hero-stage .search-environment::before,
+.hero-stage .search-environment::after {
   content: '';
   position: absolute;
   left: 74%;
   top: 51%;
-  width: min(62vw, 870px);
-  aspect-ratio: 1;
-  transform: translate(-50%, calc(-50% + 40px));
-  background:
-    radial-gradient(ellipse at 50% 43%,color-mix(in srgb,var(--search-energy) 14%,transparent),transparent 53%),
-    radial-gradient(ellipse,#0b1729ed 0%,#101e2bd9 31%,#16293480 49%,transparent 70%);
-  opacity: .85;
+  width: min(58vw, 800px);
+  aspect-ratio: 3 / 2;
+  transform: translate(-50%, calc(-50% + 26px));
+}
+.hero-stage .search-environment::before {
+  background: radial-gradient(ellipse at 50% 52%,#071c27db 0%,#0e2837ad 38%,#162f3b55 59%,transparent 75%);
+  opacity: .8;
   transition: opacity .65s ease;
 }
-.search-focused .search-observatory { opacity: 1; }
+.hero-stage .search-environment[data-effect="b"]::before {
+  background: radial-gradient(ellipse at 48% 51%,#041229ed 0%,#091b33c9 38%,#0d253b65 62%,transparent 79%);
+}
+.hero-stage .search-environment::after {
+  background: radial-gradient(ellipse at 51% 50%,color-mix(in srgb,var(--search-energy) 19%,transparent),transparent 62%);
+  opacity: .26;
+  animation: search-effect-halo 5.8s ease-in-out infinite alternate paused;
+}
+.hero-stage .search-environment[data-effect-visible]::after { animation-play-state: running; }
 .search-focused .search-environment::before { opacity: 1; }
+.hero-stage .search-environment:not([data-effect-ready])::before,
+.hero-stage .search-environment:not([data-effect-ready])::after { opacity: 0; animation: none; }
+@keyframes search-effect-halo { from { opacity: .22; } to { opacity: .62; } }
 @media (max-width: 700px) {
   .search-observatory { left:50%;top:calc(var(--header) + 10px);width:min(94vw,460px);transform:translateX(-50%); }
-  .hero-stage .search-environment::before {left:50%;top:calc(var(--header) + 10px);width:min(105vw,510px);transform:translate(-50%,-6%)}
+  .hero-stage .search-environment::before,
+  .hero-stage .search-environment::after {left:50%;top:calc(var(--header) + 44px);width:min(105vw,500px);transform:translateX(-50%)}
 }
 @media (max-height: 740px) and (max-width: 700px) {
-  .search-observatory {top:calc(var(--header) + 6px);width:clamp(170px,calc((100svh - 520px)*1.185),280px)}
-  .hero-stage .search-environment::before {width:330px;top:calc(var(--header) - 12px)}
+  .search-observatory {top:calc(var(--header) - 1px);width:var(--short-effect-width,clamp(170px,calc((100svh - 520px)*1.185),280px))}
+  .hero-stage .search-environment::before,
+  .hero-stage .search-environment::after {width:min(95vw,330px);top:calc(var(--header) + 14px)}
 }
 @media (prefers-reduced-motion: reduce) {
+  .search-environment { opacity: 1; }
+  .search-observatory,
+  .hero-stage .search-environment::before,
+  .hero-stage .search-environment::after { left:70%;top:50%;transform:translate(-50%,-50%); }
+  .search-observatory { width:min(54%,710px); }
+  .hero-stage .search-environment::before,
+  .hero-stage .search-environment::after { width:min(62%,800px); }
   .hero-stage .search-environment::before { transition: none; }
+  .hero-stage .search-environment::after { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) and (max-width: 700px) {
+  .search-observatory,
+  .hero-stage .search-environment::before,
+  .hero-stage .search-environment::after { left:50%;width:94%; }
 }

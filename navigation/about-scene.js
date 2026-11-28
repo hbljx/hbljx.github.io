@@ -1,3 +1,5 @@
+import { copperSceneLink } from './copper-buttons.js';
+
 // Chapter 08 is an introduction, not an eighth directory category.
 export function mountAboutScene() {
   const host = document.querySelector('#zone-scenes');
@@ -17,7 +19,10 @@ export function mountAboutScene() {
         <p class="kicker"><span></span> About us</p>
         <h2 id="about-scene-title">关于我们<span>.</span></h2>
         <p class="scene-description">从一次收藏到一座像素家园，认识 Li+ 背后的热爱、折腾与分享。把好用的工具留下，把有趣的想法变成日常。</p>
-        <div class="scene-actions"><a class="scene-enter" href="#about-us"><span>了解我们的故事</span><span class="scene-action-arrow" aria-hidden="true">↓</span></a><a class="scene-next" href="#about-projects-title"><span>看看我们在折腾什么</span><span class="scene-action-arrow" aria-hidden="true">↘</span></a></div>
+        <div class="scene-actions">
+          ${copperSceneLink({ href: '#about-us', icon: 'book', label: '了解我们的故事', tone: 'primary' })}
+          ${copperSceneLink({ href: '#about-projects-title', icon: 'pickaxe', label: '看看我们在折腾什么', tone: 'secondary', direction: 'diagonal' })}
+        </div>
       </div>
       <div class="about-scene-exit" aria-hidden="true"></div>
       <div class="scene-meter" aria-hidden="true"><i></i></div>

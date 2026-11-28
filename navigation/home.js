@@ -54,6 +54,8 @@ if (worldMode) {
   mountScenes();
   const { mountAboutScene } = await import('./about-scene.js');
   mountAboutScene();
+  const { mountCopperButtons } = await import('./copper-buttons.js');
+  mountCopperButtons(document.querySelector('#flat-home'));
   const { mountPixelImages } = await import('./pixel-images.js');
   mountPixelImages();
   const { mountAboutEffects } = await import('./about-effects.js');

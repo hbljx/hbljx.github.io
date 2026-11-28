@@ -4,6 +4,7 @@ import { createRoomFrame } from './room-scenes.js';
 import { sceneDecoration, paintSceneMotion } from './scene-effects.js';
 import { categoryIcon } from './category-icons.js';
 import { NavigationStore } from './navigation-store.js';
+import { copperSceneLink } from './copper-buttons.js';
 
 const details = {
   about: ['#b8e675', '92 140 65', '从随手收藏到每日打开的网站，常用入口都放在这里。'],
@@ -51,8 +52,8 @@ export function mountScenes() {
           <h2 id="${marker}-title">${zone.name}<span>.</span></h2>
           <p class="scene-description">${summary}</p>
           <div class="scene-actions">
-            <a class="scene-enter" href="#${marker}-links"><span>查看本区全部网址</span><span class="scene-action-arrow" aria-hidden="true">↓</span></a>
-            <a class="scene-next" href="#${next ? 'scene-' + next.id : 'about-us'}"><span>${next ? '下一站 · '+ next.name : '下一站 · 关于我们'}</span><span class="scene-action-arrow" aria-hidden="true">↓</span></a>
+            ${copperSceneLink({ href: `#${marker}-links`, icon: 'paper', label: '查看本区全部网址', tone: 'primary' })}
+            ${copperSceneLink({ href: next ? `#scene-${next.id}` : '#about-us', icon: 'map', label: next?.name || '关于我们', tone: 'secondary', direction: 'right', next: true })}
           </div>
         </div>
         ${sceneDecoration(zone.id,index)}

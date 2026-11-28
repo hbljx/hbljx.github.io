@@ -1,0 +1,183 @@
+#flat-home .copper-button {
+  --wood-highlight:#71452b;
+  --wood-center:#573325;
+  --wood-shadow:#422720;
+  --copper-top:#deac75;
+  --copper-left:#c99662;
+  --copper-base:#563122;
+  position:relative;
+  isolation:isolate;
+  box-sizing:border-box;
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:10px;
+  min-width:0;
+  min-height:52px;
+  padding:8px 13px;
+  border:2px solid;
+  border-color:var(--copper-top) #593322 var(--copper-base) var(--copper-left);
+  border-radius:6px;
+  color:#fff0d5;
+  background:
+    repeating-linear-gradient(177deg,#f8bb7919 0 1px,transparent 1px 4px,#28141638 4px 5px,transparent 5px 9px),
+    linear-gradient(102deg,var(--wood-highlight),var(--wood-center) 55%,var(--wood-shadow));
+  box-shadow:inset 0 0 0 1px #1b121278,inset 0 3px #f3bd7442,inset 0 -4px #2d15175d,1px 4px #241618,0 7px 12px #1c0e1273;
+  text-shadow:0 1px #2d1818;
+  font-size:14px;
+  font-weight:750;
+  line-height:1.45;
+  white-space:normal;
+  translate:0 0;
+  transition:border-color .17s,box-shadow .17s,translate .13s;
+}
+
+#flat-home .copper-button[data-tone="entry"] { display:inline-flex;min-width:min(100%,176px);margin:0; }
+#flat-home .copper-button[data-tone="primary"] {
+  --wood-highlight:#895635;
+  --wood-center:#643a26;
+  --wood-shadow:#4a2b21;
+  --copper-top:#f3bf83;
+}
+#flat-home .copper-button[data-tone="secondary"] {
+  --wood-highlight:#574135;
+  --wood-center:#47352c;
+  --wood-shadow:#392a27;
+  --copper-top:#a4765b;
+  --copper-left:#946747;
+  color:#f8ddbc;
+}
+
+.copper-button::before,.copper-button::after {
+  content:"";
+  position:absolute;
+  z-index:0;
+  pointer-events:none;
+}
+.copper-button::before {
+  inset:3px;
+  border:1px solid #ffcb952b;
+  border-radius:3px;
+  box-shadow:inset 0 0 13px #ff933e00;
+  transition:border-color .18s,box-shadow .2s;
+}
+.copper-button::after {
+  --rivet:radial-gradient(circle,#ffdb9f 0 1px,#ad7449 1.1px 2px,#3a211b 2.15px 2.7px,transparent 2.9px);
+  inset:4px;
+  background:
+    var(--rivet) left top / 6px 6px no-repeat,var(--rivet) right top / 6px 6px no-repeat,
+    var(--rivet) left bottom / 6px 6px no-repeat,var(--rivet) right bottom / 6px 6px no-repeat;
+}
+
+.copper-button :is(.copper-icon,.copper-label,.copper-arrow) { position:relative;z-index:1; }
+.copper-button .copper-label { display:flex;align-items:baseline;gap:5px;min-width:0; }
+.copper-button .copper-prefix { color:#f2c49a;font-size:.8em;font-weight:650;white-space:nowrap; }
+.copper-button .copper-destination { min-width:0;font-weight:inherit;overflow-wrap:anywhere; }
+.copper-button .copper-icon {
+  flex:none;
+  display:grid;
+  place-items:center;
+  width:31px;
+  height:31px;
+  border:1px solid #c496677a;
+  border-radius:4px;
+  background:linear-gradient(145deg,#39221f,#67442f);
+  box-shadow:inset 1px 1px #f0b97539;
+}
+.copper-button .copper-icon img {
+  width:21px;
+  height:21px;
+  object-fit:contain;
+  image-rendering:pixelated;
+  filter:drop-shadow(0 2px #170e0a);
+  transition:translate .17s,filter .17s;
+}
+.copper-button .copper-arrow {
+  --arrow-x:0px;
+  --arrow-y:2px;
+  flex:none;
+  display:grid;
+  place-items:center;
+  width:26px;
+  height:25px;
+  margin-left:auto;
+  border-left:1px solid #d1955c54;
+  color:#f6cf9b;
+  font-size:17px;
+  line-height:1;
+  transition:translate .17s,color .17s;
+}
+.copper-button[data-direction="right"] .copper-arrow { --arrow-x:3px;--arrow-y:0px; }
+.copper-button[data-direction="diagonal"] .copper-arrow { --arrow-x:2px;--arrow-y:2px; }
+
+#flat-home .copper-button:focus-visible {
+  outline:2px solid #ffd9a7;
+  outline-offset:4px;
+  border-color:#ffe0ae #d3965e #b67546 #e9b785;
+  box-shadow:inset 0 0 0 1px #ffe0ae3d,0 0 12px #fba65a58,1px 4px #241618;
+}
+#flat-home .copper-button[data-tone="entry"]:focus-visible { outline-color:#8b4b28; }
+
+@media (hover:hover) and (pointer:fine) {
+  #flat-home .copper-button:hover {
+    border-color:#ffe0ae #d3965e #b67546 #e9b785;
+    box-shadow:inset 0 0 0 1px #ffe0ae38,inset 0 3px #f3bd7473,inset 0 -4px #2d15175d,1px 5px #241618,0 8px 12px #1c0e1273,0 0 16px #ffac6256;
+    translate:0 -1px;
+  }
+  .copper-button:hover::before { border-color:#ffcb9599;box-shadow:inset 0 0 14px #ff933e3b; }
+  .copper-button:hover .copper-icon img { translate:0 -1px;filter:drop-shadow(0 2px #170e0a) brightness(1.16); }
+  .copper-button:hover .copper-arrow { color:#fff0c6;translate:var(--arrow-x) var(--arrow-y); }
+}
+
+#flat-home .copper-button:active {
+  translate:0 2px;
+  border-color:#ffcf96 #c48450 #a2683d #dda36d;
+  box-shadow:inset 0 2px 5px #2d15179f,inset 0 0 0 1px #ffc48c42,1px 1px #241618,0 0 10px #fba65a52;
+}
+
+.copper-button .copper-sparks {
+  position:absolute;
+  z-index:3;
+  left:calc(var(--spark-x) - 2px);
+  top:calc(var(--spark-y) - 2px);
+  width:0;
+  height:0;
+  pointer-events:none;
+}
+.copper-sparks i {
+  position:absolute;
+  top:0;
+  left:0;
+  width:var(--size);
+  height:var(--size);
+  opacity:0;
+  background:#ffd293;
+  box-shadow:0 0 5px #fba65a;
+  animation:copper-ember 360ms cubic-bezier(.17,.67,.55,1) var(--delay,0ms) both;
+}
+.copper-sparks i:nth-child(even) { background:#ff9859; }
+.copper-sparks i:nth-child(3n) { background:#fff6cb;border-radius:50%; }
+@keyframes copper-ember {
+  0% { opacity:0;transform:translate(-50%,-50%) scale(.5); }
+  16% { opacity:1; }
+  100% { opacity:0;transform:translate(calc(var(--dx) - 50%),calc(var(--dy) - 50%)) rotate(var(--spin)) scale(.28); }
+}
+
+@media (max-width:700px) {
+  #flat-home .copper-button { min-height:48px; }
+}
+@media (max-width:400px) {
+  #flat-home .copper-button { gap:8px;padding-inline:11px; }
+  .copper-button .copper-icon { width:28px;height:28px; }
+  .copper-button .copper-icon img { width:19px;height:19px; }
+  .copper-button .copper-arrow { width:23px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #flat-home .copper-button,#flat-home .copper-button:is(:hover,:active),
+  .copper-button::before,.copper-button .copper-icon img,.copper-button .copper-arrow {
+    translate:none;
+    transition:none;
+  }
+  .copper-button:hover :is(.copper-icon img,.copper-arrow) { translate:none; }
+  .copper-button .copper-sparks { display:none; }
+}

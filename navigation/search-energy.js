@@ -26,7 +26,7 @@ export function mountSearchEnergy(form, query) {
   const particles = create('search-particles', form);
   const burst = create('search-burst', form);
   burst.innerHTML = '<i></i><i></i>';
-  const environment = create('search-environment', stage);
+  const environment = create('search-environment', stage.querySelector('.stage-art') || stage);
   const observatory = mountSearchObservatory(environment);
   const status = document.createElement('div');
   status.className = 'search-energy-status';
