@@ -14,7 +14,7 @@ import { createMusicPerformer } from './music-performer.js';
 import { createIslandDoors } from './doors.js';
 import { createDinoRunner } from './dino-runner.js';
 import { HOUSE_COLORS as colors } from './house-palette.js';
-import { HOUSE, COURT, RIM, VERTEC, LOFT, LOFT_STAIR_DOOR, BED, STAIRS, SECRET, GARAGE, POOL, POOL_LAMPS, ENTRANCE, BACKDOOR, STUDIO_WALL_END } from './layout.js';
+import { HOUSE, COURT, RIM, VERTEC, LOFT, LOFT_STAIR_DOOR, LOFT_ELEVATOR_DOOR, BED, STAIRS, SECRET, GARAGE, POOL, POOL_LAMPS, ENTRANCE, BACKDOOR, HOUSE_ELEVATOR, STUDIO_WALL_END } from './layout.js';
 
 const L = {
   // Two interior wood finishes: the existing floor and the wall-panel timber.
@@ -105,7 +105,7 @@ export function furnish({ layer, additionalDoors = [] }) {
   glazing(batches.wallE,HOUSE.x1+.02,(HOUSE.z0+GARAGE.door.z0)/2,GARAGE.door.z0-HOUSE.z0,0,10,Math.PI/2);
   // The kitchen-side pane south of the garage opening uses the same black
   // perimeter and mullions as the matching north-side glazing.
-  glazing(batches.wallE,HOUSE.x1+.02,(GARAGE.door.z1+HOUSE.z1)/2,HOUSE.z1-GARAGE.door.z1,0,10,Math.PI/2);
+  glazing(batches.wallE,HOUSE.x1+.02,(GARAGE.door.z1+HOUSE_ELEVATOR.z0)/2,HOUSE_ELEVATOR.z0-GARAGE.door.z1,0,10,Math.PI/2);
   const garageDoorCenter=(GARAGE.door.z0+GARAGE.door.z1)/2,garageDoorWidth=GARAGE.door.z1-GARAGE.door.z0;
   const garageFrame=trim;
   const shutterBottom=4.02,slatPitch=.14,slatCount=6;
@@ -121,7 +121,9 @@ export function furnish({ layer, additionalDoors = [] }) {
   const garageGlassSouth = GARAGE.door.z1 - .035;
   for (const [a, b, bottom, height] of [
     [HOUSE.z0, garageGlassNorth, 0, HOUSE.height],
-    [garageGlassSouth, HOUSE.z1, 0, HOUSE.height],
+    [garageGlassSouth, HOUSE_ELEVATOR.z0, 0, HOUSE.height],
+    [HOUSE_ELEVATOR.z0, HOUSE_ELEVATOR.z1, 3, LOFT.y - 3],
+    [HOUSE_ELEVATOR.z0, HOUSE_ELEVATOR.z1, LOFT.y + 3, HOUSE.height - LOFT.y - 3],
     [garageGlassNorth, garageGlassSouth, shutterTop+hoodHeight, HOUSE.height-shutterTop-hoodHeight],
   ]) batches.wallE.box(HOUSE.x1+(bottom===0?.02:.08),bottom,(a+b)/2,.055,height,b-a,
     {tex:'glass',glass:true},{tag:'garage-facade-glazing'});
@@ -537,11 +539,16 @@ export function furnish({ layer, additionalDoors = [] }) {
   glazing(B,stairDoor.x,westPaneZ,westPaneWidth,bedroomBottom,bedroomHeight,Math.PI/2);
   B.box(stairDoor.x,bedroomBottom,stairDoor.z1,.10,bedroomHeight,.07,L.steel);
   B.box(stairDoor.x,bedroomBottom+bedroomHeight-.07,(stairDoor.z0+stairDoor.z1)/2,.10,.07,stairDoor.z1-stairDoor.z0,L.steel);
-  B.box(LOFT.x1-.06,bedroomBottom,(LOFT.z0+LOFT.z1)/2,.055,bedroomHeight,LOFT.z1-LOFT.z0,{tex:'glass',glass:true});
-  glazing(B,LOFT.x1-.06,(LOFT.z0+LOFT.z1)/2,LOFT.z1-LOFT.z0,bedroomBottom,bedroomHeight,Math.PI/2);
+  for (const [a,b] of [[LOFT.z0, LOFT_ELEVATOR_DOOR.z0], [LOFT_ELEVATOR_DOOR.z1, LOFT.z1]]) {
+    B.box(LOFT.x1-.06,bedroomBottom,(a+b)/2,.055,bedroomHeight,b-a,{tex:'glass',glass:true});
+    glazing(B,LOFT.x1-.06,(a+b)/2,b-a,bedroomBottom,bedroomHeight,Math.PI/2);
+    // The bridge joins the bedroom through this opening at the same height.
+    foot(LOFT.x1-.06,(a+b)/2,.12,b-a,1);
+  }
+  B.box(LOFT.x1-.06,bedroomBottom+bedroomHeight-.07,(LOFT_ELEVATOR_DOOR.z0+LOFT_ELEVATOR_DOOR.z1)/2,
+    .10,.07,LOFT_ELEVATOR_DOOR.z1-LOFT_ELEVATOR_DOOR.z0,L.steel);
   foot((LOFT.x0+LOFT.x1)/2,LOFT.z0+.06,LOFT.x1-LOFT.x0,.12,1);
   foot(stairDoor.x,westPaneZ,.12,westPaneWidth,1);
-  foot(LOFT.x1-.06,(LOFT.z0+LOFT.z1)/2,.12,LOFT.z1-LOFT.z0,1);
   // Keep the bedroom door on its own plane behind the front glazing frame.
   // Matching the surrounding 3 m frame avoids a short lintel and coplanar
   // overlap at the left glass joint.

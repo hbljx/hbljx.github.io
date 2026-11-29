@@ -19,7 +19,7 @@ if (worldMode) {
       loading.showLoading('正在加载世界资源', 0);
       const assets = [
         'engine/style.css',
-        'navigation/world-ui.css?v=20261129-home-controls',
+        'navigation/world-ui.css?v=20261129-underwater-house',
         'navigation/activities.css?v=20261107-airplane-controls',
       ];
       await Promise.all(assets.map(stylesheet));

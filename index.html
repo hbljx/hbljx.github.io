@@ -45,7 +45,7 @@
   "three":"./vendor/three/three.module.min.js",
   "@engine/":"./engine/",
   "@world/":"./world/",
-  "@world/build.js":"./world/build.js?v=20261114-rendering",
+  "@world/build.js":"./world/build.js?v=20261129-underwater-house",
   "./world/deep-sea.js":"./world/deep-sea.js?v=20261110-seabed",
   "./world/ocean-life.js":"./world/ocean-life.js?v=20261110-seabed",
   "./world/ocean-models.js":"./world/ocean-models.js?v=20261110-seabed",
@@ -56,14 +56,16 @@
   "./world/submarine-path.js":"./world/submarine-path.js?v=20261106-diagonal-return",
   "./world/submarine.js":"./world/submarine.js?v=20261107-crew-material-7",
   "./world/offshore.js":"./world/offshore.js?v=20261104-offshore",
-  "@world/layout.js":"./world/layout.js?v=20261110-lavender-house",
-  "./world/layout.js":"./world/layout.js?v=20261110-lavender-house",
-  "./world/house.js":"./world/house.js?v=20261110-lavender-house",
+  "@world/layout.js":"./world/layout.js?v=20261129-underwater-house",
+  "./world/layout.js":"./world/layout.js?v=20261129-underwater-house",
+  "./world/house.js":"./world/house.js?v=20261129-underwater-house",
+  "./world/basement.js":"./world/basement.js?v=20261129-underwater-house",
+  "./world/roof-access.js":"./world/roof-access.js?v=20261129-underwater-house",
   "./world/house-palette.js":"./world/house-palette.js?v=20261110-lavender-house",
   "./world/paint.js":"./world/paint.js?v=20261110-lavender-house",
-  "./world/doors.js":"./world/doors.js?v=20261110-lavender-house",
+  "./world/doors.js":"./world/doors.js?v=20261129-underwater-house",
   "./world/glazing.js":"./world/glazing.js?v=20261102-patrol-glass",
-  "./world/furnish.js":"./world/furnish.js?v=20261111-music-performer",
+  "./world/furnish.js":"./world/furnish.js?v=20261129-underwater-house",
   "./world/music-hall.js":"./world/music-hall.js?v=20261111-music-hall-layout-5",
   "./world/music-performer.js":"./world/music-performer.js?v=20261111-performer-drum-grip-5",
   "./world/shared-rooms.js":"./world/shared-rooms.js?v=20261110-lavender-house",
@@ -290,6 +292,8 @@
     <p>到电脑前按 E 开始，用 A / D 或左右方向键接金块、避开红块，按空格重新开始。</p>
     <h4>12. 三楼茶室 · 泡茶观景</h4>
     <p>走近茶桌按 E 坐下，按空格泡一杯茶，拖动视角看看屋顶外的风景。</p>
+    <h4>13. 东侧透明电梯 · 上下楼</h4>
+    <p>走到房子东南角的电梯门前，按 E 或点屏幕上的电梯按钮，然后选择地下一层、一楼、二楼或三楼停机坪。到站后会自动走出轿厢。</p>
 
     <h3>二、室外互动与探索</h3>
     <h4>1. 驾车出游 · 三种载具</h4>
@@ -337,6 +341,6 @@ if (location.protocol === 'file:' && document.documentElement.classList.contains
   css.rel = 'stylesheet'; css.href = 'engine/style.css'; document.head.append(css);
 }
 </script>
-<script type="module" src="navigation/home.js?v=20261129-home-controls"></script>
+<script type="module" src="navigation/home.js?v=20261129-underwater-house"></script>
 </body>
 </html>

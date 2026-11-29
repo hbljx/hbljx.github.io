@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { HOUSE, LOFT, SECRET, GARAGE, ENTRANCE, BACKDOOR, ROOF_LADDER } from './layout.js';
+import { HOUSE, LOFT, SECRET, GARAGE, ENTRANCE, BACKDOOR } from './layout.js';
 import { frontDoorGeometry, makeFrontDoorMaterial } from './front-door-finish.js';
 import { HOUSE_COLORS as colors } from './house-palette.js';
 
@@ -91,12 +91,6 @@ export function createIslandDoors(obstacles, additionalDoors = []) {
   add(hinged({ id: 'hidden', x: SECRET.x1, z: SECRET.door, y: LOFT.y, width: 1, height: 2,
     closedYaw: -Math.PI / 2, openYaw: Math.PI, color: colors.heather, level: 1,
     bounds: { x0: SECRET.x1 - 0.14, x1: SECRET.x1 + 0.14, z0: SECRET.door, z1: SECRET.door + 1 } }));
-
-  // A small safety gate closes the roof ladder opening.
-  add(hinged({ id: 'roof-gate', x: HOUSE.x1 + 1.65, z: ROOF_LADDER.gate0, y: HOUSE.height,
-    width: ROOF_LADDER.gate1 - ROOF_LADDER.gate0, height: 1.05, closedYaw: -Math.PI / 2, openYaw: 0,
-    bounds: { x0: HOUSE.x1 + 1.5, x1: HOUSE.x1 + 1.8, z0: ROOF_LADDER.gate0, z1: ROOF_LADDER.gate1 },
-    level: 1, interactY: ROOF_LADDER.top }));
 
   for (const door of additionalDoors) add(hinged(door));
   const groups = [...groupsById.values()];

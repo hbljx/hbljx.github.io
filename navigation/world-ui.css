@@ -76,4 +76,44 @@ body.reading:has(#panel[data-kind="embed"][open]) #hotbar { visibility: hidden; 
 #game-help section{padding:10px 0;border-bottom:1px solid color-mix(in srgb,var(--line),transparent 45%)}
 #game-help h3{margin:0 0 4px;color:var(--accent);font-size:16px}
 #game-help p{margin:0;color:var(--ink);overflow-wrap:anywhere}
+
+#house-elevator {
+  position:fixed;right:max(16px,env(safe-area-inset-right));top:calc(max(16px,env(safe-area-inset-top)) + 60px);
+  z-index:18;width:min(288px,calc(100vw - 32px));display:grid;justify-items:end;gap:7px;
+  color:#f3f8f5;font:600 14px/1.4 var(--text);pointer-events:none
+}
+#house-elevator[hidden],#house-elevator [hidden],body.reading #house-elevator,body.phone-on #house-elevator,
+.world-booting #house-elevator {display:none}
+body.elevator-riding :is(#corner,#hotbar) button {pointer-events:none}
+#house-elevator button {
+  min-height:44px;border:1px solid #6a9b9b;border-radius:4px;background:#203b46;color:inherit;
+  font:inherit;cursor:pointer;touch-action:manipulation
+}
+#house-elevator button:not(:disabled):hover {background:#325a61}
+#house-elevator button:focus-visible {outline:2px solid #aee9d8;outline-offset:2px}
+#house-elevator button:disabled {cursor:default;color:#acbfbb}
+#house-elevator-call {
+  display:inline-flex;gap:12px;align-items:center;justify-content:center;padding:0 11px;
+  box-shadow:0 3px #13232b;pointer-events:auto
+}
+#house-elevator-call kbd {
+  padding:2px 6px;border:1px solid #78a4a6;border-radius:3px;color:#b9eee1;font:700 11px/1.4 system-ui,sans-serif
+}
+#house-elevator-floors {
+  width:100%;box-sizing:border-box;padding:10px;border:1px solid #77a9aa;border-radius:7px;
+  background:#192e39;box-shadow:0 5px #13232b,0 10px 24px #08192168;pointer-events:auto
+}
+#house-elevator-floors header {display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
+#house-elevator-floors header strong {font-size:16px}
+#house-elevator .elevator-close {width:44px;padding:0;font-size:20px}
+#house-elevator .elevator-floor-grid {display:grid;grid-template-columns:1fr 1fr;gap:7px}
+#house-elevator .elevator-floor-grid button {display:grid;justify-items:start;gap:2px;min-height:59px;padding:6px 8px;text-align:left}
+#house-elevator .elevator-floor-grid strong {color:#b7f4da;font:800 16px/1 system-ui,sans-serif}
+#house-elevator .elevator-floor-grid span {font-size:12px}
+#house-elevator .elevator-selected {border-color:#b8f5d8;background:#2d504f}
+#house-elevator-floors p {min-height:19px;margin:8px 0 0;color:#cce5e1;font-size:12px}
+@media(max-width:720px),(max-height:520px){
+  #house-elevator {right:max(12px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 52px)}
+}
+@media(pointer:coarse){#house-elevator-call kbd{display:none}}
 @media(max-width:600px){#game-help{max-height:calc(100dvh - 24px)}#game-help header{padding:12px 14px}#game-help h2{font-size:19px}#game-help .help-content{grid-template-columns:1fr;padding:4px 14px 16px;gap:0}#game-help p{font-size:14px}}

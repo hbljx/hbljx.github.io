@@ -109,12 +109,11 @@ for (const view of VIEWS) {
   });
   console.log(`${view.name}: actor collision: ${collisionFailures.length ? collisionFailures.join(', ') : 'passed'}`);
   if (collisionFailures.length) errors.push('actor collision regression');
-  // The showcase house must finish a roof-ladder round trip without flying.
-  // The front door must be opened before the indoor route can reach the ladder.
+  // The main house must reach every elevator stop without putting the rider in flight or water.
   const traversal = await page.evaluate(async () => {
-    const h = __home, access = h.world.roofAccess;
-    if (!access) return null;
-    const home = { x: .5, z: 5.8 }, empty = { x: 0, z: 0, run: false };
+    const h = __home, elevator = h.world.elevator;
+    if (!elevator) return null;
+    const empty = { x: 0, z: 0, run: false };
     const doors = h.world.animated.doors;
     const front = () => doors.states.filter(door => door.id.startsWith('front-'));
     const entranceInitiallyOpen = front().every(door => door.open);
@@ -125,7 +124,6 @@ for (const view of VIEWS) {
       [['back'], 13, -28.5, 0, 14, -30.5],
       [['bedroom'], -4.5, -3.88, 4, -4.5, -2.3],
       [['hidden'], -17, -9.5, 4, -15.5, -9.5],
-      [['roof-gate'], 31.65, 14.5, 11, 30.5, 14.5],
       [['roof-room-left', 'roof-room-right'], -11, 5.86, 11, -11, 7.8],
     ];
     let allDoorsToggle = true, allDoorsAutoOpen = true;
@@ -169,36 +167,53 @@ for (const view of VIEWS) {
     h.extras.keyDown({ key: 'e' });
     doors.update(.6, h.nav);
     const passableOpen = h.nav.canStand(.5, 16) && front().every(door => door.open && !door.blocking);
-    const finish = target => {
-      let flew = false;
-      for (let i = 0; i < 6000 && h.player.travelling; i++) {
-        h.player.update(1 / 60, empty, 0);
-        flew ||= ['air', 'fly', 'zip'].includes(h.player.mode);
+    const stop = id => elevator.stops.find(stop => stop.id === id);
+    const ride = (from, destination) => {
+      if (!h.extras.keyDown({ key: 'e' })) return false;
+      const button = document.querySelector(`[data-elevator-floor="${destination.id}"]`);
+      if (!button || button.disabled) return false;
+      button.click();
+      let movedInsideCabin = false;
+      for (let i = 0; i < 2400; i++) {
+        if (!h.extras.locked) h.player.update(1 / 60, empty, 0);
+        elevator.ride.update(1 / 60);
+        const status = elevator.ride.status();
+        if (h.player.mode !== 'ground') return false;
+        if (status.rider && Math.abs(h.player.y - from.y) > .1 && Math.abs(h.player.y - destination.y) > .1) {
+          if (Math.abs(h.player.y - status.height) > .06) return false;
+          movedInsideCabin = true;
+        }
+        if (!status.rider && status.floor === destination.id && movedInsideCabin &&
+            Math.abs(h.player.y - destination.y) < .08 && !h.extras.locked) {
+          return Math.hypot(h.player.pos.x - destination.landing.x, h.player.pos.z - destination.landing.z) < .8;
+        }
       }
-      return !h.player.travelling && !flew && Math.hypot(h.player.pos.x - target.x, h.player.pos.z - target.z) < .2;
+      return false;
     };
-    // This synchronous traversal only advances the player. Keep any frozen
-    // NPCs and pets out of the route while verifying the ladder itself.
+    // Advance the lift and player while keeping unrelated actors out of the way.
     const household = h.extras.household;
     const positions = [...(household ? [household.woman, ...household.parents.actors].map(a => a.pos) : []), ...h.pets.map(p => p.position)];
     const savedX = positions.map(pos => pos.x);
-    let up, down;
+    let up = false, down = false, basement = false, second = false;
     try {
       positions.forEach((pos, i) => { pos.x = 1e4 + i * 2; });
-      h.player.teleport(home.x, home.z);
-      h.player.follow(access.route(home.x, 0, home.z, access.exit.x, access.exit.y, access.exit.z), access.foot);
-      up = finish(access.exit) && Math.abs(h.player.y - access.exit.y) < .05;
-      h.player.follow(access.route(h.player.pos.x, h.player.y, h.player.pos.z, home.x, 0, home.z), null, () => h.player.goTo(home.x, home.z));
-      down = finish(home) && Math.abs(h.player.y) < .05;
+      const ground = stop('1'), roof = stop('3'), below = stop('B1'), upper = stop('2');
+      const { x, y, z } = ground.landing;
+      if (h.player.restore(x, y, z, 0)) {
+        up = ride(ground, roof);
+        down = up && ride(roof, ground);
+        basement = down && ride(ground, below);
+        second = basement && ride(below, upper) && ride(upper, ground);
+      }
     } finally { positions.forEach((pos, i) => { pos.x = savedX[i]; }); }
     const layout = await import('@world/layout.js');
     const dog = h.dog && h.pets[layout.PETS?.cat ? 1 : 0];
     const dogIndoors = !dog || dog.routes.some(route => layout.inHouse(route.at(-1).x, route.at(-1).z));
-    return { up, down, dogIndoors, entranceInitiallyOpen, allDoorsToggle, allDoorsAutoOpen, roofRoomCollisionSynced, blockedClosed, openedByE, passedOpen, closedByE, blockedAgain, passableOpen };
+    return { up, down, basement, second, dogIndoors, entranceInitiallyOpen, allDoorsToggle, allDoorsAutoOpen, roofRoomCollisionSynced, blockedClosed, openedByE, passedOpen, closedByE, blockedAgain, passableOpen };
   });
   if (traversal) {
-    console.log(`${view.name}: roof round trip and indoor dog route: ${JSON.stringify(traversal)}`);
-    if (!traversal.up || !traversal.down || traversal.entranceInitiallyOpen && !traversal.dogIndoors || !traversal.allDoorsToggle || !traversal.allDoorsAutoOpen || !traversal.roofRoomCollisionSynced || !traversal.blockedClosed || !traversal.openedByE || !traversal.passedOpen || !traversal.closedByE || !traversal.blockedAgain || !traversal.passableOpen) errors.push('showcase traversal or door regression');
+    console.log(`${view.name}: elevator stops and indoor dog route: ${JSON.stringify(traversal)}`);
+    if (!traversal.up || !traversal.down || !traversal.basement || !traversal.second || traversal.entranceInitiallyOpen && !traversal.dogIndoors || !traversal.allDoorsToggle || !traversal.allDoorsAutoOpen || !traversal.roofRoomCollisionSynced || !traversal.blockedClosed || !traversal.openedByE || !traversal.passedOpen || !traversal.closedByE || !traversal.blockedAgain || !traversal.passableOpen) errors.push('showcase traversal or door regression');
   }
   // Aircraft at cruising height must retain hazy ground detail in bad weather.
   // Exercise the real activity and render loop on both viewport sizes.

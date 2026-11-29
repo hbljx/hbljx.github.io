@@ -51,8 +51,9 @@ export const ROOF_GLASS = [
 ];
 export const ROOF_ROOM = { x0: -24, x1: -4, z0: -15, z1: 6 };
 export const ROOF_PARKING = { x: 25, zs: [-21, -11, -1, 9] };
-// A compact vertical ladder against the east wall, opening through the roof rim.
-export const ROOF_LADDER = { x: HOUSE.x1+1.65, z: 14.5, top: HOUSE.height+1, gate0: 13, gate1: 16 };
+// The glass elevator reuses the east corner's opening through the roof rim.
+export const HOUSE_ELEVATOR = { x0: HOUSE.x1+1, x1: HOUSE.x1+3.9, z0: 13, z1: 16, top: HOUSE.height+1 };
+export const LOFT_ELEVATOR_DOOR = { z0: -7.7, z1: -4.9 };
 // The room behind the bookshelves: interior x ∈ [-20, -17), z ∈ [-12, -9);
 // its east wall (x = -17) holds a two-block door at z = -10.
 export const SECRET = { x0: -20, x1: -17, z0: -12, z1: -9, door: -10 };
@@ -158,8 +159,8 @@ export const PETS = {
     within: (x, z) => inside(CAT_DECK, x, z),
   },
   dog: {
-    anchors: [[7, 19.8], [12, 20], [18, 19.5], [-5, 20.3], [0.5, 13.5], [5.8, 5.2]],
-    // Keep the wider dog clear of the terrace mailbox before entering the hall.
+    anchors: [[7, 20.25], [12, 20], [18, 20.1], [-5, 20.3], [0.5, 13.5], [5.8, 5.2]],
+    // Leave room for the wider dog beside the basin before it enters the hall.
     detour: (points, hub, x, z, valid) => valid(points) ? null
       : [hub, { x: hub.x, z: 20.8 }, { x: inHouse(x, z) ? 0.5 : x, z: 20.8 }, ...(inHouse(x, z) ? [{ x: 0.5, z: 14 }] : []), { x, z }],
   },

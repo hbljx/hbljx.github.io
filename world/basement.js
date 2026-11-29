@@ -1,9 +1,10 @@
 import * as THREE from 'three';
-import { ISLAND } from './layout.js';
+import { HOUSE_ELEVATOR, ISLAND } from './layout.js';
 
 export const BASEMENT = { x0: -25, x1: 29, z0: -27, z1: 16, y: -8, ceiling: -2 };
 const hole = { x0: -24, x1: -20, z0: 6, z1: 14 };
 const inside = (r, x, z, pad = 0) => x > r.x0 + pad && x < r.x1 - pad && z > r.z0 + pad && z < r.z1 - pad;
+const elevatorEntrance = { z0: HOUSE_ELEVATOR.z0 + .08, z1: HOUSE_ELEVATOR.z1 - .08, top: BASEMENT.y + 2.8 };
 
 // Retain the island's upper slab. The space beneath it is open ocean, so
 // earth cannot obscure any of the four observation windows.
@@ -48,13 +49,16 @@ export function buildBasement({ grid, B, planes, obstacles, lighting }) {
     B.box(2, -2.13, z, 53, .06, .08, glow);
   }
   const vertices = [];
-  function wall(ax, az, bx, bz) {
-    vertices.push(ax,-7.85,az, bx,-7.85,bz, bx,-2.1,bz, ax,-7.85,az, bx,-2.1,bz, ax,-2.1,az);
-    for (const y of [-8, -2.12]) B.box((ax+bx)/2,y,(az+bz)/2,Math.abs(bx-ax)+.14,.14,Math.abs(bz-az)+.14,metal);
+  function wall(ax, az, bx, bz, bottom = -8) {
+    vertices.push(ax,bottom+.15,az, bx,bottom+.15,bz, bx,-2.1,bz, ax,bottom+.15,az, bx,-2.1,bz, ax,-2.1,az);
+    for (const y of [bottom, -2.12]) B.box((ax+bx)/2,y,(az+bz)/2,Math.abs(bx-ax)+.14,.14,Math.abs(bz-az)+.14,metal);
     const n=Math.ceil(Math.hypot(bx-ax,bz-az)/6);
-    for(let i=0;i<=n;i++) B.box(ax+(bx-ax)*i/n,-8,az+(bz-az)*i/n,.12,6,.12,metal);
+    for(let i=0;i<=n;i++) B.box(ax+(bx-ax)*i/n,bottom,az+(bz-az)*i/n,.12,-2-bottom,.12,metal);
   }
-  wall(r.x0,r.z0,r.x1,r.z0); wall(r.x1,r.z0,r.x1,r.z1);
+  wall(r.x0,r.z0,r.x1,r.z0);
+  wall(r.x1,r.z0,r.x1,elevatorEntrance.z0);
+  wall(r.x1,elevatorEntrance.z0,r.x1,elevatorEntrance.z1,elevatorEntrance.top);
+  wall(r.x1,elevatorEntrance.z1,r.x1,r.z1);
   wall(r.x1,r.z1,r.x0,r.z1); wall(r.x0,r.z1,r.x0,r.z0);
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.computeVertexNormals();
   const material=new THREE.MeshPhongMaterial({color:0xb9e6e5,shininess:90,specular:0xbde8e4,transparent:true,opacity:.13,depthWrite:false,side:THREE.DoubleSide});
@@ -148,7 +152,9 @@ export function buildBasement({ grid, B, planes, obstacles, lighting }) {
   }
   function obstructed(x,z,y) {
     if(inside(r,x,z)&&!inside(hole,x,z)&&y<-2&&y+1.8>-2.12)return true;
-    if(y<-1.9&&y>-8.4&&inside(r,x,z,-.3)&&!inside(r,x,z,.13))return true;
+    const inElevatorEntrance = x > r.x1 - .14 && z > elevatorEntrance.z0 && z < elevatorEntrance.z1 &&
+      y >= r.y - .1 && y + 1.8 <= elevatorEntrance.top;
+    if(y<-1.9&&y>-8.4&&inside(r,x,z,-.3)&&!inside(r,x,z,.13)&&!inElevatorEntrance)return true;
     return barriers.some(b=>x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1&&y<b.y1&&y+1.8>b.y0);
   }
   const onStairs=(x,z,y)=>inside(hole,x,z,-.05)&&y>-7.8;

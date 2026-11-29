@@ -1,6 +1,6 @@
 // The house shell, the pool's basin and the island's surface, built from
 // blocks. The island itself comes from the engine (terrain.js buildIsland).
-import { HOUSE, LOFT, SECRET, GARAGE, POOL, TERRACE, DRIVEWAY, ENTRANCE, BACKDOOR, ROOF_GLASS, ROOF_LADDER, STUDIO_WALL_END, SEA_BRIDGE } from './layout.js';
+import { HOUSE, LOFT, SECRET, GARAGE, POOL, TERRACE, DRIVEWAY, ENTRANCE, BACKDOOR, ROOF_GLASS, HOUSE_ELEVATOR, STUDIO_WALL_END, SEA_BRIDGE } from './layout.js';
 import { inRect } from '@engine/world/terrain.js';
 import { HOUSE_COLORS as colors } from './house-palette.js';
 
@@ -96,7 +96,7 @@ export function buildShell(grid) {
     const sky = ROOF_GLASS.some(s => inRect(s, x, z));
     grid.set(x, height, z, sky ? 'glass' : 'roof', 'roof');
     const rim = x === x0 - 1 || x === x1 || z === z0 - 1 || z === z1;
-    const gate = x === x1 && z >= ROOF_LADDER.gate0 && z < ROOF_LADDER.gate1;
+    const gate = x === x1 && z >= HOUSE_ELEVATOR.z0 && z < HOUSE_ELEVATOR.z1;
     if (rim && !gate) grid.set(x, height + 1, z, 'parapet', 'roof');
   }
   // Back rooms under the loft, and the loft deck on top of them.
@@ -137,6 +137,7 @@ function northWall(x,y){return x===HOUSE.x0-1||x===HOUSE.x1;}
 function westWall(z,y){return false;}
 function eastWall(z,y){
   if(z>=GARAGE.door.z0&&z<GARAGE.door.z1&&y<4)return null;
+  if(z>=HOUSE_ELEVATOR.z0&&z<HOUSE_ELEVATOR.z1&&(y<3||y>=LOFT.y&&y<LOFT.y+3))return null;
   // Keep the collision shell; furnish draws this facade to the exact jambs.
   // Integer voxel edges cannot match the garage's half-metre opening.
   return 'front_glass';
