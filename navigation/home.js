@@ -47,11 +47,17 @@ if (worldMode) {
   }
 } else {
   const backToTop = document.querySelector('#back-to-top');
+  const footerTop = document.querySelector('.home-footer .footer-top');
   const homeLink = document.querySelector('.site-header .brand');
+  let footerTopVisible = false;
   const updateBackToTop = () => {
-    const hidden = window.scrollY <= window.innerHeight;
+    const hidden = window.scrollY <= window.innerHeight || footerTopVisible;
     if (backToTop.hidden !== hidden) backToTop.hidden = hidden;
   };
+  new IntersectionObserver(([entry]) => {
+    footerTopVisible = entry.isIntersecting;
+    updateBackToTop();
+  }).observe(footerTop);
   window.addEventListener('scroll', updateBackToTop, { passive: true });
   window.addEventListener('resize', updateBackToTop);
   window.addEventListener('pageshow', updateBackToTop);
