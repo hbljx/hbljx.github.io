@@ -1,0 +1,107 @@
+import * as THREE from 'three';
+import { CARRIER_ACCESS, GARAGE, HOUSE, HOUSE_ELEVATOR, SEA_BRIDGE, SUBMARINE_ACCESS } from './layout.js';
+import { bridgeHeight } from './sea-bridge.js';
+
+const CEILING = 4.35;
+const approach = [
+  { x0: HOUSE.x1, x1: 38, z0: GARAGE.door.z0 - .75, z1: .1 },
+  { x0: 30.9, x1: 38, z0: -.9, z1: 26.4 },
+  { x0: 18.8, x1: 38, z0: 21.1, z1: 27.4 },
+  { x0: 14.75, x1: 61.65, z0: 149.8, z1: 173.4 },
+];
+const bridge = [
+  { x0: SEA_BRIDGE.x - 5.2, x1: SEA_BRIDGE.x + 5.2, z0: 27.4, z1: 150 },
+  { x0: SEA_BRIDGE.x - 9.2, x1: SEA_BRIDGE.x + 9.2, z0: 150, z1: 168 },
+];
+const inside = (r, x, z) => x >= r.x0 && x < r.x1 && z >= r.z0 && z < r.z1;
+
+export function buildSubmergedTransit(batch, obstacles) {
+  const positions = [];
+  const walls = [];
+  const sill = { tex: 'black_metal', tint: 0x557582 };
+  const cuts = (rects, keys, extras = []) => [...new Set([
+    ...extras, ...rects.flatMap(rect => keys.map(key => rect[key])),
+  ])].sort((a, b) => a - b);
+  const xCuts = cuts([...approach, ...bridge, HOUSE_ELEVATOR], ['x0', 'x1']);
+  const zCuts = cuts([...approach, ...bridge, HOUSE_ELEVATOR], ['z0', 'z1'], [
+    30, 62, 118,
+    CARRIER_ACCESS.z - CARRIER_ACCESS.width / 2, CARRIER_ACCESS.z + CARRIER_ACCESS.width / 2,
+    SUBMARINE_ACCESS.z - SUBMARINE_ACCESS.width / 2, SUBMARINE_ACCESS.z + SUBMARINE_ACCESS.width / 2,
+  ]);
+  const sectionAt = (x, z) => {
+    for (const span of bridge) if (inside(span, x, z)) return 2;
+    for (const span of approach) if (inside(span, x, z)) return 1;
+    return 0;
+  };
+  const deckAt = (x, z) => sectionAt(x, z) === 2 ? bridgeHeight(z) : 0;
+  const quad = (a, b, c, d) => positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+
+  function side(x0, z0, x1, z1, y0, y1) {
+    const length = Math.hypot(x1 - x0, z1 - z0);
+    if (length < .015) return;
+    quad([x0, y0 - .22, z0], [x1, y1 - .22, z1], [x1, y1 + CEILING, z1], [x0, y0 + CEILING, z0]);
+    const spans = Math.ceil(length / 8);
+    for (let i = 0; i < spans; i++) {
+      const t = (i + .5) / spans;
+      batch.box(THREE.MathUtils.lerp(x0, x1, t), THREE.MathUtils.lerp(y0, y1, t) - .2,
+        THREE.MathUtils.lerp(z0, z1, t), .13, CEILING + .4, .13, sill, { shadow: false });
+    }
+    const a = Math.abs(x1 - x0), b = Math.abs(z1 - z0);
+    const wall = {
+      x0: Math.min(x0, x1) - .04, x1: Math.max(x0, x1) + .04,
+      z0: Math.min(z0, z1) - .04, z1: Math.max(z0, z1) + .04,
+      bottom: Math.min(y0, y1) - .22, top: Math.max(y0, y1) + CEILING,
+    };
+    walls.push(wall);
+    if (y0 < .3 && y1 < .3 && (a > .1 || b > .1)) obstacles.push({ ...wall, level: 0, dynamic: true });
+  }
+
+  for (let j = 1; j < zCuts.length; j++) for (let i = 1; i < xCuts.length; i++) {
+    const x0 = xCuts[i - 1], x1 = xCuts[i], z0 = zCuts[j - 1], z1 = zCuts[j];
+    const x = (x0 + x1) / 2, z = (z0 + z1) / 2;
+    const kind = sectionAt(x, z);
+    if (!kind) continue;
+    const y0 = kind === 2 ? bridgeHeight(z0) : 0;
+    const y1 = kind === 2 ? bridgeHeight(z1) : 0;
+    if (!inside(HOUSE_ELEVATOR, x, z)) {
+      quad([x0, y0 + CEILING, z0], [x0, y1 + CEILING, z1], [x1, y1 + CEILING, z1], [x1, y0 + CEILING, z0]);
+    }
+    const submarinePortal = kind === 2 && Math.abs(z - SUBMARINE_ACCESS.z) < SUBMARINE_ACCESS.width / 2;
+    const carrierPortal = kind === 2 && Math.abs(z - CARRIER_ACCESS.z) < CARRIER_ACCESS.width / 2;
+    if (!sectionAt(x0 - .01, z) && !submarinePortal && !(x0 <= HOUSE.x1 + .01 && z < HOUSE.z1)) side(x0, z0, x0, z1, y0, y1);
+    if (!sectionAt(x1 + .01, z) && !carrierPortal && !(x1 >= 37.95 && z > GARAGE.door.z0 && z < GARAGE.door.z1)) side(x1, z0, x1, z1, y0, y1);
+    if (!sectionAt(x, z0 - .01)) side(x0, z0, x1, z0, y0, y0);
+    // The existing mountain portal meets the far end of this enclosed road.
+    if (!sectionAt(x, z1 + .01) && !(z1 >= 173.4 && Math.abs(x - SEA_BRIDGE.x) < 5)) side(x0, z1, x1, z1, y1, y1);
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  const material = new THREE.MeshPhongMaterial({
+    color: 0x9dd1d7, specular: 0xcff9ff, shininess: 80,
+    opacity: .22, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true,
+  });
+  const group = new THREE.Mesh(geometry, material);
+  group.name = 'submerged-transport-glazing';
+  group.renderOrder = 2;
+
+  const wallAt = (x, y, z) => walls.some(wall => inside(wall, x, z)
+    && y < wall.top && y + 1.8 > wall.bottom);
+  return {
+    group,
+    levels() {},
+    obstructed(x, z, y) { return wallAt(x, y, z); },
+    collides(x, y, z) {
+      if (wallAt(x, y, z)) return true;
+      if (!sectionAt(x, z) || inside(HOUSE_ELEVATOR, x, z)) return false;
+      const roof = deckAt(x, z) + CEILING;
+      return y < roof + .035 && y + 1.8 > roof - .045;
+    },
+    dryContains(x, y, z) {
+      if (!sectionAt(x, z)) return false;
+      const deck = deckAt(x, z);
+      return y >= deck - .22 && y < deck + CEILING;
+    },
+  };
+}

@@ -1,14 +1,17 @@
-// The home's west-shore pier and its moored sailboat. The surrounding sea
-// stays open; personal progress belongs on the mountain behind the house.
+// The home's west-shore pier and its moored sailboat.
 import * as THREE from 'three';
 import { BoxBatch } from '@engine/world/blocks.js';
+import { SEA_LEVEL } from './layout.js';
+import { seabedAt } from './deep-sea.js';
 
-export const PIER = { x: -31.6, z: 2, length: 12.8, width: 3.8, deck: 0.12 };
-export const FISHING_DECK = { x: -45.3, z: 2, width: 4.4, depth: 5.4, y: 0.2 };
+const PIER_FLOOR = SEA_LEVEL + 1.28;
+export const PIER = { x: -31.6, z: 2, length: 12.8, width: 3.8, deck: PIER_FLOOR - .08 };
+export const FISHING_DECK = { x: -45.3, z: 2, width: 4.4, depth: 5.4, y: PIER_FLOOR };
 const OAK = { tex: 'wood_floor' }, WALNUT = { tex: 'walnut' }, STEEL = { tex: 'steel' };
 const paint = tint => ({ tex: 'paint', tint });
 const WHITE = paint(0xf1efe9), CHARCOAL = paint(0x2f3438);
 const WARM = { tex: 'paint', tint: 0xffd8a0, emissive: 0.85 };
+const BOAT_WATERLINE = SEA_LEVEL - .22;
 
 export function buildOuter(layer, materials, staticBatch = null) {
   const root = new THREE.Group(); root.name = 'shore';
@@ -36,18 +39,25 @@ export function buildOuter(layer, materials, staticBatch = null) {
     // The pier: planks on posts running out from the shore, rails, two lamps.
     // Built along its own length (local z), turned to point west.
     const P = PIER;
+    const landing = 1.5;
     B.at(P.x, 0, P.z, -Math.PI / 2, () => {
-      for (let z = 0; z < P.length; z += 0.5) box(0, P.deck, z + 0.25, P.width, 0.08, 0.5, OAK);
-      for (let z = 1; z < P.length; z += 2) for (const o of [-P.width / 2 + .1, P.width / 2 - .1]) box(o, -1.6, z, 0.16, 2.67, 0.16, WALNUT);
+      box(0, P.deck, (P.length - landing) / 2, P.width, .08, P.length + landing, OAK);
+      for (let z = -1; z < P.length; z += 2) for (const o of [-P.width / 2 + .1, P.width / 2 - .1]) {
+        const bed = seabedAt(P.x - z, P.z + o) - .4;
+        box(o, bed, z, .32, P.deck - bed, .32, WALNUT);
+      }
       for (const o of [-P.width / 2 + .1, P.width / 2 - .1]) box(o, P.deck + 0.85, P.length / 2 + 0.5, 0.06, 0.06, P.length - 1, WALNUT);
       for (const o of [-P.width / 2 + .1, P.width / 2 - .1]) { box(o, P.deck, P.length - 0.3, 0.08, 1.8, 0.08, STEEL); box(o, P.deck + 1.8, P.length - 0.3, 0.24, 0.28, 0.24, WARM); }
     });
-    flat('pier', P.x - P.length / 2, P.z, P.length, P.width, P.deck + 0.08);
+    flat('pier', P.x - (P.length - landing) / 2, P.z, P.length + landing, P.width, PIER_FLOOR);
     // A wider fishing landing overlaps the existing pier, so the route from
     // shore stays continuous. Its west edge is open for casting out to sea.
     const F = FISHING_DECK;
     for (let x = F.x - F.width / 2; x < F.x + F.width / 2; x += .4) box(x + .2, F.y - .08, F.z, .4, .08, F.depth, OAK);
-    for (const x of [F.x - 1.95, F.x + 1.95]) for (const z of [F.z - 2.45, F.z + 2.45]) box(x, -1.6, z, .18, 2.7, .18, WALNUT);
+    for (const x of [F.x - 1.95, F.x + 1.95]) for (const z of [F.z - 2.45, F.z + 2.45]) {
+      const bed = seabedAt(x, z) - .4;
+      box(x, bed, z, .38, F.y - bed, .38, WALNUT);
+    }
     for (const z of [F.z - 2.55, F.z + 2.55]) box(F.x, F.y + .85, z, F.width, .09, .09, WALNUT);
     for (const z of [F.z - 2.25, F.z + 2.25]) box(F.x + 2.1, F.y + .85, z, .09, .09, .6, WALNUT);
     // Bait box, bucket and rod rest identify the landing without adding a UI.
@@ -58,8 +68,11 @@ export function buildOuter(layer, materials, staticBatch = null) {
     box(F.x - 1.9, F.y, F.z - .65, .07, .8, .07, STEEL);
     box(F.x - 1.9, F.y + .77, F.z - .65, .07, .05, .3, WALNUT);
     flat('pier', F.x, F.z, F.width, F.depth, F.y);
-    // A small sailboat moored beside the end of the pier, bow out to sea.
-    boat = part('shore-boat', P.x - P.length + 2.5, -1.3, P.z + 2.6, () => {
+    // A mooring buoy sits above the old pier, beside the floating sailboat.
+    const anchorX = P.x - P.length, anchorZ = P.z + 2.6;
+    box(anchorX, SEA_LEVEL - .22, anchorZ, .52, .35, .52, paint(0xd17955));
+    box(anchorX, SEA_LEVEL + .13, anchorZ, .2, .16, .2, WHITE);
+    boat = part('shore-boat', anchorX + 2.5, BOAT_WATERLINE, anchorZ, () => {
       box(0, 0, 0, 1.6, 0.7, 4.2, WHITE); box(0, 0.1, 2.3, 1.1, 0.6, 0.5, WHITE); box(0, 0.25, 2.65, 0.6, 0.45, 0.3, WHITE);
       box(0, 0.7, -0.2, 1.4, 0.05, 3.4, OAK); box(0, 0.75, -0.9, 1, 0.45, 1.1, WHITE); box(0, 0.95, -0.34, 0.9, 0.16, 0.02, CHARCOAL);
       box(0, 0.75, 0.5, 0.1, 5.5, 0.1, STEEL); box(0, 1.6, -0.7, 0.08, 0.08, 2.4, STEEL);
@@ -77,7 +90,7 @@ export function buildOuter(layer, materials, staticBatch = null) {
   let t = 0, clock = 0, seen = true;
   return {
     group: root,
-    foot: { x: PIER.x + 1, z: PIER.z },
+    foot: { x: PIER.x + 1, y: PIER_FLOOR, z: PIER.z },
     levels(x, z, out) { for (const deck of ground) if (x >= deck.x0 && x <= deck.x1 && z >= deck.z0 && z <= deck.z1) out.push(deck); },
     pick(ray) {
       let best = null;
@@ -98,7 +111,7 @@ export function buildOuter(layer, materials, staticBatch = null) {
       }
       if (seen) {
         boat.rotation.z = Math.sin(t * 0.9) * 0.05; boat.rotation.x = Math.sin(t * 0.7) * 0.025;
-        boat.position.y = -1.3 + Math.sin(t * 0.8) * 0.05;
+        boat.position.y = BOAT_WATERLINE + Math.sin(t * 0.8) * 0.05;
       }
     },
   };

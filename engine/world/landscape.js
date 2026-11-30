@@ -60,7 +60,7 @@ export function buildTufts(layer, materials, tufts, name = 'tufts') {
   return mesh;
 }
 
-export function createSea(scene, hole = null) {
+export function createSea(scene, hole = null, level = -1.08, underside = false) {
   // One broad sheet reaching far past the fog, with an optional hole (a pool
   // whose floor lies below sea level must not show the sea through its
   // water). No reflections, ripples or particles. Only after a very long
@@ -75,9 +75,13 @@ export function createSea(scene, hole = null) {
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
   geometry.setIndex(index);
   const material = new THREE.MeshBasicMaterial({ color: 0x3a8991, fog: true });
+  if (underside) {
+    material.side = THREE.DoubleSide;
+    material.forceSinglePass = true;
+  }
   const sea = new THREE.Mesh(geometry, material), open = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), material);
-  sea.name = 'coastal-sea'; sea.position.y = -1.08;
-  open.name = 'open-sea'; open.rotation.x = -Math.PI / 2; open.position.y = -1.08; open.visible = false;
+  sea.name = 'coastal-sea'; sea.position.y = level;
+  open.name = 'open-sea'; open.rotation.x = -Math.PI / 2; open.position.y = level; open.visible = false;
   scene.add(sea, open);
   let mood = 'day', overcast = 0;
   const tones = { dawn: 0x4fc3f7, morning: 0x00a896, day: 0x0077be, dusk: 0x315f86, night: 0x003366 };

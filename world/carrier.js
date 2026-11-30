@@ -1,16 +1,17 @@
 import * as THREE from 'three';
 import { BoxBatch } from '@engine/world/blocks.js';
-import { SEA_BRIDGE, CARRIER_ACCESS, CARRIER_HOME } from './layout.js';
+import { SEA_BRIDGE, SEA_LEVEL, CARRIER_ACCESS, CARRIER_HOME } from './layout.js';
 import { bridgeHeight } from './sea-bridge.js';
 import { createDeckCrew } from './carrier-crew.js';
 import { createCarrierWeapons } from './carrier-weapons.js';
 import { createCarrierWake } from './carrier-wake.js';
+import { buildPressureGangway } from './pressure-gangway.js';
 import { createSailingArea, SAIL_BOUNDS, CARRIER_PATROL, sampleCarrierPatrol } from './carrier-navigation.js';
 
 const DOCK_Z=CARRIER_ACCESS.z;
-const HOME={...CARRIER_HOME,heading:0},DECK=3.4;
-const GANGWAY={x0:SEA_BRIDGE.x+SEA_BRIDGE.width/2,x1:HOME.x-7.6,fixedEnd:HOME.x-40,flat:33,rampEnd:52,z:DOCK_Z,width:CARRIER_ACCESS.width};
-const gangwayHeight=x=>bridgeHeight(DOCK_Z)+(DECK-bridgeHeight(DOCK_Z))*THREE.MathUtils.clamp((x-GANGWAY.flat)/(GANGWAY.rampEnd-GANGWAY.flat),0,1);
+const HOME={...CARRIER_HOME,y:SEA_LEVEL+1.08,heading:0},DECK=3.4,WORLD_DECK=HOME.y+DECK;
+const GANGWAY={x0:SEA_BRIDGE.x+SEA_BRIDGE.width/2,x1:HOME.x-7.6,fixedEnd:HOME.x-40,flat:33,rampEnd:62,z:DOCK_Z,width:CARRIER_ACCESS.width};
+const gangwayHeight=x=>bridgeHeight(DOCK_Z)+(WORLD_DECK-bridgeHeight(DOCK_Z))*THREE.MathUtils.clamp((x-GANGWAY.flat)/(GANGWAY.rampEnd-GANGWAY.flat),0,1);
 const withinGangway=(x,z,margin=0)=>x>=GANGWAY.x0&&x<=GANGWAY.x1&&Math.abs(z-DOCK_Z)<=GANGWAY.width/2-margin;
 const STERN=-32,BOW=33;
 // Broaden the forward deck to leave a flat weapon platform beside the ski jump.
@@ -19,7 +20,8 @@ const deckY=()=>DECK;
 const RAMP={x0:-4.4,x1:1.9,z0:23,z1:33,height:2.3};
 const JET_PAD={x:-2,y:DECK,z:-25.5,heading:0};
 const onRamp=(x,z)=>x>=RAMP.x0&&x<=RAMP.x1&&z>=RAMP.z0&&z<=RAMP.z1;
-const surfaceY=(x,z)=>DECK+(onRamp(x,z)?(z-RAMP.z0)/(RAMP.z1-RAMP.z0)*RAMP.height:0);
+const localSurfaceY=(x,z)=>DECK+(onRamp(x,z)?(z-RAMP.z0)/(RAMP.z1-RAMP.z0)*RAMP.height:0);
+const surfaceY=(x,z)=>HOME.y+localSurfaceY(x,z);
 const deckAircraft=[
   {id:'fighter-1',kind:'fighter',x:5.2,z:-15,w:3.7,d:5.8},
   {id:'fighter-2',kind:'fighter',x:5.2,z:-7.5,w:3.7,d:5.8},
@@ -69,7 +71,7 @@ function carrierMesh(){
   for(const x of [-3.8,.2])for(let z=STERN+2;z<RAMP.z0-.6;z+=1)box(x,DECK+.018,z,.09,.025,1.01,yellow);
   const slope=Math.atan2(RAMP.height,RAMP.z1-RAMP.z0);
   for(const x of [-3.8,.2])box(x,DECK+RAMP.height/2+.035,28,.09,.025,Math.hypot(10,RAMP.height),yellow,-slope);
-  for(let z=24;z<33;z+=2)box(-1.8,surfaceY(-1.8,z)+.035,z,.15,.025,1.1,white,-slope);
+  for(let z=24;z<33;z+=2)box(-1.8,localSurfaceY(-1.8,z)+.035,z,.15,.025,1.1,white,-slope);
   for(const x of [-2.1,-1.5])box(x,DECK+.055,-5,.08,.05,34,light);
   box(-1.8,DECK+.10,-22,.7,.12,.45,yellow);
   for(const side of [-1,1])for(let z=-18;z<11;z+=.9){const x=-1+(z+18)*.105+side*2.15;if(x>2.3&&x<7&&z>-4&&z<9)continue;box(x,DECK+.027,z,.12,.025,.92,white,0,-.105);}
@@ -131,7 +133,7 @@ function carrierMesh(){
     shader.vertexShader='attribute float cabinMask; varying float vCabinMask;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCabinMask = cabinMask;');
     shader.fragmentShader='uniform float uCabinView; varying float vCabinMask;\n'+shader.fragmentShader.replace('#include <opaque_fragment>','if (vCabinMask > 0.5 && uCabinView > 0.5) discard;\n#include <opaque_fragment>');
   };
-  const mesh=new THREE.Mesh(geo,material);mesh.userData.cabinView=cabinView;mesh.name='carrier-001';mesh.position.set(HOME.x,0,HOME.z);mesh.receiveShadow=true;
+  const mesh=new THREE.Mesh(geo,material);mesh.userData.cabinView=cabinView;mesh.name='carrier-001';mesh.position.set(HOME.x,HOME.y,HOME.z);mesh.receiveShadow=true;
   const glassGeometry=new THREE.BufferGeometry();glassGeometry.setAttribute('position',new THREE.Float32BufferAttribute(glassVertices,3));glassGeometry.computeVertexNormals();
   const glassMaterial=new THREE.MeshLambertMaterial({color:0xa8d2df,transparent:true,opacity:.23,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true});
   const glazing=new THREE.Mesh(glassGeometry,glassMaterial);glazing.name='carrier-cabin-glass';glazing.renderOrder=2;mesh.add(glazing);return mesh;
@@ -147,9 +149,11 @@ export function buildCarrier(layer,staticBatch){
   const onGangway=(x,z,margin=0)=>withinGangway(x,z,margin)&&(docked()||x<=GANGWAY.fixedEnd);
   const boardingLink=crew.boardingLink;
   const foot={x:GANGWAY.x0-1,y:bridgeHeight(DOCK_Z),z:DOCK_Z},local=new THREE.Vector3(),hit=new THREE.Vector3();
-  const path=[foot,{x:GANGWAY.flat,y:foot.y,z:DOCK_Z},{x:GANGWAY.rampEnd,y:DECK,z:DOCK_Z},{x:HOME.x-7.1,y:DECK,z:DOCK_Z}];
+  const path=[foot,{x:GANGWAY.flat,y:foot.y,z:DOCK_Z},{x:GANGWAY.rampEnd,y:WORLD_DECK,z:DOCK_Z},{x:HOME.x-7.1,y:WORLD_DECK,z:DOCK_Z}];
   const spans=[[GANGWAY.x0,GANGWAY.flat],[GANGWAY.flat,GANGWAY.rampEnd],[GANGWAY.rampEnd,GANGWAY.fixedEnd]];
-  // A wide, continuous road descends from the bridge to the flight deck.
+  const outlet=GANGWAY.flat+(GANGWAY.rampEnd-GANGWAY.flat)*(SEA_LEVEL+.35-foot.y)/(WORLD_DECK-foot.y);
+  const pressure=buildPressureGangway(B,'carrier-pressure-gangway',[GANGWAY.x0+.14,GANGWAY.flat,outlet],DOCK_Z,GANGWAY.width,gangwayHeight);
+  // A wide, gradual ramp joins the bridge to the floating flight deck.
   // The analytic surface below is also used for walking, driving and picking.
   for(const [a,b] of spans){
     const ya=gangwayHeight(a),yb=gangwayHeight(b),angle=Math.atan2(yb-ya,b-a),t=.24;
@@ -168,11 +172,11 @@ export function buildCarrier(layer,staticBatch){
   function toLocal(x,z){const dx=x-mesh.position.x,dz=z-mesh.position.z,c=Math.cos(mesh.rotation.y),s=Math.sin(mesh.rotation.y);return{x:dx*c-dz*s,z:dx*s+dz*c};}
   function toWorld(x,z,y=surfaceY(x,z)){const c=Math.cos(mesh.rotation.y),s=Math.sin(mesh.rotation.y);return{x:mesh.position.x+x*c+z*s,y,z:mesh.position.z-x*s+z*c};}
   const helm=()=>toWorld(4.65,5.1);
-  const airfield={id:'carrier',name:'航母 · 舰尾侧方机位',get x(){return toWorld(5.2,-25.5).x;},get z(){return toWorld(5.2,-25.5).z;},y:DECK,get heading(){return mesh.rotation.y;},get exit(){return toWorld(1,-25.5);}};
+  const airfield={id:'carrier',name:'航母 · 舰尾侧方机位',get x(){return toWorld(5.2,-25.5).x;},get z(){return toWorld(5.2,-25.5).z;},y:WORLD_DECK,get heading(){return mesh.rotation.y;},get exit(){return toWorld(1,-25.5);}};
   function clearDeck(x,z){
     if(!onDeck(x,z,.4)||obstacles.some(o=>x>o.x0-.4&&x<o.x1+.4&&z>o.z0-.4&&z<o.z1+.4))return false;
-    const p=toWorld(x,z);if(planeObstacle(p.x,p.z,DECK))return false;
-    for(let a=0;a<8;a++)if(planeObstacle(p.x+Math.cos(a*Math.PI/4)*.4,p.z+Math.sin(a*Math.PI/4)*.4,DECK))return false;
+    const p=toWorld(x,z);if(planeObstacle(p.x,p.z,p.y))return false;
+    for(let a=0;a<8;a++)if(planeObstacle(p.x+Math.cos(a*Math.PI/4)*.4,p.z+Math.sin(a*Math.PI/4)*.4,p.y))return false;
     return true;
   }
   const docked=()=>Math.hypot(mesh.position.x-HOME.x,mesh.position.z-HOME.z)<.05&&Math.abs(turnAngle(mesh.rotation.y))<.005;
@@ -184,7 +188,7 @@ export function buildCarrier(layer,staticBatch){
     if(parents[end]===-2)return[];const points=[];for(let k=end;k!==-1;k=parents[k])points.unshift(pos(k));if(clearDeck(bx,bz))points.push({x:bx,z:bz});return points.map(p=>toWorld(p.x,p.z));
   }
   function route(ax,ay,az,bx,by,bz){
-    const a=toLocal(ax,az),b=toLocal(bx,bz),fromDeck=ay>=DECK-.1&&onDeck(a.x,a.z),toDeck=by>=DECK-.1&&onDeck(b.x,b.z);
+    const a=toLocal(ax,az),b=toLocal(bx,bz),fromDeck=ay>=WORLD_DECK-.1&&onDeck(a.x,a.z),toDeck=by>=WORLD_DECK-.1&&onDeck(b.x,b.z);
     if(fromDeck&&toDeck)return deckRoute(a.x,a.z,b.x,b.z);
     if(!docked())return[];
     const start=fromDeck?path.at(-1).x:THREE.MathUtils.clamp(ax,foot.x,path.at(-1).x),end=toDeck?path.at(-1).x:THREE.MathUtils.clamp(bx,foot.x,path.at(-1).x);
@@ -194,7 +198,7 @@ export function buildCarrier(layer,staticBatch){
     if(toDeck)points.push(...deckRoute(-7.1,0,b.x,b.z));else points.push({x:bx,y:by,z:bz});return points;
   }
   return{
-    mesh,boardingLink,crew,jetPad:JET_PAD,
+    mesh,boardingLink,crew,jetPad:JET_PAD,pressureRamp:pressure.mesh,maskWater:pressure.maskWater,dryContains:pressure.dryContains,
     update(dt,camera){
       const target=docked()?1:0;
       boardingProgress=dt<=0?target:boardingProgress+Math.sign(target-boardingProgress)*Math.min(Math.abs(target-boardingProgress),dt*1.5);
@@ -215,7 +219,7 @@ export function buildCarrier(layer,staticBatch){
       return surfaceY(lx,lz);
     },
     driveSlope(x,z,heading){
-      if(onGangway(x,z))return x>GANGWAY.flat&&x<GANGWAY.rampEnd?(DECK-bridgeHeight(DOCK_Z))/(GANGWAY.rampEnd-GANGWAY.flat)*Math.sin(heading):0;
+      if(onGangway(x,z))return x>GANGWAY.flat&&x<GANGWAY.rampEnd?(WORLD_DECK-bridgeHeight(DOCK_Z))/(GANGWAY.rampEnd-GANGWAY.flat)*Math.sin(heading):0;
       const p=toLocal(x,z);return onRamp(p.x,p.z)?RAMP.height/(RAMP.z1-RAMP.z0)*Math.cos(heading-mesh.rotation.y):0;
     },
     blocksVehicle(x,z,heading,length,width){
@@ -229,21 +233,21 @@ export function buildCarrier(layer,staticBatch){
       return onDeck(p.x,p.z)&&crew.blocksVehicle(p.x,p.z,angle,length,width);
     },
     setPlaneObstacle(fn){planeObstacle=fn;},
-    canBoard(player){const p=toLocal(player.pos.x,player.pos.z);return Math.abs(player.y-DECK)<.7&&inCabin(p.x,p.z)&&Math.hypot(p.x-4.65,p.z-5.1)<1.6;},
-    insideCabin(player){const p=toLocal(player.pos.x,player.pos.z);return Math.abs(player.y-DECK)<.7&&inCabin(p.x,p.z);},
+    canBoard(player){const p=toLocal(player.pos.x,player.pos.z);return Math.abs(player.y-WORLD_DECK)<.7&&inCabin(p.x,p.z)&&Math.hypot(p.x-4.65,p.z-5.1)<1.6;},
+    insideCabin(player){const p=toLocal(player.pos.x,player.pos.z);return Math.abs(player.y-WORLD_DECK)<.7&&inCabin(p.x,p.z);},
     // Preserve the roof, radar and flag when someone enters the glazed wheelhouse.
     updateCabin(){
       mesh.userData.cabinView.value=0;
     },
     levels(x,z,out){if(onGangway(x,z))out.push({y:gangwayHeight(x),site:'carrier'});const p=toLocal(x,z);if(onDeck(p.x,p.z))out.push({y:surfaceY(p.x,p.z),site:'carrier'});},
-    obstructed(x,z,y){const p=toLocal(x,z);return planeObstacle(x,z,y)||y>=DECK-.1&&y<6.3&&obstacles.some(o=>p.x>o.x0-.05&&p.x<o.x1+.05&&p.z>o.z0-.05&&p.z<o.z1+.05)||y>=6.3&&y<8.4&&p.x>2.4&&p.x<6.9&&p.z>-3.4&&p.z<8.4;},
-    collides(x,y,z){const p=toLocal(x,z);return onGangway(x,z)&&y<gangwayHeight(x)-.02&&y+1.8>gangwayHeight(x)-.24||onDeck(p.x,p.z)&&y<surfaceY(p.x,p.z)-.02&&y+1.8>-2.8||this.obstructed(x,z,y);},
+    obstructed(x,z,y){const p=toLocal(x,z),localY=y-HOME.y;return pressure.collides(x,y,z)||planeObstacle(x,z,y)||localY>=DECK-.1&&localY<6.3&&obstacles.some(o=>p.x>o.x0-.05&&p.x<o.x1+.05&&p.z>o.z0-.05&&p.z<o.z1+.05)||localY>=6.3&&localY<8.4&&p.x>2.4&&p.x<6.9&&p.z>-3.4&&p.z<8.4;},
+    collides(x,y,z){const p=toLocal(x,z);return onGangway(x,z)&&y<gangwayHeight(x)-.02&&y+1.8>gangwayHeight(x)-.24||onDeck(p.x,p.z)&&y<surfaceY(p.x,p.z)-.02&&y+1.8>HOME.y-2.8||this.obstructed(x,z,y);},
     pick(ray){
       let best=null;const pickSpans=docked()?[...spans,[GANGWAY.fixedEnd,GANGWAY.x1]]:spans;for(const [a,b] of pickSpans){const slope=(gangwayHeight(b)-gangwayHeight(a))/(b-a),plane=new THREE.Plane(new THREE.Vector3(-slope,1,0),slope*a-gangwayHeight(a));if(ray.intersectPlane(plane,hit)&&hit.x>=a&&hit.x<=b&&onGangway(hit.x,hit.z)){const t=hit.distanceTo(ray.origin);if(!best||t<best.t)best={t,point:hit.clone(),site:'carrier'};}}
       const o=toLocal(ray.origin.x,ray.origin.z),c=Math.cos(mesh.rotation.y),s=Math.sin(mesh.rotation.y),dz=ray.direction.x*s+ray.direction.z*c,dx=ray.direction.x*c-ray.direction.z*s;
-      if(ray.direction.y<0){const t=(DECK-ray.origin.y)/ray.direction.y,z=o.z+dz*t,x=o.x+dx*t;if(t>=0&&onDeck(x,z)&&(!best||t<best.t))best={t,point:ray.at(t,local).clone(),site:'carrier'};}
+      if(ray.direction.y<0){const t=(WORLD_DECK-ray.origin.y)/ray.direction.y,z=o.z+dz*t,x=o.x+dx*t;if(t>=0&&onDeck(x,z)&&(!best||t<best.t))best={t,point:ray.at(t,local).clone(),site:'carrier'};}
       const slope=RAMP.height/(RAMP.z1-RAMP.z0),denominator=ray.direction.y-slope*dz;
-      if(denominator<0){const t=(DECK+slope*(o.z-RAMP.z0)-ray.origin.y)/denominator,z=o.z+dz*t,x=o.x+dx*t;if(t>=0&&onRamp(x,z)&&onDeck(x,z)&&(!best||t<best.t))best={t,point:ray.at(t,local).clone(),site:'carrier'};}
+      if(denominator<0){const t=(WORLD_DECK+slope*(o.z-RAMP.z0)-ray.origin.y)/denominator,z=o.z+dz*t,x=o.x+dx*t;if(t>=0&&onRamp(x,z)&&onDeck(x,z)&&(!best||t<best.t))best={t,point:ray.at(t,local).clone(),site:'carrier'};}
       return best;
     },
     spots:()=>[helm(),toWorld(0,-22)],
@@ -366,11 +370,11 @@ export function createCruise({world,player}){
     }else if(d>.0001){
       const v=Math.min(10,Math.abs(speed)+3.5*dt),step=Math.min(d,v*dt),x=mesh.position.x+dx/d*step,z=mesh.position.z+dz/d*step;
       if(!canSail(x,z,p.yaw)){route=null;mode='manual';speed=0;message='航线受阻，已停船';return;}
-      mesh.rotation.y=p.yaw;mesh.position.set(x,0,z);distance+=step;speed=v*(dx*Math.sin(p.yaw)+dz*Math.cos(p.yaw)>=0?1:-1);
+      mesh.rotation.y=p.yaw;mesh.position.set(x,HOME.y,z);distance+=step;speed=v*(dx*Math.sin(p.yaw)+dz*Math.cos(p.yaw)>=0?1:-1);
     }else{
-      mesh.position.set(p.x,0,p.z);mesh.rotation.y=p.yaw;route.shift();speed=0;
+      mesh.position.set(p.x,HOME.y,p.z);mesh.rotation.y=p.yaw;route.shift();speed=0;
       if(!route.length){
-        if(mode==='return'){mesh.position.set(HOME.x,0,HOME.z);mesh.rotation.y=0;route=null;mode='manual';message='已靠港';}
+        if(mode==='return'){mesh.position.set(HOME.x,HOME.y,HOME.z);mesh.rotation.y=0;route=null;mode='manual';message='已靠港';}
         else{patrolReady=true;route=null;message='外围椭圆巡航中';}
       }
     }
@@ -390,7 +394,7 @@ export function createCruise({world,player}){
     if(!canSail(patrolPoint.x,patrolPoint.z,patrolPoint.yaw)){mode='manual';speed=0;message='航线受阻，已停船';return;}
     distance+=Math.hypot(patrolPoint.x-mesh.position.x,patrolPoint.z-mesh.position.z);
     patrolAngle=(patrolAngle+da)%(Math.PI*2);patrolProgress+=da;lap=Math.floor(patrolProgress/(Math.PI*2));
-    mesh.position.set(patrolPoint.x,0,patrolPoint.z);mesh.rotation.y=patrolPoint.yaw;
+    mesh.position.set(patrolPoint.x,HOME.y,patrolPoint.z);mesh.rotation.y=patrolPoint.yaw;
   }
   function update(dt,keys){
     if(!active)return;dt=Math.min(dt,.05);
@@ -404,7 +408,7 @@ export function createCruise({world,player}){
     speed+=Math.max(-acceleration*dt,Math.min(acceleration*dt,target-speed));
     const nextYaw=yaw+turn*.32*dt*(speed<-.1?-1:1);if(turn&&canSail(mesh.position.x,mesh.position.z,nextYaw))yaw=nextYaw;
     const travel=speed*dt,x=mesh.position.x+Math.sin(yaw)*travel,z=mesh.position.z+Math.cos(yaw)*travel;
-    if(!travel||canSail(x,z,yaw)){mesh.rotation.y=yaw;mesh.position.set(x,0,z);distance+=Math.abs(travel);}
+    if(!travel||canSail(x,z,yaw)){mesh.rotation.y=yaw;mesh.position.set(x,HOME.y,z);distance+=Math.abs(travel);}
     else{speed=0;message='已减速停船，请避开岸线或码头';}
     mesh.updateMatrixWorld(true);anchor();
   }

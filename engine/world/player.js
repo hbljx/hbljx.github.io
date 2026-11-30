@@ -21,7 +21,8 @@ const WALK = 3.6, RUN = 6.2, FLY = 8.5, FLY_FAST = 16, CLIMB = 6, JUMP = 6.4, GR
 // What the world has: stations, a spawn point, and optionally a house (left
 // and entered by its front door when flying) and a pool to swim in.
 const STATIONS = L.STATIONS || [], SPAWN = L.SPAWN || { x: 0, z: 0, heading: Math.PI }, ISLAND = L.ISLAND;
-const HOUSE = L.HOUSE || null, POOL = L.POOL || null;
+const HOUSE = L.HOUSE || null;
+const POOL = L.POOL && L.POOL.water > (L.SEA_LEVEL ?? -Infinity) ? L.POOL : null;
 const POOL_LADDER = L.POOL_LADDER || { x0: Infinity, x1: -Infinity, z: 0 };
 const inHouse = HOUSE ? (x, z) => x >= HOUSE.x0 && x < HOUSE.x1 && z >= HOUSE.z0 && z < HOUSE.z1 : () => false;
 const inPool = POOL ? (x, z) => x >= POOL.x0 && x < POOL.x1 && z >= POOL.z0 && z < POOL.z1 : () => false;
@@ -71,13 +72,17 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
   const eye = new THREE.Vector3(), mouth = new THREE.Vector3(), bodyTurn = new THREE.Euler(0, 0, 0, 'XYZ'), up = new THREE.Vector3(0, 1, 0);
   const swimInfo = { x: 0, z: 0, c: 0, speed: 0, surface: false, ocean: false, water: WATER };
   let seaStroke = 0;
+  const floodedWorld = !!sea && L.SEA_LEVEL !== undefined;
+  const isWetAt = (x, height, z) => !!sea && height < sea.water
+    && !ground?.isDry?.(x, height, z);
 
   function seaAt(x, z) {
-    if (!sea || inPool(x, z) || ground?.isDry?.(x, y, z)) return false;
+    if (!sea || inPool(x, z) || ground?.isDry?.(x, floodedWorld ? sea.water : y, z)) return false;
     const bx = Math.floor(x), bz = Math.floor(z), surface = Math.floor(sea.water);
     return !solidAt(bx, surface, bz) && !solidAt(bx, surface + 1, bz);
   }
   function canDropIntoSea(x, z, feet) {
+    if (floodedWorld && isWetAt(x, feet + .75, z)) return !blocked(x, feet, z);
     return seaAt(x, z) && clearDrop(sea.water, x, z, feet)
       && (ground?.topAt(x, z, feet)?.y ?? -Infinity) < sea.water
       && !blocked(x, sea.water - 0.65, z);
@@ -133,6 +138,7 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     const g = ground?.topAt(x, z, top);
     if (g && g.y >= best.y) best = { y: g.y, island: g.site, landable: false };
     best.landable = best.island ? !!ground.canStand(x, z, best.y) : best.y > SEA && nav.canStand(x, z) && Math.abs(nav.heightAt(x, z) - best.y) < 0.3;
+    if (floodedWorld && isWetAt(x, best.y + .12, z)) best.landable = false;
     return best;
   }
   // Would a body at (x, feet, z) overlap a block of the house or anything outside?
@@ -311,7 +317,7 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
 
   // Walking to the nearest side, diving in and swimming to (x, z).
   function enterPool(x, z) {
-    if (mode !== 'ground' || island) return false;
+    if (!POOL || mode !== 'ground' || island) return false;
     const along = (v, lo, hi) => Math.min(hi - 0.6, Math.max(lo + 0.6, v));
     const north = { x: along(x, POOL.x0, POOL.x1), z: POOL.z0 - 0.55, nx: 0, nz: 1 };
     // Not off the ladder: beside it.
@@ -407,11 +413,27 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     return false;
   }
 
-  function seaBed(x, z) { return Math.min(sea.bedAt(x, z), sea.water - 1.5); }
+  function seaBed(x, z) {
+    const bed = sea.bedAt(x, z);
+    const islandBed = floodedWorld && solidAt(Math.floor(x), -1, Math.floor(z)) ? 0 : -Infinity;
+    return Math.min(Math.max(bed, islandBed), sea.water - 1.5);
+  }
+
+  function swimAt(x, height, z, angle = heading) {
+    if (!isWetAt(x, height + .75, z) || height < seaBed(x, z) - .1 || blocked(x, height, z)) return false;
+    cancel();
+    pos.set(x, 0, z);
+    heading = angle;
+    intoWater(height + PIVOT, 0, true);
+    flewOut = 0;
+    place(0);
+    return true;
+  }
 
   function swimCollision(x, feet, z) {
     return swim.ocean
-      ? !seaAt(x, z) || blocked(x, feet, z) || feet + PIVOT < bedLevel(swim.pitch, seaBed(x, z)) - 0.04
+      ? (floodedWorld ? ground?.isDry?.(x, feet + .8, z) : !seaAt(x, z))
+        || blocked(x, feet, z) || feet + PIVOT < bedLevel(swim.pitch, seaBed(x, z)) - 0.04
       : hitsActor(x, feet, z);
   }
 
@@ -713,7 +735,7 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
         if (!hitsActor(next.x, y, next.z)) { pos.x = next.x; pos.z = next.z; }
       }
       else {
-        if (sea && manual && y < sea.water + 4) {
+        if (sea && !floodedWorld && manual && y < sea.water + 4) {
           const reach = Math.max(0.7, step);
           const x = pos.x + dx / length * reach, z = pos.z + dz / length * reach;
           if (canDropIntoSea(x, z, y) && !blocked(x, y, z) &&
@@ -804,6 +826,7 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
   }
 
   function update(dt, input, cameraYaw, firstPerson = false) {
+    if (floodedWorld && (mode === 'ground' || mode === 'air')) swimAt(pos.x, y, pos.z);
     if (mode === 'zip') zipping(dt);
     else if (mode === 'swim') swimming(dt, input, cameraYaw);
     else if (mode === 'ladder') climbLadder(dt, input, cameraYaw);
@@ -841,7 +864,7 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
   }
 
   // Fly to the pool and drop in (from the roof, the mountain, the air).
-  function flyIntoPool(x, z) { return flyIntoWater(x, z, false); }
+  function flyIntoPool(x, z) { return !!POOL && flyIntoWater(x, z, false); }
   function flyIntoSea(x, z) { return seaAt(x, z) && flyIntoWater(x, z, true); }
   function flyIntoWater(x, z, ocean) {
     const at = ocean ? { x, z } : inPoolBounds(x, z);
@@ -886,7 +909,7 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
       }
       const ok = teleport(x, z); heading = angle; place(0); return ok;
     },
-    enterPool, swimTo, leavePool, toggleDive, flyIntoPool, flyIntoSea, seaAt, cycleSwimStroke,
+    enterPool, swimTo, swimAt, leavePool, toggleDive, flyIntoPool, flyIntoSea, seaAt, cycleSwimStroke,
     get y() { return y; }, get heading() { return heading; }, get floorY() { return y; },
     get speed() { return speed; }, get running() { return mode === 'ground' && speed > WALK + .15; },
     get moving() { return speed > 0.3 || !!zip || (mode === 'fly' && velocity.lengthSq() > 0.1) || (mode === 'swim' && Math.hypot(swim.vx, swim.vz) > 0.3); },

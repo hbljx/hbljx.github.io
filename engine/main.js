@@ -33,7 +33,8 @@ import { setLoadingProgress as progress, finishLoading, hideLoading } from './ui
 import { mountHud } from './hud.js';
 import { t, nameOf, applyLang, onLang, langSwitch } from './lang.js';
 
-const STATIONS = L.STATIONS || [], POOL = L.POOL || null, HOUSE = L.HOUSE || null;
+const STATIONS = L.STATIONS || [], HOUSE = L.HOUSE || null;
+const POOL = L.POOL && L.POOL.water > (L.SEA_LEVEL ?? -Infinity) ? L.POOL : null;
 const inPool = POOL ? (x, z) => x >= POOL.x0 && x < POOL.x1 && z >= POOL.z0 && z < POOL.z1 : () => false;
 const inHouse = HOUSE ? (x, z) => x >= HOUSE.x0 && x < HOUSE.x1 && z >= HOUSE.z0 && z < HOUSE.z1 : () => false;
 // Nothing to swim in: the parts of the loop that ask about water get plain answers.
@@ -640,10 +641,13 @@ async function boot() {
   // Walk if the place is reachable on foot from here; otherwise fly there.
   function navigate(x, z, targetY = null, useRoofLadder = false) {
     closePage(); minimap.toggleBig(false); input.clear(); rig.skipIntro();
+    const feet = targetY ?? nav.heightAt(x, z);
+    const submergedTarget = L.SEA_LEVEL !== undefined && sea && feet < sea.water
+      && !world.ground.isDry(x, feet + .7, z);
     if (!player.flying && !player.swimming &&
         (!player.island || nav.canStand(player.pos.x, player.pos.z, player.y)) &&
         (targetY === null || Math.abs(targetY - nav.heightAt(x, z)) < .7) &&
-        nav.canStand(x, z)) {
+        !submergedTarget && nav.canStand(x, z)) {
       const walked = player.goTo(x, z);
       const route = world.animated?.doors?.walkPath(player, x, z, nav);
       const length = points => {
@@ -656,7 +660,7 @@ async function boot() {
       marker.show(x, nav.heightAt(x, z), z, accepted ? 0x85c9ff : 0xeab66a);
       return accepted;
     }
-    const seaSpot = sea && targetY === sea.water && player.seaAt(x, z);
+    const seaSpot = sea && (targetY === sea.water || submergedTarget) && player.seaAt(x, z);
     if ((seaSpot && !player.swimming) || player.oceanSwimming) {
       const accepted = seaSpot ? (player.oceanSwimming ? player.swimTo(x, z) : player.flyIntoSea(x, z))
         : inPool(x, z) && (targetY === null || targetY < 0) ? player.flyIntoPool(x, z)
@@ -741,7 +745,9 @@ async function boot() {
     if (world.outer?.foot && !player.flying && (isle?.site === 'pier' || player.island === 'pier') && (!player.island || player.island === 'pier')) {
       const foot = world.outer.foot;
       const target = isle?.site === 'pier' ? world.ground.nearestStand(x, z, isle.y) : foot;
-      const accepted = target && player.follow([target], player.island ? null : foot, isle ? null : () => player.goTo(x, z));
+      const needsFlight = L.SEA_LEVEL !== undefined && (player.island !== 'pier' || isle?.site !== 'pier');
+      const accepted = needsFlight ? player.flyTo(x, z)
+        : target && player.follow([target], player.island ? null : foot, isle ? null : () => player.goTo(x, z));
       marker.show(x, isle?.y ?? nav.heightAt(x, z), z, accepted ? 0x85c9ff : 0xeab66a);
       return !!accepted;
     }
@@ -1098,9 +1104,16 @@ async function boot() {
     atmosphere.update(elapsed, now);
     weatherFx.update(elapsed, stage.camera, weatherFocus.set(player.pos.x, player.y + 1, player.pos.z));
     const weatherNow = weatherFx.state, cam = stage.camera.position;
-    const oceanFog = player.oceanSwimming && cam.y < sea.water ? seaFog : null;
+    const oceanView = L.SEA_LEVEL !== undefined && sea && cam.y < sea.water;
+    const cameraInSea = oceanView ? !world.ground.isDry(cam.x, cam.y, cam.z)
+      : player.oceanSwimming && cam.y < sea.water;
+    const oceanFog = cameraInSea ? seaFog : null;
     pool.update(elapsed, stage.camera, player, weatherNow, oceanFog);
-    if (!POOL && sea) stage.setSubmerged(oceanFog);
+    if (!POOL && sea) stage.setSubmerged(oceanView ? seaFog : oceanFog);
+    if (L.SEA_LEVEL !== undefined) {
+      stage.sky.visible = !oceanView;
+      stage.scene.background = oceanView ? seaFog.color : null;
+    }
     // Behind the blurred edges use the fog of the water the camera is in.
     const waterColor = pool.submerged ? pool.fogColor : oceanFog?.color ?? null;
     if (waterColor !== underwater) {

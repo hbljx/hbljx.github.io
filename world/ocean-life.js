@@ -3,12 +3,14 @@ import { createOceanModel } from './ocean-models.js';
 import { SHALLOW_REEFS } from './coral-models.js';
 import { buildDeepSea, createSeabed, seabedAt } from './deep-sea.js';
 import { createWhaleWaterEffects } from './whale-water.js';
+import { HOUSE, SEA_LEVEL } from './layout.js';
 
 // Shallow life can be culled per animal or reef. Abyss scenery draws only underwater,
 // without extra lights, shadow passes or frame-by-frame geometry uploads.
 export function createOceanLife(deepBatch,tunnelPath=null){
   const creatures=[],tunnelCreatures=[],time={value:0};
-  const seaOpacity={value:.9},viewDirection=new THREE.Vector3();let seaLevel=-1.08;
+  const seaOpacity={value:.9},waterLevel={value:SEA_LEVEL},viewDirection=new THREE.Vector3();
+  const surfaceLift=()=>waterLevel.value+1.08;
   const whaleWater=createWhaleWaterEffects(time),effectsGroup=whaleWater.group;
   const tunnelGroup=new THREE.Group();tunnelGroup.name='tunnel-ocean-gardens';tunnelGroup.visible=false;let inTunnelGarden=false;
   const deepGroup=new THREE.Group(),deepCreatures=[];deepGroup.name='deep-sea-scenery';deepGroup.visible=false;
@@ -25,7 +27,9 @@ export function createOceanLife(deepBatch,tunnelPath=null){
     if(!cache.has(kind))cache.set(kind,createOceanModel(kind));
     const geometry=inTunnelGarden&&kind==='fish-school'?(tunnelSchool ||=createOceanModel(kind,{fishCount:8})):cache.get(kind);
     const mesh=new THREE.Mesh(geometry,deepMaterial);mesh.name=`ocean-${kind}-${creatures.length}`;
-    mesh.userData={kind,x,y,z,rx,rz,speed,phase};mesh.position.set(x,y,z);mesh.updateMatrixWorld(true);
+    const followsSea=!inTunnelGarden&&y>=-4&&y<0&&['whale','dolphin','shark','fish-school'].includes(kind);
+    mesh.userData={kind,x,y,z,rx,rz,speed,phase,followsSea};
+    mesh.position.set(x,y+(followsSea?surfaceLift():0),z);mesh.updateMatrixWorld(true);
     if(kind==='whale'){
       const phase=(whaleCount++%4)*2.25;mesh.userData.whalePhase=phase;
       whaleWater.attach(mesh,phase);
@@ -54,6 +58,15 @@ export function createOceanLife(deepBatch,tunnelPath=null){
   animal('turtle',-32,-5.7,5,1.2,3,.09,1);
   animal('turtle',17,-5.2,-34,3,1,.07,2);
   const basementCreatures=creatures.splice(basementStart);basementGroup.add(...basementCreatures);
+  // Schooling fish pass the submerged windows without crossing the walls.
+  for(const [x,y,z,rx,rz,phase] of [
+    [-13,2.7,HOUSE.z1+7,4,1.7,0],
+    [HOUSE.x0-8,5.2,-19,1,4,1.1],
+    [HOUSE.x1+10,3.8,-18,1.2,4,2.3],
+  ]){
+    const school=animal('fish-school',x,y,z,rx,rz,.24,phase);
+    school.geometry=basementSchool;school.scale.setScalar(.68);
+  }
   // Keep nearshore whales close to the waterline so their backs and breaches
   // read clearly from the house and beach.
   animal('whale',-24,-1.8,64,16,8,.055);animal('whale',-75,-2,12,8,18,.045,2);
@@ -113,7 +126,7 @@ export function createOceanLife(deepBatch,tunnelPath=null){
   function update(dt,carrier,camera){
     if(camera){
       basementGroup.visible=camera.position.y<-.5&&Math.abs(camera.position.x)<70&&Math.abs(camera.position.z)<65;
-      const height=camera.position.y-seaLevel;
+      const height=camera.position.y-waterLevel.value;
       terrain.visible=height<0||height>6;
       camera.getWorldDirection(viewDirection);
       const lookingDown=THREE.MathUtils.smoothstep(Math.max(0,-viewDirection.y),.04,.7);
@@ -128,12 +141,12 @@ export function createOceanLife(deepBatch,tunnelPath=null){
     } else tunnelGroup.visible = false;
     time.value+=Math.min(dt,.1);
     for(const mesh of allCreatures){const a=mesh.userData;if(a.kind==='reef'||mesh.parent===basementGroup&&!basementGroup.visible)continue;const t=time.value*a.speed+a.phase;
-      let x=a.x+Math.cos(t)*a.rx,z=a.z+Math.sin(t)*a.rz,y=a.y;
+      let x=a.x+Math.cos(t)*a.rx,z=a.z+Math.sin(t)*a.rz,y=a.y+(a.followsSea?surfaceLift():0);
       if(a.kind==='dolphin')y+=Math.pow(Math.max(0,Math.sin(time.value*.65+a.phase)),8)*2.3;
       else if(a.kind==='whale')y+=Math.sin(time.value*.22+a.phase)*.55;
       // Dive below the hull if the visitor sails over a swimming animal.
       let blocked=false;
-      if(carrier){const p=carrier.toLocal(x,z);if(Math.abs(p.x)<12&&Math.abs(p.z)<39){y=Math.min(y,-6);blocked=true;}}
+      if(carrier){const p=carrier.toLocal(x,z);if(Math.abs(p.x)<12&&Math.abs(p.z)<39){y=Math.min(y,carrier.mesh.position.y-6);blocked=true;}}
       if(a.kind==='whale'){
         a.whaleBlocked=blocked;
         const action=(time.value+a.whalePhase)%9;
@@ -146,17 +159,31 @@ export function createOceanLife(deepBatch,tunnelPath=null){
     whaleWater.update(camera);
   }
   function configureSea(coast){
-    seaLevel=coast.sea.position.y;
-    whaleWater.setWaterHeight(seaLevel);
+    waterLevel.value=coast.sea.position.y;
+    whaleWater.setWaterHeight(waterLevel.value);
     // The surface keeps its blue tint at low altitude, then lets the seabed
     // and reefs show through during flight. Grazing views stay more reflective.
     const material=coast.sea.material;material.transparent=true;material.opacity=1;material.depthWrite=false;
+    material.side=THREE.DoubleSide;material.forceSinglePass=true;
     material.onBeforeCompile=shader=>{
       shader.uniforms.uSeaOpacity=seaOpacity;
+      shader.uniforms.uSeaLevel=waterLevel;
+      shader.uniforms.uSeaTime=time;
       shader.vertexShader='varying vec2 vOceanXZ;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvOceanXZ=(modelMatrix*vec4(position,1.)).xz;');
       // Keep world coordinates for the tunnel entrance water mask.
-      shader.fragmentShader='uniform float uSeaOpacity;\nvarying vec2 vOceanXZ;\n'+shader.fragmentShader;
-      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>','diffuseColor.a*=uSeaOpacity;\n#include <opaque_fragment>');
+      shader.fragmentShader='uniform float uSeaOpacity;\nuniform float uSeaLevel;\nuniform float uSeaTime;\nvarying vec2 vOceanXZ;\n'+shader.fragmentShader;
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 fromSurface=cameraPosition-vec3(vOceanXZ.x,uSeaLevel,vOceanXZ.y);
+        float surfaceDistance=max(.01,length(fromSurface));
+        float grazing=pow(1.-abs(fromSurface.y)/surfaceDistance,2.);
+        float wave=sin(dot(vOceanXZ,vec2(.27,.43))+uSeaTime*1.1);
+        float crossing=sin(dot(vOceanXZ,vec2(-.41,.19))-uSeaTime*.8);
+        float ripples=smoothstep(.55,.99,.5+.25*wave+.25*crossing);
+        float nearWater=1.-smoothstep(80.,220.,surfaceDistance);
+        diffuseColor.rgb*=.88+.23*ripples*nearWater+.15*grazing;
+        diffuseColor.a*=uSeaOpacity;
+        #include <opaque_fragment>
+      `);
     };
     material.needsUpdate=true;
   }

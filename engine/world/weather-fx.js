@@ -16,7 +16,7 @@ import { rng } from './textures.js';
 // heights in quarter metres from -2 m. Everything beyond is open sea.
 const POOL = L.POOL;
 const SHELTER = { floor: -2, steps: 4, ...(L.SHELTER || { x0: L.ISLAND.x0 - 8, z0: L.ISLAND.z0 - 8, w: L.ISLAND.x1 - L.ISLAND.x0 + 16, d: L.ISLAND.z1 - L.ISLAND.z0 + 16 }) };
-const SEA = -1.08;
+const SEA = L.SEA_LEVEL ?? -1.08;
 
 export function buildShelter(grid, ground) {
   const { x0, z0, w, d, floor, steps } = SHELTER;
@@ -27,7 +27,7 @@ export function buildShelter(grid, ground) {
     let top = SEA;
     // Glass and leaves shelter too.
     if (x >= gx && x < gx + sx && z >= gz && z < gz + sz) {
-      for (let y = gy + sy - 1; y >= gy; y--) if (grid.get(x, y, z)) { top = y + 1; break; }
+      for (let y = gy + sy - 1; y >= gy && y + 1 > top; y--) if (grid.get(x, y, z)) { top = y + 1; break; }
     }
     top = Math.max(top, ground.topAt(x + 0.5, z + 0.5)?.y ?? SEA);
     if (POOL && x >= POOL.x0 && x < POOL.x1 && z >= POOL.z0 && z < POOL.z1) top = Math.max(top, POOL.water);

@@ -27,9 +27,11 @@ export function createWorld(stage, quality) {
   const grid = new VoxelGrid({ min: [B.x0, -20, B.z0], size: [B.x1 - B.x0, 34, B.z1 - B.z0] });
   defineBaseBlocks(grid);
   const built = buildWorld({ grid, layer: tiles.layer, materials, stage, quality, scene }) || {};
+  const seaLevel = L.SEA_LEVEL ?? -1.08;
+  const poolAboveSea = L.POOL && L.POOL.water > seaLevel;
   const {
     batches = {}, planes = [], obstacles = [], lights: allLights = [], bakes = [], hotspots = [], animated = {}, surfaces = {},
-    forest = null, sites = [], sitesAfter = [], seaHole = L.POOL || null, named = {},
+    forest = null, sites = [], sitesAfter = [], seaHole = poolAboveSea ? L.POOL : null, named = {},
   } = built;
 
   const groups = {};
@@ -46,7 +48,7 @@ export function createWorld(stage, quality) {
   }
   for (const p of planes) group(p.userData.group || 'static').add(p);
   for (const g of Object.values(groups)) scene.add(g);
-  const coast = createSea(scene, seaHole);
+  const coast = createSea(scene, seaHole, seaLevel, L.SEA_LEVEL !== undefined);
 
   // Up high, the player can land on and walk across a house's roof (and its
   // parapet) and the tops of tree crowns.

@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import { SEA_LEVEL } from './layout.js';
+import { FISHING_DECK } from './outer.js';
 
 export const LIFE_SPOTS = [
-  { id: 'fishing', title: '海边钓鱼台 · 垂钓', at: [-45.6, 2], floor: .2, radius: 2, anchor: [-46.7, .2, 2], yaw: -Math.PI / 2, view: [-42, 5, 9], look: [-47, 1, 2] },
+  { id: 'fishing', title: '海边钓鱼台 · 垂钓', at: [-45.6, 2], floor: FISHING_DECK.y, radius: 2, anchor: [-46.7, FISHING_DECK.y, 2], yaw: -Math.PI / 2, view: [-42, FISHING_DECK.y + 4.8, 9], look: [-47, FISHING_DECK.y + .8, 2] },
   { id: 'cooking', title: '厨房 · 做饭', at: [17.6, 6.2], floor: 0, radius: 1.7, anchor: [17.6, 0, 5.45], residentAnchor: [17.91, 0, 5.33], yaw: Math.PI, view: [13.8, 4.2, 8.5], look: [17.6, 1.25, 4.6] },
   { id: 'treadmill', title: '健身区 · 跑步机', at: [-8.3, 11.8], floor: 0, radius: 1.65, anchor: [-8.3, .265, 13.85], yaw: Math.PI, view: [-5, 3.8, 10.2], look: [-8.3, 1.2, 13.6] },
   { id: 'gym-bike', title: '健身区 · 动感单车', at: [-11.7, 11.35], residentAt: [-10.55, 12.55], floor: 0, radius: 1.35, anchor: [-11.7, 0, 12.2], residentAnchor: [-11.7, 0, 12.53], yaw: Math.PI, view: [-8.5, 3.4, 10.2], look: [-11.7, 1, 12.2] },
@@ -106,7 +108,7 @@ export function createLifeVisuals(scene, avatar) {
     rod.updateMatrixWorld(true); tip.getWorldPosition(tipPos);
     const casting = phase === 'casting', reeling = phase === 'reeling', caught = phase === 'caught';
     const p = Math.max(0, Math.min(1, progress));
-    let x = -50.6, y = -1.01 + Math.sin(time * 2.5) * .035, z = 2;
+    let x = -50.6, y = SEA_LEVEL + .07 + Math.sin(time * 2.5) * .035, z = 2;
     if (casting) { x = tipPos.x + (x - tipPos.x) * p; z = tipPos.z + (z - tipPos.z) * p; y = tipPos.y + (y - tipPos.y) * p + Math.sin(p * Math.PI) * 1.5; }
     if (reeling) { x += (tipPos.x - x) * p; y += (tipPos.y - .65 - y) * p; z += (tipPos.z - z) * p; }
     if (caught) { x = tipPos.x; y = tipPos.y - .65; z = tipPos.z; }
@@ -116,7 +118,7 @@ export function createLifeVisuals(scene, avatar) {
     lineData[0] = tipPos.x; lineData[1] = tipPos.y; lineData[2] = tipPos.z;
     lineData[3] = (tipPos.x + x) / 2; lineData[4] = (tipPos.y + y) / 2 - (reeling || caught ? .02 : .17); lineData[5] = (tipPos.z + z) / 2;
     lineData[6] = x; lineData[7] = y + .2; lineData[8] = z; lineGeometry.attributes.position.needsUpdate = true;
-    splash.visible = phase === 'bite'; splash.position.set(x, -1.005, z); splash.scale.setScalar(1 + Math.sin(time * 15) * .25);
+    splash.visible = phase === 'bite'; splash.position.set(x, SEA_LEVEL + .075, z); splash.scale.setScalar(1 + Math.sin(time * 15) * .25);
   }
   function cooking(time, phase = 'prep', progress = 0) {
     pot.visible = true; board.visible = phase === 'prep'; food.visible = phase === 'ready'; utensil.visible = phase !== 'ready'; steam.visible = phase !== 'prep';

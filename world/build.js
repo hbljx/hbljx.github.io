@@ -2,7 +2,6 @@
 // then setup() once the player exists.
 import { buildIsland } from '@engine/world/terrain.js';
 import { BoxBatch } from '@engine/world/blocks.js';
-import { buildForest } from '@engine/world/landscape.js';
 import { defineHouseBlocks, surfaceAt, buildPool, buildShell } from './house.js';
 import { furnish } from './furnish.js';
 import { buildSeaBridge, travelLandscape } from './sea-bridge.js';
@@ -12,7 +11,7 @@ import { buildHouseElevator, excavateElevator } from './roof-access.js';
 import { createElevatorRide } from './elevator-ride.js';
 import { createStainless } from './stainless.js';
 import { atlasPlanes } from './atlas-planes.js';
-import { ISLAND, HOUSE, FOREST, COURT, RIM } from './layout.js';
+import { ISLAND, COURT, RIM } from './layout.js';
 import { createActivities } from './activities.js';
 import { buildThirdFloor } from './third-floor.js';
 import { createOceanLife } from './ocean-life.js';
@@ -26,7 +25,8 @@ import { buildSeaTransit } from './sea-transit.js';
 import { seabedAt } from './deep-sea.js';
 import { buildBasement, excavateBasement } from './basement.js';
 import { createTeaCouple } from './tea-couple.js';
-import { buildHouseWater, inHouseWater } from './house-water.js';
+import { buildSubmergedHome } from './submerged-home.js';
+import { buildSubmergedTransit } from './submerged-transit.js';
 
 export function build({ grid, layer, materials, stage }) {
   // Flat glass panes need one two-sided pass rather than separate front/back
@@ -36,24 +36,20 @@ export function build({ grid, layer, materials, stage }) {
   // The kitchen's brushed steel is a real metal, with its own room reflection.
   materials.boxMetal = createStainless(stage);
   defineHouseBlocks(grid);
-  buildIsland(grid, ISLAND, { surfaceAt: (x, z) => inHouseWater(x + .5, z + .5) ? 'sand' : surfaceAt(x, z) });
+  buildIsland(grid, ISLAND, { surfaceAt: (x, z) => {
+    const material = surfaceAt(x, z);
+    return material === 'grass' ? 'sand' : material;
+  } });
   excavateBasement(grid);
   buildPool(grid);
   buildShell(grid);
-  // The garage approach shares the surrounding grass-and-dirt shore. These
-  // voxels own both its visible surface and collision, with no overlapping
-  // road boxes along the coast. Keep the filled route to the bridge solid.
+  // The enclosed road keeps its original driveable terrain and collision.
   for (const [x0, z0, x1, z1] of [[31, -10, 38, 30], [19, 22, 31, 26]]) {
     grid.fill(x0,-2,z0,x1,-1,z1,'dirt');
-    grid.fill(x0,-1,z0,x1,0,z1,'grass');
-    for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
-      if (inHouseWater(x + .5, z + .5)) grid.set(x, -1, z, 'sand');
-    }
+    grid.fill(x0,-1,z0,x1,0,z1,'sand');
   }
   excavateElevator(grid);
   const third = buildThirdFloor({ grid, layer });
-  // Clear the three trees inside the new outside stair's footprint.
-  const forest = buildForest(grid, layer, [...FOREST,[-29,-35],[-22,-36],[-15,-35],[-8,-36],[15,-35],[23,-36],[31,-35]].filter(([x,z])=>!inHouseWater(x+.5,z+.5)&&!(x>=19&&x<=38&&z>=10&&z<=33)&&!(x>=-43&&x<=-12&&z>=20&&z<=35)&&!(x>HOUSE.x0-3&&x<HOUSE.x1+3&&z>HOUSE.z0-3&&z<HOUSE.z1+3)&&!(x>=-36&&x<=-26&&z>=-16&&z<=-2)));
   const furn = furnish({ layer, additionalDoors: third.source.doors });
   const basement = buildBasement({ grid, B: furn.batches.static, planes: furn.planes, obstacles: furn.obstacles, lighting: furn.lighting });
   for (const door of furn.animated.doors.roots) stage.scene.add(door);
@@ -77,8 +73,9 @@ export function build({ grid, layer, materials, stage }) {
   // Break up the exposed east-coast corner beyond the garage approach with a
   // low, submerged shelf and a few uneven rocks. Keep the driveable strip clear.
   const shore = furn.batches.static;
-  const houseWater = buildHouseWater(shore, furn.obstacles);
-  stage.scene.add(houseWater.group);
+  const habitat = buildSubmergedHome({ layer, materials, obstacles: furn.obstacles });
+  const roadCover = buildSubmergedTransit(shore, furn.obstacles);
+  stage.scene.add(habitat.group, roadCover.group);
   const shoreRock = { tex: 'stone', tint: 0x82948e };
   shore.box(35.1, -2.15, 30.85, 5.4, .45, 2.8, { ...shoreRock, tint: 0x718781 }, { shadow: false });
   shore.box(33.7, -1.6, 30.45, 1.8, 1.05, 1.45, shoreRock, { ry: .22, shadow: false });
@@ -86,7 +83,7 @@ export function build({ grid, layer, materials, stage }) {
   shore.box(36.55, -1.72, 30.62, 1.65, 1.2, 1.3, shoreRock, { ry: .18, shadow: false });
   const carrier = buildCarrier(layer, furn.batches.static);
   const submarine = buildSubmarine(furn.batches.static, furn.planes);
-  stage.scene.add(submarine.crew.group, submarine.gangway);
+  stage.scene.add(submarine.crew.group, submarine.gangway, submarine.pressureRamp, carrier.pressureRamp);
   const offshore = buildOffshore();
   stage.scene.add(offshore.group);
   const deepBatch=new BoxBatch(layer),oceanLife=createOceanLife(deepBatch,transit.tunnel.path);
@@ -100,10 +97,10 @@ export function build({ grid, layer, materials, stage }) {
   for(const group of [outer.group,mountain.group,elevator.group])group.traverse(mesh=>flattenGlazing(mesh,materials.boxGlass));
   return {
     batches: furn.batches, planes: atlasPlanes(furn.planes), obstacles: furn.obstacles, lights: furn.lights, bakes: furn.lighting,
-    hotspots: furn.hotspots, animated: furn.animated, surfaces: furn.surfaces, forest,
-    sites: [basement, outer, mountain, furn.stairs, third.source, carrier, submarine, furn.partitions, seaBridge,transit.platform,transit.approach,transit.tunnel,houseWater], sitesAfter: [elevator],
+    hotspots: furn.hotspots, animated: furn.animated, surfaces: furn.surfaces,
+    sites: [basement, outer, mountain, furn.stairs, third.source, carrier, submarine, furn.partitions, seaBridge,transit.platform,transit.approach,transit.tunnel,habitat,roadCover], sitesAfter: [elevator],
     named: {
-      basement, houseWater, seaSwimming: { bedAt: seabedAt }, seaBridge, transit, seaTunnel:transit.tunnel, drawTransitMap:transit.drawMap,
+      basement, habitat, seaSwimming: { bedAt: seabedAt }, seaBridge, transit, seaTunnel:transit.tunnel, drawTransitMap:transit.drawMap,
       travelLandscape(actor, world, nav, x, z, y, resume) {
         return elevator.navigate(actor, world, nav, x, z, y) ?? travelLandscape(actor, world, nav, x, z, y, resume);
       },
@@ -135,39 +132,43 @@ export function setup(app) {
   world.oceanLife.configureSea(world.coast);
   world.transit.maskWater(world.coast);
   world.elevator.maskWater(world.coast);
+  world.habitat.maskWater(world.coast);
+  world.carrier.maskWater(world.coast);
+  world.submarine.maskWater(world.coast);
   world.carrier.crew.connectActors(app.nav);
   world.submarine.crew.connectActors(app.nav);
   const activities = createActivities(app);
   world.basement.installView(stage, app.player, world.coast);
-  world.houseWater.installView(stage, world.coast);
   const teaCouple = createTeaCouple(world.groups.roof, app.nav);
   const household = createHousehold(app,activities);
-  const elevatorRide = createElevatorRide(app, world.elevator,
-    () => !activities.active && !household.sleeping && !household.bathing && !household.walking);
+  const available = () => !activities.active && !household.sleeping && !household.bathing && !household.walking;
+  const elevatorRide = createElevatorRide(app, world.elevator, available);
+  const airlock = world.habitat.createAccess(app, available);
   world.elevator.ride = elevatorRide;
   world.animated.dinoRunner.start();
   const doorActors = [app.player, household.woman, ...household.parents.actors];
   return {
-    activities,household,
-    get locked() { return elevatorRide.locked || activities.active || household.sleeping || household.bathing; },
+    activities,household,airlock,
+    get locked() { return airlock.locked || elevatorRide.locked || activities.active || household.sleeping || household.bathing; },
     get running() { return activities.running; },
     keyDown: e => {
       const key = e.key.toLowerCase();
       if(household.sleeping||household.walking){household.wakeMale();if(['e','escape'].includes(key))return true;}
+      if (airlock.keyDown(e)) return true;
       if (elevatorRide.keyDown(e)) return true;
       if (key === 'e' && !activities.active && world.animated.doors.interact(app.player, app.nav)) return true;
       return activities.keyDown(e);
     },
     keyUp: e => activities.keyUp(e),
     stop: (force = true) => {
-      if (elevatorRide.locked) return false;
+      if (airlock.locked || elevatorRide.locked) return false;
       elevatorRide.close();
       household.wakeMale(); return activities.stop(force);
     },
     pause: () => activities.pause(),
     update(dt) {
-      world.houseWater.update(dt);
       world.outer.update(dt, stage.camera);
+      airlock.update(dt);
       elevatorRide.update(dt);
       activities.update(dt);
       teaCouple.update(dt);

@@ -1,4 +1,4 @@
-import { SUBMARINE_HOME } from './layout.js';
+import { SEA_LEVEL, SUBMARINE_HOME } from './layout.js';
 
 // A deep-sea ellipse encloses the landmark field and stays west of transit.
 export const PATROL_BOUNDS = Object.freeze({ cx: -485, cz: 415, rx: 210, rz: 180, x0: -695, x1: -275, z0: 235, z1: 595, depth: 300 });
@@ -24,7 +24,7 @@ export function samplePatrol(distance, out) {
   const angle = a + (b - a) * t;
   out.x = cx + rx * Math.cos(angle);
   out.z = cz + rz * Math.sin(angle);
-  out.y = -depth;
+  out.y = SEA_LEVEL + 1.08 - depth;
   out.yaw = Math.atan2(-rx * Math.sin(angle), rz * Math.cos(angle));
   return out;
 }

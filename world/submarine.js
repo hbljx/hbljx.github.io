@@ -1,20 +1,23 @@
 import * as THREE from 'three';
-import { SEA_BRIDGE, SUBMARINE_ACCESS, SUBMARINE_HOME, SUBMARINE_SCALE } from './layout.js';
+import { SEA_BRIDGE, SEA_LEVEL, SUBMARINE_ACCESS, SUBMARINE_HOME, SUBMARINE_SCALE } from './layout.js';
 import { bridgeHeight } from './sea-bridge.js';
 import { canvasTexture } from '@engine/world/textures.js';
 import { registerLocalActor } from '@engine/world/actor-collision.js';
 import { DEEP_LANDMARKS, seabedAt, installDeepSeaView } from './deep-sea.js';
 import { PATROL_BOUNDS, PATROL_LENGTH, samplePatrol, RETURN_ENTRY, RETURN_LENGTH, sampleReturn } from './submarine-path.js';
+import { buildPressureGangway } from './pressure-gangway.js';
 
-const HOME = { ...SUBMARINE_HOME, y: 0 }, MODEL_DECK = 4.4, DECK = MODEL_DECK * SUBMARINE_SCALE, MAX_DEPTH = 320;
+const HOME = { ...SUBMARINE_HOME, y: SEA_LEVEL + 1.08 }, MODEL_DECK = 4.4;
+const DECK = MODEL_DECK * SUBMARINE_SCALE, DECK_AT_BERTH = HOME.y + DECK, MAX_DEPTH = 320;
 // A clear aft-deck berth, ahead of the tail and away from the sail and hatch.
 const JET_PAD = { x: 0, y: MODEL_DECK, z: -40.4, heading: 0 };
 const PIER = { x0: HOME.x + 5 * SUBMARINE_SCALE, x1: SEA_BRIDGE.x - SEA_BRIDGE.width / 2, z: HOME.z, width: SUBMARINE_ACCESS.width };
-const PIER_RUN = PIER.x1 - PIER.x0, PIER_RISE = bridgeHeight(PIER.z) - DECK;
+const PIER_RUN = PIER.x1 - PIER.x0, PIER_RISE = bridgeHeight(PIER.z) - DECK_AT_BERTH;
 const GANGWAY_SECONDS = 2, GANGWAY_THICKNESS = .28;
 const angle = a => Math.atan2(Math.sin(a), Math.cos(a));
 const clamp = THREE.MathUtils.clamp;
-const pierHeight = x => DECK + PIER_RISE * clamp((x - PIER.x0) / PIER_RUN, 0, 1);
+const pierHeight = x => DECK_AT_BERTH + PIER_RISE * clamp((x - PIER.x0) / PIER_RUN, 0, 1);
+const PIER_OUTLET = PIER.x0 + PIER_RUN * (SEA_LEVEL + .35 - DECK_AT_BERTH) / PIER_RISE;
 
 function createCrew(mesh) {
   // Keep the patrol clear of the east-side boarding route, hatch and the
@@ -245,19 +248,20 @@ function createSubmarineMesh() {
     [0, 6.14, -55, 0xffe9c4, 3.4, 0],
     [0, 15.45, 16.6, 0xff7545, 5, .45],
   ];
-  mesh.position.set(HOME.x, 0, HOME.z); mesh.scale.setScalar(SUBMARINE_SCALE); mesh.updateMatrixWorld(true); return mesh;
+  mesh.position.set(HOME.x, HOME.y, HOME.z); mesh.scale.setScalar(SUBMARINE_SCALE); mesh.updateMatrixWorld(true); return mesh;
 }
 
 function createGangway() {
-  const length = Math.hypot(PIER_RUN, PIER_RISE), posts = Math.ceil(length / 4);
+  const run = PIER_OUTLET - PIER.x0, rise = pierHeight(PIER_OUTLET) - DECK_AT_BERTH;
+  const length = Math.hypot(run, rise), posts = Math.ceil(length / 4);
   const gangway = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshLambertMaterial(), 7 + posts * 2);
   gangway.name = 'submarine-boarding-gangway';
-  gangway.position.set(PIER.x0, DECK, PIER.z);
-  gangway.rotation.z = Math.atan2(PIER_RISE, PIER_RUN);
+  gangway.position.set(PIER_OUTLET, pierHeight(PIER_OUTLET), PIER.z);
+  gangway.rotation.z = Math.atan2(rise, run);
   const part = new THREE.Object3D(), color = new THREE.Color();
   let index = 0;
   function box(x, y, z, w, h, d, tint) {
-    part.position.set(x, y, z); part.scale.set(w, h, d); part.updateMatrix();
+    part.position.set(x - length, y, z); part.scale.set(w, h, d); part.updateMatrix();
     gangway.setMatrixAt(index, part.matrix); gangway.setColorAt(index++, color.setHex(tint));
   }
   box(length / 2, -GANGWAY_THICKNESS / 2, 0, length, GANGWAY_THICKNESS, PIER.width, 0x879c9a);
@@ -273,6 +277,12 @@ function createGangway() {
 export function buildSubmarine(B, planes) {
   const mesh = createSubmarineMesh(), crew = createCrew(mesh), gangway = createGangway();
   const foot = { x: PIER.x1 + .5, y: bridgeHeight(PIER.z), z: PIER.z };
+  const pressure = buildPressureGangway(B, 'submarine-pressure-gangway', [PIER_OUTLET, PIER.x1 - .14], PIER.z, PIER.width, pierHeight);
+  const fixedRun = PIER.x1 - PIER_OUTLET, fixedRise = foot.y - pierHeight(PIER_OUTLET);
+  const slope = Math.atan2(fixedRise, fixedRun), thickness = GANGWAY_THICKNESS;
+  B.box((PIER_OUTLET + PIER.x1 + thickness * Math.sin(slope)) / 2,
+    (foot.y + pierHeight(PIER_OUTLET) - thickness * (1 + Math.cos(slope))) / 2, PIER.z,
+    Math.hypot(fixedRun, fixedRise), thickness, PIER.width, { tex: 'steel', tint: 0x879c9a }, { rz: slope });
   const signZ = PIER.z - PIER.width / 2 - 2.5;
   B.box(PIER.x1, foot.y, signZ, .2, 2.3, .2, { tex: 'paint', tint: 0xb4c9c6 });
   B.box(PIER.x1, foot.y + 2.3, signZ, .18, 1.1, 4.5, { tex: 'paint', tint: 0x173d49 });
@@ -284,10 +294,10 @@ export function buildSubmarine(B, planes) {
   sign.name = 'submarine-patrol-sign'; sign.rotation.y = Math.PI / 2;
   sign.position.set(PIER.x1 + .1, foot.y + 2.85, signZ); planes.push(sign);
 
-  const joints = [{ x: PIER.x1, y: foot.y, z: PIER.z }, { x: PIER.x0, y: DECK, z: PIER.z }];
-  const hit = new THREE.Vector3(), deckPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -DECK);
-  const rampPlane = new THREE.Plane(new THREE.Vector3(-PIER_RISE / PIER_RUN, 1, 0), PIER_RISE / PIER_RUN * PIER.x0 - DECK).normalize();
-  const docked = () => Math.hypot(mesh.position.x - HOME.x, mesh.position.y, mesh.position.z - HOME.z) < .05 && Math.abs(angle(mesh.rotation.y)) < .005;
+  const joints = [{ x: PIER.x1, y: foot.y, z: PIER.z }, { x: PIER.x0, y: DECK_AT_BERTH, z: PIER.z }];
+  const hit = new THREE.Vector3(), deckPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -DECK_AT_BERTH);
+  const rampPlane = new THREE.Plane(new THREE.Vector3(-PIER_RISE / PIER_RUN, 1, 0), PIER_RISE / PIER_RUN * PIER.x0 - DECK_AT_BERTH).normalize();
+  const docked = () => Math.hypot(mesh.position.x - HOME.x, mesh.position.y - HOME.y, mesh.position.z - HOME.z) < .05 && Math.abs(angle(mesh.rotation.y)) < .005;
   let gangwayProgress = 1;
   const gangwayReady = () => gangwayProgress === 1 && docked();
   function updateGangway(dt, extend) {
@@ -304,7 +314,7 @@ export function buildSubmarine(B, planes) {
     return deckLocalScratch;
   };
   function driveHeight(x,z,margin=0){
-    if(mesh.position.y<-.5)return null;
+    if(mesh.position.y<HOME.y-.5)return null;
     const p=toDeckLocal(x,z),m=margin/SUBMARINE_SCALE;
     if(Math.abs(p.x)>5-m||p.z< -48+m||p.z>30-m)return null;
     return mesh.position.y+DECK;
@@ -314,37 +324,37 @@ export function buildSubmarine(B, planes) {
     const p=toDeckLocal(x,z),localHeading=heading-mesh.rotation.y;
     return this.obstructed(x,z,y)||crew.blocksVehicle(p.x,p.z,localHeading,length/SUBMARINE_SCALE,width/SUBMARINE_SCALE);
   }
-  const board = { x: HOME.x, y: DECK, z: HOME.z - 10 * SUBMARINE_SCALE };
+  const board = { x: HOME.x, y: DECK_AT_BERTH, z: HOME.z - 10 * SUBMARINE_SCALE };
   function route(ax, ay, az, bx, by, bz) {
     if (!gangwayReady()) return [];
     const from = onDeck(ax, az), to = onDeck(bx, bz);
     const points = [], start = from ? HOME.x : ax, end = to ? HOME.x : bx;
-    if (from) points.push({ x: HOME.x + 3.6 * SUBMARINE_SCALE, y: DECK, z: az }, { x: HOME.x + 3.6 * SUBMARINE_SCALE, y: DECK, z: HOME.z });
+    if (from) points.push({ x: HOME.x + 3.6 * SUBMARINE_SCALE, y: DECK_AT_BERTH, z: az }, { x: HOME.x + 3.6 * SUBMARINE_SCALE, y: DECK_AT_BERTH, z: HOME.z });
     points.push({ x: start, y: pierHeight(start), z: HOME.z });
     const middle = joints.filter(p => p.x > Math.min(start, end) && p.x < Math.max(start, end));
     if (start < end) middle.reverse(); points.push(...middle, { x: end, y: pierHeight(end), z: HOME.z });
-    if (to) points.push({ x: HOME.x + 3.6 * SUBMARINE_SCALE, y: DECK, z: HOME.z }, { x: HOME.x + 3.6 * SUBMARINE_SCALE, y: DECK, z: bz });
+    if (to) points.push({ x: HOME.x + 3.6 * SUBMARINE_SCALE, y: DECK_AT_BERTH, z: HOME.z }, { x: HOME.x + 3.6 * SUBMARINE_SCALE, y: DECK_AT_BERTH, z: bz });
     points.push({ x: bx, y: by, z: bz }); return points;
   }
   return { mesh, crew, gangway, home: HOME, foot, board, pier: PIER, docked, route, maxDepth: MAX_DEPTH, landmarks: DEEP_LANDMARKS, jetPad: JET_PAD,
+    pressureRamp: pressure.mesh, maskWater: pressure.maskWater, dryContains: pressure.dryContains,
     gangwayReady, updateGangway, get gangwayProgress() { return gangwayProgress; },
     driveHeight,isDeck:(x,z)=>driveHeight(x,z)!==null,blocksVehicle,
-    canBoard: p => gangwayReady() && Math.abs(p.y - DECK) < .7 * SUBMARINE_SCALE && Math.hypot(p.pos.x - board.x, p.pos.z - board.z) < 2.2 * SUBMARINE_SCALE,
+    canBoard: p => gangwayReady() && Math.abs(p.y - DECK_AT_BERTH) < .7 * SUBMARINE_SCALE && Math.hypot(p.pos.x - board.x, p.pos.z - board.z) < 2.2 * SUBMARINE_SCALE,
     levels(x, z, out) {
-      if (gangwayReady() && onPier(x, z)) out.push({ y: pierHeight(x), site: 'submarine' });
+      if ((x >= PIER_OUTLET || gangwayReady()) && onPier(x, z)) out.push({ y: pierHeight(x), site: 'submarine' });
       const deck=driveHeight(x,z);
       if(deck!==null)out.push({y:deck,site:'submarine'});
     },
-    obstructed(x, z, y) { const p=toDeckLocal(x,z);return y<mesh.position.y+11.7*SUBMARINE_SCALE&&Math.abs(p.x)<2.65&&p.z>7.7&&p.z<24.3; },
+    obstructed(x, z, y) { const p=toDeckLocal(x,z),localY=y-mesh.position.y;return pressure.collides(x,y,z)||localY+1.8>DECK&&localY<11.7*SUBMARINE_SCALE&&Math.abs(p.x)<2.65&&p.z>7.7&&p.z<24.3; },
     collides(x, y, z) {
-      return gangway.visible && onPier(x, z) && x <= PIER.x0 + PIER_RUN * gangwayProgress &&
+      return onPier(x, z) && x >= PIER_OUTLET - (PIER_OUTLET - PIER.x0) * gangwayProgress &&
         y < pierHeight(x) - .02 && y + 1.8 > pierHeight(x) - GANGWAY_THICKNESS || this.obstructed(x, z, y);
     },
     pick(ray) {
-      if (!gangwayReady()) return null;
       let best = null;
-      if (ray.intersectPlane(rampPlane, hit) && onPier(hit.x, hit.z, .3)) best = { t: hit.distanceTo(ray.origin), point: hit.clone(), site: 'submarine' };
-      if (ray.intersectPlane(deckPlane, hit) && onDeck(hit.x, hit.z)) { const t = hit.distanceTo(ray.origin); if (!best || t < best.t) best = { t, point: hit.clone(), site: 'submarine' }; }
+      if (ray.intersectPlane(rampPlane, hit) && onPier(hit.x, hit.z, .3) && (hit.x >= PIER_OUTLET || gangwayReady())) best = { t: hit.distanceTo(ray.origin), point: hit.clone(), site: 'submarine' };
+      if (gangwayReady() && ray.intersectPlane(deckPlane, hit) && onDeck(hit.x, hit.z)) { const t = hit.distanceTo(ray.origin); if (!best || t < best.t) best = { t, point: hit.clone(), site: 'submarine' }; }
       return best;
     },
     spots: () => [board],
@@ -360,21 +370,20 @@ export function createDive({ world, player, stage }) {
   for (let z = -65; z <= 61; z += 6) for (const x of [-13, 0, 13]) samples.push([x * SUBMARINE_SCALE, z * SUBMARINE_SCALE]);
   installDeepSeaView(stage, () => active, world.oceanLife.deepGroup);
   function canSail(x, y, z, yaw) {
-    if (x < -750 || x > HOME.x + .01 || z < HOME.z - .01 || z > 600 || y > .001 || y < -MAX_DEPTH) return false;
+    if (x < -750 || x > HOME.x + .01 || z < HOME.z - .01 || z > 600 || y > HOME.y + .001 || y < HOME.y - MAX_DEPTH) return false;
     const c = Math.cos(yaw), s = Math.sin(yaw);
     for (const [lx, lz] of samples) {
       const px = x + lx * c + lz * s, pz = z - lx * s + lz * c;
       if (y - 13 * SUBMARINE_SCALE < seabedAt(px, pz) + 2) return false;
-      if (px > HOME.x + 16 && px < PIER.x1 && Math.abs(pz - HOME.z) < PIER.width / 2 + .5 && y > -18 * SUBMARINE_SCALE) return false;
+      if (px > HOME.x + 16 && px < PIER.x1 && Math.abs(pz - HOME.z) < PIER.width / 2 + .5 && y > pierHeight(px) - 18 * SUBMARINE_SCALE) return false;
     }
     return true;
   }
   const anchor = () => player.anchor(mesh.position.x, mesh.position.y + SUBMARINE_SCALE, mesh.position.z, mesh.rotation.y);
   function takeOver() { returnDistance = -1; route = []; mode = 'manual'; patrolling = false; exitPending = false; message = '手动航行'; }
   function leaveBasin() {
-    // Reach a fixed deep-water ascent point before surfacing. Near the berth,
-    // this shifts the vertical leg west of the shallow coastal shelf; farther
-    // offshore it keeps the existing deeper x-coordinate.
+    // Reach the upper transit depth in open water. The metro crossing stays
+    // below the rails; the boat surfaces at the berth after clearing them.
     const p = mesh.position, y = -18.5, z = Math.max(p.z, 260), x = Math.min(p.x, HOME.x - 55);
     return [{ x: p.x, y, z: p.z, yaw: mesh.rotation.y },
       { x: p.x, y, z, yaw: mesh.rotation.y }, { x, y, z, yaw: 0 }, { x, y: 0, z, yaw: 0 }];
@@ -441,9 +450,9 @@ export function createDive({ world, player, stage }) {
       speed += clamp(targetSpeed - speed, -3 * dt, 3 * dt);
       const step = Math.min(remaining, Math.max(.02, speed) * dt);
       sampleReturn(returnDistance + step, returnPoint);
-      if (canSail(returnPoint.x, 0, returnPoint.z, returnPoint.yaw)) {
+      if (canSail(returnPoint.x, returnPoint.y, returnPoint.z, returnPoint.yaw)) {
         returnDistance += step; distance += step;
-        p.set(returnPoint.x, 0, returnPoint.z); mesh.rotation.y = returnPoint.yaw;
+        p.set(returnPoint.x, returnPoint.y, returnPoint.z); mesh.rotation.y = returnPoint.yaw;
         message = returnPoint.stage === 'bridge-crossing' ? '自动返港 · 斜穿桥洞' : '自动返港 · 缓慢转向调正身位';
         if (remaining <= step) { returnDistance = -1; speed = 0; }
       } else recoverRoute();
@@ -471,7 +480,7 @@ export function createDive({ world, player, stage }) {
       } else {
         p.set(target.x, target.y, target.z); mesh.rotation.y = yaw; route.shift(); speed = 0;
         if (target.enterHarbor) returnDistance = 0;
-        if (!route.length && mode === 'return') { p.set(HOME.x, 0, HOME.z); mesh.rotation.y = 0; mode = 'manual'; message = '已靠港 · 舱门开启'; }
+        if (!route.length && mode === 'return') { p.set(HOME.x, HOME.y, HOME.z); mesh.rotation.y = 0; mode = 'manual'; message = '已靠港 · 舱门开启'; }
         else if (!route.length && mode === 'patrol') {
           patrolling = true; patrolDistance = 0; message = '椭圆连续巡视 · 第 ' + (lap + 1) + ' 圈';
         }
@@ -480,10 +489,10 @@ export function createDive({ world, player, stage }) {
       const turn = Number(keys.has('a') || keys.has('arrowleft')) - Number(keys.has('d') || keys.has('arrowright'));
       const target = throttle > 0 ? 18 : throttle < 0 ? -7 : 0; speed += clamp(target - speed, -5 * dt, 5 * dt);
       let yaw = mesh.rotation.y + turn * .38 * dt * (speed < -.1 ? -1 : 1);
-      if (p.x > -180 && p.z < 220 && p.y > -18 && turn) { yaw = mesh.rotation.y; message = '先按 W 直线驶出港区，再转向'; }
+      if (p.x > -180 && p.z < 220 && p.y > HOME.y - 18 && turn) { yaw = mesh.rotation.y; message = '先按 W 直线驶出港区，再转向'; }
       if (!canSail(p.x, p.y, p.z, yaw)) yaw = mesh.rotation.y;
       const x = p.x + Math.sin(yaw) * speed * dt, z = p.z + Math.cos(yaw) * speed * dt;
-      const y = clamp(p.y + vertical * 9 * dt, -MAX_DEPTH, 0);
+      const y = clamp(p.y + vertical * 9 * dt, HOME.y - MAX_DEPTH, HOME.y);
       if (canSail(x, p.y, z, yaw)) { p.set(x, p.y, z); distance += Math.abs(speed * dt); mesh.rotation.y = yaw; }
       else if (speed) { speed = 0; message = '接近领地边界或浅滩 · 请转向'; }
       if (canSail(p.x, y, p.z, mesh.rotation.y)) p.y = y;
@@ -502,7 +511,7 @@ export function createDive({ world, player, stage }) {
     pause() { takeOver(); speed = 0; message = '航行暂停 · 保持深度'; },
     releaseControls() { if (mode === 'manual') speed = 0; },
     get automatic() { return mode !== 'manual'; }, get readyToExit() { return exitPending && sub.gangwayReady(); },
-    status: () => ({ x: mesh.position.x, z: mesh.position.z, depth: -mesh.position.y, heading: mesh.rotation.y, speed, distance, maxDepth: MAX_DEPTH, crew: sub.crew.status(),
+    status: () => ({ x: mesh.position.x, z: mesh.position.z, depth: HOME.y - mesh.position.y, heading: mesh.rotation.y, speed, distance, maxDepth: MAX_DEPTH, crew: sub.crew.status(),
       mode, message, returnStage: mode !== 'return' ? 'idle' : returnDistance >= 0 ? returnPoint.stage : route[0]?.stage || 'approach', docked: sub.docked(), gangwayReady: sub.gangwayReady(), exitPending, visited: [...visited], lap, patrolling }),
   };
 }

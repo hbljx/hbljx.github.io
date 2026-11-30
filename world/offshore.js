@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { MOUNTAIN_SITE } from './layout.js';
+import { MOUNTAIN_SITE, SEA_LEVEL } from './layout.js';
 
 // Beyond the mountain's far (south) shore, as seen from the house and bridge.
 // The low tower is screened by the ridge; the rotor clears the skyline.
 export function buildOffshore() {
   const x = MOUNTAIN_SITE.x - 12, z = MOUNTAIN_SITE.z + MOUNTAIN_SITE.r + 18;
+  const lift = SEA_LEVEL + 1.08;
   const hubY = 44.8, hubZ = -2.65;
   const white = 0xe8eee9, edge = 0xb9c9cd, steel = 0x425c65;
   const teal = 0x43858b, amber = 0xd9a254;
@@ -42,7 +43,7 @@ export function buildOffshore() {
   }
 
   // A marine monopile, service deck and slim safety rail, all in the same draw.
-  cylinder(0, -4, 0, 1.5, 1.75, 12, steel);
+  cylinder(0, -4 - lift / 2, 0, 1.5, 1.75, 12 + lift, steel);
   cylinder(0, 1.6, 0, 1.53, 1.53, 2.8, amber);
   cylinder(0, 3.05, 0, 3.05, 3.05, .3, steel, 32);
   ring(2.87, .055, 4.23, edge); ring(2.87, .04, 3.72, edge);
@@ -114,7 +115,7 @@ export function buildOffshore() {
     geometry.setAttribute(name, new THREE.Float32BufferAttribute(values, size));
   }
   // Include the full swept disc: the vertex shader turns blades after culling.
-  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 26, 0), 37);
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 26 - lift / 2, 0), 37 + lift / 2);
   const rotor = new THREE.Object3D(), angle = { value: 0 };
   rotor.name = 'offshore-turbine-rotor'; rotor.position.set(0, hubY, hubZ);
   rotor.rotation.z = .25;
@@ -131,6 +132,6 @@ export function buildOffshore() {
   // Static shadow maps must not retain a frozen rotor silhouette.
   mesh.castShadow = false; mesh.receiveShadow = true;
   const group = new THREE.Group(); group.name = 'offshore-wind-turbine';
-  group.position.set(x, 0, z); group.add(mesh, rotor);
+  group.position.set(x, lift, z); group.add(mesh, rotor);
   return { group, rotor, x, z };
 }

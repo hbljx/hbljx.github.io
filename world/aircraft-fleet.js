@@ -9,7 +9,7 @@ export function createAircraftFleet(carrier,vehicles=[],stage=null){
   fields.set(first,carrier.airfield);
   for(let i=1;i<planes.length;i++){
     const plane=planes[i],spec=carrier.deckAircraft[i-1];
-    const field={id:'carrier',name:`航母 · ${plane.userData.label}机位`,get x(){return carrier.toWorld(spec.x,spec.z).x;},get z(){return carrier.toWorld(spec.x,spec.z).z;},y:3.4,get heading(){return carrier.mesh.rotation.y;},get exit(){return carrier.toWorld(spec.x-spec.w/2-.7,spec.z);}};
+    const field={id:'carrier',name:`航母 · ${plane.userData.label}机位`,get x(){return carrier.toWorld(spec.x,spec.z).x;},get z(){return carrier.toWorld(spec.x,spec.z).z;},get y(){return carrier.toWorld(spec.x,spec.z).y;},get heading(){return carrier.mesh.rotation.y;},get exit(){return carrier.toWorld(spec.x-spec.w/2-.7,spec.z);}};
     fields.set(plane,field);plane.position.set(field.x,field.y,field.z);plane.rotation.y=field.heading;
   }
   // The wheelhouse glass shares the canopy pass, keeping the populated deck
@@ -149,7 +149,7 @@ export function createAircraftFleet(carrier,vehicles=[],stage=null){
     if(Math.abs(p.z+22)>.01)points.push(carrier.toWorld(-1.8,-22));
     let x=plane.position.x,z=plane.position.z;
     for(const point of points){const steps=Math.max(1,Math.ceil(Math.hypot(point.x-x,point.z-z)/.5));
-      for(let i=1;i<=steps;i++)if(!fits(plane,x+(point.x-x)*i/steps,3.4,z+(point.z-z)*i/steps,carrier.mesh.rotation.y))return null;
+      for(let i=1;i<=steps;i++)if(!fits(plane,x+(point.x-x)*i/steps,point.y,z+(point.z-z)*i/steps,carrier.mesh.rotation.y))return null;
       x=point.x;z=point.z;
     }
     return points;

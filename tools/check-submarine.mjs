@@ -14,7 +14,9 @@ try {
     const page = await context.newPage(), errors = [];
     page.on('pageerror', e => errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    await page.goto(worldPage(url)); await page.waitForFunction(() => window.__home || window.__homeStartupError, null, { timeout: 60000 });
+    await page.addInitScript(() => localStorage.setItem('li-home-guide-seen', '1'));
+    await page.goto(worldPage(url), { waitUntil: 'domcontentloaded', timeout: 60000 });
+    await page.waitForFunction(() => window.__home || window.__homeStartupError, null, { timeout: 90000 });
     const result = await page.evaluate(() => {
       if (window.__homeStartupError) return { startup: window.__homeStartupError };
       const h = __home, a = h.extras.activities, p = h.player, sub = h.world.submarine, empty = { x: 0, z: 0, run: false };
@@ -28,6 +30,9 @@ try {
       };
       h.setTimeMode('day'); h.setWeatherMode('clear'); h.rig.skipIntro();
       check('oppositeHarbors', sub.home.x < h.world.seaBridge.foot.x && h.world.carrier.home.x > h.world.seaBridge.foot.x && sub.home.z === h.world.carrier.home.z && Math.abs((h.world.carrier.home.x-h.world.seaBridge.foot.x)-(h.world.seaBridge.foot.x-sub.home.x)) < .01);
+      check('submarineFloatsAtSeaLevel', Math.abs(sub.home.y - h.world.coast.sea.position.y - 1.08) < .001);
+      const approachX = sub.pier.x1 - 6, approachY = h.world.ground.topAt(approachX, sub.pier.z).y;
+      check('submarinePressureRampStaysDry', approachY < h.world.coast.sea.position.y && h.world.ground.isDry(approachX, approachY + .8, sub.pier.z));
       check('crewPatrolsBeforeStart', sub.crew.status().patrolCount === 5 && sub.crew.status().seatedCount === 0);
       p.teleport(.5, 5.8);
       check('homeToHatch', h.navigate(sub.board.x, sub.board.z, sub.board.y) && finishWalk(sub.board));
@@ -40,7 +45,7 @@ try {
       check('board', a.start('submarine'));
       if (!a.active) return { checks, failures, player: { x:p.pos.x,y:p.y,z:p.pos.z,mode:p.mode,island:p.island } };
       check('crewSeatsAfterStart', sub.crew.status().patrolCount === 0 && sub.crew.status().seatedCount === 5);
-      const berth = sub.mesh.position.clone(), rampX = (sub.pier.x0 + sub.pier.x1) / 2;
+      const berth = sub.mesh.position.clone(), rampX = sub.pier.x0 + 1.1;
       const atBerth = () => sub.mesh.position.equals(berth) && sub.mesh.rotation.y === 0 && a.dive.status().speed === 0;
       const rampWalkable = () => h.world.ground.topAt(rampX, sub.pier.z)?.site === 'submarine';
       a.keyDown(key('w'));
@@ -75,8 +80,8 @@ try {
       delete document.hidden; document.dispatchEvent(new Event('visibilitychange'));
       for (let i = 0; i < 5000 && a.dive.status().lap < 3; i++) {
         a.update(.05); const s = a.dive.status(), step = Math.hypot(s.x - previous.x, s.z - previous.z);
-        continuous &&= s.mode === 'patrol' && s.speed > 17.9 && step > .85 && step <= .901 && s.depth === 300;
-        clearance &&= a.dive.canSail(s.x, -s.depth, s.z, s.heading);
+        continuous &&= s.mode === 'patrol' && s.speed > 17.9 && step > .85 && step <= .901 && Math.abs(s.depth - 300) < .001;
+        clearance &&= a.dive.canSail(s.x, sub.home.y - s.depth, s.z, s.heading);
         minX = Math.min(minX,s.x); maxX = Math.max(maxX,s.x); minZ = Math.min(minZ,s.z); maxZ = Math.max(maxZ,s.z); previous = s;
       }
       check('threeContinuousLaps', continuous && previous.lap >= 3);
@@ -87,7 +92,7 @@ try {
       for (let i = 0; i < 30; i++) a.update(.05);
       check('pauseHoldsPosition', Math.hypot(a.dive.status().x - held.x,a.dive.status().z - held.z) < .01);
       a.keyDown(key('c')); for (let i = 0; i < 1200; i++) a.update(.05); a.keyUp(key('c'));
-      check('depthLimit', a.dive.status().depth === sub.maxDepth);
+      check('depthLimit', Math.abs(a.dive.status().depth - sub.maxDepth) < .001);
       a.keyDown(key(' ')); for (let i = 0; i < 40; i++) a.update(.05); a.keyUp(key(' '));
       check('manualAscent', a.dive.status().depth < sub.maxDepth - 10);
       const yaw = a.dive.status().heading; a.keyDown(key('a')); for (let i = 0; i < 20; i++) a.update(.05); a.keyUp(key('a'));
@@ -125,7 +130,7 @@ try {
           }
           for (let z = -34; z <= 31; z += 2) for (const x of [-6.5, 0, 6.5]) {
             const near = metro.project(state.x + x * c + z * s, state.z - x * s + z * c, {});
-            if (near.distance < 2.2) deckClearance = Math.min(deckClearance, near.y + state.depth);
+            if (near.distance < 2.2) deckClearance = Math.min(deckClearance, near.y - sub.home.y + state.depth);
           }
         }
         prior = state;
@@ -140,7 +145,8 @@ try {
       check('returnAndDisembark', !a.active && sub.gangwayReady() && rampWalkable() && sub.canBoard(p));
       const home = { x: .5, y: 0, z: 5.8 };
       // Return from different headings, depths, boundaries and below the pier.
-      const returnCases = [[sub.home.x - 28,-18.5,sub.home.z,Math.PI/2],[-650,-320,520,2.5],[sub.home.x,0,590,Math.PI],[-300,-160,330,-1.2],[-130,-19,98,Math.PI/2],[-750,-320,600,-2],[-360,-300,110,0]];
+      const maximumDiveY = sub.home.y - sub.maxDepth;
+      const returnCases = [[sub.home.x - 28,-18.5,sub.home.z,Math.PI/2],[-650,maximumDiveY,520,2.5],[sub.home.x,0,590,Math.PI],[-300,-160,330,-1.2],[-130,-19,98,Math.PI/2],[-750,maximumDiveY,600,-2],[-360,sub.home.y - 300,110,0]];
       const metroPath=h.world.transit.services.metro.path;
       const metroCrossing=metroPath.project(sub.home.x-56.5,sub.home.z,{});
       check('returnCorridorUnderHighMetro',metroCrossing.distance<2&&metroCrossing.y>=17.5);
@@ -162,7 +168,7 @@ try {
       const helm=h.world.carrier.helm();
       check('carrierRoutePreserved', h.navigate(helm.x,helm.z,helm.y) && finishWalk(helm));
       check('carrierToSubmarine', h.navigate(sub.board.x,sub.board.z,sub.board.y) && finishWalk(sub.board));
-      h.rig.showcase([-220,125,215],[-48,3,96]); for(let i=0;i<80;i++)h.rig.update(.05,p);
+      h.rig.showcase([-220,125,215],[sub.home.x,sub.board.y,sub.home.z]); for(let i=0;i<80;i++)h.rig.update(.05,p);
       return { checks, failures, patrol, final: a.dive.status() };
     });
     console.log(name + ': ' + JSON.stringify(result));
@@ -172,8 +178,11 @@ try {
     failed ||= harborStats.calls>60 || harborStats.triangles>200000;
     const view = await page.evaluate(() => {
       const h=__home,a=h.extras.activities,s=h.world.submarine;
-      if(a.active || !s.canBoard(h.player))return false;
-      h.rig.skipIntro(); a.start('submarine'); a.dive.togglePatrol();
+      if(a.active || !s.gangwayReady())return false;
+      h.player.restore(s.board.x,s.board.y,s.board.z,Math.PI/2);
+      h.rig.skipIntro();
+      if(!a.start('submarine'))return false;
+      a.dive.togglePatrol();
       for(let i=0;i<9000 && !a.dive.status().patrolling && a.dive.automatic;i++)a.update(.05);
       a.dive.pause(); for(let i=0;i<80;i++){a.update(.05);h.rig.update(.05,h.player);}h.world.aircraftFleet.update();
       return a.dive.status();
@@ -187,7 +196,9 @@ try {
     console.log(name + ' view: ' + JSON.stringify({ view, ui, errors }));
     const beforeTouch=await page.evaluate(()=>__home.extras.activities.dive.status());
     const up=page.locator('#activity-ui [data-key=" "]');
-    const box=await up.boundingBox(); await page.mouse.move(box.x+box.width/2,box.y+box.height/2); await page.mouse.down();
+    const box=await up.boundingBox();
+    if(!view||!box){console.error(name+' submarine controls did not open');failed=true;await context.close();continue;}
+    await page.mouse.move(box.x+box.width/2,box.y+box.height/2); await page.mouse.down();
     await page.evaluate(()=>{for(let i=0;i<30;i++)__home.extras.activities.update(.05);}); await page.mouse.up();
     const afterTouch=await page.evaluate(()=>__home.extras.activities.dive.status());
     await page.locator('#activity-ui [data-action=primary]').click();

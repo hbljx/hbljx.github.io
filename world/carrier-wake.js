@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-
-const SEA_Y = -1.08;
+import { SEA_LEVEL } from './layout.js';
 
 function foamRibbon(x, length, width, phase) {
   const positions = [], indices = [], steps = 24;
@@ -23,13 +22,14 @@ function foamRibbon(x, length, width, phase) {
     depthWrite: false, side: THREE.DoubleSide,
   });
   const mesh = new THREE.Mesh(geometry, material);
-  mesh.position.y = SEA_Y + .025;
+  mesh.position.y = .025;
   return mesh;
 }
 
 export function createCarrierWake(carrier) {
   const group = new THREE.Group();
   group.name = 'carrier-wake';
+  group.position.y = SEA_LEVEL - carrier.position.y;
   const rings = [];
   // The wake should read clearly around the full hull, not as a thin line
   // directly behind the stern. The outer rings provide the broad water push.
@@ -42,7 +42,7 @@ export function createCarrierWake(carrier) {
     });
     const ring = new THREE.Mesh(geometry, material);
     ring.scale.set(rx, rz, 1);
-    ring.position.y = SEA_Y + .015;
+    ring.position.y = .015;
     ring.userData.baseOpacity = opacity;
     rings.push(ring);
     group.add(ring);

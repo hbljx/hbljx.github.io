@@ -21,6 +21,8 @@ export const SUBMARINE_SCALE=0.5;
 export const MOUNTAIN_SITE={x:SEA_BRIDGE.x,z:SEA_BRIDGE.z1+46,r:46,h:27};
 
 export const HOUSE = { x0: -26, x1: 30, z0: -28, z1: 16, height: 10 };
+// A single ocean level around the house, just below the rooftop apron.
+export const SEA_LEVEL = HOUSE.height + .72;
 
 // Trim only the jersey bay at the right end of the studio's display wall.
 // The two certificates and the cabinet to their left keep their positions.
@@ -89,7 +91,7 @@ export const SPAWN = { x: 0.5, z: 5.8, heading: Math.PI };
 export const STATIONS = [
   ...TRANSIT_STOPS.filter(s=>!s.returning).map(s=>({id:s.id,name:s.name,en:s.en,at:s.at,look:s.track,floor:s.floor,icon:s.service==='metro'?'works':'lab',page:false,transit:true})),
   {id:'sea-tunnel',name:'海底隧道入口',en:'Undersea tunnel',at:[TUNNEL_HOME_RELEASE.x,TUNNEL_HOME_RELEASE.z],look:[TUNNEL_HOME.x+8,TUNNEL_HOME.z],page:false,icon:'lab'},
-  { id:'submarine',name:'核潜艇港',en:'Submarine harbor',icon:'dive',at:[SUBMARINE_HOME.x,SUBMARINE_HOME.z-10*SUBMARINE_SCALE],look:[SUBMARINE_HOME.x,SUBMARINE_HOME.z+16*SUBMARINE_SCALE],floor:4.4*SUBMARINE_SCALE,page:false },
+  { id:'submarine',name:'核潜艇港',en:'Submarine harbor',icon:'dive',at:[SUBMARINE_HOME.x,SUBMARINE_HOME.z-10*SUBMARINE_SCALE],look:[SUBMARINE_HOME.x,SUBMARINE_HOME.z+16*SUBMARINE_SCALE],floor:SEA_LEVEL+1.08+4.4*SUBMARINE_SCALE,page:false },
   { id:'library',name:'双人图书馆',en:'Library',icon:'writing',at:[-21.5,-19.25],look:[-20,-22],page:false },
   { id:'bath',name:'浴室',en:'Bathroom',icon:'pool',at:[-8,-17.4],look:[-8,-23],page:false },
   { id: 'works', name: 'AI 工作台', en: 'AI studio', at: [1.2, -8.3], look: [2.3, -10.95] },
@@ -149,7 +151,7 @@ export const EXIT = { x: 0.5, z: 18.6 };
 export const INTRO = { pos: [SPAWN.x, 47, 92], portrait: [SPAWN.x, 76, 149], look: [SPAWN.x, 0, -6] };
 
 // The cat roams the solid terrace between the tea room and central skylight.
-// The dog roams the ground-floor terrace and comes in by the front door.
+// The dog roams the dry ground-floor rooms.
 const CAT_DECK = { x0: ROOF_ROOM.x1 + .5, x1: ROOF_GLASS[0].x0 - .5, z0: -13, z1: 5 };
 export const PETS = {
   cat: {
@@ -159,9 +161,7 @@ export const PETS = {
     within: (x, z) => inside(CAT_DECK, x, z),
   },
   dog: {
-    anchors: [[7, 20.25], [12, 20], [18, 20.1], [-5, 20.3], [0.5, 13.5], [5.8, 5.2]],
-    // Leave room for the wider dog beside the basin before it enters the hall.
-    detour: (points, hub, x, z, valid) => valid(points) ? null
-      : [hub, { x: hub.x, z: 20.8 }, { x: inHouse(x, z) ? 0.5 : x, z: 20.8 }, ...(inHouse(x, z) ? [{ x: 0.5, z: 14 }] : []), { x, z }],
+    anchors: [[.5, 13.5], [5.8, 5.2], [-5.6, 12.2], [2.8, 14.4], [3.6, 6.5]],
+    within: inHouse,
   },
 };

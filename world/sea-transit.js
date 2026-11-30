@@ -156,6 +156,7 @@ export function buildSeaTransit({B,planes,layer,materials,scene}){
     driveHeight(x,z,margin=0){if(onBridge(x,z))return null;const p=tunnelPath.near(x,z);return p.distance<=5.25-margin?p.y:null;},
     slope(x,z,heading){const p=tunnelPath.project(x,z);return p.slope*Math.cos(heading-p.heading);},
     levels(x,z,out){if(onBridge(x,z))return;const p=tunnelPath.near(x,z);if(p.distance<=5.25)out.push({y:p.y,site:'sea-tunnel'});},
+    dryContains(x,y,z){const p=tunnelPath.near(x,z);return p.distance<=5.25&&y>=p.y-.15&&y<p.y+tunnelCeiling(p.side);},
     obstructed(x,z,y){if(onBridge(x,z))return false;const p=tunnelPath.near(x,z);return p.distance>5.1&&p.distance<5.8&&Math.abs(y-p.y)<5.7;},
     collides(x,y,z){if(onBridge(x,z))return false;const p=tunnelPath.near(x,z);const ceiling=p.y+tunnelCeiling(p.side);return p.distance<5.8&&(p.distance>5.25&&y<ceiling&&y+1.8>p.y||y<p.y&&y+1.8>p.y-.5||y+1.8>ceiling-.1&&y<ceiling+.15);},
     route:(x,z,tx,tz)=>tunnelPath.route(x,z,tx,tz),

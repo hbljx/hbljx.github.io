@@ -139,7 +139,7 @@ export function createActivities({ stage, world, player, avatar, nav, rig, sound
   const deckLocal = new THREE.Vector3();
   const jetPads = [
     { site: world.carrier, platform: world.carrier.mesh, pad: world.carrier.jetPad, ready: () => true },
-    { site: world.submarine, platform: world.submarine.mesh, pad: world.submarine.jetPad, ready: () => world.submarine.mesh.position.y >= -.5 },
+    { site: world.submarine, platform: world.submarine.mesh, pad: world.submarine.jetPad, ready: () => world.submarine.mesh.position.y >= world.submarine.home.y - .5 },
   ].map(({site,platform,pad,ready}) => {
     const baseLocal = new THREE.Vector3(pad.x,pad.y,pad.z);
     const target = {site,platform,pad,baseLocal,localPosition:baseLocal.clone(),position:new THREE.Vector3(),headingOffset:pad.heading,heading:0,ready};

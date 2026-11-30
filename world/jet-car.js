@@ -64,7 +64,7 @@ export function createJetCar({ mesh, world, player, sound, canDrive, driveHeight
   let notice = '', boosting = false, stepDistance = 0, landingTarget = null;
 
   function terrainHeight(x, z, h = heading) {
-    let top = 0;
+    let top = Math.max(0, world.coast.sea.position.y);
     const c = Math.sin(h), s = Math.cos(h);
     for (const [along, side] of footprint) {
       const px = x + c * along - s * side, pz = z + s * along + c * side;
@@ -83,7 +83,7 @@ export function createJetCar({ mesh, world, player, sound, canDrive, driveHeight
     if (phase !== 'ground') return false;
     if (!vehicle.passengerReady) { notice = '等女主上车后再启动喷气'; return false; }
     heading = mesh.rotation.y + Math.PI / 2;
-    if (!openColumn(mesh.position.x, mesh.position.z, heading)) { notice = '上方有顶棚或障碍，请先驶出车库到露天空地'; return false; }
+    if (!openColumn(mesh.position.x, mesh.position.z, heading)) { notice = '上方有顶棚、海水或障碍，请驶至露出水面的空旷甲板'; return false; }
     phase = 'takeoff'; takeoffY = Math.max(mesh.position.y + 6, clearance(mesh.position.x, mesh.position.z) + 3);
     speed = throttle = vertical = bank = pitch = 0; notice = ''; stunt = null; landingTarget = null;
     return true;

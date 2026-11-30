@@ -7,7 +7,8 @@ const browser=await chromium.launch({channel:'chrome',args:['--use-angle=swiftsh
 try{
  const page=await browser.newPage({viewport:{width:1440,height:960}}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
- await page.goto(worldPage(url));await page.waitForFunction(()=>window.__home||window.__homeStartupError,null,{timeout:60000});
+ await page.addInitScript(()=>localStorage.setItem('li-home-guide-seen','1'));
+ await page.goto(worldPage(url),{waitUntil:'domcontentloaded',timeout:60000});await page.waitForFunction(()=>window.__home||window.__homeStartupError,null,{timeout:90000});
  const results=await page.evaluate(async()=>{
   if(window.__homeStartupError)throw new Error(window.__homeStartupError);
   const h=__home,w=h.world,c=w.carrier,f=w.aircraftFleet;
@@ -19,7 +20,10 @@ try{
   const cruise=createCruise({world:w,player:{anchor(){}}}),area=createSailingArea(w,c.gangway),empty=new Set();
   check('berthIsClear',cruise.canSail(c.home.x,c.home.z,0));
   check('fixedPierShortened',c.gangway.x1-c.gangway.fixedEnd>30);
-  c.update(0);check('boardingLinkDeployedAtBerth',c.boardingLink.visible&&c.driveHeight(80,c.home.z)===3.4);
+  check('carrierFloatsAtSeaLevel',Math.abs(c.home.y-w.coast.sea.position.y-1.08)<.001);
+  const approachX=c.gangway.x0+6,approachY=c.driveHeight(approachX,c.home.z);
+  check('carrierPressureRampStaysDry',approachY<w.coast.sea.position.y&&w.ground.isDry(approachX,approachY+.8,c.home.z));
+  c.update(0);check('boardingLinkDeployedAtBerth',c.boardingLink.visible&&Math.abs(c.driveHeight(80,c.home.z)-c.airfield.y)<.001);
   const point={};let clear=true,turns=true;
   for(let i=0;i<2048;i++){sampleCarrierPatrol(i/2048*Math.PI*2,point);clear&&=area.canSail(point.x,point.z,point.yaw);turns&&=area.turnSafe(point.x,point.z);}
   check('entireEllipseClearsScenery',clear);check('ellipseAllowsFullHullTurns',turns);
@@ -27,7 +31,7 @@ try{
   cruise.start();for(let i=0;i<30;i++)cruise.update(.05,new Set(['a']));
   details.manualTurn=cruise.status();
   check('manualTurningRespectsBerthClearance',c.mesh.rotation.y>.005&&cruise.canSail(c.mesh.position.x,c.mesh.position.z,c.mesh.rotation.y));
-  cruise.stop();c.mesh.position.set(c.home.x,0,c.home.z);c.mesh.rotation.y=0;
+  cruise.stop();c.mesh.position.set(c.home.x,c.home.y,c.home.z);c.mesh.rotation.y=0;
   cruise.start();check('patrolStartsAtBerth',cruise.togglePatrol());
   let ticks=0,unsafe=0,orbitSamples=0,minSpeed=Infinity;
   while(cruise.status().patrolling&&cruise.status().lap<2&&ticks++<26000){
@@ -43,15 +47,15 @@ try{
   check('boardingLinkRestored',c.boardingLink.visible);
   const returns=[];
   for(const angle of [Math.PI/2,Math.PI,Math.PI*1.5]){
-    sampleCarrierPatrol(angle,point);c.mesh.position.set(point.x,0,point.z);c.mesh.rotation.y=point.yaw;cruise.start();
+    sampleCarrierPatrol(angle,point);c.mesh.position.set(point.x,c.home.y,point.z);c.mesh.rotation.y=point.yaw;cruise.start();
     const started=cruise.returnHome();let frames=0;
     while(cruise.status().returning&&frames++<16000)cruise.update(.05,empty);
     returns.push({angle,started,docked:c.docked(),frames});cruise.stop();
   }
   details.returns=returns;check('returnFromEveryQuadrant',returns.every(r=>r.started&&r.docked));
-  sampleCarrierPatrol(0,point);c.mesh.position.set(point.x,0,point.z);c.mesh.rotation.y=point.yaw;cruise.start();
+  sampleCarrierPatrol(0,point);c.mesh.position.set(point.x,c.home.y,point.z);c.mesh.rotation.y=point.yaw;cruise.start();
   const resumed=cruise.togglePatrol();cruise.update(.05,empty);check('resumeAtExactOrbitPoint',resumed&&cruise.status().patrolling);
-  cruise.stop();c.mesh.position.set(c.home.x,0,c.home.z);c.mesh.rotation.y=0;c.update(0);
+  cruise.stop();c.mesh.position.set(c.home.x,c.home.y,c.home.z);c.mesh.rotation.y=0;c.update(0);
 
   // Exercise the same taxi planner as both runway launch modes.
   check('allAircraftTaxiRoutesAvailable',f.planes.slice(1).every(p=>f.taxiRoute(p)!==null));
@@ -79,7 +83,7 @@ try{
     flight.start();const started=flight.takeoff(mode);let frames=0,safe=true;
     while(started&&flight.status().phase!=='flying'&&frames++<2000){
       flight.update(.05,empty);c.crew.update(.05);
-      if(plane.position.y<5.3){const local=c.toLocal(plane.position.x,plane.position.z);
+      if(plane.position.y<c.home.y+5.3){const local=c.toLocal(plane.position.x,plane.position.z);
         for(const person of c.crew.crew)safe&&=Math.abs(person.x-local.x)>plane.userData.halfSpan+.45||Math.abs(person.z-local.z)>plane.userData.halfLength+.45;
       }
     }
@@ -92,7 +96,7 @@ try{
     launches.push({plane:plane.name,mode,started,flying:flight.status().phase==='flying',crewClear:safe});flight.park();flight.leave();
   }
   details.launches=launches;check('allTwelveLaunchesComplete',launches.every(l=>l.started&&l.flying));check('crewClearDuringTaxiAndLaunch',launches.every(l=>l.crewClear));
-  h.rig.showcase([135,63,145],[103,3.4,98]);for(let i=0;i<100;i++)h.rig.update(.05,h.player);
+  h.rig.showcase([135,63,145],[c.home.x,c.airfield.y,c.home.z]);for(let i=0;i<100;i++)h.rig.update(.05,h.player);
   return {checks,details};
  });
  await page.waitForTimeout(600);await page.screenshot({path:new URL('./.check/carrier-deck.png',import.meta.url).pathname.replace(/^\/([A-Z]:)/,'$1')});

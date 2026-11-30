@@ -45,19 +45,19 @@
   "three":"./vendor/three/three.module.min.js",
   "@engine/":"./engine/",
   "@world/":"./world/",
-  "@world/build.js":"./world/build.js?v=20261129-underwater-house",
+  "@world/build.js":"./world/build.js?v=20261130-open-ocean",
   "./world/deep-sea.js":"./world/deep-sea.js?v=20261110-seabed",
-  "./world/ocean-life.js":"./world/ocean-life.js?v=20261110-seabed",
+  "./world/ocean-life.js":"./world/ocean-life.js?v=20261130-open-ocean",
   "./world/ocean-models.js":"./world/ocean-models.js?v=20261110-seabed",
-  "./world/sea-transit.js":"./world/sea-transit.js?v=20261111-transit-stop-icons",
+  "./world/sea-transit.js":"./world/sea-transit.js?v=20261130-open-ocean",
   "./world/transit-vehicle.js":"./world/transit-vehicle.js?v=20261107-transit-door-frames",
   "./world/transit-layout.js":"./world/transit-layout.js?v=20261105-garage-tunnel",
   "./world/transit-stations.js":"./world/transit-stations.js?v=20261105-transit-glass",
-  "./world/submarine-path.js":"./world/submarine-path.js?v=20261106-diagonal-return",
-  "./world/submarine.js":"./world/submarine.js?v=20261107-crew-material-7",
-  "./world/offshore.js":"./world/offshore.js?v=20261104-offshore",
-  "@world/layout.js":"./world/layout.js?v=20261129-underwater-house",
-  "./world/layout.js":"./world/layout.js?v=20261129-underwater-house",
+  "./world/submarine-path.js":"./world/submarine-path.js?v=20261130-open-ocean",
+  "./world/submarine.js":"./world/submarine.js?v=20261130-open-ocean",
+  "./world/offshore.js":"./world/offshore.js?v=20261130-open-ocean",
+  "@world/layout.js":"./world/layout.js?v=20261130-open-ocean",
+  "./world/layout.js":"./world/layout.js?v=20261130-open-ocean",
   "./world/house.js":"./world/house.js?v=20261129-underwater-house",
   "./world/basement.js":"./world/basement.js?v=20261129-underwater-house",
   "./world/roof-access.js":"./world/roof-access.js?v=20261129-underwater-house",
@@ -73,32 +73,36 @@
   "./world/third-floor.js":"./world/third-floor.js?v=20261110-lavender-house",
   "./world/aircraft.js":"./world/aircraft.js?v=20261106-random-vehicle-colors",
   "./world/vehicle-colors.js":"./world/vehicle-colors.js?v=20261106-random-vehicle-colors",
-  "./world/aircraft-fleet.js":"./world/aircraft-fleet.js?v=20261102-fleet-quilt",
+  "./world/jet-car.js":"./world/jet-car.js?v=20261130-open-ocean",
+  "./world/aircraft-fleet.js":"./world/aircraft-fleet.js?v=20261130-open-ocean",
   "./world/naval-aircraft.js":"./world/naval-aircraft.js?v=20261106-random-vehicle-colors",
   "./world/quilt.js":"./world/quilt.js?v=20261102-fleet-quilt",
   "./world/car.js":"./world/car.js?v=20261106-random-vehicle-colors",
   "./world/roadster.js":"./world/roadster.js?v=20261106-random-vehicle-colors",
   "./world/motorcycle.js":"./world/motorcycle.js?v=20261106-random-vehicle-colors",
-  "./world/activities.js":"./world/activities.js?v=20261109-resident-activities",
+  "./world/activities.js":"./world/activities.js?v=20261130-open-ocean",
   "./world/activity-visuals.js":"./world/activity-visuals.js?v=20261109-resident-activities",
-  "./world/life-visuals.js":"./world/life-visuals.js?v=20261109-resident-activities",
+  "./world/life-visuals.js":"./world/life-visuals.js?v=20261130-open-ocean",
   "./world/parents.js":"./world/parents.js?v=20261109-parent-head-depth",
   "./world/vertec.js":"./world/vertec.js?v=20261109-resident-activities",
-  "./world/carrier.js":"./world/carrier.js?v=20261103-bridge-harbor",
+  "./world/carrier.js":"./world/carrier.js?v=20261130-open-ocean",
+  "./world/carrier-wake.js":"./world/carrier-wake.js?v=20261130-open-ocean",
   "./world/female-routine.js":"./world/female-routine.js?v=20261109-resident-activities",
   "./world/female-props.js":"./world/female-props.js?v=20261102-resident-life",
   "./world/npc-navigation.js":"./world/npc-navigation.js?v=20261103-bridge-mountain",
   "./world/household.js":"./world/household.js?v=20261109-resident-activities",
-  "./world/outer.js":"./world/outer.js?v=20261101-carrier",
+  "./world/outer.js":"./world/outer.js?v=20261130-open-ocean",
   "./world/sea-bridge.js":"./world/sea-bridge.js?v=20261105-garage-tunnel",
   "./engine/ui/minimap.js":"./engine/ui/minimap.js?v=20261111-room-icons",
   "./world/mountain.js":"./world/mountain.js?v=20261103-bridge-mountain",
   "./engine/ui/sound.js":"./engine/ui/sound.js?v=20261031-life",
   "./engine/world/rig.js":"./engine/world/rig.js?v=20261101-carrier",
   "./engine/input.js":"./engine/input.js?v=20261031-controls",
-  "./engine/world/player.js":"./engine/world/player.js?v=20261031-life",
+  "./engine/world/player.js":"./engine/world/player.js?v=20261130-open-ocean",
   "./engine/world/fx.js":"./engine/world/fx.js?v=20261031-life",
-  "./engine/world/landscape.js":"./engine/world/landscape.js?v=20261111-clear-sea",
+  "./engine/world/landscape.js":"./engine/world/landscape.js?v=20261130-open-ocean",
+  "./engine/world/weather-fx.js":"./engine/world/weather-fx.js?v=20261130-open-ocean",
+  "./engine/world/world.js":"./engine/world/world.js?v=20261130-open-ocean",
   "@config":"./home.config.js?v=20261106-terry-only"
 }}</script>
 <script>
@@ -293,11 +297,13 @@
     <h4>12. 三楼茶室 · 泡茶观景</h4>
     <p>走近茶桌按 E 坐下，按空格泡一杯茶，拖动视角看看屋顶外的风景。</p>
     <h4>13. 东侧透明电梯 · 上下楼</h4>
-    <p>走到房子东南角的电梯门前，按 E 或点屏幕上的电梯按钮，然后选择地下一层、一楼、二楼或三楼停机坪。到站后会自动走出轿厢。</p>
+    <p>走到房子东南角的电梯门前，按 E 或点屏幕上的电梯按钮，然后选择地下一层、一楼、二楼或三楼停机坪。一楼的另一侧门通向封闭车道，到站后会自动走出轿厢。</p>
+    <h4>14. 海底气闸 · 下潜和回屋</h4>
+    <p>靠近一楼南侧或北侧气闸，按 E 或点屏幕上的气闸按钮。出舱后用 WASD 游动、空格上浮、Ctrl 下潜。回屋时先游到气闸门前，再开启气闸。</p>
 
     <h3>二、室外互动与探索</h3>
     <h4>1. 驾车出游 · 三种载具</h4>
-    <p>用 W / S 前进和倒车，A / D 转向，空格刹车，E 下车，R 回车库。可沿东侧海岸路开上海上观景桥，到山脚平台停车，再步行上后山。驾驶 Model Y 时还可按 J 启动喷气，空格 / C 升降，V 悬停，再按 J 或 L 降落。</p>
+    <p>用 W / S 前进和倒车，A / D 转向，空格刹车，E 下车，R 回车库。东侧车道接海底观景通道。Model Y 到露出水面的空旷甲板后可按 J 启动喷气，空格 / C 升降，V 悬停，再按 J 或 L 降落。</p>
     <h4>2. 公交 · 沿海桥去山脚</h4>
     <p>公交经过家园站、海桥观景站和山脚站。到对应方向的站台按 E，和女主一起等车，公交进站开门后会自动上车。停稳后按 E 下车，行驶中按 E 可预约下一站下车。</p>
     <h4>3. 海上地铁 · 家园与山脚往返</h4>
@@ -341,6 +347,6 @@ if (location.protocol === 'file:' && document.documentElement.classList.contains
   css.rel = 'stylesheet'; css.href = 'engine/style.css'; document.head.append(css);
 }
 </script>
-<script type="module" src="navigation/home.js?v=20261129-underwater-house"></script>
+<script type="module" src="navigation/home.js?v=20261130-open-ocean"></script>
 </body>
 </html>
