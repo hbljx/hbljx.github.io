@@ -487,6 +487,19 @@ const WEATHER = {
   },
 };
 
+function swimWave(ctx, height) {
+  const crest = x => height + Math.sin(x * .55) * 1.5;
+  layer(ctx, (x, y) => x > 4 && x < 28 && Math.abs(y - crest(x)) < 2,
+    (x, y) => y < crest(x) ? '#8fd8f5' : '#3c9ad6');
+}
+
+function swimDepth(ctx, up) {
+  const arrow = [[16, 4], [25, 13], [20, 13], [20, 20], [12, 20], [12, 13], [7, 13]];
+  swimWave(ctx, up ? 25 : 7);
+  layer(ctx, (x, y) => inPolygon(arrow, x, up ? y : 32 - y),
+    x => x < 17 ? '#e6f7fd' : '#8fd8f5');
+}
+
 // The corner switches are drawn at 32×32 like the weather symbols: filled
 // shapes ringed in ink, so they read on the grey buttons at a glance.
 const SWITCH = {
@@ -501,6 +514,19 @@ const SWITCH = {
     const top = x => 10 + Math.sin(x * .5) * 2;
     layer(ctx, (x, y) => x > 3 && x < 29 && y < 28 && y > top(x), (x, y) => y < top(x) + 3 ? '#8fd8f5' : y > 22 ? '#1f6fae' : '#3c9ad6');
     layer(ctx, (x, y) => x > 5 && x < 27 && Math.abs(y - (19 + Math.sin(x * .5 + 2.2) * 2)) < 1.1, () => '#e6f7fd');
+  },
+  swim: ctx => {
+    layer(ctx, (x, y) => near(x, y, 9, 20, 18, 12) < 3 || near(x, y, 18, 12, 25, 17) < 2,
+      (x, y) => y < 15 ? '#ecc59f' : '#4fb3e0');
+    layer(ctx, (x, y) => Math.hypot(x - 24, y - 11) < 4,
+      (x, y) => y < 10 ? '#5c3a1b' : '#ecc59f');
+    swimWave(ctx, 24);
+  },
+  'swim-up': ctx => swimDepth(ctx, true),
+  'swim-down': ctx => swimDepth(ctx, false),
+  'swim-boost': ctx => {
+    const flash = [[17, 3], [7, 18], [14, 18], [11, 29], [25, 12], [17, 12], [21, 3]];
+    layer(ctx, (x, y) => inPolygon(flash, x, y), (x, y) => x + y < 29 ? '#ffe45c' : '#f2b62a');
   },
   // A spider web: eight spokes and two sagging rings.
   web: ctx => {

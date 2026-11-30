@@ -844,6 +844,7 @@ async function boot() {
   // A touch screen uses the same D-pad and vertical rocker for flight and swimming.
   const flightPad = matchMedia('(pointer: coarse)').matches ? createFlightPad($('#flightPad')) : null;
   const swimControls = $('#swimControls'), strokeButton = $('#strokeButton'), swimBoost = $('#swimBoost');
+  const strokeLabel = strokeButton.querySelector('.swim-name');
   const strokeNames = { freestyle: ['自由泳', 'Freestyle'], butterfly: ['蝶泳', 'Butterfly'], backstroke: ['仰泳', 'Backstroke'] };
   let boosted = false;
   function syncSwimControls() {
@@ -856,9 +857,8 @@ async function boot() {
   }
   function syncStrokeLabel() {
     const name = t(...strokeNames[player.swimStroke]);
-    strokeButton.textContent = name + (flightPad ? '' : ' · C');
+    strokeLabel.textContent = name;
     strokeButton.setAttribute('aria-label', t('切换泳姿', 'Change stroke') + ' · ' + name);
-    swimBoost.textContent = t('加速', 'Boost') + (flightPad ? '' : ' · Shift');
   }
   function cycleStroke() {
     if (swimControls.hidden || !player.cycleSwimStroke()) return false;
