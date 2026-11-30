@@ -79,39 +79,31 @@ body.reading:has(#panel[data-kind="embed"][open]) #hotbar { visibility: hidden; 
 
 #house-elevator {
   position:fixed;right:max(16px,env(safe-area-inset-right));top:calc(max(16px,env(safe-area-inset-top)) + 60px);
-  z-index:18;width:min(288px,calc(100vw - 32px));display:grid;justify-items:end;gap:7px;
-  color:#f3f8f5;font:600 14px/1.4 var(--text);pointer-events:none
+  z-index:18;width:min(288px,calc(100vw - 32px));display:grid;justify-items:end;gap:8px;pointer-events:none
 }
 #house-elevator[hidden],#house-elevator [hidden],body.reading #house-elevator,body.phone-on #house-elevator,
 .world-booting #house-elevator {display:none}
 body.elevator-riding :is(#corner,#hotbar) button {pointer-events:none}
-#house-elevator button {
-  min-height:44px;border:1px solid #6a9b9b;border-radius:4px;background:#203b46;color:inherit;
-  font:inherit;cursor:pointer;touch-action:manipulation
-}
-#house-elevator button:not(:disabled):hover {background:#325a61}
-#house-elevator button:focus-visible {outline:2px solid #aee9d8;outline-offset:2px}
-#house-elevator button:disabled {cursor:default;color:#acbfbb}
+#house-elevator button {touch-action:manipulation}
+#house-elevator button:disabled {cursor:default}
+.elevator-riding #house-elevator button:disabled:not(.elevator-selected) {opacity:.6}
 #house-elevator-call {
-  display:inline-flex;gap:12px;align-items:center;justify-content:center;padding:0 11px;
-  box-shadow:0 3px #13232b;pointer-events:auto
+  display:inline-flex;gap:8px;align-items:center;justify-content:center;pointer-events:auto
 }
 #house-elevator-call kbd {
-  padding:2px 6px;border:1px solid #78a4a6;border-radius:3px;color:#b9eee1;font:700 11px/1.4 system-ui,sans-serif
+  min-width:20px;padding:1px 4px;border:1px solid var(--line);background:var(--slot);
+  color:var(--ink);font:inherit;font-size:12px;text-shadow:none
 }
 #house-elevator-floors {
-  width:100%;box-sizing:border-box;padding:10px;border:1px solid #77a9aa;border-radius:7px;
-  background:#192e39;box-shadow:0 5px #13232b,0 10px 24px #08192168;pointer-events:auto
+  width:100%;max-height:calc(100dvh - max(16px,env(safe-area-inset-top)) - 124px - env(safe-area-inset-bottom));
+  pointer-events:auto;overscroll-behavior:contain
 }
-#house-elevator-floors header {display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
-#house-elevator-floors header strong {font-size:16px}
-#house-elevator .elevator-close {width:44px;padding:0;font-size:20px}
-#house-elevator .elevator-floor-grid {display:grid;grid-template-columns:1fr 1fr;gap:7px}
-#house-elevator .elevator-floor-grid button {display:grid;justify-items:start;gap:2px;min-height:59px;padding:6px 8px;text-align:left}
-#house-elevator .elevator-floor-grid strong {color:#b7f4da;font:800 16px/1 system-ui,sans-serif}
+#house-elevator .elevator-close {flex:none;width:44px;padding:0;font-size:22px}
+#house-elevator .elevator-floor-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+#house-elevator .elevator-floor-grid button {display:grid;justify-items:start;gap:3px;min-height:54px;padding:6px 9px;text-align:left}
 #house-elevator .elevator-floor-grid span {font-size:12px}
-#house-elevator .elevator-selected {border-color:#b8f5d8;background:#2d504f}
-#house-elevator-floors p {min-height:19px;margin:8px 0 0;color:#cce5e1;font-size:12px}
+#house-elevator button.elevator-selected {background:var(--accent)}
+#house-elevator-floors .activity-status {margin:10px 0 0;font-size:14px}
 @media(max-width:720px),(max-height:520px){
   #house-elevator {right:max(12px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 52px)}
 }

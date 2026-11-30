@@ -39,7 +39,9 @@ export function defineHouseBlocks(grid) {
   // wall line so the metre-deep voxel shell cannot slice through open doors.
   grid.define('front_glass', { kind: 'glass', tex: { all: 'glass' }, skipFace: () => true });
   grid.define('brick', { tex: { all: 'paint' }, tint: colors.lavender, merge: true });
-  grid.define('loft', { tex: { top: 'greige_floor', side: 'paint', bottom: 'greige_floor' }, tint: colors.lavender, merge: true });
+  const loft = { tex: { top: 'greige_floor', side: 'paint', bottom: 'greige_floor' }, merge: true };
+  grid.define('loft', { ...loft, tint: colors.loftFloor });
+  grid.define('secret_ceiling', { ...loft, tint: colors.lavender });
   grid.define('osmanthus', { kind: 'cutout', tex: { all: 'leaves_osmanthus' } });
   grid.define('bookshelf', { tex: { all: 'paint' }, tint: colors.heather, merge: true });
 }
@@ -107,7 +109,7 @@ export function buildShell(grid) {
   grid.fill(SECRET.x1, LOFT.y, SECRET.z0, SECRET.x1 + 1, LOFT.y + 3, SECRET.door, 'bookshelf');
   grid.fill(SECRET.x1, LOFT.y, SECRET.door + 1, SECRET.x1 + 1, LOFT.y + 3, SECRET.z1 + 1, 'bookshelf');
   grid.fill(SECRET.x0, LOFT.y, SECRET.z1, SECRET.x1, LOFT.y + 3, SECRET.z1 + 1, 'bookshelf');
-  grid.fill(SECRET.x0, LOFT.y + 3, SECRET.z0, SECRET.x1 + 1, LOFT.y + 4, SECRET.z1 + 1, 'loft', 'secretTop');
+  grid.fill(SECRET.x0, LOFT.y + 3, SECRET.z0, SECRET.x1 + 1, LOFT.y + 4, SECRET.z1 + 1, 'secret_ceiling', 'secretTop');
   // The hidden bookshelf door is a movable mesh; its opening stays clear so
   // the shared door collider controls walking and navigation.
   // Standalone feature walls support the existing court and studio as the

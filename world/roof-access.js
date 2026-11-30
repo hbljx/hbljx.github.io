@@ -2,12 +2,16 @@ import * as THREE from 'three';
 import { BoxBatch } from '@engine/world/blocks.js';
 import { BASEMENT } from './basement.js';
 import { HOUSE, HOUSE_ELEVATOR as shaft, LOFT, LOFT_ELEVATOR_DOOR as loftDoor } from './layout.js';
+import { HOUSE_COLORS } from './house-palette.js';
 
 const center = (a, b) => (a + b) / 2;
 const cabX = center(shaft.x0, shaft.x1), z = center(shaft.z0, shaft.z1);
 const bottom = BASEMENT.y - .35, top = shaft.top + 3.02;
 const gateX = shaft.x0 + .05, gateHeight = 2.65, gateWidth = 2.76;
 const eastGateX = shaft.x1 - .05;
+const cabWidth = 2.62, cabDepth = 2.68, cabCeiling = 2.54;
+const cabPostInset = .07, cabPostWidth = .105;
+const cabGateWidth = cabDepth - 2 * cabPostInset - cabPostWidth;
 const exteriorLanding = { x: shaft.x1 + .9, y: 0, z };
 const hallHeight = LOFT.y;
 const loftEntry = { x: -4.3, y: hallHeight, z: center(loftDoor.z0, loftDoor.z1) };
@@ -22,6 +26,7 @@ const gl = { tex: 'glass', glass: true, tint: 0xb3e3e5 };
 const trim = { tex: 'steel', tint: 0x879d9f };
 const frame = { tex: 'black_metal', tint: 0x48626c };
 const pale = { tex: 'concrete', tint: 0xbcced0 };
+const galleryFloor = { tex: 'greige_floor', tint: HOUSE_COLORS.loftFloor };
 const light = { tex: 'paint', tint: 0x9bebe0, emissive: .72 };
 const noShadow = { shadow: false };
 const rectangles = [
@@ -46,23 +51,32 @@ export function excavateElevator(grid) {
 }
 
 function buildGallery(batch) {
-  const guards = [];
+  const guards = [], endPosts = new Set();
   for (const rect of rectangles) {
     batch.box(center(rect.x0, rect.x1), hallHeight - .18, center(rect.z0, rect.z1),
-      rect.x1 - rect.x0, .18, rect.z1 - rect.z0, pale, noShadow);
+      rect.x1 - rect.x0, .18, rect.z1 - rect.z0, galleryFloor, noShadow);
   }
+  const postWidth = .08, railBase = hallHeight + 1.02, railHeight = .072;
   for (let i = 0; i < galleryEdge.length - 1; i++) {
     if (i === 3) continue;
     const [ax, az] = galleryEdge[i], [bx, bz] = galleryEdge[i + 1];
     const x = center(ax, bx), z = center(az, bz);
-    const w = Math.max(Math.abs(ax - bx), .052), d = Math.max(Math.abs(az - bz), .052);
-    batch.box(x, hallHeight + .08, z, w, .98, d, gl, noShadow);
-    batch.box(x, hallHeight + 1.02, z, Math.max(w, .083), .072, Math.max(d, .083), trim, noShadow);
+    const spanX = Math.abs(ax - bx), spanZ = Math.abs(az - bz);
+    const clearX = spanX - postWidth, clearZ = spanZ - postWidth;
+    batch.box(x, hallHeight + .08, z, spanX ? clearX : .052, .94, spanZ ? clearZ : .052, gl, noShadow);
+    batch.box(x, railBase, z, spanX ? clearX : postWidth, railHeight, spanZ ? clearZ : postWidth, trim, noShadow);
     const sections = Math.ceil(Math.hypot(bx - ax, bz - az) / 2.7);
-    for (let j = 0; j <= sections; j++) {
-      batch.box(THREE.MathUtils.lerp(ax, bx, j / sections), hallHeight, THREE.MathUtils.lerp(az, bz, j / sections),
-        .08, 1.07, .08, trim, noShadow);
+    for (const edge of [i, i + 1]) {
+      if (endPosts.has(edge)) continue;
+      endPosts.add(edge);
+      const [px, pz] = galleryEdge[edge];
+      batch.box(px, hallHeight, pz, postWidth, railBase + railHeight - hallHeight, postWidth, trim, noShadow);
     }
+    for (let j = 1; j < sections; j++) {
+      batch.box(THREE.MathUtils.lerp(ax, bx, j / sections), hallHeight, THREE.MathUtils.lerp(az, bz, j / sections),
+        postWidth, railBase - hallHeight, postWidth, trim, noShadow);
+    }
+    const w = Math.max(spanX, .052), d = Math.max(spanZ, .052);
     guards.push({ x0: x - w / 2 - .02, x1: x + w / 2 + .02, z0: z - d / 2 - .02, z1: z + d / 2 + .02 });
   }
   // Paired ties carry the long gallery without crowding the downstairs aisle.
@@ -74,22 +88,28 @@ function buildGallery(batch) {
 
 function buildShaft(batch) {
   const w = shaft.x1 - shaft.x0, d = shaft.z1 - shaft.z0;
-  for (const x of [shaft.x0 + .07, shaft.x1 - .07]) for (const side of [shaft.z0 + .06, shaft.z1 - .06]) {
-    batch.box(x, bottom, side, .135, top - bottom, .135, frame, noShadow);
+  const capHeight = .14, capBase = top - capHeight;
+  const postWidth = .135, railWidth = .125;
+  const [west, east] = [shaft.x0 + .07, shaft.x1 - .07];
+  const [north, south] = [shaft.z0 + .06, shaft.z1 - .06];
+  for (const x of [west, east]) for (const side of [north, south]) {
+    batch.box(x, bottom, side, postWidth, capBase - bottom, postWidth, frame, noShadow);
   }
   for (const side of [shaft.z0 + .035, shaft.z1 - .035]) {
-    batch.box(cabX, bottom, side, w - .1, top - bottom, .045, gl, noShadow);
-    batch.box(shaft.x1 - .23, bottom, side + Math.sign(z - side) * .12, .035, top - bottom, .052, trim, noShadow);
+    batch.box(cabX, bottom, side, w - .1, capBase - bottom, .045, gl, noShadow);
+    batch.box(shaft.x1 - .23, bottom, side + Math.sign(z - side) * .12, .035, capBase - bottom, .052, trim, noShadow);
   }
   batch.box(shaft.x1 - .035, bottom, z, .045, -bottom, d - .1, gl, noShadow);
-  batch.box(shaft.x1 - .035, gateHeight, z, .045, top - gateHeight, d - .1, gl, noShadow);
-  batch.box(cabX, top - .14, z, w + .13, .14, d + .13, frame, noShadow);
-  batch.box(cabX, top - .16, z, w - .22, .024, d - .22, gl, noShadow);
+  batch.box(shaft.x1 - .035, gateHeight, z, .045, capBase - gateHeight, d - .1, gl, noShadow);
+  batch.box(cabX, capBase, z, w + .13, capHeight, d + .13, frame, noShadow);
+  const railLength = east - west - postWidth, headerLength = south - north - postWidth;
   for (const stop of stops) {
-    for (const y of [stop.y - .14, stop.y + gateHeight]) {
-      for (const side of [shaft.z0 + .07, shaft.z1 - .07]) batch.box(cabX, y, side, w, .14, .125, frame, noShadow);
-      for (const x of [shaft.x0 + .07, shaft.x1 - .07]) batch.box(x, y, z, .125, .14, d, frame, noShadow);
+    const sillY = stop.y - .14, headerY = stop.y + gateHeight;
+    for (const y of [sillY, headerY]) {
+      for (const side of [north, south]) batch.box(cabX, y, side, railLength, .14, railWidth, frame, noShadow);
     }
+    for (const x of [west, east]) batch.box(x, headerY, z, railWidth, .14, headerLength, frame, noShadow);
+    if (stop.id !== '1') batch.box(east, sillY, z, railWidth, .14, headerLength, frame, noShadow);
     for (const side of [shaft.z0 + .18, shaft.z1 - .18]) {
       batch.box(gateX - .047, stop.y + .83, side, .12, .38, .12, frame, noShadow);
       batch.box(gateX - .11, stop.y + 1.01, side, .027, .09, .09, light, noShadow);
@@ -99,40 +119,56 @@ function buildShaft(batch) {
     batch.box(eastGateX + .047, .83, side, .12, .38, .12, frame, noShadow);
     batch.box(eastGateX + .11, 1.01, side, .027, .09, .09, light, noShadow);
   }
-  batch.box(shaft.x1 - .005, -.13, z, .29, .13, gateWidth, pale, noShadow);
+  // A narrow reveal separates the moving car from the fixed sills. Each
+  // sill owns the surface between the cabin and the existing landing.
+  const reveal = .02;
+  const eastSill = cabX + cabWidth / 2 + reveal, shore = Math.ceil(shaft.x1);
+  batch.box(center(eastSill, shore), -.13, z, shore - eastSill, .13, d - 2 * railWidth, pale, noShadow);
 
   // Close the shaft behind the landing openings between floors.
   let end = bottom;
   for (const { y } of stops) {
-    if (y > end) batch.box(shaft.x0 + .03, end, z, .042, y - end, d - .13, gl, noShadow);
+    if (y > end) batch.box(gateX, end, z, .042, y - end, d - .13, gl, noShadow);
     end = y + gateHeight;
   }
-  batch.box(shaft.x0 + .03, end, z, .042, top - end, d - .13, gl, noShadow);
+  batch.box(gateX, end, z, .042, capBase - end, d - .13, gl, noShadow);
 
   const hx = center(BASEMENT.x1, galleryEast), hw = galleryEast - BASEMENT.x1;
   batch.box(hx, BASEMENT.y - .18, z, hw, .18, gateWidth, pale, noShadow);
   batch.box(hx, BASEMENT.y + 2.76, z, hw, .14, gateWidth, pale, noShadow);
   for (const side of [z - gateWidth / 2, z + gateWidth / 2]) {
-    batch.box(hx, BASEMENT.y, side, hw, 2.77, .045, gl, noShadow);
-    for (const y of [BASEMENT.y, BASEMENT.y + 2.68]) batch.box(hx, y, side, hw, .09, .09, trim, noShadow);
+    batch.box(hx, BASEMENT.y + .09, side, hw, 2.58, .045, gl, noShadow);
+    for (const y of [BASEMENT.y, BASEMENT.y + 2.67]) batch.box(hx, y, side, hw, .09, .09, trim, noShadow);
   }
-  for (const stop of stops) batch.box(galleryEast + .055, stop.y - .13, z, .13, .13, gateWidth, pale, noShadow);
+  const westSill = cabX - cabWidth / 2 - reveal;
+  for (const stop of stops) {
+    const edge = stop.id === '1' || stop.id === '3' ? shaft.x0 : galleryEast;
+    batch.box(center(edge, westSill), stop.y - .13, z, westSill - edge, .13, d - 2 * railWidth, pale, noShadow);
+  }
 }
 
 function buildCabin(layer, materials) {
   const cabin = new THREE.Group();
   cabin.name = 'glass-elevator-cabin';
-  const batch = new BoxBatch(layer), w = 2.62, d = 2.68;
-  batch.box(0, -.16, 0, w, .16, d, frame, noShadow);
-  batch.box(0, -.022, 0, w - .12, .025, d - .12, pale, noShadow);
-  for (const z of [-d / 2 + .07, d / 2 - .07]) {
-    batch.box(0, 0, z, w - .12, 2.58, .044, gl, noShadow);
+  const batch = new BoxBatch(layer), w = cabWidth, d = cabDepth;
+  const lip = .06, finish = .032;
+  batch.box(0, -.16, 0, w, .16 - finish, d, frame, noShadow);
+  batch.box(0, -finish, 0, w - 2 * lip, finish, d - 2 * lip, pale, noShadow);
+  for (const x of [-w / 2 + lip / 2, w / 2 - lip / 2]) {
+    batch.box(x, -finish, 0, lip, finish, d, frame, noShadow);
+  }
+  for (const z of [-d / 2 + lip / 2, d / 2 - lip / 2]) {
+    batch.box(0, -finish, z, w - 2 * lip, finish, lip, frame, noShadow);
+  }
+  const sideX = w / 2 - cabPostInset, sideZ = d / 2 - cabPostInset;
+  for (const z of [-sideZ, sideZ]) {
+    batch.box(0, 0, z, 2 * sideX - cabPostWidth, cabCeiling, .044, gl, noShadow);
     batch.box(0, 1.05, z - Math.sign(z) * .06, w - .33, .043, .058, trim, noShadow);
   }
-  batch.box(0, 2.54, 0, w, .12, d, frame, noShadow);
-  for (const x of [-w / 2 + .07, w / 2 - .07]) {
-    for (const z of [-d / 2 + .07, d / 2 - .07]) batch.box(x, 0, z, .105, 2.6, .105, trim, noShadow);
-    batch.box(x - Math.sign(x) * .19, 2.50, 0, .065, .05, d - .45, light, noShadow);
+  batch.box(0, cabCeiling, 0, w, .12, d, frame, noShadow);
+  for (const x of [-sideX, sideX]) {
+    for (const z of [-sideZ, sideZ]) batch.box(x, 0, z, cabPostWidth, cabCeiling, cabPostWidth, trim, noShadow);
+    batch.box(x - Math.sign(x) * .19, cabCeiling - .05, 0, .065, .05, d - .45, light, noShadow);
   }
   for (const mesh of batch.build(materials)) cabin.add(mesh);
   return cabin;
@@ -150,11 +186,11 @@ function buildDoorPanels() {
   panes.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   const matrix = new THREE.Matrix4(), position = new THREE.Vector3(), scale = new THREE.Vector3();
   const rotation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2);
-  function doorsAt(index, x, y, open) {
+  function doorsAt(index, x, y, open, span = gateWidth, height = gateHeight) {
     for (let side = 0; side < 2; side++) {
-      const width = gateWidth * .5 * (1 - open);
-      position.set(x, y + gateHeight / 2, z + (side ? 1 : -1) * (gateWidth - width) / 2);
-      scale.set(Math.max(.001, width - .018), gateHeight - .08, 1);
+      const width = span * .5 * (1 - open);
+      position.set(x, y + height / 2, z + (side ? 1 : -1) * (span - width) / 2);
+      scale.set(Math.max(.001, width - .018), height - .08, 1);
       panes.setMatrixAt(index * 2 + side, matrix.compose(position, rotation, scale));
     }
     panes.instanceMatrix.needsUpdate = true;
@@ -179,8 +215,8 @@ export function buildHouseElevator(layer, materials) {
       for (const [i, stop] of stops.entries()) doorsAt(i, gateX, stop.y, !exterior && stop.id === level ? open : 0);
       doorsAt(stops.length, eastGateX, 0, exterior && level === '1' ? open : 0);
     }
-    doorsAt(stops.length + 1, cabX - 1.29, y, exterior ? 0 : open);
-    doorsAt(stops.length + 2, cabX + 1.29, y, exterior ? open : 0);
+    doorsAt(stops.length + 1, cabX - 1.29, y, exterior ? 0 : open, cabGateWidth, cabCeiling);
+    doorsAt(stops.length + 2, cabX + 1.29, y, exterior ? open : 0, cabGateWidth, cabCeiling);
     lastY = y; lastLevel = level; lastOpen = open; lastExterior = exterior;
   }
   position(0);
@@ -216,8 +252,7 @@ export function buildHouseElevator(layer, materials) {
   return {
     group, stops, position, pick, exteriorLanding, cabX, cabZ: z,
     maskWater(coast) {
-      // The raised reservoir already avoids the well. Cut out the original
-      // ocean plane too, so it cannot cross through the cabin on the B1 leg.
+      // The shaft is sealed, so the water surface ends at its glass walls.
       const sea = coast.sea.material;
       const compile = sea.onBeforeCompile, key = sea.customProgramCacheKey();
       const bounds = new THREE.Vector4(shaft.x0, shaft.z0, shaft.x1, shaft.z1);

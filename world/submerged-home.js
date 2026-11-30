@@ -69,9 +69,11 @@ function buildStairShell(batch, barriers) {
 
 function buildLiftLink(batch, barriers) {
   const { x0, x1, z0, z1, y0, y1 } = LIFT_LINK;
+  // The existing south wall and roof slab already close two sides of this
+  // link. Only the north pane needs drawing, below the underside of the roof.
+  batch.box(mid(x0, x1), y0, z0, x1 - x0, HOUSE.height - .13 - y0, .055, GLASS, NO_SHADOW);
+  batch.box(mid(x0, x1), HOUSE.height - .13, z0, x1 - x0, .13, .11, FRAME, NO_SHADOW);
   for (const z of [z0, z1]) {
-    batch.box(mid(x0, x1), y0, z, x1 - x0, y1 - y0, .055, GLASS, NO_SHADOW);
-    batch.box(mid(x0, x1), y1 - .13, z, x1 - x0, .13, .11, FRAME, NO_SHADOW);
     barriers.push({ x0, x1, z0: z - .045, z1: z + .045, y0, y1 });
   }
 }

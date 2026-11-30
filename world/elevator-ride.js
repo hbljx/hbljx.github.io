@@ -16,14 +16,14 @@ export function createElevatorRide({ player, avatar, rig, sound }, elevator, ava
     <button id="house-elevator-call" type="button" aria-controls="house-elevator-floors" aria-expanded="false">
       <span>观景电梯</span><kbd aria-hidden="true">E</kbd>
     </button>
-    <div id="house-elevator-floors" hidden>
-      <header><strong>选择楼层</strong><button type="button" class="elevator-close" aria-label="关闭楼层选择">×</button></header>
+    <div id="house-elevator-floors" role="group" aria-labelledby="house-elevator-title" hidden>
+      <div class="activity-heading"><strong id="house-elevator-title">选择楼层</strong><button type="button" class="elevator-close" aria-label="关闭楼层选择">×</button></div>
       <div class="elevator-floor-grid">
         ${stops.slice().reverse().map(stop => `<button type="button" data-elevator-floor="${stop.id}">
           <strong>${floorBadge(stop.id)}</strong><span>${stop.label}</span>
         </button>`).join('')}
       </div>
-      <p role="status"></p>
+      <p class="activity-status" role="status"></p>
     </div>`;
   document.body.append(hud);
   const call = hud.querySelector('#house-elevator-call'), panel = hud.querySelector('#house-elevator-floors');

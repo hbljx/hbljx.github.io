@@ -36,17 +36,14 @@ export function build({ grid, layer, materials, stage }) {
   // The kitchen's brushed steel is a real metal, with its own room reflection.
   materials.boxMetal = createStainless(stage);
   defineHouseBlocks(grid);
-  buildIsland(grid, ISLAND, { surfaceAt: (x, z) => {
-    const material = surfaceAt(x, z);
-    return material === 'grass' ? 'sand' : material;
-  } });
+  buildIsland(grid, ISLAND, { surfaceAt });
   excavateBasement(grid);
   buildPool(grid);
   buildShell(grid);
   // The enclosed road keeps its original driveable terrain and collision.
   for (const [x0, z0, x1, z1] of [[31, -10, 38, 30], [19, 22, 31, 26]]) {
     grid.fill(x0,-2,z0,x1,-1,z1,'dirt');
-    grid.fill(x0,-1,z0,x1,0,z1,'sand');
+    grid.fill(x0,-1,z0,x1,0,z1,'grass');
   }
   excavateElevator(grid);
   const third = buildThirdFloor({ grid, layer });

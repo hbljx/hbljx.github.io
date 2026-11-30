@@ -19,8 +19,8 @@ if (worldMode) {
       loading.showLoading('正在加载世界资源', 0);
       const assets = [
         'engine/style.css',
-        'navigation/world-ui.css?v=20261130-open-ocean',
-        'navigation/activities.css?v=20261107-airplane-controls',
+        'navigation/world-ui.css?v=20261130-elevator-finish',
+        'navigation/activities.css?v=20261130-elevator-finish',
       ];
       await Promise.all(assets.map(stylesheet));
       await import('../engine/main.js?v=20261130-open-ocean');

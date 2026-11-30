@@ -521,9 +521,6 @@ export function furnish({ layer, additionalDoors = [] }) {
   B.box((BACKDOOR.x0 + BACKDOOR.x1) / 2, 0, HOUSE.z0 - 1.75, 1.6, 0.02, 0.9, L.paint(0x4a4038));
 
   // Full-floor master suite: sleeping zone, dressing wall and a small bench.
-  // Finish the walking face above the plum fascia with the hall's pale floor.
-  B.box((LOFT.x0 + LOFT.x1) / 2, LOFT.y - .015, (LOFT.z0 + LOFT.z1) / 2,
-    LOFT.x1 - LOFT.x0 - .08, .022, LOFT.z1 - LOFT.z0 - .08, L.floor, { shadow: false });
   // The glass front and a wood door folded against it preserve a broad entry.
   B.box((LOFT.x0-6)/2, LOFT.y, -4.14, -6-LOFT.x0, 3, .055, { tex: 'glass', glass: true });
   glazing(B,(LOFT.x0-6)/2,-4.14,-6-LOFT.x0,LOFT.y,3);
