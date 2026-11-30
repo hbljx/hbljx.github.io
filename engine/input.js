@@ -1,7 +1,7 @@
 // Keys, mouse and touch, reduced to what the world needs: a move vector, a run
-// flag, up and down for flight, orbit and zoom deltas, taps, and the point
+// flag, up and down for flight or diving, orbit and zoom deltas, taps, and the point
 // under the cursor. Space jumps; two quick presses start or end flight, as in
-// Minecraft. While flying, Space climbs, Ctrl descends and Shift goes faster.
+// Minecraft. In the air or sea, Space goes up, Ctrl goes down and Shift boosts.
 // P brings the phone up and puts it away. Either mouse button taps to walk;
 // dragging either button still orbits without issuing a walking command.
 // On a touch screen the flight pad (handlers.pad) adds its arrows to the keys.
@@ -44,7 +44,8 @@ export function createInput(canvas, handlers) {
       if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
       if (!e.repeat) {
         const now = performance.now();
-        if (now - lastSpace < 300) { lastSpace = -1e9; handlers.toggleFly?.(); }
+        if (handlers.verticalOnly?.()) lastSpace = -1e9;
+        else if (now - lastSpace < 300) { lastSpace = -1e9; handlers.toggleFly?.(); }
         else { lastSpace = now; handlers.jump?.(); }
         handlers.anyKey?.(e);
       }

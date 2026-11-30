@@ -8,10 +8,9 @@
 // everything outside, so the player cannot pass through walls, rock or the mountain; from
 // inside the house the player leaves by the front doors.
 //
-// The pool is for swimming. Walking into it from the deck dives in; a tap on
-// the water walks to the nearest side first. In the water WASD swim, Shift
-// swims the crawl, Space rises and Ctrl dives. Pushing against a side with a
-// deck behind it (or the ladder) climbs out.
+// In water, WASD steers, Shift swims faster, Space rises and Ctrl dives.
+// In the sea, releasing the depth controls lets the swimmer hold their depth.
+// The pool still floats the swimmer back up and allows climbing out at its sides.
 import * as THREE from 'three';
 import * as L from '@world/layout.js';
 import { SWIM_PIVOT } from './avatar.js';
@@ -30,10 +29,9 @@ const DOORWAY = L.DOORWAY || [];
 const EXIT = L.EXIT || (HOUSE && { x: (HOUSE.x0 + HOUSE.x1) / 2, z: HOUSE.z1 + 2.5 });
 
 // In the water the body is placed by its middle (`c`), pitched and rolled
-// about it. Water is slow to start and stop. Without input the player floats back
-// up, unless the player has settled on the bottom: there the player turns over and lies
-// looking up, until something moves them.
+// about it. In the pool the player floats back up unless resting on the bottom.
 const SWIM = 1.7, SWIM_FAST = 2.9, RISE = 1.5, SINK = 1.6, FLOAT = 0.5, EDGE = 0.4, WATER = POOL ? POOL.water : -1, PIVOT = SWIM_PIVOT;
+const SEA_RISE = 3.2, SEA_SINK = 3.6, SEA_BOOST = 1.5;
 // At the surface: upright, the chin is at the water; leaning into a stroke,
 // the back comes up to just under it.
 const surfaceLevel = (pitch, water = WATER) => Math.min(water - 0.18, water + 0.15 - 0.575 * Math.cos(pitch));
@@ -70,7 +68,7 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
   // down or up on its own (`dive`, `rise`), or in a dive or a climb (`anim`).
   let swim = null, flewOut = 0;
   const eye = new THREE.Vector3(), mouth = new THREE.Vector3(), bodyTurn = new THREE.Euler(0, 0, 0, 'XYZ'), up = new THREE.Vector3(0, 1, 0);
-  const swimInfo = { x: 0, z: 0, c: 0, speed: 0, surface: false, ocean: false, water: WATER };
+  const swimInfo = { x: 0, z: 0, c: 0, speed: 0, surface: false, atBed: false, depth: 0, ocean: false, water: WATER };
   let seaStroke = 0;
   const floodedWorld = !!sea && L.SEA_LEVEL !== undefined;
   const isWetAt = (x, height, z) => !!sea && height < sea.water
@@ -336,6 +334,7 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     if (mode !== 'swim' || swim.anim) return false;
     if (swim.ocean && !seaAt(x, z)) return false;
     cancel(); swim.rest = swim.dive = false;
+    if (swim.ocean) swim.rise = false;
     path = [swim.ocean ? { x, z } : inPoolBounds(x, z, swim.c)];
     return true;
   }
@@ -357,9 +356,17 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
   function toggleDive() {
     if (mode !== 'swim' || swim.anim) return false;
     cancel();
+    if (swim.ocean) {
+      // Use the upright surface height regardless of the current stroke.
+      const belowSurface = swim.c < surfaceLevel(0, swim.water) - .2;
+      const ascend = !swim.rise && (swim.dive || belowSurface);
+      swim.rest = false;
+      swim.dive = !ascend;
+      swim.rise = ascend;
+      return true;
+    }
     if (swim.rest || swim.dive) { swim.rest = swim.dive = false; swim.rise = true; return true; }
     swim.dive = true; swim.rise = false;
-    if (swim.ocean) return true;
     // Down into open water, clear of the walls, so there is sky to look up at.
     const to = { x: Math.min(POOL.x1 - 2, Math.max(POOL.x0 + 2, pos.x)), z: Math.min(POOL.z1 - 2.2, Math.max(POOL.z0 + 2.2, pos.z)) };
     if (Math.hypot(to.x - pos.x, to.z - pos.z) > 0.3) path = [to];
@@ -419,6 +426,13 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     return Math.min(Math.max(bed, islandBed), sea.water - 1.5);
   }
 
+  function oceanBedLevel(pitch, x, z) {
+    const bed = seaBed(x, z);
+    // Keep the upright collision body clear of raised voxel terrain even
+    // while the visible swimmer is lying flat.
+    return bed >= 0 ? bed + PIVOT : bedLevel(pitch, bed);
+  }
+
   function swimAt(x, height, z, angle = heading) {
     if (!isWetAt(x, height + .75, z) || height < seaBed(x, z) - .1 || blocked(x, height, z)) return false;
     cancel();
@@ -433,8 +447,26 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
   function swimCollision(x, feet, z) {
     return swim.ocean
       ? (floodedWorld ? ground?.isDry?.(x, feet + .8, z) : !seaAt(x, z))
-        || blocked(x, feet, z) || feet + PIVOT < bedLevel(swim.pitch, seaBed(x, z)) - 0.04
+        || blocked(x, feet, z) || feet + PIVOT < oceanBedLevel(swim.pitch, x, z) - 0.04
       : hitsActor(x, feet, z);
+  }
+
+  function moveInDepth(s, dt, input, surface, bed, fast) {
+    const manual = input.up || input.down;
+    if (manual) s.rise = s.dive = false;
+    const direction = manual ? Number(!!input.up) - Number(!!input.down) : Number(s.rise) - Number(s.dive);
+    const rate = (direction > 0 ? SEA_RISE : SEA_SINK) * (fast ? SEA_BOOST : 1);
+    s.vy += (direction * rate - s.vy) * (1 - Math.exp(-dt * (direction ? 5 : 16)));
+    const target = s.rest && !direction ? s.c + (bed - s.c) * (1 - Math.exp(-dt * 3)) : s.c + s.vy * dt;
+    const next = THREE.MathUtils.clamp(target, bed, surface);
+    const feet = next - PIVOT;
+    if (swimCollision(pos.x, feet, pos.z)) { s.vy = 0; return false; }
+    s.c = next;
+    y = feet;
+    if (s.c >= surface) { s.vy = Math.min(0, s.vy); s.rise = false; }
+    if (s.c > bed) return false;
+    s.vy = Math.max(0, s.vy); s.dive = false;
+    return direction <= 0;
   }
 
   function swimming(dt, input, cameraYaw) {
@@ -465,25 +497,30 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     }
     const want = Math.hypot(dx, dz), fast = input.run || (rush && !!path);
     if (want > 0.05 || input.up) { s.rest = false; s.still = 0; }
-    if (input.up) s.dive = false;
-    if (input.down) s.rise = false;
     const top = fast ? SWIM_FAST : SWIM, ease = 1 - Math.exp(-dt * 2.4);
     s.vx += (dx * top - s.vx) * ease; s.vz += (dz * top - s.vz) * ease;
 
-    // Up and down: rising, diving, floating back up, or staying put on the bottom.
-    const surface = surfaceLevel(s.pitch, water), bed = bedLevel(s.pitch, s.ocean ? seaBed(pos.x, pos.z) : POOL.bed);
-    const rise = input.up || s.rise ? RISE : input.down || s.dive ? -SINK : !s.rest && s.c < surface - 0.02 ? FLOAT : 0;
-    s.vy += (rise - s.vy) * (1 - Math.exp(-dt * 3));
-    s.c += s.vy * dt;
-    if (s.c > surface) { s.c += (surface - s.c) * (1 - Math.exp(-dt * 4)); s.vy = Math.min(s.vy, 0); s.rise = false; }
-    if (s.c < bed) { s.c += (bed - s.c) * (1 - Math.exp(-dt * 10)); s.vy = Math.max(s.vy, 0); }
-    // Resting, the player settles onto the floor as the player turns over onto their back.
-    else if (s.rest) s.c += (bed - s.c) * (1 - Math.exp(-dt * 1.5));
-    const nextY = s.c - PIVOT;
-    y = s.ocean && blocked(pos.x, nextY, pos.z) ? y : limitHeight(nextY); s.c = y + PIVOT;
-    if (y !== nextY) s.vy = 0;
-    // Still on the bottom for a moment, the player settles there and turns over.
-    if (s.c < bed + 0.06 && want < 0.05 && !input.up && !s.rise) { if ((s.still += dt) > 0.5) { s.rest = true; s.dive = false; } }
+    const surface = surfaceLevel(s.pitch, water);
+    const bed = s.ocean ? oceanBedLevel(s.pitch, pos.x, pos.z) : bedLevel(s.pitch, POOL.bed);
+    let touchedBed = false;
+    if (s.ocean) touchedBed = moveInDepth(s, dt, input, surface, bed, fast);
+    else {
+      if (input.up) s.dive = false;
+      if (input.down) s.rise = false;
+      const rise = input.up || s.rise ? RISE : input.down || s.dive ? -SINK : !s.rest && s.c < surface - 0.02 ? FLOAT : 0;
+      s.vy += (rise - s.vy) * (1 - Math.exp(-dt * 3));
+      s.c += s.vy * dt;
+      if (s.c > surface) { s.c += (surface - s.c) * (1 - Math.exp(-dt * 4)); s.vy = Math.min(s.vy, 0); s.rise = false; }
+      if (s.c < bed) { s.c += (bed - s.c) * (1 - Math.exp(-dt * 10)); s.vy = Math.max(s.vy, 0); }
+      else if (s.rest) s.c += (bed - s.c) * (1 - Math.exp(-dt * 1.5));
+      const feet = s.c - PIVOT;
+      y = limitHeight(feet); s.c = y + PIVOT;
+      if (y !== feet) s.vy = 0;
+    }
+    // Still on the bottom, the swimmer settles there and turns over.
+    if ((s.c < bed + 0.06 || touchedBed) && want < 0.05 && !input.up && !s.rise) {
+      if (touchedBed || (s.still += dt) > 0.5) { s.rest = true; s.dive = false; }
+    }
     else if (!s.rest) s.still = 0;
     s.lie += ((s.rest ? 1 : 0) - s.lie) * (1 - Math.exp(-dt * 1.4));
 
@@ -926,12 +963,15 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     get eye() { return eye; },
     get underwater() { return mode === 'swim' && eye.y < swim.water; },
     // Heading for the bottom, or lying on it: what the dive button shows.
-    get diving() { return mode === 'swim' && (swim.dive || swim.rest); },
+    get diving() { return mode === 'swim' && (swim.dive || swim.rest || (swim.ocean && swim.vy < -.3)); },
     get gazing() { return mode === 'swim' && !swim.ocean && swim.rest && swim.lie > 0.9 && !swim.anim; },
     get swim() {
       if (mode !== 'swim') return null;
       swimInfo.x = pos.x; swimInfo.z = pos.z; swimInfo.c = swim.c; swimInfo.speed = Math.hypot(swim.vx, swim.vz);
       swimInfo.surface = swim.wet && !swim.anim && swim.c > surfaceLevel(swim.pitch, swim.water) - 0.15;
+      const bed = swim.ocean ? oceanBedLevel(swim.pitch, pos.x, pos.z) : bedLevel(swim.pitch, POOL.bed);
+      swimInfo.atBed = swim.wet && !swim.anim && swim.c <= bed + .14;
+      swimInfo.depth = swimInfo.surface ? 0 : Math.max(0, swim.water - swim.c);
       swimInfo.ocean = swim.ocean; swimInfo.water = swim.water;
       return swimInfo;
     },

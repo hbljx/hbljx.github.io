@@ -9,7 +9,6 @@ const tips = [
   ['到屋外空地按 R 切换飞行，空格升高，Ctrl 降低。', 'Press R outdoors to switch to flight. Space ascends; Ctrl descends.'],
   ['右上角「天气与时段」可以切换晴天、下雪和黄昏等风景。', 'Use Weather and Time in the top corner to try snow, sunshine or sunset.'],
   ['底部快捷栏可以打开网址目录；门口的绿色书本里有完整游玩指南。', 'Open the website directory from the bottom bar. The green book by the door contains the full guide.'],
-  ['海边钓鱼时，等浮漂下沉后及时按空格收线。', 'When fishing by the sea, press Space to reel in as soon as the float sinks.'],
   ['走到公交或地铁站台按 E 候车，到站停稳后按 E 下车。', 'Press E at a bus or metro stop to wait, and E again after arrival to get off.'],
   ['手机上可以点击地面移动，用屏幕按钮互动和切换移动模式。', 'On a phone, tap the ground to move and use the on-screen controls to interact.'],
 ];

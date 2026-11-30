@@ -14,7 +14,7 @@ export function createOceanLife(deepBatch,tunnelPath=null){
   const whaleWater=createWhaleWaterEffects(time),effectsGroup=whaleWater.group;
   const tunnelGroup=new THREE.Group();tunnelGroup.name='tunnel-ocean-gardens';tunnelGroup.visible=false;let inTunnelGarden=false;
   const deepGroup=new THREE.Group(),deepCreatures=[];deepGroup.name='deep-sea-scenery';deepGroup.visible=false;
-  const terrain=createSeabed();
+  const { terrain, bedAt } = createSeabed();
   buildDeepSea(deepBatch);
   const deepMaterial=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
   deepMaterial.onBeforeCompile=shader=>{shader.uniforms.uOceanTime=time;
@@ -187,5 +187,5 @@ export function createOceanLife(deepBatch,tunnelPath=null){
     };
     material.needsUpdate=true;
   }
-  update(0);return{creatures,basementGroup,deepGroup,tunnelGroup,effectsGroup,terrain,time,update,configureSea,species:[...cache.keys()].filter(kind=>kind!=='reef')};
+  update(0);return{creatures,basementGroup,deepGroup,tunnelGroup,effectsGroup,terrain,bedAt,time,update,configureSea,species:[...cache.keys()].filter(kind=>kind!=='reef')};
 }

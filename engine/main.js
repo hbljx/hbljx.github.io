@@ -841,8 +841,7 @@ async function boot() {
     if (player.swimming) player.toggleDive(); else player.toggleFly();
     syncFlyButton(); sound.play('click');
   });
-  // A touch screen has no keys to fly with: while the player flies by hand, a
-  // D-pad and a climb/descend rocker come up in the bottom corners.
+  // A touch screen uses the same D-pad and vertical rocker for flight and swimming.
   const flightPad = matchMedia('(pointer: coarse)').matches ? createFlightPad($('#flightPad')) : null;
   const swimControls = $('#swimControls'), strokeButton = $('#strokeButton'), swimBoost = $('#swimBoost');
   const strokeNames = { freestyle: ['自由泳', 'Freestyle'], butterfly: ['蝶泳', 'Butterfly'], backstroke: ['仰泳', 'Backstroke'] };
@@ -953,6 +952,7 @@ async function boot() {
     },
     view: toggleView,
     jump: () => { rig.skipIntro(); player.jump(); },
+    verticalOnly: () => player.oceanSwimming,
     toggleFly,
     phone: () => togglePhone(),
     map: () => minimap.toggleBig(),
@@ -1131,7 +1131,7 @@ async function boot() {
     viewButton.setAttribute('aria-pressed', String(fp));
     syncFlyButton();
     syncSwimControls();
-    flightPad?.show((player.flying && !player.piloting || player.oceanSwimming) && !paused && !rig.introActive && !phone.up);
+    flightPad?.show((player.flying && !player.piloting || player.oceanSwimming) && !paused && !rig.introActive && !phone.up, player.oceanSwimming);
 
     // A page closes itself once the player walks away from where it belongs.
     if (openStation && openStation !== 'portal' && !pageKeepsScene) {

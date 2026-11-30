@@ -70,7 +70,7 @@ export function createMinimap({ root, bigRoot, grid, obstacles, decorate = null,
   let zoomIndex = 1;
   const dpr = Math.min(devicePixelRatio || 1, 1.5);
   const harborZ=L.SEA_BRIDGE?(L.SEA_BRIDGE.z0+L.SEA_BRIDGE.z1)/2:98;
-  const landmarks=[{id:'fishing',name:'钓鱼台',en:'Fishing deck',at:[-45.3,2],symbol:'⚑'},{id:'harbor',name:'航母停泊港',en:'Carrier harbor',at:[(L.CARRIER_HOME?.x ?? 64)-7.2,harborZ],symbol:'⚓'}];
+  const landmarks=[{id:'harbor',name:'航母停泊港',en:'Carrier harbor',at:[(L.CARRIER_HOME?.x ?? 64)-7.2,harborZ],symbol:'⚓'}];
   const symbolCanvas=s=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');g.fillStyle='#ffe6a1';g.font='26px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(s,16,16);return c;};
   const kitchenIcon = symbolCanvas('🍳'), cinemaIcon = symbolCanvas('🎬');
   const gymIcon = symbolCanvas('🏋️'), womanIcon = symbolCanvas('👩');

@@ -50,13 +50,16 @@ const HUD = `
   <div id="swimControls" hidden>
     <button type="button" id="strokeButton" aria-keyshortcuts="C"></button>
     <button type="button" id="swimBoost" aria-pressed="false"></button>
+    <div id="swimVerticalKeys">
+      <span><span data-en="Surface">上浮</span> <kbd data-en="Space">空格</kbd></span>
+      <span><span data-en="Dive">下潜</span> <kbd>Ctrl</kbd></span>
+    </div>
   </div>
   <div id="tooltip" hidden></div>
   <div id="crosshair" hidden></div>
   <div id="aim" hidden></div>
   <button id="prompt" hidden><kbd>F</kbd><i class="icon"></i><span></span></button>
-  <!-- Touch screens, flying by hand: Minecraft's pocket D-pad steers and the
-       rocker climbs and descends (ui/flightpad.js). -->
+  <!-- Touch steering and vertical movement in the air or in the ocean. -->
   <div id="flightPad" hidden>
     <div class="dpad" role="group" aria-label="方向" data-en-label="Direction">
       <button type="button" data-dir="up" aria-label="向前" data-en-label="Forward" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
@@ -65,8 +68,8 @@ const HUD = `
       <button type="button" data-dir="down" aria-label="向后" data-en-label="Back" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     </div>
     <div class="lift" role="group" aria-label="升降" data-en-label="Up and down">
-      <button type="button" data-lift="up" aria-label="上升" data-en-label="Up" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12 6-6 6 6M6 18l6-6 6 6"/></svg></button>
-      <button type="button" data-lift="down" aria-label="下降" data-en-label="Down" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 6 6 6-6M6 12l6 6 6-6"/></svg></button>
+      <button type="button" data-lift="up" aria-label="上升" data-en-label="Up" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12 6-6 6 6M6 18l6-6 6 6"/></svg><span id="swim-up-label" class="swim-depth-label" data-en="Surface">上浮</span></button>
+      <button type="button" data-lift="down" aria-label="下降" data-en-label="Down" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 6 6 6-6M6 12l6 6 6-6"/></svg><span id="swim-down-label" class="swim-depth-label" data-en="Dive">下潜</span></button>
     </div>
   </div>
   <div id="phone"></div>

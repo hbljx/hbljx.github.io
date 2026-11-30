@@ -18,12 +18,12 @@ if (worldMode) {
       hideLoading = loading.hideLoading;
       loading.showLoading('正在加载世界资源', 0);
       const assets = [
-        'engine/style.css',
+        'engine/style.css?v=20261130-swim-depth',
         'navigation/world-ui.css?v=20261130-elevator-finish',
         'navigation/activities.css?v=20261130-elevator-finish',
       ];
       await Promise.all(assets.map(stylesheet));
-      await import('../engine/main.js?v=20261130-open-ocean');
+      await import('../engine/main.js?v=20261130-swim-depth');
       await import('./world-ui.js?v=20261114-stable-startup');
     } catch (error) {
       hideLoading?.();

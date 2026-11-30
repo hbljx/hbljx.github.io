@@ -1,7 +1,7 @@
 import { RIM, GARAGE } from './layout.js';
 
 const IDLE={x:0,z:0,run:false};
-const ROUTINE=['cooking','tv','gaming','basketball','coffee','reading','fishing','treadmill'];
+const ROUTINE=['cooking','tv','gaming','basketball','coffee','reading','treadmill'];
 const GYM_BACKUPS=['gym-bike','gym-pullup','gym-bench','gym-dumbbells','gym-cable','gym-vertec'];
 
 // Independent destinations use the same walkable routes as the player. The
@@ -90,7 +90,6 @@ export function createFemaleRoutine({woman,avatar,activities,world,navigate,nav,
     if(id==='coffee'){pose.left=-.25;pose.right=-.9-Math.max(0,Math.sin(t*1.1))*1.4;}
     if(id==='cooking'){pose.left=-1.1+Math.sin(t*(t<8?10:5))*.22;pose.right=-.75;}
     if(id==='basketball')pose.left=pose.right=cycle>1.2&&cycle<2.2?-2.3:-.65;
-    if(id==='fishing'){pose.left=-.65;pose.right=-1.05-Math.max(0,Math.sin(cycle))* .3;}
     if(id==='roof-view')pose.left=pose.right=-.15;
     avatar.root.position.set(woman.pos.x,woman.y+(pose.seated&&id!=='tv'?-.1:0),woman.pos.z);avatar.root.rotation.set(0,woman.heading,0);
     avatar.update(dt,pose);avatar.beginProps();
@@ -114,11 +113,6 @@ export function createFemaleRoutine({woman,avatar,activities,world,navigate,nav,
       else if(cycle>=2.8&&cycle<4){const u=(cycle-2.8)/1.2;x=RIM.x;z=RIM.z;y=.2+(RIM.y-.2)*(1-u*u);}
       else{x=woman.pos.x+Math.sin(woman.heading)*.5;z=woman.pos.z+Math.cos(woman.heading)*.5;y=cycle>1.2&&cycle<1.7?1.4+(cycle-1.2):.25+Math.abs(Math.sin(t*5))*.85;}
       activities.setResidentBall(x,y,z);
-    }else if(id==='fishing'){
-      box(.28,1.6,1.12,.035,.035,2,0x9b774d,false,-.6);
-      const top=2.16,bottom=cycle>4?-.6+Math.sin((cycle-4)/2*Math.PI)*1.6:-1.2;
-      box(.28,(top+bottom)/2,2,.012,top-bottom,.012,0xe2dfb9);box(.28,bottom,2,.13,.14,.13,0xd95952);
-      if(cycle>4){box(.28,bottom-.2,2,.12,.12,.34,0x77b8be);box(.28,bottom-.2,1.79,.18,.13,.09,0x77b8be);}
     }else if(id==='treadmill'){
       for(let i=0;i<5;i++)box(-8.3,.28,13.2+((i*.3+t*1.8)%1.5),.8,.014,.045,0x6d7778,true);
     }

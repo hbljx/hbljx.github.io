@@ -41,6 +41,16 @@ function terrainAxis(start, sections) {
   return points;
 }
 
+function terrainCell(axis, coordinate) {
+  let left = 0, right = axis.length - 1;
+  while (right - left > 1) {
+    const middle = (left + right) >> 1;
+    if (coordinate < axis[middle]) right = middle;
+    else left = middle;
+  }
+  return left;
+}
+
 export function createSeabed() {
   const xs = terrainAxis(-950, [[-160, 18], [48, 8], [240, 5], [400, 18]]);
   const zs = terrainAxis(-220, [[-32, 18], [192, 5], [244, 10], [900, 18]]);
@@ -77,7 +87,23 @@ export function createSeabed() {
   const terrain = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true }));
   terrain.name = 'continuous-underwater-terrain';
   terrain.visible = false;
-  return terrain;
+  const vertices = geometry.getAttribute('position');
+  // A swimmer meets the same two triangles drawn on screen in each cell.
+  function bedAt(x, z) {
+    if (x < xs[0] || x > xs[nx] || z < zs[0] || z > zs[nz]) return seabedAt(x, z);
+    const ix = terrainCell(xs, x), iz = terrainCell(zs, z);
+    const u = (x - xs[ix]) / (xs[ix + 1] - xs[ix]);
+    const v = (z - zs[iz]) / (zs[iz + 1] - zs[iz]);
+    const a = iz * (nx + 1) + ix, c = a + nx + 1;
+    const bY = vertices.getY(a + 1), cY = vertices.getY(c);
+    if (u + v <= 1) {
+      const aY = vertices.getY(a);
+      return aY + u * (bY - aY) + v * (cY - aY);
+    }
+    const dY = vertices.getY(c + 1);
+    return dY + (1 - v) * (bY - dY) + (1 - u) * (cY - dY);
+  }
+  return { terrain, bedAt };
 }
 
 export function buildDeepSea(B) {

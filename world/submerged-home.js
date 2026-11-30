@@ -44,24 +44,34 @@ function defineLock(name, x0, x1, front, inner, outer) {
 
 function buildStairShell(batch, barriers) {
   const { x0, x1, y0, y1, z0, z1 } = STAIR;
-  const w = x1 - x0, d = z1 - z0;
+  const w = x1 - x0, d = z1 - z0, postWidth = .13, railHeight = .11;
   const box = (x, y, z, width, height, depth, look) => batch.box(x, y, z, width, height, depth, look, NO_SHADOW);
-  const wallAtX = (x, a, b, bottom, top) => {
-    box(x, bottom, mid(a, b), .064, top - bottom, b - a, GLASS);
-    barriers.push({ x0: x - .055, x1: x + .055, z0: a, z1: b, y0: bottom, y1: top });
+  const wallAtX = (x, a, b, paneBase, barrierBase = paneBase) => {
+    box(x, paneBase, mid(a, b), .064, y1 - paneBase, b - a, GLASS);
+    barriers.push({ x0: x - .055, x1: x + .055, z0: a, z1: b, y0: barrierBase, y1 });
   };
+  const post = (x, z) => box(x, y0, z, postWidth, y1 - y0, postWidth, FRAME);
+  const fitRails = (posts, rail) => {
+    for (let i = 1; i < posts.length; i++) {
+      const a = posts[i - 1], b = posts[i];
+      for (const y of [y0, y1 - railHeight]) rail(mid(a, b), y, b - a - postWidth);
+    }
+  };
+  const sidePosts = [x0, mid(x0, x1), x1];
   for (const z of [z0, z1]) {
     box(mid(x0, x1), y0, z, w, y1 - y0, .064, GLASS);
     barriers.push({ x0, x1, z0: z - .055, z1: z + .055, y0, y1 });
-    for (const y of [y0, y1 - .11]) box(mid(x0, x1), y, z, w, .11, .13, FRAME);
-    for (const x of [x0, x0 + w / 2, x1]) box(x, y0, z, .13, y1 - y0, .13, FRAME);
+    for (const x of sidePosts) post(x, z);
+    fitRails(sidePosts, (x, y, length) => box(x, y, z, length, railHeight, postWidth, FRAME));
   }
-  wallAtX(x0, z0, z1, y0, y1);
-  // The east side uses the original house wall below the terrace. Leave the
-  // top stair's y=11 exit open to the air, well above the ocean surface.
-  wallAtX(x1, z0, LOFT_STAIR_DOOR.z0, HOUSE.height + 1, y1);
-  for (const z of [z0, mid(z0, z1), z1]) box(x0, y0, z, .13, y1 - y0, .13, FRAME);
-  for (const y of [y0, y1 - .11]) box(x0, y, mid(z0, z1), .13, .11, d, FRAME);
+  wallAtX(x0, z0, z1, y0);
+  // The roof parapet already occupies this plane for the first metre above
+  // the roof. Seat the upper pane on its cap and leave the stair exit open.
+  const roofY = HOUSE.height + 1;
+  wallAtX(x1, z0, LOFT_STAIR_DOOR.z0, roofY + 1, roofY);
+  const outerMid = mid(z0, z1);
+  post(x0, outerMid);
+  fitRails([z0, outerMid, z1], (z, y, length) => box(x0, y, z, postWidth, railHeight, length, FRAME));
   box(mid(x0, x1), y0 -.13, mid(z0, z1), w, .13, d, SILL);
   box(mid(x0, x1), y1, mid(z0, z1), w + .17, .13, d + .17, SILL);
   barriers.push({ x0, x1, z0, z1, y0: y0 - .13, y1: y0 }, { x0, x1, z0, z1, y0: y1, y1: y1 + .13 });

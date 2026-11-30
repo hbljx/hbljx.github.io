@@ -1,9 +1,6 @@
 import * as THREE from 'three';
-import { SEA_LEVEL } from './layout.js';
-import { FISHING_DECK } from './outer.js';
 
 export const LIFE_SPOTS = [
-  { id: 'fishing', title: '海边钓鱼台 · 垂钓', at: [-45.6, 2], floor: FISHING_DECK.y, radius: 2, anchor: [-46.7, FISHING_DECK.y, 2], yaw: -Math.PI / 2, view: [-42, FISHING_DECK.y + 4.8, 9], look: [-47, FISHING_DECK.y + .8, 2] },
   { id: 'cooking', title: '厨房 · 做饭', at: [17.6, 6.2], floor: 0, radius: 1.7, anchor: [17.6, 0, 5.45], residentAnchor: [17.91, 0, 5.33], yaw: Math.PI, view: [13.8, 4.2, 8.5], look: [17.6, 1.25, 4.6] },
   { id: 'treadmill', title: '健身区 · 跑步机', at: [-8.3, 11.8], floor: 0, radius: 1.65, anchor: [-8.3, .265, 13.85], yaw: Math.PI, view: [-5, 3.8, 10.2], look: [-8.3, 1.2, 13.6] },
   { id: 'gym-bike', title: '健身区 · 动感单车', at: [-11.7, 11.35], residentAt: [-10.55, 12.55], floor: 0, radius: 1.35, anchor: [-11.7, 0, 12.2], residentAnchor: [-11.7, 0, 12.53], yaw: Math.PI, view: [-8.5, 3.4, 10.2], look: [-11.7, 1, 12.2] },
@@ -36,24 +33,7 @@ function boxes(parts) {
 export function createLifeVisuals(scene, avatar) {
   const all = [];
   const add = (mesh, parent = scene) => { mesh.visible = false; parent.add(mesh); all.push(mesh); return mesh; };
-  const rod = add(boxes([
-    [0, 0, .15, .065, .065, .42, 0x785538],
-    [0, 0, .5, .045, .045, .4, 0x263c39],
-    [0, 0, .88, .035, .035, .4, 0x385a4b],
-    [0, 0, 1.26, .028, .028, .4, 0x385a4b],
-    [0, 0, 1.64, .022, .022, .4, 0x385a4b],
-    [.06, -.06, .27, .13, .13, .12, 0xb8b7a3],
-  ]), avatar.body);
-  rod.position.set(-.25, .97, .37);
-  const tip = new THREE.Object3D(); tip.position.set(0, 0, 1.84); rod.add(tip);
-  const float = add(boxes([[0, 0, 0, .13, .14, .13, 0xeccfa0], [0, .11, 0, .1, .12, .1, 0xcb533d], [0, .23, 0, .025, .13, .025, 0xefe9d5]]));
-  const fish = add(boxes([[0, 0, 0, .4, .16, .17, 0x83aeb3], [-.24, 0, 0, .12, .27, .055, 0x4d8b92], [.17, .04, .089, .035, .035, .015, 0x233d42], [0, .11, 0, .15, .09, .035, 0xc5d3be]]));
-  const lineData = new Float32Array(9), lineGeometry = new THREE.BufferGeometry();
-  lineGeometry.setAttribute('position', new THREE.BufferAttribute(lineData, 3));
-  const line = add(new THREE.Line(lineGeometry, new THREE.LineBasicMaterial({ color: 0xf4ead2, transparent: true, opacity: .9 })));
-  line.frustumCulled = false;
-  const tipPos = new THREE.Vector3(), gripPos = new THREE.Vector3();
-  const splash = add(boxes([[0, 0, 0, .5, .025, .04, 0xa6d3db], [0, 0, 0, .04, .025, .5, 0xa6d3db]]));
+  const gripPos = new THREE.Vector3();
 
   const pot = add(boxes([
     [0, .1, 0, .56, .2, .5, 0x506b70], [0, .22, 0, .61, .045, .55, 0x98aaaa],
@@ -100,26 +80,6 @@ export function createLifeVisuals(scene, avatar) {
   bike(0);
 
   function hide() { for (const mesh of all) mesh.visible = false; }
-  function fishing(time, phase = 'waiting', progress = 0) {
-    rod.visible = true; line.visible = phase !== 'idle';
-    rod.rotation.x = -.55 + (phase === 'casting' ? -.8 * Math.sin(Math.min(1, progress) * Math.PI) : phase === 'reeling' ? -.2 - .08 * Math.sin(time * 12) : -.04);
-    avatar.root.updateMatrixWorld(true);
-    avatar.hand.getWorldPosition(gripPos); avatar.body.worldToLocal(gripPos); rod.position.copy(gripPos);
-    rod.updateMatrixWorld(true); tip.getWorldPosition(tipPos);
-    const casting = phase === 'casting', reeling = phase === 'reeling', caught = phase === 'caught';
-    const p = Math.max(0, Math.min(1, progress));
-    let x = -50.6, y = SEA_LEVEL + .07 + Math.sin(time * 2.5) * .035, z = 2;
-    if (casting) { x = tipPos.x + (x - tipPos.x) * p; z = tipPos.z + (z - tipPos.z) * p; y = tipPos.y + (y - tipPos.y) * p + Math.sin(p * Math.PI) * 1.5; }
-    if (reeling) { x += (tipPos.x - x) * p; y += (tipPos.y - .65 - y) * p; z += (tipPos.z - z) * p; }
-    if (caught) { x = tipPos.x; y = tipPos.y - .65; z = tipPos.z; }
-    if (phase === 'bite') y -= .08 + Math.sin(time * 24) * .08;
-    float.visible = !caught && phase !== 'idle'; float.position.set(x, y, z);
-    fish.visible = caught || (reeling && p > .55); fish.position.set(x, y - .12, z); fish.rotation.z = Math.sin(time * 15) * .18;
-    lineData[0] = tipPos.x; lineData[1] = tipPos.y; lineData[2] = tipPos.z;
-    lineData[3] = (tipPos.x + x) / 2; lineData[4] = (tipPos.y + y) / 2 - (reeling || caught ? .02 : .17); lineData[5] = (tipPos.z + z) / 2;
-    lineData[6] = x; lineData[7] = y + .2; lineData[8] = z; lineGeometry.attributes.position.needsUpdate = true;
-    splash.visible = phase === 'bite'; splash.position.set(x, SEA_LEVEL + .075, z); splash.scale.setScalar(1 + Math.sin(time * 15) * .25);
-  }
   function cooking(time, phase = 'prep', progress = 0) {
     pot.visible = true; board.visible = phase === 'prep'; food.visible = phase === 'ready'; utensil.visible = phase !== 'ready'; steam.visible = phase !== 'prep';
     avatar.root.updateMatrixWorld(true);
@@ -131,5 +91,5 @@ export function createLifeVisuals(scene, avatar) {
     pot.rotation.z = phase === 'cooking' ? Math.sin(time * 12) * .007 * Math.min(1, progress + .2) : 0;
   }
   function treadmill(time, speed = 1) { belt.visible = true; beltTexture.offset.y = -(time * speed * .9 % 1); }
-  return { hide, fishing, cooking, treadmill, bike, rod, float, fish, pot, belt };
+  return { hide, cooking, treadmill, bike, pot, belt };
 }

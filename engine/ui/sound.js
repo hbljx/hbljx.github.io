@@ -245,19 +245,6 @@ export function createSound() {
       chirp(dest, t, 240, 85, .16, .35, 'square');
       hiss(dest, t, 'lowpass', 1500, .7, .002, .08, .22);
     },
-    cast() {
-      const t = ctx.currentTime, dest = out(.17, .08);
-      hiss(dest, t, 'bandpass', 2200, 1.4, .025, .3, .5, 450);
-    },
-    reel() {
-      const t = ctx.currentTime, dest = out(.1, .08);
-      for (let i = 0; i < 6; i++) chirp(dest, t + i * .045, 900 + i * 60, 470, .018, .35, 'triangle');
-    },
-    bite() { notes([880, 1175], .13, .13); },
-    catch() {
-      sounds.splash(.35);
-      notes([523, 784, 1047], .13, .1);
-    },
     chop() {
       const t = ctx.currentTime, dest = out(.17, .14);
       chirp(dest, t, 380, 115, .055, .5);
@@ -276,7 +263,6 @@ export function createSound() {
     walk: 'step', footstep: 'step', snore: 'sleep', book: 'page', sip: 'coffee',
     'tv-change': 'tv', 'game-start': 'start', 'game-over': 'stop', 'game-score': 'game-point',
     'basketball-shot': 'shot', 'basketball-bounce': 'bounce', 'basketball-score': 'score',
-    'fishing-cast': 'cast', 'fishing-splash': 'splash', 'fishing-reel': 'reel', 'fishing-bite': 'bite', 'fishing-catch': 'catch',
     'cooking-chop': 'chop', 'cooking-stir': 'stir', 'cooking-ready': 'ready',
   };
   function effect(name, value = 1) { play(aliases[name] || name, value); }

@@ -22,7 +22,6 @@ import { buildOffshore } from './offshore.js';
 import { createHousehold } from './household.js';
 import { flattenGlazing, flattenBatchGlazing } from './glazing.js';
 import { buildSeaTransit } from './sea-transit.js';
-import { seabedAt } from './deep-sea.js';
 import { buildBasement, excavateBasement } from './basement.js';
 import { createTeaCouple } from './tea-couple.js';
 import { buildSubmergedHome } from './submerged-home.js';
@@ -97,7 +96,7 @@ export function build({ grid, layer, materials, stage }) {
     hotspots: furn.hotspots, animated: furn.animated, surfaces: furn.surfaces,
     sites: [basement, outer, mountain, furn.stairs, third.source, carrier, submarine, furn.partitions, seaBridge,transit.platform,transit.approach,transit.tunnel,habitat,roadCover], sitesAfter: [elevator],
     named: {
-      basement, habitat, seaSwimming: { bedAt: seabedAt }, seaBridge, transit, seaTunnel:transit.tunnel, drawTransitMap:transit.drawMap,
+      basement, habitat, seaSwimming: { bedAt: oceanLife.bedAt }, seaBridge, transit, seaTunnel:transit.tunnel, drawTransitMap:transit.drawMap,
       travelLandscape(actor, world, nav, x, z, y, resume) {
         return elevator.navigate(actor, world, nav, x, z, y) ?? travelLandscape(actor, world, nav, x, z, y, resume);
       },

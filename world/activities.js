@@ -625,7 +625,6 @@ export function createActivities({ stage, world, player, avatar, nav, rig, sound
       case 'motorcycle':
       case 'roadster': pad.hidden = primary.hidden = secondary.hidden = false; primary.textContent='隧道领航 T';secondary.textContent = '回车库 R'; toggle.textContent = s.id === 'motorcycle' ? '下摩托车 E' : '下车 E'; hint.textContent = 'W / S 前进倒车 · A / D 转向 · 空格刹车 · 驶进入口后按 T 沿隧道行驶'; break;
       case 'driving': pad.hidden = primary.hidden = secondary.hidden = tunnelButton.hidden = false; primary.textContent='启动喷气 J'; secondary.textContent = '回车库 R'; tunnelButton.textContent = '隧道领航 T'; toggle.textContent = '下车 E'; hint.textContent = 'W / S 前进倒车 · A / D 转向 · 空格刹车 · 驶进入口后按 T 沿隧道行驶'; break;
-      case 'fishing': primary.hidden = false; primary.textContent = life.fishing.phase === 'bite' ? '立即收线！空格' : life.fishing.phase === 'waiting' ? '提竿 空格' : '抛竿 空格'; hint.textContent = '空格抛竿 · 浮漂下沉后 2.5 秒内按空格收线'; break;
       case 'cooking': primary.hidden = false; primary.textContent = life.cooking.phase === 'prep' ? '切菜 空格' : life.cooking.phase === 'cooking' ? '翻炒 空格' : '再做一份 空格'; hint.textContent = '切菜 3 次 → 翻炒 3 次 → 等待出锅 · E 结束'; break;
       case 'treadmill': primary.hidden = secondary.hidden = false; primary.textContent = life.treadmill.paused ? '继续跑 空格' : '暂停 空格'; secondary.textContent = '调速度 R'; hint.textContent = '空格暂停 / 继续 · R 调速 · E 下跑步机'; break;
       case 'gym-bike': hint.textContent = '正在骑行动感单车 · E 结束训练'; break;
@@ -678,7 +677,6 @@ export function createActivities({ stage, world, player, avatar, nav, rig, sound
     else if (id === 'tv') status.textContent = `${tvChannel ? '像素体育台' : '海岸旅行台'}${tvPaused ? ' · 已暂停' : ' · 正在播放'}`;
     else if (isDriving()){primary.textContent=tunnelGuide?'停止领航 T':'隧道领航 T';status.textContent = `${Math.round(Math.abs(carSpeed) * 3.6)} km/h · ${Math.round(driveDistance)} 米 · 双人出游${world.seaTunnel.contains(car.position.x,car.position.z)?' · 海底隧道 '+Math.max(0,Math.round(-car.position.y))+' 米':''}${notice ? ' · ' + notice : ''}`;}
     else if (id === 'gaming') status.textContent = `${game.score} 分 · ${game.lives} 颗心 · ${Math.ceil(game.time)} 秒${game.over ? ' · 本局结束' : ''}`;
-    else if (id === 'fishing') status.textContent = `${life.fishing.catches} 条鱼 · ${life.fishing.message}`;
     else if (id === 'cooking') status.textContent = life.cooking.phase === 'prep' ? `备菜 ${life.cooking.chops} / 3` : life.cooking.phase === 'cooking' ? `翻炒 ${Math.min(3, life.cooking.stirs)} / 3 · ${life.cooking.elapsed < 6 ? `还需 ${Math.ceil(6 - life.cooking.elapsed)} 秒` : '食材已熟，完成翻炒即可出锅'}` : `做好了！已完成 ${life.cooking.dishes} 份料理`;
     else if (id === 'treadmill') status.textContent = `${life.treadmill.paused ? '已暂停' : `${(life.treadmill.speed * 6).toFixed(1)} km/h`} · ${Math.round(life.treadmill.distance)} 米 · ${Math.floor(life.treadmill.elapsed)} 秒`;
     else if (id.startsWith('gym-')) status.textContent = `训练 ${life.workout.reps} 次 · ${Math.floor(life.workout.elapsed)} 秒`;
@@ -891,13 +889,7 @@ export function createActivities({ stage, world, player, avatar, nav, rig, sound
       avatar.legL.rotation.x = avatar.legR.rotation.x = -.8;
       avatar.legL.rotation.z = -.25; avatar.legR.rotation.z = .25;
     } else if (id === 'basketball') avatar.armL.rotation.x = avatar.armR.rotation.x = shot.flight && shot.t < .35 ? -2.5 : -.8 - shot.power * 1.5;
-    else if (id === 'fishing') {
-      const phase = life.fishing.phase;
-      avatar.armR.rotation.x = phase === 'casting' ? -1.2 - Math.sin(life.fishing.elapsed / .8 * Math.PI) : -.9;
-      avatar.armL.rotation.x = phase === 'reeling' ? -1.1 + Math.sin(time * 20) * .18 : -.5;
-      avatar.head.rotation.x = .15;
-      lifeVisuals.fishing(time, phase, phase === 'casting' ? life.fishing.elapsed / .8 : phase === 'reeling' ? life.fishing.elapsed / 1.2 : 0);
-    } else if (id === 'cooking') {
+    else if (id === 'cooking') {
       const c = life.cooking, motion = c.phase === 'ready' ? 0 : c.cooldown / .35;
       avatar.armR.rotation.x = -.7;
       avatar.armL.rotation.x = c.phase === 'prep' ? -1.3 + Math.sin(motion * Math.PI) * .12 : c.phase === 'cooking' ? -1.62 + Math.sin(motion * Math.PI) * .12 : -.7;
@@ -1020,6 +1012,6 @@ export function createActivities({ stage, world, player, avatar, nav, rig, sound
     get ride(){return isDriving()?vehicle:null;},
     get running() { return runMode; },
     get active() { return !!active; }, get current() { return active?.id || null; },
-    status: () => ({ active: active?.id || null, transit:transit.status(),nearby: near?.id || null, seat: nearSeat?.id || null, running: runMode, fishing: { ...life.fishing }, cooking: { ...life.cooking }, treadmill: { ...life.treadmill }, page: pageIndex, sips, tvChannel, tvPaused, tvTime, roadster: vehicleStatus('roadster'), car: vehicleStatus('driving'), motorcycle: vehicleStatus('motorcycle'), shot: { ...shot }, game: { ...game, objects: game.objects.map(o => ({ ...o })) } }),
+    status: () => ({ active: active?.id || null, transit:transit.status(),nearby: near?.id || null, seat: nearSeat?.id || null, running: runMode, cooking: { ...life.cooking }, treadmill: { ...life.treadmill }, page: pageIndex, sips, tvChannel, tvPaused, tvTime, roadster: vehicleStatus('roadster'), car: vehicleStatus('driving'), motorcycle: vehicleStatus('motorcycle'), shot: { ...shot }, game: { ...game, objects: game.objects.map(o => ({ ...o })) } }),
   };
 }
