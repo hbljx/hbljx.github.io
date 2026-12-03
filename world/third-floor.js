@@ -6,20 +6,29 @@ import { HOUSE_COLORS as colors } from './house-palette.js';
 
 export function buildThirdFloor({ grid, layer }) {
   const B = new BoxBatch(layer), ceiling = new BoxBatch(layer), stairs = new BoxBatch(layer);
-  const wood = { tex: 'maple' }, floor = { tex: 'greige_floor', tint: colors.lavender }, dark = { tex: 'black_metal' },
+  const wood = { tex: 'maple' }, floor = { tex: 'greige_floor', tint: colors.parchment }, dark = { tex: 'black_metal' },
     trim = { tex: 'paint', tint: colors.trim }, sill = { tex: 'paint', tint: colors.facade },
     glass = { tex: 'glass', glass: true }, cushion = { tex: 'paint', tint: colors.heather }, china = { tex: 'paint', tint: colors.ivory };
   const barriers = [], slabs = [], stairPoints = [], hit = new THREE.Vector3();
   const glassVertices=[];
   let planeObstacle=()=>false;
-  const foot = { x: -19.4, y: 4, z: -5.25 }, exit = { x: -19.4, y: 11, z: -5.25 };
+  const lowerY = LOFT_STAIR_DOOR.y, roofY = HOUSE.height + 1;
+  const midY = (lowerY + roofY) / 2, treadsPerFlight = 14;
+  const rise = (midY - lowerY) / treadsPerFlight, run = 6 / treadsPerFlight;
+  const foot = { x: -19.4, y: lowerY, z: -5.25 }, exit = { x: -19.4, y: roofY, z: -5.25 };
   const room = ROOF_ROOM;
   const onDeck=(x,z,pad=0)=>x>=HOUSE.x0-pad&&x<=HOUSE.x1+pad&&z>=HOUSE.z0-pad&&z<=HOUSE.z1+pad;
   const inGlass=(x,z,pad=0)=>ROOF_GLASS.some(r=>x>=r.x0-pad&&x<=r.x1+pad&&z>=r.z0-pad&&z<=r.z1+pad);
   const insideRoom = (x, z) => x > room.x0 && x < room.x1 && z > room.z0 && z < room.z1;
-  // One set of bounds for the visible roof, its walking surface and collision.
-  const roomRoof = new THREE.Box3(new THREE.Vector3(room.x0-.3,14.7,room.z0-.3),new THREE.Vector3(room.x1+.3,14.94,room.z1+.3));
-  const overRoomRoof = (x,z,pad=0) => x>=roomRoof.min.x-pad&&x<=roomRoof.max.x+pad&&z>=roomRoof.min.z-pad&&z<=roomRoof.max.z+pad;
+  // The same nested rectangles describe the eaves, landing heights and picking.
+  const soffit = 14.7;
+  const roofTiers = [[-.55,14.96],[.35,15.26],[1.20,15.56],[2.05,15.86],[2.90,16.16]]
+    .map(([inset,y]) => ({x0:room.x0+inset,x1:room.x1-inset,z0:room.z0+inset,z1:room.z1-inset,y}));
+  const withinTier = (tier,x,z,pad) => x>=tier.x0-pad && x<=tier.x1+pad && z>=tier.z0-pad && z<=tier.z1+pad;
+  function roofAt(x,z,pad=0) {
+    for(let i=roofTiers.length-1;i>=0;i--) if(withinTier(roofTiers[i],x,z,pad)) return roofTiers[i];
+    return null;
+  }
   const obstacle = (x, z, w, d) => barriers.push({ x0: x-w/2, x1: x+w/2, z0: z-d/2, z1: z+d/2 });
   // The floor grid, visible glazing and walking surface share the same bounds.
   for(let x=HOUSE.x0;x<HOUSE.x1;x++)for(let z=HOUSE.z0;z<HOUSE.z1;z++)grid.set(x,10,z,inGlass(x+.5,z+.5)?null:'roof','roof');
@@ -29,11 +38,6 @@ export function buildThirdFloor({ grid, layer }) {
     for(const x of [a,b])batch.box(x,top-.043,(c+d)/2,.085,.055,d-c,dark);
     for(const z of [c,d])batch.box((a+b)/2,top-.043,z,b-a-.085,.055,.085,dark);
   }
-  function skylight(batch,x0,x1,z0,z1,y,h,look,hole){
-    const [a,b,c,d]=hole;
-    for(const [l,r,n,s]of [[x0,a,z0,z1],[b,x1,z0,z1],[a,b,z0,c],[a,b,d,z1]])batch.box((l+r)/2,y,(n+s)/2,r-l,h,s-n,look);
-    pane(batch,hole,y+h);
-  }
   const xs=[...new Set([HOUSE.x0,HOUSE.x1,...ROOF_GLASS.flatMap(r=>[r.x0,r.x1])])].sort((a,b)=>a-b);
   const zs=[...new Set([HOUSE.z0,HOUSE.z1,...ROOF_GLASS.flatMap(r=>[r.z0,r.z1])])].sort((a,b)=>a-b);
   for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){
@@ -41,21 +45,44 @@ export function buildThirdFloor({ grid, layer }) {
     if(!inGlass(x,z))B.box(x,10.98,z,xs[i+1]-xs[i],.08,zs[j+1]-zs[j],floor);
   }
   for(const r of ROOF_GLASS)pane(B,[r.x0,r.x1,r.z0,r.z1],11.06);
-  // A 20 x 21 m tea pavilion doubles its former 14 x 15 m footprint.
-  function wall(x,z,w,d){
-    B.box(x,11,z,w,.18,d,sill);B.box(x,14.45,z,w,.25,d,trim);
-    B.box(x,11.18,z,w,3.27,d*.8,glass);obstacle(x,z,w,d);
+  // Square pilasters support the stepped eave. Fit every window between its
+  // posts; even the corner panes have a single owner as the camera circles.
+  const copper = {tex:'paint',tint:colors.copper}, lamp = {tex:'glow',emissive:.55};
+  const postWidth = .42, pilasters = new Set();
+  function arcade(x, z, stops, alongX) {
+    for (const at of stops) {
+      const px = alongX ? at : x, pz = alongX ? z : at, key = px + ',' + pz;
+      if (pilasters.has(key)) continue;
+      pilasters.add(key);
+      B.box(px,11,pz,postWidth,.46,postWidth,sill);
+      B.box(px,11.46,pz,postWidth,2.35,postWidth,wood);
+      B.box(px,13.81,pz,postWidth,.29,postWidth,copper);
+      B.box(px,14.10,pz,postWidth,.60,postWidth,trim);
+      obstacle(px,pz,postWidth,postWidth);
+    }
+    for (let i = 1; i < stops.length; i++) {
+      const mid = (stops[i] + stops[i-1]) / 2, span = stops[i] - stops[i-1] - postWidth;
+      const px = alongX ? mid : x, pz = alongX ? z : mid;
+      const band = (y,h,depth,look) => B.box(px,y,pz,alongX?span:depth,h,alongX?depth:span,look);
+      band(11,.42,.28,sill);
+      band(11.42,.13,.34,copper);
+      band(11.55,2.38,.08,glass);
+      band(13.93,.26,.26,wood);
+      band(14.19,.24,.34,trim);
+      band(14.43,.27,.42,trim);
+      obstacle(px,pz,alongX?span:.34,alongX?.34:span);
+    }
   }
-  wall((room.x0+room.x1)/2,room.z0,room.x1-room.x0,.18);
-  for(const x of [room.x0,room.x1]){
-    B.box(x,11,(room.z0+room.z1)/2,.18,.18,room.z1-room.z0,sill);
-    B.box(x,11.18,(room.z0+room.z1)/2,.10,3.27,room.z1-room.z0,glass);
-    B.box(x,14.45,(room.z0+room.z1)/2,.18,.25,room.z1-room.z0,trim);
-    obstacle(x,(room.z0+room.z1)/2,.18,room.z1-room.z0);
-    for(let z=room.z0;z<=room.z1;z+=3.5)B.box(x,11,z,.16,3.7,.10,dark);
-  }
-  wall((room.x0-12)/2,6,-12-room.x0,.18);wall((-10+room.x1)/2,6,room.x1+10,.18);
-  for(const x of [room.x0,-20,-16,-12,-10,-7,room.x1])B.box(x,11,6,.10,3.7,.18,dark);
+  const sidePosts = [room.z0,-8,-1,room.z1];
+  for (const x of [room.x0,room.x1]) arcade(x,0,sidePosts,false);
+  arcade(0,room.z0,[room.x0,-19,-14,-9,room.x1],true);
+  // Jambs end at the original two-metre opening, clear of both animated leaves.
+  const jambL = -12-postWidth/2, jambR = -10+postWidth/2;
+  arcade(0,room.z1,[room.x0,-18,jambL],true);
+  arcade(0,room.z1,[jambR,room.x1],true);
+  B.box(-11,14.19,room.z1,2,.24,.34,copper);
+  B.box(-11,14.43,room.z1,2,.27,.42,trim);
+  B.box(-11,14.07,room.z1,1.30,.12,.23,lamp);
   const roomDoorBarrier = { x0: -12, x1: -10, z0: 5.78, z1: 5.94 };
   function setRoomDoorBarrier(blocked) {
     const index = barriers.indexOf(roomDoorBarrier);
@@ -77,8 +104,17 @@ export function buildThirdFloor({ grid, layer }) {
       closedYaw: Math.PI, openYaw: Math.PI / 2, color: 0x76583f, level: 1, bounds: { x0: -11, x1: -10, z0: 5.74, z1: 5.98 },
       onBlockingChange: blocked => setRoomDoorBarrier(blocked) },
   ];
-  skylight(ceiling,roomRoof.min.x,roomRoof.max.x,roomRoof.min.z,roomRoof.max.z,14.7,.24,trim,[room.x0+1,room.x1-1,room.z0+1,room.z1-1]);
-  for (const x of [room.x0+.4,room.x1-.4]) ceiling.box(x,14.60,(room.z0+room.z1)/2,.12,.1,room.z1-room.z0-.4,wood);
+  const skylight = {x0:room.x0+3.50,x1:room.x1-3.50,z0:room.z0+3.50,z1:room.z1-3.50};
+  const roofing = [trim,{tex:'paint',tint:0x578a7e},trim,{tex:'paint',tint:0x578a7e},copper];
+  for (const [i,tier] of roofTiers.entries()) {
+    const hole = roofTiers[i+1] || skylight;
+    for (const [l,r,n,s] of [[tier.x0,hole.x0,tier.z0,tier.z1],[hole.x1,tier.x1,tier.z0,tier.z1],
+      [hole.x0,hole.x1,tier.z0,hole.z0],[hole.x0,hole.x1,hole.z1,tier.z1]]) {
+      ceiling.box((l+r)/2,soffit,(n+s)/2,r-l,tier.y-soffit,s-n,roofing[i]);
+    }
+  }
+  pane(ceiling,[skylight.x0,skylight.x1,skylight.z0,skylight.z1],roofTiers.at(-1).y);
+  for (const x of [room.x0+.4,room.x1-.4]) ceiling.box(x,14.52,(room.z0+room.z1)/2,.20,.18,room.z1-room.z0-.4,wood);
   // Tea table, tray, kettle, cups and four armchairs.
   B.box(-11, 11.77, -1.5, 3.5, .16, 1.7, wood); obstacle(-11, -1.5, 3.5, 1.7);
   for (const x of [-12.35, -9.65]) for (const z of [-2.05, -.95]) B.box(x, 11, z, .14, .77, .14, dark);
@@ -107,7 +143,7 @@ export function buildThirdFloor({ grid, layer }) {
   // Keep the exposed sill as permanent floor, including when the west wall is
   // cut away. The landing must stop at its outer edge, not overlap its top.
   for(let z=stairDoor.z0;z<stairDoor.z1;z++)grid.set(HOUSE.x0-1,stairDoor.y-1,z,'loft');
-  for(let z=-6;z<-4;z++)grid.set(HOUSE.x0-1,11,z,null,'roof');
+  for(let z=stairDoor.z0;z<stairDoor.z1;z++)grid.set(HOUSE.x0-1,roofY,z,null,'roof');
   const stairShift=HOUSE.x0+20;
   function slab(x0,x1,z0,z1,y,drawEnd=x1) {
     x0+=stairShift;x1+=stairShift;drawEnd+=stairShift;
@@ -116,18 +152,18 @@ export function buildThirdFloor({ grid, layer }) {
   }
   // Draw edge to edge with the sill/roof; collision support still extends into
   // the building so crossing the doorway remains continuous.
-  slab(-28,-19.2,-6,-4,4,-21); slab(-28,-22.5,-14,-12,7.5); slab(-24.5,-19.2,-6,-4,11,-21);
-  stairPoints.push(foot,{x:-27,y:4,z:-5.25});
-  for(let i=0;i<14;i++){
-    const z=-6-(i+.5)*6/14,y=4+(i+1)*.25;
-    slab(-28,-26,z-3/14,z+3/14,y);stairPoints.push({x:-27,y,z});
+  slab(-28,-19.2,-6,-4,lowerY,-21); slab(-28,-22.5,-14,-12,midY); slab(-24.5,-19.2,-6,-4,roofY,-21);
+  stairPoints.push(foot,{x:-27,y:lowerY,z:-5.25});
+  for(let i=0;i<treadsPerFlight;i++){
+    const z=-6-(i+.5)*run,y=lowerY+(i+1)*rise;
+    slab(-28,-26,z-run/2,z+run/2,y);stairPoints.push({x:-27,y,z});
   }
-  stairPoints.push({x:-27,y:7.5,z:-13},{x:-23.5,y:7.5,z:-13});
-  for(let i=0;i<14;i++){
-    const z=-12+(i+.5)*6/14,y=7.5+(i+1)*.25;
-    slab(-24.5,-22.5,z-3/14,z+3/14,y);stairPoints.push({x:-23.5,y,z});
+  stairPoints.push({x:-27,y:midY,z:-13},{x:-23.5,y:midY,z:-13});
+  for(let i=0;i<treadsPerFlight;i++){
+    const z=-12+(i+.5)*run,y=midY+(i+1)*rise;
+    slab(-24.5,-22.5,z-run/2,z+run/2,y);stairPoints.push({x:-23.5,y,z});
   }
-  stairPoints.push({x:-23.5,y:11,z:-5.25},exit);
+  stairPoints.push({x:-23.5,y:roofY,z:-5.25},exit);
   const posts=new Set();
   function guard(x0,y0,z0,x1,y1,z1,steps=Math.ceil(Math.hypot(x1-x0,z1-z0)/1.1)){
     x0+=stairShift;x1+=stairShift;
@@ -140,14 +176,14 @@ export function buildThirdFloor({ grid, layer }) {
   }
   // Continuous rails around all exposed landing edges; only the doorways and
   // the two stair mouths stay open. Sloped rails join the same corner posts.
-  guard(-27.96,4,-4.04,-20.04,4,-4.04);guard(-27.96,4,-4.04,-27.96,4,-6);
-  guard(-26.04,4,-6,-20.04,4,-6);
-  for(const x of [-27.96,-26.04])guard(x,4,-6,x,7.5,-12,14);
-  guard(-27.96,7.5,-12,-27.96,7.5,-13.96);guard(-27.96,7.5,-13.96,-22.54,7.5,-13.96);
-  guard(-22.54,7.5,-13.96,-22.54,7.5,-12);guard(-26.04,7.5,-12,-24.46,7.5,-12);
-  for(const x of [-24.46,-22.54])guard(x,7.5,-12,x,11,-6,14);
-  guard(-24.46,11,-6,-24.46,11,-4.04);guard(-24.46,11,-4.04,-20.96,11,-4.04);
-  guard(-22.54,11,-6,-20.96,11,-6);
+  guard(-27.96,lowerY,-4.04,-20.04,lowerY,-4.04);guard(-27.96,lowerY,-4.04,-27.96,lowerY,-6);
+  guard(-26.04,lowerY,-6,-20.04,lowerY,-6);
+  for(const x of [-27.96,-26.04])guard(x,lowerY,-6,x,midY,-12,treadsPerFlight);
+  guard(-27.96,midY,-12,-27.96,midY,-13.96);guard(-27.96,midY,-13.96,-22.54,midY,-13.96);
+  guard(-22.54,midY,-13.96,-22.54,midY,-12);guard(-26.04,midY,-12,-24.46,midY,-12);
+  for(const x of [-24.46,-22.54])guard(x,midY,-12,x,roofY,-6,treadsPerFlight);
+  guard(-24.46,roofY,-6,-24.46,roofY,-4.04);guard(-24.46,roofY,-4.04,-20.96,roofY,-4.04);
+  guard(-22.54,roofY,-6,-20.96,roofY,-6);
   for(const p of stairPoints)p.x+=stairShift;
   const pointAt=(x,y,z)=>({x,y,z,route:'third-stair',index:nearestIndex(x,y,z)});
   function nearestIndex(x,y,z){let best=0,d=Infinity;stairPoints.forEach((p,i)=>{const q=(p.x-x)**2+(p.z-z)**2+4*(p.y-y)**2;if(q<d){best=i;d=q;}});return best;}
@@ -190,22 +226,30 @@ export function buildThirdFloor({ grid, layer }) {
   }
   const source={
     foot,exit,room,seats,route,roofRoute,insideRoom,doors,setPlaneObstacle(fn){planeObstacle=fn;},
-    flightHeight(x,z){return overRoomRoof(x,z)?roomRoof.max.y:onDeck(x,z,1)?12:0;},
+    flightHeight(x,z){return roofAt(x,z)?.y ?? (onDeck(x,z,1)?12:0);},
     levels(x,z,out){
       // A separate site keeps rooftop clicks from routing through the tea room.
-      if(overRoomRoof(x,z))out.push({y:roomRoof.max.y,site:'tea-roof'});
+      const tier=roofAt(x,z); if(tier)out.push({y:tier.y,site:'tea-roof'});
       if(onDeck(x,z))out.push({y:11,site:'roof'});
       for(const s of slabs)if(x>=s.x0&&x<=s.x1&&z>=s.z0&&z<=s.z1)out.push({y:s.y,site:'third-stairs',tread:true,route:'third-stair',index:nearestIndex(x,s.y,z)});
     },
     obstructed,
-    collides(x,y,z){return obstructed(x,z,y)||overRoomRoof(x,z,.3)&&y<roomRoof.max.y-.02&&y+1.8>roomRoof.min.y||inGlass(x,z,.3)&&y<10.98&&y+1.8>10.98;},
+    collides(x,y,z){
+      const tier=roofAt(x,z,.3);
+      const roofBase=tier && withinTier(skylight,x,z,-.3) ? tier.y-.06 : soffit;
+      return obstructed(x,z,y)||!!tier&&y<tier.y-.02&&y+1.8>roofBase||inGlass(x,z,.3)&&y<10.98&&y+1.8>10.98;
+    },
     pick(ray){
       let best=null;
       // Only the upper face is a destination; looking up inside the room must
       // not turn a ceiling click into a flight onto the roof.
       if(ray.direction.y<0){
-        const t=(roomRoof.max.y-ray.origin.y)/ray.direction.y;
-        if(t>=0){ray.at(t,hit);if(overRoomRoof(hit.x,hit.z))best={t,point:hit.clone(),site:'tea-roof'};}
+        for (let i=roofTiers.length-1;i>=0;i--) {
+          const tier=roofTiers[i],t=(tier.y-ray.origin.y)/ray.direction.y;
+          if (t<0) continue;
+          ray.at(t,hit);
+          if (roofAt(hit.x,hit.z)===tier) {best={t,point:hit.clone(),site:'tea-roof'};break;}
+        }
         const lower=(11-ray.origin.y)/ray.direction.y;
         if(lower>=0&&(!best||lower<best.t)){ray.at(lower,hit);if(inGlass(hit.x,hit.z))best={t:lower,point:hit.clone(),site:'roof'};}
       }

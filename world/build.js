@@ -125,6 +125,9 @@ function drawMap(ctx, X, Z, PPM) {
 // The sailboat and keyboard/touch activities share one update loop.
 export function setup(app) {
   const { stage, world } = app;
+  // Arrive slightly to one side of the family so the desks and chart stay in view.
+  const portrait = stage.camera.aspect < .8;
+  app.rig.set(portrait ? .12 : .28, portrait ? .38 : .16, portrait ? 8.5 : 8);
   world.oceanLife.configureSea(world.coast);
   world.transit.maskWater(world.coast);
   world.elevator.maskWater(world.coast);

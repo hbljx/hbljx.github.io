@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { outfits } from './wardrobe.js';
-import { BED } from './layout.js';
+import { BED, HOUSE } from './layout.js';
 import { createPlayer } from '@engine/world/player.js';
 import { createFemaleRoutine } from './female-routine.js';
 import { createSharedQuilt } from './quilt.js';
@@ -258,7 +258,13 @@ routeClock+=dt;const now=Date.now();
           phase='bathing';bathStarted=now;avatar.setBathing(true);femaleAvatar.setSwimsuit(true);frameBath();
         }
         if(phase==='to-bed'){
-          if(!maleSleep&&reached(player,BED_APPROACH)){player.cancel();maleSleep=true;player.anchor(BED.x+.76,BED.y,BED.z+.35,0);rig.recenter(player,true);rig.showcase(innerWidth<720&&innerHeight>innerWidth?[BED.x+9,BED.y+7,BED.z+12.3]:[BED.x+5.5,BED.y+4.7,BED.z+4.4],[BED.x,BED.y+.9,BED.z+.35],{interactive:true});}
+          if(!maleSleep&&reached(player,BED_APPROACH)){
+            player.cancel();maleSleep=true;player.anchor(BED.x+.76,BED.y,BED.z+.35,0);rig.recenter(player,true);
+            const portrait=innerWidth<720&&innerHeight>innerWidth;
+            const eyeY=Math.min(BED.y+(portrait?7:4.7),HOUSE.height-.5);
+            const eye=portrait?[BED.x+9,eyeY,BED.z+12.3]:[BED.x+5.5,eyeY,BED.z+4.4];
+            rig.showcase(eye,[BED.x,BED.y+.9,BED.z+.35],{interactive:true});
+          }
           if(!femaleSleep&&reached(woman,BED_APPROACH)){woman.cancel();femaleSleep=true;woman.anchor(BED.x-.76,BED.y,BED.z+.35,0);femaleAvatar.update(0,still);}
           if(maleSleep&&femaleSleep)phase='sleeping';
         }

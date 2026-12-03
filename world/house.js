@@ -8,8 +8,12 @@ const SHELL = { x0: HOUSE.x0 - 1, x1: HOUSE.x1 + 1, z0: HOUSE.z0 - 1, z1: HOUSE.
 const POOL_DECK = { x0: POOL.x0 - 1, x1: POOL.x1 + 1, z0: POOL.z0 - 1, z1: POOL.z1 + 1 };
 
 export function defineHouseBlocks(grid) {
-  grid.define('wood_floor', { tex: { all: 'greige_floor' }, tint: colors.lavender, merge: true });
+  grid.define('wood_floor', { tex: { all: 'greige_floor' }, tint: colors.parchment, merge: true });
   grid.define('entry_oak', { tex: { all: 'maple' }, merge: true });
+  for (const [name, tint] of [['compass_sea', colors.patina], ['compass_ink', colors.chartInk],
+    ['compass_brass', colors.copper], ['compass_shell', colors.parchment]]) {
+    grid.define(name, { tex: { all: 'paint' }, tint, merge: true });
+  }
   // The level bridge approach owns the visible surface at y=0. Keep its
   // underlying land solid, but omit the grass top that would fight the deck.
   grid.define('bridge_ground', {
@@ -22,8 +26,8 @@ export function defineHouseBlocks(grid) {
   // The pool's rim: travertine on top, tiled down its inner face to the water.
   grid.define('coping', { tex: { top: 'travertine', side: 'pool_tile', bottom: 'pool_tile' } });
   grid.define('exterior_wall', { tex: { all: 'paint' }, tint: colors.facade, merge: true });
-  grid.define('wall', { tex: { all: 'paint' }, tint: colors.lavender, merge: true });
-  grid.define('roof', { tex: { all: 'paint' }, tint: colors.facade, merge: true });
+  grid.define('wall', { tex: { all: 'white_brick' }, tint: colors.parchment, merge: true });
+  grid.define('roof', { tex: { all: 'white_brick' }, tint: colors.facade, merge: true });
   grid.define('parapet', { tex: { all: 'paint' }, tint: colors.trim, merge: true });
   // A glazed cell is a metre deep; drawing all its faces reads as two thick
   // sheets. Keep one face, on the inner wall line beside the steel frames
@@ -38,7 +42,7 @@ export function defineHouseBlocks(grid) {
   // Keep the facade's collision cells; furnish draws thin panes at the inner
   // wall line so the metre-deep voxel shell cannot slice through open doors.
   grid.define('front_glass', { kind: 'glass', tex: { all: 'glass' }, skipFace: () => true });
-  grid.define('brick', { tex: { all: 'paint' }, tint: colors.lavender, merge: true });
+  grid.define('brick', { tex: { all: 'white_brick' }, tint: colors.parchment, merge: true });
   const loft = { tex: { top: 'greige_floor', side: 'paint', bottom: 'greige_floor' }, merge: true };
   grid.define('loft', { ...loft, tint: colors.loftFloor });
   grid.define('secret_ceiling', { ...loft, tint: colors.lavender });
@@ -47,11 +51,27 @@ export function defineHouseBlocks(grid) {
 }
 
 // What tops each column of the island: floors, decks and paving, else grass.
+// North is up. Each stitch replaces one floor cell, including its walking surface.
+const ROSE = [
+  '...sbs...',
+  '..s.b.s..',
+  '.s..b..s.',
+  's..ibt..s',
+  'bbbbitttt',
+  's..bti..s',
+  '.s..t..s.',
+  '..s.t.s..',
+  '...sts...',
+];
+const INLAY = { s: 'compass_sea', i: 'compass_ink', b: 'compass_shell', t: 'compass_brass' };
+
 export function surfaceAt(x, z) {
   if (x >= SEA_BRIDGE.x - SEA_BRIDGE.width / 2 && x < SEA_BRIDGE.x + SEA_BRIDGE.width / 2
     && z >= SEA_BRIDGE.z0 && z < 30) return 'bridge_ground';
   if (z === HOUSE.z1 && x >= ENTRANCE.x0 && x < ENTRANCE.x1) return 'entry_oak';
   if (inRect(SHELL, x, z)) {
+    if (x >= -3 && x <= 5 && z >= 2 && z <= 10) return INLAY[ROSE[z - 2][x + 3]] || 'entry_oak';
+    if (x >= -3 && x < 10 && z >= -12 && z < HOUSE.z1) return 'entry_oak';
     return 'wood_floor';
   }
   if (inRect(TERRACE, x, z)) return 'deck';

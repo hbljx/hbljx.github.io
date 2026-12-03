@@ -13,8 +13,8 @@ const junction=(x,z,margin=0)=>onBridge(x,z)&&(transitOpening(z,margin)||(x>=X?d
 
 export function buildSeaBridge(B,obstacles,bakes=[]){
   const road={tex:'paint',tint:0x3c4b58},stone={tex:'concrete',tint:0xaabbbd};
-  const steel={tex:'paint',tint:0xe0e8e5},blue={tex:'paint',tint:0x365e70};
-  const gold={tex:'paint',tint:0xe8c581},walk={tex:'pavers',tint:0xc6c8bc};
+  const steel={tex:'paint',tint:0xedddbc},blue={tex:'paint',tint:0x456e69};
+  const gold={tex:'paint',tint:0xca915f},walk={tex:'pavers',tint:0xd6c9a6};
   const light={tex:'paint',tint:0xffe0a1,emissive:1};
   // The top face meets the analytic driving surface at every ramp joint.
   function slab(x,a,ya,b,yb,w,t,look){
@@ -65,18 +65,28 @@ export function buildSeaBridge(B,obstacles,bakes=[]){
     for(const side of [-1,1])B.box(X+side*2.8,-2.35,z,1.1,y+1.65,1.5,stone);
     B.box(X,y-.9,z,width,.4,1.8,blue);
   }
-  // Portal towers and fan stays sit outside the pedestrian lanes.
+  // Each pier carries a steady amber lantern. All four share the bridge batch.
   const stayAnchors=new Set();
   for(const z of [72,108]){
     for(const side of [-1,1]){
       const x=X+side*5.65;
       B.box(x,-3,z,2.2,1.2,3.2,stone);
-      B.box(x,-1.8,z,.95,29.8,1.25,blue);
-      B.box(x,27.7,z,1.15,.5,1.5,gold);
-      B.box(x-side*.49,7,z,.045,19,.36,steel);
-      for(const d of [-26,-18,-10,10,18,26]){
+      B.box(x,-1.8,z,1.42,7.8,1.82,stone);
+      B.box(x,6,z,1.65,.65,2.02,gold);
+      B.box(x,6.65,z,1.18,13.35,1.5,blue);
+      B.box(x,20,z,1.36,.50,1.70,gold);
+      B.box(x,20.5,z,.95,4.9,1.25,steel);
+      B.box(x,25.4,z,2.40,.52,2.38,blue);
+      B.box(x,25.92,z,1.50,1.58,1.50,light);
+      for(const dx of [-.90,.90])for(const dz of [-.90,.90]) {
+        B.box(x+dx,25.92,z+dz,.23,1.58,.23,gold);
+      }
+      B.box(x,27.5,z,2.42,.36,2.42,blue);
+      B.box(x,27.86,z,1.64,.38,1.64,blue);
+      B.box(x,28.24,z,.82,.34,.82,gold);
+      for(const d of [-26,-12,12,26]){
         if(side>0?dockOpening(z+d):subOpening(z+d))continue;
-        beam(x,z,26.8,z+d,bridgeHeight(z+d)+.4,.075,.075,steel);
+        beam(x,z,25.45,z+d,bridgeHeight(z+d)+.4,.16,.16,steel);
         const anchor=`${side}:${z+d}`;
         if(!stayAnchors.has(anchor)){
           stayAnchors.add(anchor);
@@ -86,8 +96,8 @@ export function buildSeaBridge(B,obstacles,bakes=[]){
     }
     // Butt the crossbeam against the inner faces of the .95 m columns.
     // Overlapping their equal-depth front/back faces caused the flicker.
-    B.box(X,24.5,z,2*5.65-.95,.95,1.25,steel);
-    B.box(X,25.5,z,5.8,.18,1.3,gold);
+    B.box(X,24.50,z,2*5.65-.95,.90,1.10,blue);
+    B.box(X,25.40,z,2*5.65-2.40,.30,1.22,gold);
   }
   for(const z of [46,78,110,142,160])for(const side of [-1,1]){
     const x=X+side*(z>=150?8.4:4.65),y=bridgeHeight(z);

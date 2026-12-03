@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { BoxBatch } from '@engine/world/blocks.js';
 import { canvasTexture } from '@engine/world/textures.js';
 import * as P from './paint.js';
+import { buildHarbourLantern, paintHarbourChart } from './tide-hall.js';
 import { createCar } from './car.js';
 import { createMotorcycle } from './motorcycle.js';
 import { createRoadster } from './roadster.js';
@@ -48,10 +49,7 @@ export function furnish({ layer, additionalDoors = [] }) {
     foot(x, z, w + 0.1, d + 0.1, level);
   };
   const pendant = (x, z, y, batch = roof) => {
-    batch.box(x, y + 0.62, z, 0.04, HOUSE.height - y - 0.62, 0.04, L.steel);
-    for (const dx of [-0.19, 0.19]) for (const dz of [-0.19, 0.19]) batch.box(x + dx, y, z + dz, 0.035, 0.62, 0.035, L.steel);
-    for (const dy of [0, 0.58]) batch.box(x, y + dy, z, 0.42, 0.04, 0.42, L.steel);
-    batch.box(x, y + 0.06, z, 0.3, 0.48, 0.3, L.light(0xffdfa8));
+    buildHarbourLantern(batch, x, z, HOUSE.height - .4, y, .34);
     bake('hall-pendant', x, y + .2, z, 3.2, 13, [0, -1, 0]);
   };
   // Broad 3–4 m panes, divided at one mid-height rail on tall walls. The glass
@@ -67,7 +65,7 @@ export function furnish({ layer, additionalDoors = [] }) {
   });
   const doors = createIslandDoors(obstacles, additionalDoors);
   const trim = L.paint(colors.trim), entry = L.paint(colors.ivory);
-  const roomWall = L.paint(colors.lavender), accentWall = L.paint(colors.heather);
+  const roomWall = L.paint(colors.parchment), accentWall = L.paint(colors.heather);
 
   // Slim black structure frames the warm wood walls and uninterrupted glazing.
   for (const x of [HOUSE.x0+.5, 10, HOUSE.x1-.5]) {
@@ -82,11 +80,13 @@ export function furnish({ layer, additionalDoors = [] }) {
     B.box(x, 0, z, 0.38, HOUSE.height, 0.38, L.steel);
     foot(x, z, 0.45, 0.45);
   }
+  const upperLanternY = LOFT.y + 2.30;
   for (const z of [-5, 6]) {
-    roof.box(2, HOUSE.height - 0.4, z, HOUSE.x1 - HOUSE.x0, 0.3, 0.3, L.wood);
+    roof.box(2, HOUSE.height - 0.4, z, HOUSE.x1 - HOUSE.x0, .4, .48, { tex: 'maple' });
     for (const x of [-12, 3, 17]) {
-      if (x === 3 && z === -5) continue; // Replaced with the lounge chandelier over the sofa.
-      pendant(x, z, 6.5);
+      if (x === 3 && z === -5) continue; // The lounge has a larger harbour lantern.
+      const aboveUpperFloor = x === 3 || (x === -12 && z === -5);
+      pendant(x, z, aboveUpperFloor ? upperLanternY : 6.5);
     }
   }
   // The third-floor module owns the replacement skylight and its frame.
@@ -99,8 +99,10 @@ export function furnish({ layer, additionalDoors = [] }) {
   }
   for(const [a,b] of [[HOUSE.x0,BACKDOOR.x0],[BACKDOOR.x1,HOUSE.x1]])glazing(batches.wallN,(a+b)/2,HOUSE.z0-.02,b-a,0,10);
   glazing(batches.wallN,14,HOUSE.z0-.02,2,3,7,0,true);
-  for(const [a,b] of [[HOUSE.z0,-6],[-4,HOUSE.z1]])glazing(batches.wallW,HOUSE.x0-.02,(a+b)/2,b-a,0,10,Math.PI/2);
-  glazing(batches.wallW,HOUSE.x0-.02,-5,2,7,3,Math.PI/2,true);
+  const stairDoor = LOFT_STAIR_DOOR, stairLintelY = stairDoor.y + 3;
+  for(const [a,b] of [[HOUSE.z0,stairDoor.z0],[stairDoor.z1,HOUSE.z1]])glazing(batches.wallW,HOUSE.x0-.02,(a+b)/2,b-a,0,HOUSE.height,Math.PI/2);
+  glazing(batches.wallW,HOUSE.x0-.02,(stairDoor.z0+stairDoor.z1)/2,stairDoor.z1-stairDoor.z0,
+    stairLintelY,HOUSE.height-stairLintelY,Math.PI/2,true);
   // Frame the full-height east facade on either side of the garage opening.
   glazing(batches.wallE,HOUSE.x1+.02,(HOUSE.z0+GARAGE.door.z0)/2,GARAGE.door.z0-HOUSE.z0,0,10,Math.PI/2);
   // The kitchen-side pane south of the garage opening uses the same black
@@ -235,7 +237,7 @@ export function furnish({ layer, additionalDoors = [] }) {
   // sealed save alcove, while removing the study desk and repeated book storage.
   const railW = STAIRS.x0 - LOFT.x0, railX = (LOFT.x0 + STAIRS.x0) / 2;
   foot(railX, LOFT.z1 - 0.1, railW, 0.2, 1);
-  const steps = 16, run = (STAIRS.z1 - STAIRS.z0) / steps;
+  const steps = STAIRS.steps, run = (STAIRS.z1 - STAIRS.z0) / steps;
   const stairX = (STAIRS.x0 + STAIRS.x1) / 2, stairZ = (STAIRS.z0 + STAIRS.z1) / 2;
   const stairWidth = STAIRS.x1 - STAIRS.x0 - .3;
   for (let i = 0; i < steps; i++) {
@@ -335,15 +337,20 @@ export function furnish({ layer, additionalDoors = [] }) {
   });
   ergonomicChair(B, 2.1, -9.55, 0); foot(2.1, -9.55, 0.85, 0.85);
   ergonomicChair(B, 4.05, -9.1, -Math.PI / 2); foot(4.05, -9.1, 0.85, 0.85);
-  // Continue the studio wall's lavender finish across the former opening.
+  // The chart spans the solid wall behind the workstations.
   const studioWallX = 1, studioWallZ = -11.91, studioWallWidth = 4;
   B.box(studioWallX, 0, studioWallZ, studioWallWidth, 4, .1, roomWall);
   foot(studioWallX, studioWallZ, studioWallWidth + .08, .18);
-  // A black pegboard, about the chalkboard's size, is mounted over the wall
-  // panelling behind the two desks, with a few sheets pinned to it.
-  const pegX = 2.95, pegFace = -11.84, pegDepth = .06;
-  B.box(pegX, 1.1, pegFace - pegDepth / 2, 3.6, 2.2, pegDepth, L.steel, { tag: 'work-wall-pegboard' });
-  plane(3.6, 2.2, paint(1080, 660, P.paintPegboard), pegX, 2.2, pegFace + .005);
+  const chartX = 2.23, chartZ = -11.77, chartY = 2.63, width = 6.4, height = 2.4;
+  const chart = paint(640, 240, paintHarbourChart);
+  chart.userData.preserveAtlasResolution = true;
+  plane(width, height, chart, chartX, chartY, chartZ);
+  for (const sign of [-1, 1]) {
+    B.box(chartX + sign * (width / 2 + .08), chartY - height / 2, chartZ, .16, height, .17, trim);
+    B.box(chartX, chartY + sign * (height / 2 + .08) - .08, chartZ, width + .32, .16, .21, L.paint(colors.copper));
+  }
+  // The original notes face the back corridor on the opposite side of the masonry.
+  plane(3.6, 2.2, paint(1080, 660, P.paintPegboard), 5.3, 2.2, -13.035, Math.PI);
   hot('works', 2, 0, -9.7, 7.3, 3.4, 4.5);
 
   // Keep the two certificates; trim only the cabinet's former jersey bay.
@@ -360,16 +367,16 @@ export function furnish({ layer, additionalDoors = [] }) {
 
   // Lounge: the sofa faces a large TV and a low media console.
   B.box(1, 0, -3.2, 5.6, 0.025, 4.5, L.linen);
-  const sofa = L.paint(0x1c1e20);
-  B.box(3, 0.08, -3.2, 1, 0.48, 3.6, sofa);
-  B.box(3.45, 0.48, -3.2, 0.2, 0.62, 3.6, sofa);
-  for (const z of [-4.9, -1.5]) B.box(3, 0.08, z, 1, 0.65, 0.2, sofa);
+  const sofa = { tex: 'linen', tint: 0x65a39b };
+  B.box(3, .08, -3.2, 1, .22, 3.6, { tex: 'maple' });
+  for (const z of [-4.3, -3.2, -2.1]) B.box(2.91, .3, z, .82, .25, 1.06, sofa);
+  B.box(3.42, .3, -3.2, .20, .80, 3.6, sofa);
+  for (const z of [-4.91, -1.49]) B.box(2.91, .3, z, .82, .41, .16, trim);
   foot(3, -3.2, 1.2, 3.8); hot('about', 3, 0, -3.2, 1.4, 1.2, 4);
-  const chandelier = createCrystalChandelier();
-  chandelier.position.set(3, 0, -3.2);
-  planes.push(chandelier);
-  bake('sofa-chandelier', 3, 6.55, -3.2, 3.1, 11.5, [0, -1, 0]);
-  B.box(0.3, 0, -3.2, 1.4, 0.45, 1.8, L.marble); foot(0.3, -3.2, 1.5, 1.9);
+  buildHarbourLantern(roof, 3, -5, HOUSE.height - .4, upperLanternY, .62);
+  bake('sofa-lantern', 3, upperLanternY - .05, -5, 3.1, 11.5, [0, -1, 0]);
+  B.box(.3, .08, -3.2, .92, .28, 1.32, trim);
+  B.box(.3, .36, -3.2, 1.4, .12, 1.8, { tex: 'maple' }); foot(.3, -3.2, 1.5, 1.9);
   // The stair's east side is the TV wall: a panelled balustrade climbs with
   // the flight, stepped like the treads, and the back rooms' face beside it is
   // panelled flush, so screen, fireplace and calendar share one plane (x = WALL).
@@ -530,7 +537,6 @@ export function furnish({ layer, additionalDoors = [] }) {
   const bedroomBottom=LOFT.y, bedroomHeight=3;
   B.box((LOFT.x0+LOFT.x1)/2,bedroomBottom,LOFT.z0+.06,LOFT.x1-LOFT.x0,bedroomHeight,.055,{tex:'glass',glass:true});
   glazing(B,(LOFT.x0+LOFT.x1)/2,LOFT.z0+.06,LOFT.x1-LOFT.x0,bedroomBottom,bedroomHeight);
-  const stairDoor = LOFT_STAIR_DOOR;
   const westPaneWidth = stairDoor.z0 - LOFT.z0, westPaneZ = (LOFT.z0 + stairDoor.z0) / 2;
   B.box(stairDoor.x,bedroomBottom,westPaneZ,.055,bedroomHeight,westPaneWidth,{tex:'glass',glass:true});
   glazing(B,stairDoor.x,westPaneZ,westPaneWidth,bedroomBottom,bedroomHeight,Math.PI/2);
@@ -697,112 +703,6 @@ function ergonomicChair(B, x, z, ry) {
       B.box(cx, 0.72, 0, 0.09, 0.04, 0.36, black);
     }
   });
-}
-
-function createCrystalChandelier() {
-  const group = new THREE.Group();
-  const gold = new THREE.MeshPhongMaterial({ color: 0xc99f56, specular: 0xffe5a7, shininess: 82 });
-  const crystal = new THREE.MeshPhongMaterial({ color: 0xd8f2fa, specular: 0xffffff, shininess: 120 });
-  const champagne = new THREE.MeshPhongMaterial({ color: 0xffe8b1, emissive: 0xc87a23, emissiveIntensity: .62, specular: 0xffffff, shininess: 70 });
-  const rodGeometry = new THREE.CylinderGeometry(1, 1, 1, 8);
-  const ringGeometry = new THREE.TorusGeometry(1, .025, 6, 48);
-  const gemGeometry = new THREE.OctahedronGeometry(1, 0);
-  const beadGeometry = new THREE.SphereGeometry(1, 8, 6);
-  const cupGeometry = new THREE.CylinderGeometry(.72, 1, 1, 10);
-  const bulbGeometry = new THREE.SphereGeometry(1, 10, 8);
-  const rods = [], rings = [], gems = [], beads = [], cups = [], bulbs = [];
-  const up = new THREE.Vector3(0, 1, 0), direction = new THREE.Vector3(), midpoint = new THREE.Vector3();
-  const dummy = new THREE.Object3D();
-
-  const add = (list, position, scale, rotation = null) => {
-    dummy.position.set(...position);
-    dummy.scale.set(...scale);
-    if (rotation) dummy.rotation.set(...rotation);
-    else dummy.rotation.set(0, 0, 0);
-    dummy.updateMatrix();
-    list.push(dummy.matrix.clone());
-  };
-  const addRod = (a, b, radius) => {
-    direction.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-    midpoint.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2);
-    dummy.position.copy(midpoint);
-    dummy.quaternion.setFromUnitVectors(up, direction.clone().normalize());
-    dummy.scale.set(radius, direction.length(), radius);
-    dummy.updateMatrix();
-    rods.push(dummy.matrix.clone());
-  };
-  const addCylinder = (list, x, y, z, radius, height) => add(list, [x, y, z], [radius, height, radius]);
-  const addGem = (x, y, z, sx = .085, sy = .19, sz = .085) => add(gems, [x, y, z], [sx, sy, sz]);
-  const addRing = (radius, y) => add(rings, [0, y, 0], [radius, radius, radius], [Math.PI / 2, 0, 0]);
-  const put = (geometry, material, matrices, name) => {
-    const mesh = new THREE.InstancedMesh(geometry, material, matrices.length);
-    matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.computeBoundingSphere();
-    mesh.name = name;
-    mesh.castShadow = false;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-  };
-
-  // A broad ceiling rose, a long polished drop rod and three fine collars.
-  addCylinder(cups, 0, 9.48, 0, .3, .09);
-  addCylinder(cups, 0, 9.39, 0, .22, .045);
-  addCylinder(rods, 0, 8.04, 0, .035, 2.82);
-  for (const y of [8.95, 8.1, 7.25, 6.65]) addCylinder(cups, 0, y, 0, .095, .055);
-
-  // A broad crown feeds eight long scrolled arms and a deep, layered crystal skirt.
-  addRing(.38, 6.48); addRing(.56, 6.3); addRing(1.25, 6.02); addRing(1.03, 5.78);
-  addRing(.79, 5.54); addRing(.55, 5.3); addRing(.39, 5.25);
-  addCylinder(cups, 0, 6.28, 0, .18, .32);
-  addCylinder(cups, 0, 5.82, 0, .115, .72);
-  addCylinder(cups, 0, 5.38, 0, .1, .38);
-  for (let i = 0; i < 8; i++) {
-    const a = i * Math.PI / 4, dx = Math.sin(a), dz = Math.cos(a);
-    const p0 = [0, 6.27, 0], p1 = [dx * .42, 6.39, dz * .42], p2 = [dx * .88, 6.48, dz * .88], p3 = [dx * 1.32, 6.4, dz * 1.32];
-    addRod(p0, p1, .026); addRod(p1, p2, .024); addRod(p2, p3, .022);
-    addCylinder(cups, dx * 1.32, 6.43, dz * 1.32, .14, .12);
-    addCylinder(bulbs, dx * 1.32, 6.61, dz * 1.32, .11, .21);
-    addGem(dx * 1.32, 6.77, dz * 1.32, .05, .085, .05);
-    addRod([dx * 1.32, 6.32, dz * 1.32], [dx * 1.32, 6.04, dz * 1.32], .012);
-    addGem(dx * 1.32, 5.95, dz * 1.32, .07, .13, .07);
-  }
-
-  // Dense faceted drops cascade across four widening tiers; the lowest point stays unchanged.
-  for (let i = 0; i < 24; i++) {
-    const a = i * Math.PI / 12, x = Math.sin(a) * 1.25, z = Math.cos(a) * 1.25;
-    addCylinder(beads, x, 5.99, z, .042, .05);
-    addRod([x, 5.96, z], [x, 5.79, z], .01);
-    addGem(x, 5.7, z, .078, .16, .078);
-  }
-  for (let i = 0; i < 22; i++) {
-    const a = i * Math.PI / 11, x = Math.sin(a) * 1.03, z = Math.cos(a) * 1.03;
-    addCylinder(beads, x, 5.75, z, .039, .045);
-    addRod([x, 5.72, z], [x, 5.55, z], .009);
-    addGem(x, 5.46, z, .074, .16, .074);
-  }
-  for (let i = 0; i < 18; i++) {
-    const a = i * Math.PI / 9, x = Math.sin(a) * .79, z = Math.cos(a) * .79;
-    addCylinder(beads, x, 5.51, z, .036, .042);
-    addRod([x, 5.48, z], [x, 5.32, z], .009);
-    addGem(x, 5.23, z, .07, .15, .07);
-  }
-  for (let i = 0; i < 14; i++) {
-    const a = i * Math.PI / 7, x = Math.sin(a) * .55, z = Math.cos(a) * .55;
-    addCylinder(beads, x, 5.27, z, .033, .04);
-    addRod([x, 5.24, z], [x, 5.08, z], .008);
-    addGem(x, 5.0, z, .065, .14, .065);
-  }
-  addCylinder(beads, 0, 5.03, 0, .06, .08);
-  addGem(0, 4.84, 0, .13, .32, .13);
-
-  put(rodGeometry, gold, rods, 'chandelier-goldwork');
-  put(ringGeometry, gold, rings, 'chandelier-rings');
-  put(cupGeometry, gold, cups, 'chandelier-cups');
-  put(beadGeometry, gold, beads, 'chandelier-spacers');
-  put(gemGeometry, crystal, gems, 'chandelier-crystals');
-  put(bulbGeometry, champagne, bulbs, 'chandelier-candle-bulbs');
-  return group;
 }
 
 // A future companion outside: a lean black-and-rust Doberman with a deep chest,

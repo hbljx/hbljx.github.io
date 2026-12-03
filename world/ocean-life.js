@@ -4,6 +4,71 @@ import { SHALLOW_REEFS } from './coral-models.js';
 import { buildDeepSea, createSeabed, seabedAt } from './deep-sea.js';
 import { createWhaleWaterEffects } from './whale-water.js';
 import { HOUSE, SEA_LEVEL } from './layout.js';
+import { BASEMENT } from './basement.js';
+
+// Join the stepped rock gardens to the north reef. Reuse its draw and swim
+// shader while leaving the shared reef geometry at other windows untouched.
+function extendNorthReef(reef, bedAt) {
+  const geometry = new THREE.BufferGeometry();
+  const data = { position: [], normal: [], color: [], swimWeight: [], swimAxis: [] };
+  const cube = new THREE.BoxGeometry(), color = new THREE.Color();
+  const { position: p, normal: n } = cube.attributes;
+  const origin = reef.position, scale = reef.scale;
+  function box(x,y,z,w,h,d,tint,drift=0) {
+    color.setHex(tint);
+    for (const i of cube.index.array) {
+      data.position.push((x+p.getX(i)*w-origin.x)/scale.x,
+        (y+(p.getY(i)+.5)*h-origin.y)/scale.y, (z+p.getZ(i)*d-origin.z)/scale.z);
+      data.normal.push(n.getX(i),n.getY(i),n.getZ(i));
+      data.color.push(color.r,color.g,color.b);
+      data.swimWeight.push(drift);
+      data.swimAxis.push(.13,.025,0);
+    }
+  }
+  const west = BASEMENT.x0, north = BASEMENT.z0;
+  const patches = [
+    [west-7,north+5,3.2,0xff8077], [west-13,north-9,5.4,0xb18add],
+    [west+5,north-6,2.6,0xfbb95a], [west+14,north-11,4.2,0xf483ac],
+    [west+39,north-9,3.1,0xb28eee],
+  ];
+  for (const [i,[x,z,rise,coral]] of patches.entries()) {
+    const top = bedAt(x,z)+rise, side = i%2 ? -1 : 1;
+    box(x,top-rise-.5,z,8,rise-1,5,0x597c80);
+    box(x+.5*side,top-1.5,z-.3,6,1,3.8,0x709798);
+    box(x,top-.5,z,4,.5,3,0x98aba0);
+    // Upright seaweed, branching staghorn coral and a smaller fan on the ledge.
+    for (let k=0;k<4;k++) {
+      const bx=x+side*(k*.5-.4), height=1.7+(k*3+i)%5*.55;
+      box(bx,top,z-.8,.24,height,.25,0x26997e);
+      box(bx+.08,top+height,z-.8,.3,.7,.24,0x70c882);
+      box(bx,top+height*.52,z-.57,.18,.68,.22,0x52bb7e);
+    }
+    for (const [cx,cy,cz,s] of [[x-.7*side,top,z+.6,1],[x+2.9*side,top-.5,z+.55,.58]]) {
+      box(cx,cy,cz,.35*s,1.85*s,.36*s,coral);
+      for (const a of [-1,1]) {
+        const y=cy+(.8+.26*a)*s;
+        box(cx+.49*s*a,y,cz,.67*s,.26*s,.27*s,coral);
+        box(cx+.7*s*a,y+.26*s,cz,.25*s,.72*s,.27*s,coral);
+      }
+    }
+    // Layer schools above the foreground reefs, inside the sheltered cove.
+    if (i===1 || i===4) continue;
+    for (let k=0;k<7;k++) {
+      const fx=x+(k-3)*1.03, fy=top+5.3+(k*3%5)*.34, fz=z+(k%3)*.65;
+      const tint=i===2 ? 0x86dcea : 0xffbc56;
+      box(fx,fy,fz,.66,.28,.19,tint,1);
+      box(fx-.4*side,fy-.05,fz,.16,.38,.1,tint,1);
+      box(fx+.19*side,fy+.145,fz,.072,.069,.202,0x28324b,1);
+    }
+  }
+  cube.dispose();
+  for (const [name, extra] of Object.entries(data)) {
+    const base = reef.geometry.attributes[name], array = new Float32Array(base.array.length+extra.length);
+    array.set(base.array); array.set(extra,base.array.length);
+    geometry.setAttribute(name,new THREE.BufferAttribute(array,base.itemSize));
+  }
+  reef.geometry = geometry;
+}
 
 // Shallow life can be culled per animal or reef. Abyss scenery draws only underwater,
 // without extra lights, shadow passes or frame-by-frame geometry uploads.
@@ -49,14 +114,19 @@ export function createOceanLife(deepBatch,tunnelPath=null){
   const basementStart=creatures.length,basementSchool=createOceanModel('fish-school',{fishCount:8});
   // The observatory opens onto the same sea as the island. Each window has
   // a reef garden and a small school; paths remain outside the glass envelope.
-  for (const [i,[x,z]] of [[-32,-9],[36,-10],[2,-34],[5,23]].entries()) {
-    const reef=animal('reef',x,seabedAt(x,z)-.2,z,0,0,0);
+  const gardens = [
+    [BASEMENT.x0-7, -9, 3.7], [BASEMENT.x1+7, -10, 4.5],
+    [2, BASEMENT.z0-7, 3.7], [20, BASEMENT.z1+7, 4.1],
+  ];
+  for (const [i,[x,z,rise]] of gardens.entries()) {
+    const reef=animal('reef',x,bedAt(x,z)-.23,z,0,0,0);
     reef.scale.set(1.25,2.1,1.25);
-    const school=animal('fish-school',x,-5.1,z,i<2?1.1:6,i<2?6:1.1,.19,i*1.4);
+    if (i===2) extendNorthReef(reef,bedAt);
+    const school=animal('fish-school',x,BASEMENT.y+rise,z,i<2?1.1:6,i<2?6:1.1,.19,i*1.4);
     school.geometry=basementSchool;school.scale.setScalar(.6);
   }
-  animal('turtle',-32,-5.7,5,1.2,3,.09,1);
-  animal('turtle',17,-5.2,-34,3,1,.07,2);
+  animal('turtle',BASEMENT.x0-7,BASEMENT.y+2.3,5,1.2,3,.09,1);
+  animal('turtle',17,BASEMENT.y+5.5,BASEMENT.z0-7,3,1,.07,2);
   const basementCreatures=creatures.splice(basementStart);basementGroup.add(...basementCreatures);
   // Schooling fish pass the submerged windows without crossing the walls.
   for(const [x,y,z,rx,rz,phase] of [

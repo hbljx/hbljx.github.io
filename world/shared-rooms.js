@@ -63,10 +63,10 @@ export function buildSharedRooms(B, obstacles, lighting) {
     for(const dx of sharedWest?[width/2]:[-width/2,width/2])B.box(x+dx,y,z,.1,.1,depth,darkFrame);
     B.box(x,y,z,width,.06,.06,darkFrame);
   }
-  // Match the lavender studio wall and retain its exact cut edge.
+  // Carry the studio masonry to its fractional end beside the diploma.
   const endWidth = STUDIO_WALL_END - Math.floor(STUDIO_WALL_END);
   if (endWidth > 0) partition(STUDIO_WALL_END - endWidth / 2, -12.5, endWidth, 1, 4,
-    lavender);
+    {tex:'white_brick',tint:colors.parchment});
 
   // Library: two banks of actual books, a shared desk and two reading chairs.
   B.box(-20,0,-22.4,10.9,.018,9.4,{tex:'parquet'});

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { COURT, RIM, ISLAND, POOL, BED, floorAt } from './layout.js';
+import { COURT, RIM, ISLAND, HOUSE, LOFT, POOL, BED, floorAt } from './layout.js';
 import { createActivityVisuals, paintTV, paintCinema } from './activity-visuals.js';
 import { getSeats, SEATS } from './seats.js';
 import { LIFE_SPOTS, createLifeVisuals } from './life-visuals.js';
@@ -42,8 +42,8 @@ export const ACTIVITY_SPOTS = [
   { id: 'tea', title: '三楼茶室 · 泡茶', at: [-11, 2], floor: 11, radius: 1.5, anchor: [-8.3, 11, -1.5], yaw: -Math.PI / 2, view: [-6.3, 13.8, 3.8], look: [-11, 12, -1.5] },
   { id: 'airplane', title: '领地飞机 · 驾驶飞机', at: [12, 4.2], floor: 11, radius: 1.6 },
   { id: 'basketball', title: '篮球场 · 投篮', at: [-12, 4], floor: 0, radius: 3, view: [-8, 6, 14], look: [-13.5, 1.5, 4] },
-  { id: 'sleep', title: '卧室 · 睡觉', at: [BED.x + 2.2, BED.z + .35], floor: BED.y, radius: 2, anchor: [BED.x, BED.y, BED.z + .35], yaw: 0, view: [BED.x + 4, BED.y + 4, BED.z + 3.65], look: [BED.x, BED.y + .8, BED.z + .15] },
-  { ...activitySeat('reading', 'reading'), title: '灵感书房 · 看书', at: [-7.3, -6.7], floor: 4, radius: 2, view: [-6.1, 7, -5], look: [-8.8, 5, -6.6] },
+  { id: 'sleep', title: '卧室 · 睡觉', at: [BED.x + 2.2, BED.z + .35], floor: BED.y, radius: 2, anchor: [BED.x, BED.y, BED.z + .35], yaw: 0, view: [BED.x + 4, Math.min(BED.y + 4, HOUSE.height - .5), BED.z + 3.65], look: [BED.x, BED.y + .8, BED.z + .15] },
+  { ...activitySeat('reading', 'reading'), title: '灵感书房 · 看书', at: [-7.3, -6.7], floor: LOFT.y, radius: 2, view: [-6.1, LOFT.y + 3, -5], look: [-8.8, LOFT.y + 1, -6.6] },
   { ...activitySeat('tv', 'sofa-2'), residentAt: [1.85, -3.2], title: '日常客厅 · 看电视', at: [1, -.3], floor: 0, radius: 3, view: [9, 5, 2], look: [1.4, 1.1, -3.2] },
   { ...activitySeat('tv-left', 'sofa-1'), activityId: 'tv', title: '日常客厅 · 沙发看电视', at: [1.85, -4.15], floor: 0, radius: 1.2 },
   { ...activitySeat('tv-right', 'sofa-3'), activityId: 'tv', title: '日常客厅 · 沙发看电视', at: [1.85, -2.25], floor: 0, radius: 1.2 },

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BASEMENT } from './basement.js';
 
 export const DEEP_LANDMARKS = [
   { name: '荧光珊瑚林', x: -350, z: 285, depth: 260, color: '#67edce' },
@@ -26,7 +27,14 @@ export function seabedAt(x, z) {
   const ridges = Math.sin(x * .035 + Math.sin(z * .012) * 2) * Math.cos(z * .021) * 20;
   const roughness = Math.sin(x * .061 - z * .028) * Math.cos(z * .047) * 7;
   const abyss = -34 - depth * 386 + (broadRelief + ridges + roughness) * (.3 + depth * .7);
-  return lerp(coast, abyss, (1 - smoothstep(x, -20, 48)) * smoothstep(z, 10, 32));
+  const naturalBed = lerp(coast, abyss, (1 - smoothstep(x, -20, 48)) * smoothstep(z, 10, 32));
+  // Keep the terrain triangles below the observatory, lift and reef gardens.
+  // Leave enough room for the coarse coastal grid to interpolate at the edges.
+  const dx = Math.max(0, BASEMENT.x0 - x, x - BASEMENT.x1);
+  const dz = Math.max(0, BASEMENT.z0 - z, z - BASEMENT.z1);
+  if (dx >= 38 || dz >= 38) return naturalBed;
+  const gardenBed = BASEMENT.y - 1.25 + .14 * Math.sin(x * .13 + z * .11);
+  return lerp(Math.min(naturalBed, gardenBed), naturalBed, smoothstep(Math.hypot(dx, dz), 22, 38));
 }
 
 // Denser samples near the tunnel keep its slopes smooth. The coarser grid

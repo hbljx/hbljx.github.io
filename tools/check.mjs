@@ -109,10 +109,29 @@ for (const view of VIEWS) {
   });
   console.log(`${view.name}: actor collision: ${collisionFailures.length ? collisionFailures.join(', ') : 'passed'}`);
   if (collisionFailures.length) errors.push('actor collision regression');
+  // The chart house's stepped eaves can be picked from the air and walked on.
+  const roofErrors = await page.evaluate(async () => {
+    const { thirdFloor, ground } = __home.world;
+    if (!thirdFloor) return [];
+    const THREE = await import('three');
+    const { x0, z0, z1 } = thirdFloor.room, z = (z0 + z1) / 2;
+    const failures = [];
+    for (const [inset, y] of [[-.14,14.96],[.78,15.26],[1.62,15.56],[2.48,15.86],[3.22,16.16],[8,16.16]]) {
+      const x = x0 + inset;
+      const ray = new THREE.Ray(new THREE.Vector3(x,30,z), new THREE.Vector3(0,-1,0));
+      const heights = [thirdFloor.pick(ray)?.point.y, ground.canStand(x,z,y)?.y, thirdFloor.flightHeight(x,z)];
+      if (!heights.every(h => Math.abs(h-y)<.001) || thirdFloor.collides(x,y,z) || !thirdFloor.collides(x,y-.14,z))
+        failures.push('pavilion roof at x=' + x);
+    }
+    return failures;
+  });
+  errors.push(...roofErrors);
   // The main house must reach every elevator stop without putting the rider in flight or water.
   const traversal = await page.evaluate(async () => {
     const h = __home, elevator = h.world.elevator;
     if (!elevator) return null;
+    const layout = await import('@world/layout.js');
+    const { LOFT, STAIRS } = layout;
     const empty = { x: 0, z: 0, run: false };
     const doors = h.world.animated.doors;
     const front = () => doors.states.filter(door => door.id.startsWith('front-'));
@@ -122,8 +141,8 @@ for (const view of VIEWS) {
       [['garage'], 30.2, -6.5, 0, 33.5, -2.5],
       [['garage-side'], 10.98, -2, 0, 9.5, -2],
       [['back'], 13, -28.5, 0, 14, -30.5],
-      [['bedroom'], -4.5, -3.88, 4, -4.5, -2.3],
-      [['hidden'], -17, -9.5, 4, -15.5, -9.5],
+      [['bedroom'], -4.5, -3.88, LOFT.y, -4.5, -2.3],
+      [['hidden'], -17, -9.5, LOFT.y, -15.5, -9.5],
       [['roof-room-left', 'roof-room-right'], -11, 5.86, 11, -11, 7.8],
     ];
     let allDoorsToggle = true, allDoorsAutoOpen = true;
@@ -194,10 +213,32 @@ for (const view of VIEWS) {
     const household = h.extras.household;
     const positions = [...(household ? [household.woman, ...household.parents.actors].map(a => a.pos) : []), ...h.pets.map(p => p.position)];
     const savedX = positions.map(pos => pos.x);
+    const floorErrors = [];
     let up = false, down = false, basement = false, second = false;
     try {
       positions.forEach((pos, i) => { pos.x = 1e4 + i * 2; });
       const ground = stop('1'), roof = stop('3'), below = stop('B1'), upper = stop('2');
+      if (LOFT.y !== 6 || upper.y !== LOFT.y || roof.y !== layout.HOUSE.height + 1) floorErrors.push('floor elevations');
+      const p = h.player, stairX = (STAIRS.x0 + STAIRS.x1) / 2;
+      const lowZ = STAIRS.z1 + .75, highZ = STAIRS.z0 - .75;
+      function walkStair(direction, targetZ, height) {
+        const input = { ...empty, z: direction };
+        for (let i = 0; i < 360 && (targetZ-p.pos.z)*direction > 0; i++) {
+          doors.update(1/60, h.nav, [p]);
+          p.update(1/60, input, 0);
+          if (p.mode !== 'ground') return false;
+        }
+        return Math.abs(p.pos.z-targetZ) < .15 && Math.abs(p.floorY-height) < .01;
+      }
+      if (!p.restore(stairX, 0, lowZ, 0) || !walkStair(-1, highZ, LOFT.y) || !walkStair(1, lowZ, 0))
+        floorErrors.push('main stairs round trip');
+      // Check the lower and upper outside landings against their stair surfaces.
+      const outside = h.world.thirdFloor;
+      for (const [landing, height] of [[outside.foot, LOFT.y], [outside.exit, roof.y]]) {
+        const stand = h.world.ground.canStand(landing.x, landing.z, height);
+        if (landing.y !== height || Math.abs((stand?.y ?? Infinity)-height) > .01)
+          floorErrors.push('outside stair landing at '+height);
+      }
       const { x, y, z } = ground.landing;
       if (h.player.restore(x, y, z, 0)) {
         up = ride(ground, roof);
@@ -206,13 +247,13 @@ for (const view of VIEWS) {
         second = basement && ride(below, upper) && ride(upper, ground);
       }
     } finally { positions.forEach((pos, i) => { pos.x = savedX[i]; }); }
-    const layout = await import('@world/layout.js');
     const dog = h.dog && h.pets[layout.PETS?.cat ? 1 : 0];
     const dogIndoors = !dog || dog.routes.some(route => layout.inHouse(route.at(-1).x, route.at(-1).z));
-    return { up, down, basement, second, dogIndoors, entranceInitiallyOpen, allDoorsToggle, allDoorsAutoOpen, roofRoomCollisionSynced, blockedClosed, openedByE, passedOpen, closedByE, blockedAgain, passableOpen };
+    return { up, down, basement, second, floorErrors, dogIndoors, entranceInitiallyOpen, allDoorsToggle, allDoorsAutoOpen, roofRoomCollisionSynced, blockedClosed, openedByE, passedOpen, closedByE, blockedAgain, passableOpen };
   });
   if (traversal) {
     console.log(`${view.name}: elevator stops and indoor dog route: ${JSON.stringify(traversal)}`);
+    errors.push(...(traversal.floorErrors ?? []));
     if (!traversal.up || !traversal.down || !traversal.basement || !traversal.second || traversal.entranceInitiallyOpen && !traversal.dogIndoors || !traversal.allDoorsToggle || !traversal.allDoorsAutoOpen || !traversal.roofRoomCollisionSynced || !traversal.blockedClosed || !traversal.openedByE || !traversal.passedOpen || !traversal.closedByE || !traversal.blockedAgain || !traversal.passableOpen) errors.push('showcase traversal or door regression');
   }
   // Aircraft at cruising height must retain hazy ground detail in bad weather.

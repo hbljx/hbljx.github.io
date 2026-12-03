@@ -37,14 +37,16 @@ export const RIM = { x: -19.28, y: 3.05, z: (COURT.z0 + COURT.z1) / 2, r: 0.31 }
 // there is a clear run-up to jump from.
 export const VERTEC = { x: -5.6, z: 15.05, yaw: Math.PI / 2 };
 
+// The dry observation room sits below the island slab.
+export const BASEMENT = { x0: -25, x1: 29, z0: -27, z1: 16, y: -16, ceiling: -2 };
 // A full-floor master suite, reached by a broad stair along its east edge.
-export const LOFT = { x0: -26, x1: -3, z0: -16, z1: -4, y: 4 };
+export const LOFT = { x0: -26, x1: -3, z0: -16, z1: -4, y: 6 };
 export const LOFT_STAIR_DOOR = { x: LOFT.x0 + .02, y: LOFT.y, z0: -6, z1: -4 };
 // Furniture, sleeping poses and bedding share the same bed origin.
 export const BED = { x: -12, y: LOFT.y, z: -13.61 };
 // A broad straight stair beside the court, rising north into the mezzanine.
-// Eight metres of run for four metres of rise replaces the old 45-degree ladder.
-export const STAIRS = { x0: -6.8, x1: -3, z0: -4, z1: 4 };
+// Quarter-metre risers fit the existing eight-metre run.
+export const STAIRS = { x0: -6.8, x1: -3, z0: -4, z1: 4, steps: Math.ceil(LOFT.y / .25) };
 // Walkable glazing fills the centre and the free roof areas around the tea room.
 export const ROOF_GLASS = [
   { x0: -2, x1: 20, z0: -27, z1: 15 },
@@ -122,7 +124,10 @@ export const onStairs = (x, z) => inside(STAIRS, x, z);
 // Floor height under (x, z): ground, the mezzanine, or the stair between them.
 export function floorAt(x, z) {
   if (onLoft(x, z)) return LOFT.y;
-  if (onStairs(x, z)) return Math.max(0, Math.min(LOFT.y, (STAIRS.z1 - z) * (LOFT.y / (STAIRS.z1 - STAIRS.z0))));
+  if (onStairs(x, z)) {
+    const tread = Math.ceil((STAIRS.z1 - z) * STAIRS.steps / (STAIRS.z1 - STAIRS.z0));
+    return tread * LOFT.y / STAIRS.steps;
+  }
   return 0;
 }
 
@@ -139,7 +144,7 @@ export const FOREST = [
 ];
 
 // Baked lamp light covers the house and bridge at the original texel density.
-export const LIGHT_VOLUME = { min: [-28, -8.5, -30], extent: [66, 24, 202], size: [66, 32, 202] };
+export const LIGHT_VOLUME = { min: [-28, BASEMENT.y - .5, -30], extent: [66, 16 - BASEMENT.y, 202], size: [66, Math.ceil((16 - BASEMENT.y) / .75), 202] };
 // The weather's shelter map covers the island, the mountain and the pier.
 export const SHELTER = { x0: -64, z0: -52, w: 144, d: 324 };
 // Flying out of the house goes through the front doors.

@@ -45,7 +45,7 @@ export function createRig(camera, world) {
   function orbit(dx, dy) {
     if (show?.interactive && show.back < 0) {
       show.yawGoal -= dx * 0.0052;
-      show.pitchGoal = THREE.MathUtils.clamp(show.pitchGoal + dy * 0.0042, 0.06, 1.38);
+      show.pitchGoal = THREE.MathUtils.clamp(show.pitchGoal + dy * 0.0042, show.minPitch, show.maxPitch);
       return;
     }
     if (lying) {
@@ -98,6 +98,8 @@ export function createRig(camera, world) {
       pos: new THREE.Vector3(...pos), look: new THREE.Vector3(...at),
       from: camera.position.clone(), fromLook: focus.clone(),
       yaw: angle, yawGoal: angle, pitch: elevation, pitchGoal: elevation,
+      // A horizontal drag must not snap an upward-looking view above its target.
+      minPitch: Math.min(.06, elevation), maxPitch: Math.max(1.38, elevation),
       distance: radius, distanceGoal: radius,
     };
   }
@@ -124,7 +126,11 @@ export function createRig(camera, world) {
     const hit = world.grid.raycast(focus, dir, full, (type, group) => type.kind !== 'glass' && !world.hidden.has(group));
     const slope = world.viewBlock?.(focus, dir, full) ?? Infinity;
     const block = Math.min(hit ? hit.t : Infinity, slope);
-    const want = block < full ? Math.max(1.4, block - 0.4) : full;
+    // The basement's switchback landings are only a metre from the glass.
+    // The usual minimum would put the camera outside the dry room.
+    const inBasement = focus.y < 0 && world.basement?.dryContains(focus.x, focus.y, focus.z);
+    const want = inBasement ? Math.min(full, Math.max(.32, block - .18))
+      : block < full ? Math.max(1.4, block - .4) : full;
     reach = want < reach ? want : reach + (want - reach) * (1 - Math.exp(-dt * 3));
     reach = Math.min(reach, full);
     out.copy(focus).addScaledVector(dir, reach);

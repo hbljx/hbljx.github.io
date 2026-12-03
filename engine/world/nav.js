@@ -82,7 +82,12 @@ export function createNav(grid, obstacles) {
     const k = cellOf(x, z);
     if (k < 0 || blocked[k]) return false;
     const h = floor[k];
-    if (from !== undefined && Math.abs(h - from) > STEP && !(isWet(h) || isWet(from))) return false;
+    if (from !== undefined && Math.abs(h - from) > STEP) {
+      // Dry rooms below the grid must reach it via a staircase or lift.
+      const b = L.BASEMENT;
+      if (b && from < 0 && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1) return false;
+      if (!isWet(h) && !isWet(from)) return false;
+    }
     for (let a = 0; a < 8; a++) {
       const px = x + Math.cos(a * Math.PI / 4) * RADIUS, pz = z + Math.sin(a * Math.PI / 4) * RADIUS;
       const pk = cellOf(px, pz);

@@ -1,6 +1,8 @@
 // Seat surfaces match the existing batched furniture in furnish.js. `at` is
 // an open approach point; `anchor` keeps the actual floor for the player, while
 // `seatHeight` is the absolute cushion top used by the seated avatar pose.
+import { BED, LOFT } from './layout.js';
+
 export function makeSeat(id, title, x, floor, z, seatHeight, yaw, at, radius = 1.65) {
   const fx = Math.sin(yaw), fz = Math.cos(yaw);
   return {
@@ -14,13 +16,13 @@ export function makeSeat(id, title, x, floor, z, seatHeight, yaw, at, radius = 1
 export const SEATS = [
   makeSeat('studio-main', 'AI 工作台 · 电脑椅', 2.1, 0, -9.55, .57, Math.PI, [1.2, -8.3]),
   makeSeat('studio-side', 'AI 工作台 · 双屏电脑椅', 4.05, 0, -9.1, .57, Math.PI / 2, [3.8, -7.9]),
-  makeSeat('reading', '灵感书房 · 阅读椅', -8.8, 4, -6.85, 4.57, 0, [-7.4, -6.85]),
+  makeSeat('reading', '灵感书房 · 阅读椅', -8.8, LOFT.y, -6.85, LOFT.y + .57, 0, [-7.4, -6.85]),
   ...[-4.15, -3.2, -2.25].map((z, i) =>
     makeSeat(`sofa-${i + 1}`, '日常客厅 · 沙发', 2.95, 0, z, .56, -Math.PI / 2, [1.85, z], 1.2)),
-  makeSeat('bed-west', '卧室 · 床沿', -13.4, 4, -12.77, 4.66, -Math.PI / 2, [-14.5, -12.77], 1.45),
-  makeSeat('bed-east', '卧室 · 床沿', -10.6, 4, -12.77, 4.66, Math.PI / 2, [-9.45, -12.77], 1.45),
+  makeSeat('bed-west', '卧室 · 床沿', -13.4, BED.y, -12.77, BED.y + .66, -Math.PI / 2, [-14.5, -12.77], 1.45),
+  makeSeat('bed-east', '卧室 · 床沿', -10.6, BED.y, -12.77, BED.y + .66, Math.PI / 2, [-9.45, -12.77], 1.45),
   ...[-13, -12, -11].map((x, i) =>
-    makeSeat(`bed-bench-${i + 1}`, '卧室 · 床尾凳', x, 4, -11.625, 4.49, 0, [x, -10.56], 1.25)),
+    makeSeat(`bed-bench-${i + 1}`, '卧室 · 床尾凳', x, BED.y, -11.625, BED.y + .49, 0, [x, -10.56], 1.25)),
   ...[16.6, 18.2].map((x, i) =>
     makeSeat(`island-${i + 1}`, '厨房 · 吧台凳', x, 0, 9.8, .75, Math.PI, [x, 10.7], 1.25)),
   ...[15.45, 16.55].flatMap((x, i) => [
