@@ -25,6 +25,9 @@ class Installation {
     this.pitch = .3;
     this.zoom = 1;
     this.point = new Float32Array(3);
+    // ResizeObserver sizes and paints all canvases together after insertion.
+    // Only the neural sphere uses this mesh.
+    if (type !== 'works') return;
     this.nodes = new Float32Array(180 * 3);
     this.projected = new Float32Array(180 * 3);
     this.edges = [];
@@ -35,7 +38,6 @@ class Installation {
     for (let i = 0; i < 180; i++) for (let j = i + 1; j < 180; j++) {
       if (Math.hypot(this.nodes[i*3]-this.nodes[j*3], this.nodes[i*3+1]-this.nodes[j*3+1], this.nodes[i*3+2]-this.nodes[j*3+2]) < 29) this.edges.push(i, j);
     }
-    this.resize();
   }
 
   resize() {
@@ -114,7 +116,7 @@ class Installation {
   }
 
   draw() {
-    if (!this.ctx || !this.canvas.width) return;
+    if (!this.ctx || !this.scale) return;
     const c = this.ctx, t = this.time, primary = this.colors[0], secondary = this.colors[1];
     c.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     c.clearRect(0, 0, 560, 400);

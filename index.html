@@ -13,35 +13,9 @@
 <meta property="og:image" content="assets/li.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/li.png">
-<link rel="stylesheet" href="navigation/home.css?v=20261129-home-controls">
-<link rel="stylesheet" href="navigation/about-effects.css?v=20261115-no-divider">
-<link rel="stylesheet" href="navigation/about-pointers.css?v=20261115-about-pointers">
-<link rel="stylesheet" href="navigation/scene-cursors.css?v=20261118">
-<link rel="stylesheet" href="navigation/atlas-pointers.css?v=20261117">
-<link rel="stylesheet" href="navigation/garden-arrival.css">
-<link rel="stylesheet" href="navigation/countdown-effects.css">
-<link rel="stylesheet" href="navigation/search-inventory.css">
-<link rel="stylesheet" href="navigation/scenes.css">
-<link rel="stylesheet" href="navigation/directory-effects.css">
-<link rel="stylesheet" href="navigation/directory-spectacle.css">
-<link rel="stylesheet" href="navigation/scene-effects.css">
-<link rel="stylesheet" href="navigation/header-effects.css?v=20261115-first-paint">
-<link rel="stylesheet" href="navigation/search-energy.css">
-<link rel="stylesheet" href="navigation/craft-details.css?v=20261115-first-paint">
-<link rel="stylesheet" href="navigation/footer-effects.css">
-<link rel="stylesheet" href="navigation/about-scene.css?v=20261115-08">
-<link rel="stylesheet" href="navigation/footer-runner.css?v=20261115-spacing">
-<link rel="stylesheet" href="navigation/island-craft.css?v=20261115-map-journal">
-<link rel="stylesheet" href="navigation/card-interactions.css?v=20261115-about-type">
-<link rel="stylesheet" href="navigation/coastal-theme.css?v=20261116">
-<link rel="stylesheet" href="navigation/copper-buttons.css">
-<link rel="stylesheet" href="engine/ui/loading.css">
-<style>
-  #startupNotice[hidden],#localServerNotice[hidden]{display:none!important}
-  html:not(.world-failed) #startupNotice{display:none!important}
-  #localServerNotice{max-width:676px;margin:28px auto;padding:24px;background:#e0ded5;color:#34322e;border:2px solid #373737;font:16px/1.7 system-ui}
-</style>
+<link rel="preload" as="image" href="assets/scenes/hero.webp" fetchpriority="high">
 <script type="importmap">{"imports":{
+  "./engine/main.js":"./engine/main.js?v=20261130-swim-icons",
   "three":"./vendor/three/three.module.min.js",
   "@engine/":"./engine/",
   "@world/":"./world/",
@@ -120,16 +94,40 @@
   const door = new URLSearchParams(location.hash.slice(1)).get('homecraft') === '1' && params.has('from');
   if (params.get('view') === '3d' || door || params.has('debug') || params.has('plain')) {
     document.documentElement.classList.add('world-mode','world-booting');
-    const background = document.createElement('link');
-    background.rel = 'preload'; background.as = 'image'; background.href = 'assets/scenes/hero.webp';
-    document.head.append(background);
     if (door && params.get('view') !== '3d') {
       const url = new URL(location.href);
       url.searchParams.set('view', '3d');
       history.replaceState(history.state, '', url);
     }
   }
+  // Start downloads before CSS or the body can block discovery. Execute after parsing.
+  const isWorld = document.documentElement.classList.contains('world-mode');
+  const homeEntry = isWorld ? './navigation/home.js?v=20261204-preload' : './navigation/home.bundle.js?v=6374fdde16bf';
+  if (location.protocol !== 'file:') {
+    const modules = [homeEntry];
+    if (isWorld) {
+      const { imports } = JSON.parse(document.querySelector('script[type="importmap"]').textContent);
+      modules.push(imports['./engine/ui/loading.js'], imports['./engine/main.js'], imports['@world/build.js'],
+        imports.three, './vendor/three/three.core.min.js');
+    }
+    for (const href of modules) {
+      const hint = document.createElement('link');
+      hint.rel = 'modulepreload';
+      hint.href = href;
+      document.head.append(hint);
+    }
+  }
 </script>
+<link rel="stylesheet" href="navigation/home.base.bundle.css?v=d6151a8e57c4">
+<link rel="stylesheet" href="navigation/home.scenes.bundle.css?v=c0cb21984699">
+<link rel="stylesheet" href="navigation/home.effects.bundle.css?v=2aaa4de422de">
+<link rel="stylesheet" href="navigation/home.theme.bundle.css?v=a131dd30b203">
+<link rel="stylesheet" href="engine/ui/loading.css">
+<style>
+  #startupNotice[hidden],#localServerNotice[hidden]{display:none!important}
+  html:not(.world-failed) #startupNotice{display:none!important}
+  #localServerNotice{max-width:676px;margin:28px auto;padding:24px;background:#e0ded5;color:#34322e;border:2px solid #373737;font:16px/1.7 system-ui}
+</style>
 </head>
 <body>
 <header class="site-header">
@@ -185,7 +183,7 @@
   <section id="about-us" class="about-us" aria-labelledby="about-profile-title">
     <div class="about-profile">
       <div class="about-profile-copy">
-        <p class="kicker"><img src="assets/bookmark-icons/book.webp" width="24" height="24" alt=""> ABOUT LI+ / 关于我们</p>
+        <p class="kicker"><img src="assets/bookmark-icons/book.webp" width="24" height="24" alt="" loading="lazy"> ABOUT LI+ / 关于我们</p>
         <h2 id="about-profile-title">把热爱，<br>搭成一座小岛<span>。</span></h2>
         <p class="about-role">电脑软硬件爱好者 · 效率工具折腾者</p>
         <div class="about-journal">
@@ -197,7 +195,7 @@
           </dl>
           <div class="journal-signature"><span>保持好奇，继续建造。</span><b>Li+</b></div>
         </div>
-        <a class="solid-link craft-button" href="?view=3d"><img src="assets/bookmark-icons/portal.webp" width="24" height="24" alt="">进入我们的像素家园 <span aria-hidden="true">→</span></a>
+        <a class="solid-link craft-button" href="?view=3d"><img src="assets/bookmark-icons/portal.webp" width="24" height="24" alt="" loading="lazy">进入我们的像素家园 <span aria-hidden="true">→</span></a>
       </div>
       <figure class="about-homestead" data-time="day">
         <figcaption><span><i aria-hidden="true"></i> 岛上的一隅</span><small>HOME, BLOCK BY BLOCK</small></figcaption>
@@ -355,6 +353,6 @@ if (location.protocol === 'file:' && document.documentElement.classList.contains
   css.rel = 'stylesheet'; css.href = 'engine/style.css'; document.head.append(css);
 }
 </script>
-<script type="module" src="navigation/home.js?v=20261130-footer-top"></script>
+<script type="module">await import(homeEntry)</script>
 </body>
 </html>

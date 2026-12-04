@@ -23,7 +23,7 @@ if (worldMode) {
         'navigation/activities.css?v=20261130-elevator-finish',
       ];
       await Promise.all(assets.map(stylesheet));
-      await import('../engine/main.js?v=20261130-swim-icons');
+      await import('../engine/main.js');
       await import('./world-ui.js?v=20261114-stable-startup');
     } catch (error) {
       hideLoading?.();

@@ -21,7 +21,17 @@ try {
   }
   await page.reload();await page.waitForSelector('.room-card');
   assert(await page.locator('.search-engines input[value="google"]').isChecked());
-  await page.locator('[data-open-search]').click();assert(await page.locator('#directory').isVisible());await page.keyboard.press('Escape');
+  await page.waitForSelector('.search-environment[data-effect-ready]');
+  assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource')
+    .some(r=>/\/(?:engine\/main\.js|vendor\/three\/)/.test(r.name))),false);
+  // The current header links directly to categories. Older headers use a dialog.
+  if(await page.locator('[data-open-search]').count()){
+    await page.locator('[data-open-search]').click();assert(await page.locator('#directory').isVisible());await page.keyboard.press('Escape');
+  }else{
+    await page.locator('#scene-links a[href="#category-common-sites"]').click();
+    await page.waitForFunction(()=>Math.abs(document.querySelector('#category-common-sites').getBoundingClientRect().top)<innerHeight);
+    await page.goto(base);await page.waitForSelector('.room-card');
+  }
   await page.screenshot({path:new URL('search-desktop.png',screenshots).pathname.replace(/^\/(?=[A-Z]:)/i,'')});
   await page.setViewportSize({width:390,height:844});await page.screenshot({path:new URL('search-phone.png',screenshots).pathname.replace(/^\/(?=[A-Z]:)/i,'')});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),390);

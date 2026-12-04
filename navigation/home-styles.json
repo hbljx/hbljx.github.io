@@ -1,0 +1,32 @@
+{
+  "base": [
+    "home.css",
+    "about-effects.css",
+    "about-pointers.css",
+    "scene-cursors.css",
+    "atlas-pointers.css",
+    "garden-arrival.css",
+    "countdown-effects.css",
+    "search-inventory.css"
+  ],
+  "scenes": [
+    "scenes.css",
+    "directory-effects.css",
+    "directory-spectacle.css",
+    "scene-effects.css"
+  ],
+  "effects": [
+    "header-effects.css",
+    "search-energy.css",
+    "craft-details.css",
+    "footer-effects.css",
+    "about-scene.css",
+    "footer-runner.css"
+  ],
+  "theme": [
+    "island-craft.css",
+    "card-interactions.css",
+    "coastal-theme.css",
+    "copper-buttons.css"
+  ]
+}
