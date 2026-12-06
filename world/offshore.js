@@ -1,5 +1,23 @@
 import * as THREE from 'three';
+import { seabedAt } from './deep-sea.js';
 import { MOUNTAIN_SITE, SEA_LEVEL } from './layout.js';
+
+const SITE = 'offshore', BODY_RADIUS = .3, BODY_HEIGHT = 1.8;
+
+// Intersect the body's projected vertical span with one blade section.
+function intersectsSection(x, y, dx, dy, x0, x1, y0, y1) {
+  let near = 0, far = 1;
+  if (Math.abs(dx) < 1e-7) {
+    if (x < x0 || x > x1) return false;
+  } else {
+    const a = (x0 - x) / dx, b = (x1 - x) / dx;
+    near = Math.max(near, Math.min(a, b));
+    far = Math.min(far, Math.max(a, b));
+  }
+  if (Math.abs(dy) < 1e-7) return near <= far && y >= y0 && y <= y1;
+  const a = (y0 - y) / dy, b = (y1 - y) / dy;
+  return Math.max(near, Math.min(a, b)) <= Math.min(far, Math.max(a, b));
+}
 
 // Beyond the mountain's far (south) shore, as seen from the house and bridge.
 // The low tower is screened by the ridge; the rotor clears the skyline.
@@ -7,9 +25,21 @@ export function buildOffshore() {
   const x = MOUNTAIN_SITE.x - 12, z = MOUNTAIN_SITE.z + MOUNTAIN_SITE.r + 18;
   const lift = SEA_LEVEL + 1.08;
   const hubY = 44.8, hubZ = -2.65;
+  const deckTop = 3.2, deckBottom = 2.9, deckRadius = 3.05, deckSides = 32;
+  const deckY = lift + deckTop, walkRadius = deckRadius * Math.cos(Math.PI / deckSides);
+  const railRadius = 2.87, railLow = 3.72, railHigh = 4.23, railWidth = .055;
+  const gateAngle = Math.asin(.67 / railRadius), gateSlope = Math.tan(gateAngle);
+  const ladderZ = -3.15, ladderHalfWidth = .49, rungDepth = .065;
+  const ladder = {
+    site: SITE, x, z: z + ladderZ - .36, bottom: SEA_LEVEL - 1.2, top: deckY + .55,
+    mountY: deckY + .04, facing: { x: 0, z: 1 },
+    foot: { x, y: SEA_LEVEL - 1.2, z: z + ladderZ - .36, water: true },
+    exit: { x, y: deckY, z: z - 2.25, site: SITE },
+  };
   const white = 0xe8eee9, edge = 0xb9c9cd, steel = 0x425c65;
   const teal = 0x43858b, amber = 0xd9a254;
   const positions = [], normals = [], colors = [], moving = [];
+  const columns = [], solidBoxes = [], housings = [], bladeSections = [];
   const tint = new THREE.Color();
   function append(geometry, color, rotates = false) {
     const g = geometry.index ? geometry.toNonIndexed() : geometry;
@@ -29,49 +59,62 @@ export function buildOffshore() {
     const g = new THREE.CylinderGeometry(top, bottom, height, sides);
     g.translate(cx, cy, cz); append(g, color);
   }
-  function box(cx, cy, cz, w, h, d, color) {
+  function column(bottom, top, lowerRadius, upperRadius, color) {
+    columns.push({ bottom, top, lowerRadius, upperRadius });
+    cylinder(0, (bottom + top) / 2, 0, upperRadius, lowerRadius, top - bottom, color);
+  }
+  function box(cx, cy, cz, w, h, d, color, solid = false) {
     const g = new THREE.BoxGeometry(w, h, d);
     g.translate(cx, cy, cz); append(g, color);
+    if (solid) solidBoxes.push({ cx, cy, cz, w: w / 2, h: h / 2, d: d / 2 });
   }
   function ring(radius, tube, cy, color) {
-    const g = new THREE.TorusGeometry(radius, tube, 5, 32);
-    g.rotateX(Math.PI / 2); g.translate(0, cy, 0); append(g, color);
+    const g = new THREE.TorusGeometry(radius, tube, 5, 32, Math.PI * 2 - 2 * gateAngle);
+    g.rotateZ(-Math.PI / 2 + gateAngle); g.rotateX(Math.PI / 2); g.translate(0, cy, 0); append(g, color);
   }
   function ellipsoid(cx, cy, cz, rx, ry, rz, color, rotates = false) {
     const g = new THREE.SphereGeometry(1, 20, 12);
     g.scale(rx, ry, rz); g.translate(cx, cy, cz); append(g, color, rotates);
+    housings.push({ cx, cy: cy + (rotates ? hubY : 0), cz: cz + (rotates ? hubZ : 0), rx, ry, rz });
   }
 
   // A marine monopile, service deck and slim safety rail, all in the same draw.
-  cylinder(0, -4 - lift / 2, 0, 1.5, 1.75, 12 + lift, steel);
-  cylinder(0, 1.6, 0, 1.53, 1.53, 2.8, amber);
-  cylinder(0, 3.05, 0, 3.05, 3.05, .3, steel, 32);
-  ring(2.87, .055, 4.23, edge); ring(2.87, .04, 3.72, edge);
+  const pileBottom = seabedAt(x, z) - lift - 2;
+  column(pileBottom, 2, 1.75, 1.5, steel);
+  column(.2, 3, 1.53, 1.53, amber);
+  cylinder(0, (deckBottom + deckTop) / 2, 0, deckRadius, deckRadius, deckTop - deckBottom, steel, deckSides);
+  ring(railRadius, railWidth, railHigh, edge); ring(railRadius, .04, railLow, edge);
   for (let i = 0; i < 16; i++) {
-    const a = i / 16 * Math.PI * 2;
-    cylinder(Math.cos(a) * 2.87, 3.7, Math.sin(a) * 2.87, .045, .045, 1.08, edge, 6);
+    const a = i / 16 * Math.PI * 2 - Math.PI / 2;
+    if (i) cylinder(Math.cos(a) * railRadius, 3.7, Math.sin(a) * railRadius, .045, .045, 1.08, edge, 6);
   }
-  cylinder(0, 23.6, 0, .63, 1.24, 40.8, white);
+  for (const sx of [-1, 1]) cylinder(sx * .67, 3.7, -Math.cos(gateAngle) * railRadius, .045, .045, 1.08, edge, 6);
+  column(deckTop, 44, 1.24, .63, white);
   for (const cy of [16.4, 29.6]) {
-    const r = 1.24 - (cy - 3.2) / 40.8 * .61;
-    cylinder(0, cy, 0, r + .018, r + .018, .065, edge);
+    const r = 1.24 - (cy - deckTop) / (44 - deckTop) * .61 + .018;
+    column(cy - .0325, cy + .0325, r, r, edge);
   }
-  cylinder(0, 4.8, 0, 1.22, 1.24, .48, teal);
-  box(0, 4.38, -1.22, .62, 1.9, .08, steel);
-  box(0, 4.38, -1.27, .5, 1.73, .04, edge);
+  column(4.56, 5.04, 1.24, 1.22, teal);
+  box(0, 4.38, -1.22, .62, 1.9, .08, steel, true);
+  box(0, 4.38, -1.27, .5, 1.73, .04, edge, true);
   box(.15, 4.35, -1.31, .045, .23, .035, steel);
-  for (const sx of [-.38, .38]) box(sx, .8, -1.64, .055, 4.5, .07, steel);
-  for (let cy = -1.3; cy < 3; cy += .32) box(0, cy, -1.68, .8, .055, .065, edge);
+  // Put the ladder outside the deck rim, with a clear path onto the platform.
+  for (const sx of [-ladderHalfWidth, ladderHalfWidth]) {
+    box(sx, 1.32, ladderZ, .07, 5.82, .07, steel, true);
+    for (const cy of [-.35, 1.65]) box(sx, cy, -2.29, .075, .09, 1.72, steel, true);
+    box(sx, deckTop - .15, ladderZ + .12, .10, .12, .24, steel, true);
+  }
+  for (let cy = -1.45; cy < deckTop; cy += .32) box(0, cy, ladderZ, 2 * ladderHalfWidth, .055, rungDepth, edge, true);
 
   // Softly rounded nacelle, dark cooling slots, a roof hatch and wind sensor.
-  cylinder(0, 43.85, 0, .85, .72, .55, steel);
+  column(43.575, 44.125, .72, .85, steel);
   ellipsoid(0, hubY, .05, 1.15, 1.03, 2.5, white);
   ellipsoid(0, hubY - .45, .7, 1.02, .46, 1.65, edge);
   for (const sx of [-1, 1]) {
     box(sx * 1.105, hubY + .12, .42, .035, .16, 1.5, teal);
     for (let i = 0; i < 5; i++) box(sx * 1.025, hubY - .18, .65 + i * .19, .045, .23, .065, steel);
   }
-  box(0, hubY + 1.01, .35, .68, .07, .95, edge);
+  box(0, hubY + 1.01, .35, .68, .07, .95, edge, true);
   cylinder(0, hubY + 1.38, 1.15, .035, .035, .85, steel, 6);
   box(0, hubY + 1.8, 1.15, .65, .04, .04, steel);
   cylinder(0, hubY + 1.16, -.55, .12, .14, .22, amber, 10);
@@ -100,6 +143,15 @@ export function buildOffshore() {
     const a = i * sides + j, b = i * sides + (j + 1) % sides;
     indices.push(a, a + sides, b, b, a + sides, b + sides);
   }
+  // Use the airfoil's own section bounds so clear gaps stay open as it turns.
+  for (let i = 0; i < rings.length - 1; i++) {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let j = i * sides * 3; j < (i + 2) * sides * 3; j += 3) {
+      x0 = Math.min(x0, vertices[j]); x1 = Math.max(x1, vertices[j]);
+      z0 = Math.min(z0, vertices[j + 2]); z1 = Math.max(z1, vertices[j + 2]);
+    }
+    bladeSections.push({ x0, x1, y0: rings[i][0], y1: rings[i + 1][0], z0, z1 });
+  }
   for (let j = 1; j < sides - 1; j++) indices.push(0, j, j + 1);
   const blade = new THREE.BufferGeometry();
   blade.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
@@ -115,7 +167,8 @@ export function buildOffshore() {
     geometry.setAttribute(name, new THREE.Float32BufferAttribute(values, size));
   }
   // Include the full swept disc: the vertex shader turns blades after culling.
-  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 26 - lift / 2, 0), 37 + lift / 2);
+  const upper = hubY + 16.6, middle = (upper + pileBottom) / 2;
+  geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, middle, 0), Math.hypot(upper - middle, 17));
   const rotor = new THREE.Object3D(), angle = { value: 0 };
   rotor.name = 'offshore-turbine-rotor'; rotor.position.set(0, hubY, hubZ);
   rotor.rotation.z = .25;
@@ -133,5 +186,91 @@ export function buildOffshore() {
   mesh.castShadow = false; mesh.receiveShadow = true;
   const group = new THREE.Group(); group.name = 'offshore-wind-turbine';
   group.position.set(x, lift, z); group.add(mesh, rotor);
-  return { group, rotor, x, z };
+  function hitsRotor(px, feet, pz, padding) {
+    const zFromHub = pz - hubZ;
+    if (zFromHub < -.65 - padding || zFromHub > .28 + padding || feet > hubY + 17 || feet + BODY_HEIGHT < hubY - 17) return false;
+    for (let i = 0; i < 3; i++) {
+      const angle = rotor.rotation.z + i * Math.PI * 2 / 3, s = Math.sin(angle), c = Math.cos(angle);
+      const py = feet - hubY, bx = px * c + py * s, by = py * c - px * s;
+      for (const blade of bladeSections) {
+        if (zFromHub < blade.z0 - padding || zFromHub > blade.z1 + padding) continue;
+        if (intersectsSection(bx, by, BODY_HEIGHT * s, BODY_HEIGHT * c,
+          blade.x0 - padding, blade.x1 + padding, blade.y0 - padding, blade.y1 + padding)) return true;
+      }
+    }
+    return false;
+  }
+  function touches(px, feet, pz, padding) {
+    if (Math.abs(px) > 17 + padding || Math.abs(pz) > 3.9 + padding) return false;
+    const head = feet + BODY_HEIGHT, r = Math.hypot(px, pz);
+    for (const column of columns) {
+      if (feet >= column.top || head <= column.bottom) continue;
+      const section = column.upperRadius > column.lowerRadius ? Math.min(head, column.top) : Math.max(feet, column.bottom);
+      const fraction = (section - column.bottom) / (column.top - column.bottom);
+      const radius = THREE.MathUtils.lerp(column.lowerRadius, column.upperRadius, fraction);
+      if (r < radius + padding) return true;
+    }
+    if (r < deckRadius + padding && feet < deckTop - .015 && head > deckBottom) return true;
+    // Treat the railing as a continuous barrier up to the handrail, with one opening.
+    if (Math.abs(r - railRadius) < railWidth + padding && feet < railHigh + railWidth && head > deckTop
+      && !(pz < 0 && Math.abs(px) + padding < -pz * gateSlope)) return true;
+    for (const box of solidBoxes) {
+      if (Math.abs(px - box.cx) < box.w + padding && Math.abs(pz - box.cz) < box.d + padding
+        && feet < box.cy + box.h && head > box.cy - box.h) return true;
+    }
+    for (const housing of housings) {
+      const py = Math.max(feet - housing.cy, housing.cy - head, 0);
+      if (((px - housing.cx) / (housing.rx + padding)) ** 2 + (py / housing.ry) ** 2
+        + ((pz - housing.cz) / (housing.rz + padding)) ** 2 < 1) return true;
+    }
+    return hitsRotor(px, feet, pz, padding);
+  }
+  const onDeck = (px, pz) => px ** 2 + pz ** 2 <= walkRadius ** 2;
+  const deckSurface = { y: deckY, site: SITE };
+  function deckRoute(from, to) {
+    const fx = from.x - x, fz = from.z - z;
+    const dx = to.x - from.x, dz = to.z - from.z;
+    const squareLength = dx ** 2 + dz ** 2;
+    if (squareLength < .001) return [to];
+    const closest = THREE.MathUtils.clamp(-(fx * dx + fz * dz) / squareLength, 0, 1);
+    // The service door protrudes slightly farther than the tower at deck level.
+    if (Math.hypot(fx + dx * closest, fz + dz * closest) >= 1.68) return [to];
+    const fromAngle = Math.atan2(fz, fx), toAngle = Math.atan2(to.z - z, to.x - x);
+    const turn = Math.atan2(Math.sin(toAngle - fromAngle), Math.cos(toAngle - fromAngle));
+    const count = Math.max(1, Math.ceil(Math.abs(turn) / (Math.PI / 4)));
+    const route = [];
+    for (let i = 0; i <= count; i++) {
+      const a = fromAngle + turn * i / count;
+      route.push({ x: x + Math.cos(a) * 2.1, z: z + Math.sin(a) * 2.1, y: deckY });
+    }
+    route.push(to);
+    return route;
+  }
+  const hit = new THREE.Vector3();
+  return {
+    group, rotor, ladder, x, z,
+    levels(wx, wz, out) { if (onDeck(wx - x, wz - z)) out.push(deckSurface); },
+    obstructed(wx, wz, y) { return touches(wx - x, y - lift, wz - z, 0); },
+    collides(wx, y, wz) { return touches(wx - x, y - lift, wz - z, BODY_RADIUS); },
+    ladderAt(wx, y, wz) {
+      if (Math.abs(wx - x) > .62) return null;
+      const nearWater = y >= ladder.bottom - .3 && y <= SEA_LEVEL + .25 && wz >= ladder.z - .65 && wz <= ladder.z + .05;
+      const nearDeck = Math.abs(y - deckY) < .2 && wz >= z - 2.74 && wz <= ladder.exit.z + .3;
+      return nearWater || nearDeck ? ladder : null;
+    },
+    pick(ray) {
+      if (ray.direction.y >= 0) return null;
+      const t = (deckY - ray.origin.y) / ray.direction.y;
+      if (t < 0) return null;
+      ray.at(t, hit);
+      return onDeck(hit.x - x, hit.z - z) && !touches(hit.x - x, deckTop, hit.z - z, 0)
+        ? { t, point: hit.clone(), site: SITE } : null;
+    },
+    navigate(actor, world, wx, wz, y) {
+      if (actor.mode !== 'ground' || actor.island !== SITE || !onDeck(wx - x, wz - z)
+        || (y !== null && Math.abs(y - deckY) > .65)) return null;
+      const target = world.ground.nearestStand(wx, wz, deckY);
+      return target?.site === SITE && actor.follow(deckRoute(actor.pos, target));
+    },
+  };
 }

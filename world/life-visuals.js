@@ -1,10 +1,13 @@
 import * as THREE from 'three';
+import { GYM_PULLUP } from './layout.js';
+
+const pullup = GYM_PULLUP;
 
 export const LIFE_SPOTS = [
   { id: 'cooking', title: '厨房 · 做饭', at: [17.6, 6.2], floor: 0, radius: 1.7, anchor: [17.6, 0, 5.45], residentAnchor: [17.91, 0, 5.33], yaw: Math.PI, view: [13.8, 4.2, 8.5], look: [17.6, 1.25, 4.6] },
   { id: 'treadmill', title: '健身区 · 跑步机', at: [-8.3, 11.8], floor: 0, radius: 1.65, anchor: [-8.3, .265, 13.85], yaw: Math.PI, view: [-5, 3.8, 10.2], look: [-8.3, 1.2, 13.6] },
   { id: 'gym-bike', title: '健身区 · 动感单车', at: [-11.7, 11.35], residentAt: [-10.55, 12.55], floor: 0, radius: 1.35, anchor: [-11.7, 0, 12.2], residentAnchor: [-11.7, 0, 12.53], yaw: Math.PI, view: [-8.5, 3.4, 10.2], look: [-11.7, 1, 12.2] },
-  { id: 'gym-pullup', title: '健身区 · 引体向上', at: [-18.55, 12.55], floor: 0, radius: 1.35, anchor: [-18.55, 0, 13.8], residentAnchor: [-18.55, 0, 14.1], yaw: Math.PI, view: [-15.5, 3.5, 11.5], look: [-18.55, 1.7, 13.8] },
+  { id: 'gym-pullup', title: '健身区 · 引体向上', at: [pullup.x, pullup.z - 1.25], floor: 0, radius: 1.35, anchor: [pullup.x, 0, pullup.z], residentAnchor: [pullup.x, 0, pullup.z + .3], yaw: Math.PI, view: [pullup.x + 3.05, 3.5, pullup.z - 2.3], look: [pullup.x, 1.7, pullup.z] },
   { id: 'gym-bench', title: '健身区 · 卧推训练凳', at: [-15.6, 11.45], residentAt: [-15.07, 11.95], floor: 0, radius: 1.25, anchor: [-15.6, 0, 12.7], residentAnchor: [-15.07, 0, 12.7], yaw: Math.PI, residentYaw: Math.PI / 2, view: [-12.5, 3.4, 10.5], look: [-15.6, .8, 12.7] },
   { id: 'gym-dumbbells', title: '健身区 · 哑铃训练', at: [-15.6, 15.15], floor: 0, radius: 1.1, anchor: [-15.6, 0, 15.15], residentAnchor: [-15.6, .025, 15.33], yaw: 0, residentYaw: Math.PI, view: [-12.5, 3.6, 17.2], look: [-15.6, 1, 14.5] },
   { id: 'gym-cable', title: '健身区 · 拉力器训练', at: [-11.8, 15.2], floor: 0, radius: 1.15, anchor: [-11.8, 0, 15.2], residentAnchor: [-11.8, .025, 15.36], yaw: Math.PI, view: [-8.5, 3.7, 17.2], look: [-11.8, 1.1, 14.4] },

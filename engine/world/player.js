@@ -59,7 +59,7 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
   // A web-zip, Spider-Man style: a web shoots from their hand to the point
   // aimed at, then pulls them along a rising arc to where the player lands. The web is
   // one stretched box, shown only while it is out.
-  let zip = null, ladder = null;
+  let zip = null, ladder = null, ladderHeight = 0;
   const web = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xf2f4f6, transparent: true, opacity: 0.92 }));
   web.name = 'web'; web.visible = false; web.frustumCulled = false;
   const handAt = new THREE.Vector3(), anchorAt = new THREE.Vector3();
@@ -501,6 +501,14 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     s.vx += (dx * top - s.vx) * ease; s.vz += (dz * top - s.vz) * ease;
 
     const surface = surfaceLevel(s.pitch, water);
+    if (s.ocean && s.c >= surface - .3 && !input.down && (manual || input.up)) {
+      const climb = ground?.ladderAt(pos.x, y, pos.z);
+      if (climb?.foot.water && ladderInput(climb, input, cameraYaw) > .35 && attachLadder(climb)) {
+        cancel();
+        climbLadder(dt, input, cameraYaw);
+        return;
+      }
+    }
     const bed = s.ocean ? oceanBedLevel(s.pitch, pos.x, pos.z) : bedLevel(s.pitch, POOL.bed);
     let touchedBed = false;
     if (s.ocean) touchedBed = moveInDepth(s, dt, input, surface, bed, fast);
@@ -701,34 +709,53 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     heading += diff * Math.min(1, dt * 12);
   }
 
-  function attachLadder(value) {
-    if (hitsActor(value.x, y, value.z)) return false;
+  function attachLadder(value, fromTop = false) {
+    const { x, z } = fromTop ? value.exit : value;
+    if (value.facing ? blocked(x, y, z) : hitsActor(x, y, z)) return false;
+    if (mode === 'swim') leaveWater(.25);
+    ladderHeight = fromTop ? value.top : THREE.MathUtils.clamp(y, value.bottom, value.top);
     ladder = value; mode = 'ladder'; island = value.site; standing = null;
-    pos.x = value.x; pos.z = value.z; level = y;
-    vy = 0; speed = 0; heading = -Math.PI / 2;
+    pos.x = x; pos.z = z; level = y;
+    vy = 0; speed = 0;
+    heading = value.facing ? Math.atan2(value.facing.x, value.facing.z) : -Math.PI / 2;
     return true;
   }
+  function ladderInput(value, input, cameraYaw) {
+    if (value.facing && (input.up || input.down)) return Number(!!input.up) - Number(!!input.down);
+    if (Math.hypot(input.x, input.z) <= .08) return 0;
+    const flat = steer(input, cameraYaw);
+    return value.facing ? flat.x * value.facing.x + flat.z * value.facing.z
+      : Math.abs(input.z) > .08 ? -input.z : -flat.x;
+  }
   function climbLadder(dt, input, cameraYaw) {
-    let direction = 0;
-    if (Math.hypot(input.x, input.z) > .08) {
+    let direction = ladderInput(ladder, input, cameraYaw);
+    if (direction || Math.hypot(input.x, input.z) > .08) {
       if (path) cancel();
-      const flat = steer(input, cameraYaw);
-      direction = Math.abs(input.z) > .08 ? -input.z : -flat.x;
     } else if (path?.length) {
       const next = path.find(q => q.ladder);
-      if (next) direction = Math.sign(next.y - y);
+      if (next) direction = Math.sign(next.y - ladderHeight);
     }
-    const feet = THREE.MathUtils.clamp(y + direction * 2.8 * dt, ladder.bottom, ladder.top);
-    // The last 70 cm carries the feet smoothly over the lip onto the roof.
-    const over = THREE.MathUtils.smoothstep(feet, ladder.top - .7, ladder.top);
-    const end = direction > 0 && feet >= ladder.top ? ladder.exit : direction < 0 && feet <= ladder.bottom ? ladder.foot : null;
-    const x = end?.x ?? ladder.x + (ladder.exit.x - ladder.x) * over, z = end?.z ?? ladder.z;
-    if (hitsActor(x, end?.y ?? feet, z)) { speed = 0; return; }
+    const height = THREE.MathUtils.clamp(ladderHeight + direction * 2.8 * dt, ladder.bottom, ladder.top);
+    const over = THREE.MathUtils.smoothstep(height, ladder.mountY ?? ladder.top - .7, ladder.top);
+    const end = direction > 0 && height >= ladder.top ? ladder.exit : direction < 0 && height <= ladder.bottom ? ladder.foot : null;
+    const x = end?.x ?? THREE.MathUtils.lerp(ladder.x, ladder.exit.x, over);
+    const z = end?.z ?? THREE.MathUtils.lerp(ladder.z, ladder.exit.z, over);
+    // Cross a raised deck lip with the feet above the floor.
+    const feet = end?.y ?? (ladder.mountY !== undefined && over > 0
+      ? THREE.MathUtils.lerp(ladder.mountY, ladder.exit.y, over) : height);
+    if (ladder.facing ? blocked(x, feet, z) : hitsActor(x, feet, z)) { speed = 0; return; }
+    ladderHeight = height;
     speed = Math.abs(direction) * 2.8;
-    pos.x = x; pos.z = z; y = level = end?.y ?? feet;
+    pos.x = x; pos.z = z; y = level = feet;
     if (end) {
-      island = direction > 0 ? 'roof' : null; mode = 'ground'; ladder = null;
-      standing = island ? ground.canStand(pos.x, pos.z, level) : null;
+      ladder = null;
+      if (end.water) {
+        intoWater(y + PIVOT, 0, true);
+        onWater?.('splash', x, sea.water, z, .25, true);
+      } else {
+        mode = 'ground'; island = end.site ?? (direction > 0 ? 'roof' : null);
+        standing = island ? ground.canStand(x, z, level) : null;
+      }
       if (path?.[0]?.ladder) { path.shift(); if (!path.length) arrive(); }
     }
   }
@@ -738,9 +765,14 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     const manual = Math.hypot(input.x, input.z) > .08;
     const climb = !airborne && ground?.ladderAt(pos.x, y, pos.z);
     const next = path?.[0];
-    if (climb && (next?.ladder || manual && (y < climb.top - .1 ? input.z < -.35 || steer(input, cameraYaw).x < -.35 : input.z > .35 || steer(input, cameraYaw).x > .35)) && attachLadder(climb)) {
-      if (manual) cancel();
-      climbLadder(dt, input, cameraYaw); return;
+    if (climb) {
+      const fromTop = y >= climb.exit.y - .1;
+      const use = climb.facing ? fromTop && ladderInput(climb, input, cameraYaw) < -.35
+        : manual && (fromTop ? input.z > .35 || steer(input, cameraYaw).x > .35 : input.z < -.35 || steer(input, cameraYaw).x < -.35);
+      if ((next?.ladder || use) && attachLadder(climb, fromTop)) {
+        if (use || manual) cancel();
+        climbLadder(dt, input, cameraYaw); return;
+      }
     }
 
     if (Math.hypot(input.x, input.z) > 0.08) {
@@ -799,6 +831,12 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     if (y <= level) { y = level; vy = 0; mode = 'ground'; }
   }
 
+  function flightStepClear(x, z) {
+    // A boosted frame can cover more than the body's width.
+    const longStep = Math.hypot(x - pos.x, z - pos.z) > 2 * RADIUS;
+    return (!longStep || !blocked((x + pos.x) / 2, y, (z + pos.z) / 2)) && !blocked(x, y, z);
+  }
+
   function fly(dt, input, cameraYaw) {
     let want = { x: 0, y: 0, z: 0 }, fast = input.run;
     const manual = Math.hypot(input.x, input.z) > 0.08 || input.up || input.down;
@@ -833,8 +871,8 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     velocity.z += (want.z * top - velocity.z) * k;
     velocity.y += (want.y * CLIMB - velocity.y) * k;
     const nx = pos.x + velocity.x * dt, nz = pos.z + velocity.z * dt, ny = y + velocity.y * dt;
-    if (!blocked(nx, y, pos.z)) pos.x = nx; else velocity.x = 0;
-    if (!blocked(pos.x, y, nz)) pos.z = nz; else velocity.z = 0;
+    if (flightStepClear(nx, pos.z)) pos.x = nx; else velocity.x = 0;
+    if (flightStepClear(pos.x, nz)) pos.z = nz; else velocity.z = 0;
     const below = floorBelow(pos.x, pos.z, Math.max(y, ny));
     if (sea && !pilot && flewOut <= 0 && input.down && ny <= sea.water + 0.35
       && canDropIntoSea(pos.x, pos.z, y)) { dropIn(true); return; }
@@ -874,7 +912,7 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
       if (mode === 'ground') y = limitHeight(y + (level - y) * (1 - Math.exp(-dt * 18)));
     }
     // In first person the body faces the view, except lying on the pool's floor.
-    if (firstPerson && !(mode === 'swim' && swim.rest)) heading = cameraYaw + Math.PI;
+    if (firstPerson && mode !== 'ladder' && !(mode === 'swim' && swim.rest)) heading = cameraYaw + Math.PI;
     place(dt, input);
     drawWeb();
   }
@@ -894,7 +932,9 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     avatar.root.position.set(pos.x, y, pos.z); avatar.root.rotation.y = heading;
     const flying = mode === 'fly', horizontal = flying ? Math.hypot(velocity.x, velocity.z) : speed;
     const running = !flying && speed > WALK + .15;
-    avatar.update(dt, { speed: flying || mode === 'zip' ? 0 : speed / RUN * (running ? 1 : 1.6), run: running, fly: flying ? Math.min(1, horizontal / FLY) : -1, air: mode === 'air', zip: mode === 'zip' });
+    avatar.update(dt, { speed: flying || mode === 'zip' ? 0 : speed / RUN * (running ? 1 : 1.6), run: running,
+      fly: flying ? Math.min(1, horizontal / FLY) : -1, air: mode === 'air', zip: mode === 'zip',
+      ladder: mode === 'ladder' ? ladderHeight : undefined });
     const below = floorBelow(pos.x, pos.z, y + 0.01), lift = y - below.y;
     avatar.blob.position.set(pos.x, below.y + 0.015, pos.z);
     if (avatar.blob.material) { avatar.blob.visible = below.y > SEA && lift < 8; avatar.blob.material.opacity = 0.32 * Math.max(0, 1 - lift / 8); }

@@ -1,20 +1,24 @@
-// A voxel-style performer whose pose, garment colors and skirt shape animate
-// through a piano-and-drums concert loop in one instanced draw.
+// A faceted performer with articulated hands and two concert outfits.
 import * as THREE from 'three';
-import { softBoxGeometry } from './soft-box.js';
+import { facetedProfileGeometry } from './faceted-character.js';
 import { MUSIC_FLOOR } from './music-hall.js';
 
 const COLORS = {
-  skin: 0xffd7bf, skinShade: 0xe7ad91, blush: 0xe88d91,
-  hair: 0x52372f, hairShade: 0x70493c, hairLight: 0x9a674f, hairGlint: 0xc18b68,
-  navy: 0x496383, navyLight: 0x7f95b1, navyDark: 0x303e55,
-  white: 0xfff3e5, shirtShade: 0xe8dfd3, red: 0xb34d5b,
-  skirt: 0x737b8d, skirtLight: 0xa4a8b2, plaid: 0xdfcfb9,
-  tights: 0x292c35, tightsSheen: 0x50545e, shoe: 0x39373e, sole: 0x242329,
-  gold: 0xe0bf83, eye: 0x392b2b, iris: 0x60443a, pupil: 0x17191e,
+  skin: 0xeab99a, skinShade: 0xc58770, blush: 0xb97162,
+  hair: 0x392820, hairShade: 0x53392e, hairLight: 0x6e4c39,
+  blue: 0x3c596d, blueLight: 0x698295, blueDark: 0x2d404e,
+  ivory: 0xe8d9bf, red: 0xa3534d, gold: 0xcb9b63,
+  skirt: 0x44414d, tights: 0x373139, shoe: 0x4e352f, sole: 0x242329,
+  eye: 0x382820,
 };
 
 const PIANIST = { x: 25.1, z: 5.38, yaw: 0 };
+const SHOULDER = [0.176, 1.067, 0.008];
+const ELBOW = [0.242, 0.843, 0.221];
+const WRIST = [0.315, 0.751, 0.386];
+const FINGERS = [
+  [-.021, .056], [0, .063], [.021, .057], [.04, .044],
+];
 
 export function createMusicPerformer() {
   const root = new THREE.Group();
@@ -24,240 +28,222 @@ export function createMusicPerformer() {
 
   const parts = [];
   const part = (x, y, z, w, h, d, color, limb = 0, rx = 0, ry = 0, rz = 0) => {
-    parts.push({ x, y, z, w, h, d, color, limb, rx, ry, rz });
-    return parts.length - 1;
+    const detail = { x, y, z, w, h, d, color, limb, rx, ry, rz, shape: 'detail' };
+    parts.push(detail);
+    return detail;
   };
-  const segment = (a, b, width, thickness, color, limb = 0) => {
-    const dy = b[1] - a[1], dz = b[2] - a[2];
-    const length = Math.hypot(dy, dz);
-    return part((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2,
-      width, thickness, length, color, limb, Math.atan2(-dy, dz));
+  const shaped = (shape, ...dimensions) => {
+    const detail = part(...dimensions);
+    detail.shape = shape;
+    return detail;
+  };
+  const jointDirection = new THREE.Vector3(), forward = new THREE.Vector3(0, 0, 1);
+  const jointOrientation = new THREE.Quaternion(), jointAngles = new THREE.Euler();
+  const segment = (a, b, width, thickness, color, limb, shape = 'detail', overlap = 0) => {
+    jointDirection.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const length = jointDirection.length();
+    jointOrientation.setFromUnitVectors(forward, jointDirection.normalize());
+    jointAngles.setFromQuaternion(jointOrientation);
+    return shaped(shape, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2,
+      width, thickness, length + overlap, color, limb, jointAngles.x, jointAngles.y, jointAngles.z);
   };
 
-  // A neat, upright seated posture: a fitted navy blazer over a white blouse.
-  const garmentStart = parts.length;
-  part(0, 0.91, 0, 0.43, 0.52, 0.27, COLORS.navy, 1);
-  part(0, 0.96, 0.143, 0.19, 0.38, 0.025, COLORS.white, 1);
+  // Narrow shoulders and a fitted waist give the jacket a tailored silhouette.
+  shaped('jacket', 0, .895, 0, .356, .435, .241, COLORS.blue, 1);
+  part(0, .924, .119, .099, .325, .018, COLORS.ivory, 1);
+  shaped('taper', 0, 1.142, .007, .105, .114, .176, COLORS.skin, 1, -Math.PI / 2);
+  part(0, 1.082, .087, .121, .056, .054, COLORS.ivory, 1);
   for (const side of [-1, 1]) {
-    part(side * 0.12, 0.91, 0.145, 0.19, 0.47, 0.045, COLORS.navy, 1);
-    part(side * 0.12, 0.91, 0.172, 0.035, 0.4, 0.012, COLORS.navyLight, 1, 0, 0, side * -0.08);
+    part(side * .046, 1.068, .119, .082, .041, .027, COLORS.ivory, 1, -.13, 0, side * .32);
+    part(side * .069, 1.006, .124, .033, .153, .032, COLORS.blueLight, 1, -.05, 0, side * -.35);
+    part(side * .031, 1.019, .147, .066, .033, .022, COLORS.red, 1, 0, 0, side * .28);
+    part(side * .091, .794, .121, .068, .014, .023, COLORS.blueLight, 1, 0, side * .12, side * -.1);
   }
-  part(0, 1.16, 0.01, 0.16, 0.13, 0.17, COLORS.skinShade, 1);
-  part(0, 1.16, 0.11, 0.12, 0.07, 0.035, COLORS.white, 1);
-  // Folded collar and a small checked bow tie.
-  part(-0.075, 1.13, 0.157, 0.105, 0.075, 0.04, COLORS.white, 1, 0, 0, -0.16);
-  part(0.075, 1.13, 0.157, 0.105, 0.075, 0.04, COLORS.white, 1, 0, 0, 0.16);
-  part(-0.055, 1.07, 0.183, 0.105, 0.075, 0.04, COLORS.red, 1, 0, 0, -0.3);
-  part(0.055, 1.07, 0.183, 0.105, 0.075, 0.04, COLORS.red, 1, 0, 0, 0.3);
-  part(0, 1.07, 0.209, 0.055, 0.055, 0.035, COLORS.gold, 1);
-  for (const y of [0.98, 0.86, 0.74]) part(0.018, y, 0.174, 0.027, 0.027, 0.018, COLORS.gold, 1);
-  // School crest, pocket piping and tiny stitched badge.
-  part(-0.14, 1.045, 0.177, 0.1, 0.012, 0.018, COLORS.navyLight, 1);
-  part(-0.14, 1.075, 0.184, 0.055, 0.055, 0.018, COLORS.gold, 1);
-  part(-0.14, 1.075, 0.197, 0.025, 0.025, 0.012, COLORS.red, 1);
-  part(0, 0.687, 0, 0.42, 0.11, 0.29, COLORS.navyDark, 1);
+  part(0, 1.017, .157, .026, .036, .024, COLORS.red, 1);
+  part(0, .942, .134, .016, .057, .012, COLORS.blueDark, 1);
+  for (const y of [.887, .828, .773]) part(0, y, .133, .016, .017, .014, COLORS.gold, 1);
 
-  // Pleated, knee-length plaid skirt with fine crossing lines and a belt.
-  const skirtStart = parts.length;
-  const skirtBody = part(0, 0.59, -0.015, 0.48, 0.22, 0.36, COLORS.skirt, 1);
-  const skirtWaist = part(0, 0.704, -0.015, 0.43, 0.045, 0.32, COLORS.navyDark, 1);
-  const beltLine = part(0, 0.704, 0.15, 0.44, 0.022, 0.025, COLORS.gold, 1);
-  parts[skirtBody].dress = { y: 0.35, z: -0.02, w: 0.66, h: 0.68, d: 0.48, color: 0x24262e };
-  parts[skirtWaist].dress = { y: 0.69, z: -0.015, w: 0.47, h: 0.055, d: 0.35, color: 0x30323a };
-  parts[beltLine].dress = { y: 0.67, z: 0.22, w: 0.58, h: 0.018, d: 0.025, color: 0x777980 };
-  for (let i = 0; i < 9; i++) {
-    const x = -0.205 + i * 0.051;
-    const pleat = part(x, 0.59, 0.174, 0.012, 0.17, 0.014, i % 2 ? COLORS.plaid : COLORS.skirtLight, 1);
-    parts[pleat].dress = { y: 0.34, z: 0.218, h: 0.61, d: 0.018, color: i % 2 ? 0x44464f : 0x32343c };
-  }
-  for (let i = 0; i < 5; i++) {
-    const y = 0.52 + i * 0.034;
-    const check = part(0, y, 0.179, 0.42, 0.009, 0.012, i % 2 ? COLORS.red : COLORS.plaid, 1);
-    parts[check].dress = { y: 0.09 + i * 0.105, z: 0.232, w: 0.62, h: 0.008, d: 0.012, color: i % 2 ? 0x30323a : 0x656873 };
-  }
-  for (const x of [-0.15, -0.05, 0.05, 0.15]) {
-    const stripe = part(x, 0.59, 0.182, 0.009, 0.17, 0.01, COLORS.red, 1);
-    parts[stripe].dress = { y: 0.34, z: 0.235, h: 0.6, d: 0.012, color: 0x4a4c55 };
-  }
-  // Small pleat shadows along the hem give the skirt its folded silhouette.
-  for (let i = 0; i < 7; i++) {
-    const x = -0.18 + i * 0.06;
-    const hem = part(x, 0.49, 0.155, 0.025, 0.045, 0.035, COLORS.skirtLight, 1, 0.12, 0, 0);
-    parts[hem].dress = { y: 0.025, z: 0.21, h: 0.035, d: 0.045, color: 0x777a84 };
-  }
-  const drapeLeft = part(-0.16, 0.52, -0.2, 0.12, 0.16, 0.04, COLORS.navyDark, 30);
-  const drapeRight = part(0.16, 0.52, -0.2, 0.12, 0.16, 0.04, COLORS.navyDark, 31);
-  parts[drapeLeft].costume = parts[drapeRight].costume = true;
-  parts[drapeLeft].dress = { x: -0.19, y: 0.34, z: -0.23, w: 0.22, h: 0.66, d: 0.05, color: 0x292b33 };
-  parts[drapeRight].dress = { x: 0.19, y: 0.34, z: -0.23, w: 0.22, h: 0.66, d: 0.05, color: 0x292b33 };
-  const skirtEnd = parts.length;
-  for (let i = skirtStart; i < skirtEnd; i++) parts[i].costume = true;
-
-  // Opaque black tights and polished loafers. Knees bend naturally over the
-  // seat; the toes reach forward toward the piano pedals.
+  // The pleats are modeled into the skirt surface. The seated cut lies across
+  // the thighs, while the standing evening skirt falls below the knees.
+  const skirt = shaped('pleats', 0, .581, .006, .399, .249, .32, COLORS.skirt, 1);
+  skirt.dress = { y: .378, w: .502, h: .65, d: .357 };
+  skirt.seated = { y: .559, z: .178, h: .177, d: .55 };
+  const waistband = part(0, .693, .003, .302, .032, .245, COLORS.blueDark, 1);
+  waistband.dress = { w: .312, d: .265 };
   for (const side of [-1, 1]) {
-    const x = side * 0.115;
+    const x = side * .103;
     const hipTag = side < 0 ? 23 : 24, kneeTag = side < 0 ? 25 : 26, footTag = side < 0 ? 21 : 22;
-    segment([x, 0.56, 0.005], [x, 0.41, 0.34], 0.17, 0.15, COLORS.tights, hipTag);
-    segment([x, 0.41, 0.34], [x, 0.12, 0.52], 0.12, 0.13, COLORS.tights, kneeTag);
-    part(x + side * 0.055, 0.48, 0.24, 0.014, 0.12, 0.018, COLORS.tightsSheen, hipTag, 0.42);
-    part(x + side * 0.04, 0.25, 0.45, 0.012, 0.11, 0.016, COLORS.tightsSheen, kneeTag, 1.02);
-    part(x, 0.045, 0.66, 0.15, 0.085, 0.28, COLORS.shoe, footTag);
-    part(x, 0.014, 0.66, 0.155, 0.025, 0.285, COLORS.sole, footTag);
-    part(x, 0.09, 0.70, 0.095, 0.025, 0.095, COLORS.gold, footTag);
-    part(x, 0.104, 0.70, 0.045, 0.012, 0.055, COLORS.shoe, footTag);
+    segment([x, .56, .005], [x, .41, .34], .133, .123, COLORS.tights, hipTag, 'taper', .044);
+    segment([x, .41, .34], [x, .12, .52], .103, .1, COLORS.tights, kneeTag, 'taper', .034);
+    part(x, .048, .619, .12, .071, .216, COLORS.shoe, footTag);
+    part(x, .014, .629, .127, .025, .239, COLORS.sole, footTag);
+    part(x, .079, .62, .116, .018, .038, COLORS.shoe, footTag, .13);
+    part(x + side * .038, .083, .615, .015, .014, .024, COLORS.gold, footTag);
   }
-  const garmentEnd = parts.length;
-  for (let i = garmentStart; i < garmentEnd; i++) parts[i].costume = true;
+  for (const detail of parts) detail.costume = true;
 
-  // Head and face: warm skin, layered eyes, catchlights, lashes and a soft smile.
-  part(0, 1.425, 0, 0.37, 0.4, 0.34, COLORS.skin, 2);
-  part(0, 1.217, 0.025, 0.12, 0.09, 0.12, COLORS.skinShade, 2);
+  // Broad cheek and forehead planes taper into a small chin. The facial marks
+  // sit close to the skin, with a low brow and a restrained, closed smile.
+  shaped('face', 0, 1.403, .006, .304, .367, .302, COLORS.skin, 2);
   for (const side of [-1, 1]) {
-    part(side * 0.194, 1.425, 0.015, 0.055, 0.1, 0.11, COLORS.skinShade, 2);
-    part(side * 0.095, 1.44, 0.176, 0.09, 0.105, 0.025, COLORS.white, 2);
-    part(side * 0.095, 1.44, 0.193, 0.048, 0.074, 0.018, COLORS.iris, 2);
-    part(side * 0.095, 1.44, 0.205, 0.026, 0.056, 0.014, COLORS.pupil, 2);
-    part(side * 0.079, 1.46, 0.215, 0.014, 0.018, 0.01, COLORS.white, 2);
-    part(side * 0.095, 1.504, 0.185, 0.105, 0.022, 0.03, COLORS.hair, 2, 0, 0, side * 0.06);
-    part(side * 0.13, 1.38, 0.173, 0.055, 0.025, 0.016, COLORS.blush, 2);
+    part(side * .151, 1.401, .019, .036, .067, .061, COLORS.skin, 2, 0, 0, side * -.13);
+    part(side * .059, 1.472, .147, .048, .011, .007, COLORS.hair, 2, 0, side * .06, side * .09);
+    part(side * .061, 1.438, .154, .051, .01, .009, COLORS.eye, 2, 0, side * .07, side * -.07);
+    part(side * .057, 1.428, .157, .019, .019, .009, COLORS.eye, 2);
+    part(side * .054, 1.434, .162, .006, .006, .004, COLORS.ivory, 2);
+    part(side * .089, 1.393, .151, .025, .009, .008, COLORS.blush, 2, 0, side * .11);
   }
-  part(0, 1.397, 0.183, 0.055, 0.045, 0.035, COLORS.skinShade, 2);
-  part(0, 1.345, 0.181, 0.075, 0.016, 0.025, COLORS.red, 2);
-  part(-0.12, 1.32, 0.04, 0.035, 0.035, 0.025, COLORS.skinShade, 2);
-  part(0.12, 1.32, 0.04, 0.035, 0.035, 0.025, COLORS.skinShade, 2);
+  part(0, 1.401, .159, .032, .035, .024, COLORS.skin, 2, -.34);
+  part(0, 1.381, .162, .023, .007, .014, COLORS.skinShade, 2);
+  part(0, 1.349, .149, .04, .007, .008, COLORS.blush, 2);
+  part(.02, 1.351, .148, .011, .007, .008, COLORS.blush, 2, 0, 0, .25);
 
-  // Long, glossy chestnut hair: a layered back fall, side locks, fringe and
-  // fine warm highlights; the lower locks sway slightly as she performs.
-  part(0, 1.63, -0.035, 0.4, 0.17, 0.37, COLORS.hair, 2);
-  part(0, 1.31, -0.205, 0.43, 0.66, 0.16, COLORS.hair, 2);
-  part(-0.11, 1.18, -0.235, 0.15, 0.64, 0.14, COLORS.hairShade, 9, 0.015);
-  part(0.11, 1.18, -0.235, 0.15, 0.64, 0.14, COLORS.hairShade, 10, -0.015);
-  for (const side of [-1, 1]) {
-    part(side * 0.19, 1.395, 0.035, 0.09, 0.43, 0.14, COLORS.hair, 2, 0, 0, side * 0.07);
-    part(side * 0.19, 1.16, 0.015, 0.075, 0.24, 0.12, COLORS.hairShade, side < 0 ? 9 : 10);
-    part(side * 0.08, 1.63, 0.14, 0.2, 0.1, 0.14, COLORS.hairShade, 2, 0, 0, side * -0.08);
-    part(side * 0.16, 1.59, 0.15, 0.12, 0.09, 0.12, COLORS.hairLight, 2, 0, 0, side * 0.18);
-    part(side * 0.215, 1.39, 0.118, 0.018, 0.27, 0.025, COLORS.hairGlint, 2);
+  // A swept fringe and a tied braid break up the outline even from the back.
+  shaped('face', 0, 1.521, -.064, .32, .204, .235, COLORS.hair, 2);
+  shaped('face', .008, 1.539, .02, .314, .143, .273, COLORS.hair, 2);
+  part(-.061, 1.521, .138, .183, .059, .048, COLORS.hairShade, 2, -.12, -.075, .23);
+  part(-.085, 1.495, .135, .141, .033, .047, COLORS.hair, 2, -.18, -.15, .38);
+  part(.113, 1.498, .12, .069, .055, .057, COLORS.hairShade, 2, 0, .35, -.41);
+  part(.142, 1.456, .065, .055, .084, .071, COLORS.hair, 2, -.11, .27, .11);
+  part(-.139, 1.458, .065, .052, .082, .087, COLORS.hair, 2, -.14, -.25, -.16);
+  part(.145, 1.479, .149, .035, .011, .012, COLORS.gold, 2, 0, .35, -.42);
+  segment([.098, 1.473, -.116], [.169, 1.334, -.08], .12, .092, COLORS.hair, 9, 'taper', .042);
+  for (let i = 0; i < 5; i++) {
+    const x = .175 + .011 * i, y = 1.347 - .048 * i, z = -.086 + .023 * i;
+    const width = .077 - .007 * i;
+    const roll = i % 2 ? -.32 : .32;
+    segment([x - .008, y + .028, z - .011], [x + .009, y - .028, z + .012],
+      width, .071 - .006 * i, COLORS.hairShade, 9, 'taper', .015);
+    part(x + .019, y, z + .013, .034 - .003 * i, .018, .026, COLORS.hairLight, 9, 0, 0, roll);
   }
-  part(-0.015, 1.61, 0.171, 0.12, 0.095, 0.07, COLORS.hair, 2, 0, 0, -0.12);
-  part(0.095, 1.595, 0.17, 0.12, 0.075, 0.07, COLORS.hairShade, 2, 0, 0, 0.22);
-  part(-0.2, 1.56, 0.11, 0.06, 0.08, 0.07, COLORS.gold, 2, 0, 0, -0.35);
-  part(-0.235, 1.56, 0.1, 0.095, 0.035, 0.035, COLORS.red, 2, 0, 0, 0.25);
+  part(.229, 1.127, .029, .053, .023, .056, COLORS.red, 9, -.26, 0, .12);
+  segment([.229, 1.127, .03], [.238, 1.063, .064], .05, .049, COLORS.hairShade, 9, 'taper');
 
-  // Piano posture: shoulders relaxed, rounded elbows, low wrists and curved
-  // fingers resting over the keys. Tags let each joint move independently.
   for (const side of [-1, 1]) {
     const upperTag = side < 0 ? 3 : 6, lowerTag = side < 0 ? 4 : 7, handTag = side < 0 ? 5 : 8;
-    const shoulder = [side * 0.21, 0.96, 0.025];
-    const elbow = [side * 0.28, 0.91, 0.22];
-    const wrist = [side * 0.34, 0.835, 0.36];
-    const upperEnd = elbow;
-    parts[segment(shoulder, upperEnd, 0.155, 0.15, COLORS.navy, upperTag)].costume = true;
-    parts[part(shoulder[0], shoulder[1] - 0.04, shoulder[2] + 0.065, 0.16, 0.025, 0.035, COLORS.navyLight, upperTag, 0.65)].costume = true;
-    parts[segment(elbow, wrist, 0.12, 0.13, COLORS.navy, lowerTag)].costume = true;
-    const cuff = [wrist[0], wrist[1] + 0.045, wrist[2] - 0.045];
-    parts[part(cuff[0], cuff[1], cuff[2], 0.13, 0.055, 0.07, COLORS.white, lowerTag, 0.95)].costume = true;
-    parts[part(cuff[0], cuff[1] - 0.025, cuff[2], 0.132, 0.016, 0.073, COLORS.gold, lowerTag, 0.95)].costume = true;
-    const palm = part(wrist[0], wrist[1] - 0.02, wrist[2] + 0.035, 0.14, 0.065, 0.15, COLORS.skin, handTag, 0.12);
-    parts[palm].palm = true;
-    parts[palm].handSide = side < 0 ? 0 : 1;
-    for (let f = 0; f < 5; f++) {
-      const fingerX = wrist[0] + (f - 2) * 0.03;
-      const start = [fingerX, wrist[1] - 0.025, wrist[2] + 0.06];
-      const end = [fingerX, start[1] - 0.125, start[2] + 0.07];
+    const shoulder = [side * SHOULDER[0], SHOULDER[1], SHOULDER[2]];
+    const elbow = [side * ELBOW[0], ELBOW[1], ELBOW[2]];
+    const wrist = [side * WRIST[0], WRIST[1], WRIST[2]];
+    segment(shoulder, elbow, .13, .131, COLORS.blue, upperTag, 'taper', .066).costume = true;
+    segment(elbow, wrist, .105, .096, COLORS.blue, lowerTag, 'taper', .038).costume = true;
+    const cuff = wrist.map((value, axis) => THREE.MathUtils.lerp(value, elbow[axis], .20));
+    segment(cuff, wrist, .081, .075, COLORS.ivory, lowerTag, 'taper', .006).costume = true;
+    part(wrist[0] + side * .038, wrist[1] + .017, wrist[2] - .025, .011, .014, .014, COLORS.gold, lowerTag).costume = true;
+    const palm = shaped('taper', wrist[0], wrist[1] - .012, wrist[2] + .032, .105, .047, .089, COLORS.skin, handTag, .05);
+    palm.palm = true;
+    palm.handSide = side < 0 ? 0 : 1;
+    for (let f = 0; f < FINGERS.length; f++) {
+      const [offset, length] = FINGERS[f];
+      const fingerX = wrist[0] + side * offset;
+      const start = [fingerX, wrist[1] - .014, wrist[2] + .064];
+      const bend = [fingerX + side * offset * .06, start[1] - .013, start[2] + length * .61];
+      const end = [bend[0], start[1] - .039, start[2] + length];
       const tag = (side < 0 ? 11 : 16) + f;
-      const finger = segment(start, end, 0.022, 0.023, COLORS.skin, tag);
-      parts[finger].grip = true;
-      parts[finger].finger = true;
-      const nail = part(fingerX, end[1] - 0.006, end[2], 0.013, 0.012, 0.018, COLORS.white, tag, Math.atan2(start[1] - end[1], end[2] - start[2]));
-      parts[nail].grip = true;
-      parts[nail].finger = true;
+      for (const finger of [
+        segment(start, bend, .018, .018, COLORS.skin, tag, 'detail', .008),
+        segment(bend, end, .015, .016, COLORS.skin, tag, 'detail', .008),
+      ]) { finger.grip = true; finger.finger = true; }
     }
-    // A thumb reaches in toward the inner keys; tiny cuff buttons finish the sleeve.
-    const thumbX = wrist[0] + side * -0.07;
-    const thumb = segment([thumbX, wrist[1] - 0.035, wrist[2] + 0.025],
-      [thumbX, wrist[1] - 0.095, wrist[2] + 0.09], 0.026, 0.026, COLORS.skin, handTag);
-    parts[thumb].grip = true;
-    parts[thumb].finger = true;
-    parts[part(side * 0.205, 0.76, 0.42, 0.025, 0.025, 0.025, COLORS.gold, lowerTag)].costume = true;
-    const stick = part(wrist[0], wrist[1] - 0.04, wrist[2] + 0.22, 0.016, 0.016, 0.46, 0xb08b59, handTag, 0.32);
-    parts[stick].drumstick = true;
-    parts[stick].stickHand = side < 0 ? 0 : 1;
+    const thumbX = wrist[0] - side * .048;
+    const thumb = segment([thumbX, wrist[1] - .012, wrist[2] + .024],
+      [thumbX - side * .023, wrist[1] - .044, wrist[2] + .075], .023, .025, COLORS.skin, handTag);
+    thumb.grip = true;
+    thumb.finger = true;
+    const stick = part(wrist[0], wrist[1] - .021, wrist[2] + .22, .016, .016, .46, 0xb08b59, handTag, .32);
+    stick.drumstick = true;
+    stick.stickHand = side < 0 ? 0 : 1;
   }
 
   // In the drumming pose, replace the open piano fingers with small curled
   // finger pads that sit across each moving stick, plus a thumb over the grip.
   for (let hand = 0; hand < 2; hand++) {
     for (let finger = 0; finger < 4; finger++) {
-      const detail = part(0, 0, 0, finger === 3 ? 0.066 : 0.09, 0.026, 0.044, COLORS.skin);
-      parts[detail].dynamicGrip = true;
-      parts[detail].gripHand = hand;
-      parts[detail].gripFinger = finger;
+      const detail = part(0, 0, 0, finger === 3 ? .043 : .071, .021, .026, COLORS.skin);
+      detail.dynamicGrip = true;
+      detail.gripHand = hand;
+      detail.gripFinger = finger;
     }
   }
 
-  const mesh = new THREE.InstancedMesh(
-    softBoxGeometry(),
-    // Per-part colors come from InstancedMesh.instanceColor below. This box
-    // geometry has no vertex color attribute, so vertexColors would multiply
-    // those instance colors by an empty attribute and render the performer black.
-    new THREE.MeshPhongMaterial({ shininess: 28, specular: 0x434651, emissive: 0x28262e, emissiveIntensity: 0.32 }),
-    parts.length,
-  );
-  mesh.name = 'pianist-voxel-detail';
-  mesh.castShadow = false;
-  mesh.receiveShadow = false;
+  const geometries = {
+    detail: new THREE.BoxGeometry(1, 1, 1),
+    jacket: facetedProfileGeometry([
+      [-.5, .79, -.46, .45], [-.29, .76, -.46, .39], [.28, 1, -.5, .5], [.5, .72, -.36, .37],
+    ]),
+    face: facetedProfileGeometry([
+      [-.5, .49, -.25, .33], [-.28, .75, -.43, .45], [-.06, 1, -.5, .5],
+      [.15, .97, -.49, .48], [.38, .82, -.42, .42], [.5, .6, -.3, .28],
+    ]),
+    taper: facetedProfileGeometry([
+      [-.5, 1, -.5, .5], [.12, .9, -.46, .46], [.5, .69, -.37, .37],
+    ]).rotateX(Math.PI / 2),
+    pleats: facetedProfileGeometry([
+      [-.5, 1, -.5, .5], [-.17, .94, -.5, .49], [.5, .72, -.39, .37],
+    ], [
+      [-.43, .39], [-.32, .48], [-.21, .42], [-.11, .50], [0, .44],
+      [.11, .50], [.21, .42], [.32, .48], [.43, .39], [.5, .17], [.48, -.31],
+      [.35, -.5], [-.35, -.5], [-.48, -.31], [-.5, .17],
+    ]),
+  };
+  const material = new THREE.MeshLambertMaterial();
+  const meshes = [];
+  for (const [shape, geometry] of Object.entries(geometries)) {
+    const instances = parts.filter(detail => detail.shape === shape);
+    const mesh = new THREE.InstancedMesh(geometry, material, instances.length);
+    mesh.name = 'pianist-voxel-' + shape;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.05, 0), 2.2);
+    for (let slot = 0; slot < instances.length; slot++) {
+      instances[slot].mesh = mesh;
+      instances[slot].slot = slot;
+    }
+    meshes.push(mesh);
+    root.add(mesh);
+  }
   const dummy = new THREE.Object3D(), matrix = new THREE.Matrix4();
-  const joints = Array.from({ length: 32 }, () => new THREE.Matrix4());
-  const pivots = Array.from({ length: 32 }, () => new THREE.Vector3());
+  const joints = Array.from({ length: 27 }, () => new THREE.Matrix4());
+  const pivots = Array.from({ length: 27 }, () => new THREE.Vector3());
   const euler = new THREE.Euler(), translate = new THREE.Matrix4(), rotation = new THREE.Matrix4(), inverse = new THREE.Matrix4();
   const setPivot = (index, x, y, z) => pivots[index].set(x, y, z);
   setPivot(1, 0, 0.68, 0); setPivot(2, 0, 1.21, 0);
   for (const side of [-1, 1]) {
     const upper = side < 0 ? 3 : 6, lower = side < 0 ? 4 : 7, wristTag = side < 0 ? 5 : 8;
-    const shoulderX = side * 0.21, elbowX = side * 0.28, wristX = side * 0.34;
-    const elbowY = 0.91, elbowZ = 0.22, wristY = 0.835, wristZ = 0.36;
-    setPivot(upper, shoulderX, 0.96, 0.025); setPivot(lower, elbowX, elbowY, elbowZ); setPivot(wristTag, wristX, wristY, wristZ);
-    setPivot(side < 0 ? 9 : 10, side * 0.11, 1.47, -0.2);
-    setPivot(side < 0 ? 21 : 22, side * 0.115, 0.12, 0.52);
-    setPivot(side < 0 ? 23 : 24, side * 0.115, 0.56, 0.005);
-    setPivot(side < 0 ? 25 : 26, side * 0.115, 0.41, 0.34);
-    for (let f = 0; f < 5; f++) {
-      const x = wristX + (f - 2) * 0.03;
-      const startY = wristY - 0.025, startZ = wristZ + 0.06;
-      setPivot((side < 0 ? 11 : 16) + f, x, startY, startZ);
+    setPivot(upper, side * SHOULDER[0], SHOULDER[1], SHOULDER[2]);
+    setPivot(lower, side * ELBOW[0], ELBOW[1], ELBOW[2]);
+    setPivot(wristTag, side * WRIST[0], WRIST[1], WRIST[2]);
+    setPivot(side < 0 ? 21 : 22, side * .103, .12, .52);
+    setPivot(side < 0 ? 23 : 24, side * .103, .56, .005);
+    setPivot(side < 0 ? 25 : 26, side * .103, .41, .34);
+    for (let f = 0; f < FINGERS.length; f++) {
+      setPivot((side < 0 ? 11 : 16) + f, side * (WRIST[0] + FINGERS[f][0]), WRIST[1] - .014, WRIST[2] + .064);
     }
   }
-  setPivot(30, -0.16, 0.62, -0.2); setPivot(31, 0.16, 0.62, -0.2);
+  setPivot(9, .098, 1.473, -.116);
 
-  const chains = Array.from({ length: 32 }, () => null);
-  chains[1] = [1]; chains[2] = [2];
-  chains[3] = [3]; chains[4] = [3, 4]; chains[5] = [3, 4, 5];
-  chains[6] = [6]; chains[7] = [6, 7]; chains[8] = [6, 7, 8];
-  chains[9] = [9]; chains[10] = [10];
-  for (let tag = 11; tag <= 15; tag++) chains[tag] = [3, 4, 5, tag];
-  for (let tag = 16; tag <= 20; tag++) chains[tag] = [6, 7, 8, tag];
+  const chains = Array.from({ length: 27 }, () => null);
+  chains[1] = [1]; chains[2] = [1, 2];
+  chains[3] = [1, 3]; chains[4] = [1, 3, 4]; chains[5] = [1, 3, 4, 5];
+  chains[6] = [1, 6]; chains[7] = [1, 6, 7]; chains[8] = [1, 6, 7, 8];
+  chains[9] = [1, 2, 9];
+  for (let f = 0; f < FINGERS.length; f++) {
+    chains[11 + f] = [1, 3, 4, 5, 11 + f];
+    chains[16 + f] = [1, 6, 7, 8, 16 + f];
+  }
   chains[21] = [23, 25, 21]; chains[22] = [24, 26, 22];
   chains[23] = [23]; chains[24] = [24]; chains[25] = [23, 25]; chains[26] = [24, 26];
-  chains[30] = [30]; chains[31] = [31];
   const dressPalette = {
-    [COLORS.navy]: 0x17181e, [COLORS.navyLight]: 0x23242a, [COLORS.navyDark]: 0x121319,
-    [COLORS.white]: 0x2b2c32, [COLORS.shirtShade]: 0x24252b, [COLORS.red]: 0x1b1c22,
-    [COLORS.gold]: 0x625d5d, [COLORS.skirt]: 0x17181e, [COLORS.skirtLight]: 0x292a31,
-    [COLORS.plaid]: 0x34353c, [COLORS.tights]: 0x21232a, [COLORS.tightsSheen]: 0x4a4c55, [COLORS.shoe]: 0x2d2e35,
-    [COLORS.sole]: 0x101115,
+    [COLORS.blue]: 0x3d2b38, [COLORS.blueLight]: 0x644859, [COLORS.blueDark]: 0x30232d,
+    [COLORS.ivory]: 0xcba4a2, [COLORS.red]: 0x815968, [COLORS.gold]: 0xb48d60,
+    [COLORS.skirt]: 0x352733, [COLORS.tights]: 0x2b252d, [COLORS.shoe]: 0x33272c,
   };
   const color = new THREE.Color();
-  parts.forEach((p, i) => {
+  for (const p of parts) {
     p.chain = chains[p.limb];
     p.uniformColor = new THREE.Color(p.color);
-    p.dressColor = new THREE.Color(p.dress?.color ?? dressPalette[p.color] ?? p.color);
-    mesh.setColorAt(i, p.uniformColor);
-  });
-  mesh.instanceColor.needsUpdate = true;
-  mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.05, 0), 2.2);
-  root.add(mesh);
+    p.dressColor = new THREE.Color(dressPalette[p.color] ?? p.color);
+    p.mesh.setColorAt(p.slot, p.uniformColor);
+  }
+  for (const mesh of meshes) mesh.instanceColor.needsUpdate = true;
 
   let phase = 0, state = 'piano', stateTime = 0, outfit = 0, lastOutfit = -1;
   const pianoX = PIANIST.x, drumX = 25.1, homeZ = PIANIST.z, drumZ = 11.45, aisleX = 27.8;
@@ -276,6 +262,10 @@ export function createMusicPerformer() {
   const gripUps = [new THREE.Vector3(), new THREE.Vector3()];
   const gripBases = [new THREE.Matrix4(), new THREE.Matrix4()];
   const stickForward = new THREE.Vector3(0, 0, 1);
+  const cymbalHits = [0, 0];
+  const gripOffsets = [.035, .065, .092, .055];
+  const feet = [21, 22].map(tag => parts.filter(part => part.limb === tag));
+  const soles = feet.map(foot => foot.find(part => part.color === COLORS.sole));
   const routeToDrums = [
     { x: aisleX, z: homeZ, yaw: Math.PI / 2 },
     { x: aisleX, z: drumZ, yaw: 0 },
@@ -351,6 +341,11 @@ export function createMusicPerformer() {
     inverse.makeTranslation(-pivot.x, -pivot.y, -pivot.z);
     out.copy(translate).multiply(rotation).multiply(inverse);
   }
+  function soleBottom(sole) {
+    sole.mesh.getMatrixAt(sole.slot, matrix);
+    const e = matrix.elements;
+    return e[13] - .5 * (Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9]));
+  }
   function update(dt) {
     phase += dt; stateTime += dt;
     let hops = 0;
@@ -359,7 +354,7 @@ export function createMusicPerformer() {
     }
     const t = stateTime / duration(state);
     const walking = state === 'walkToDrums' || state === 'walkToPiano';
-    const cymbalHits = [0, 0];
+    cymbalHits[0] = cymbalHits[1] = 0;
     let walkBlend = 0, restBlend = 0, drumMode = state === 'drums', yaw = PIANIST.yaw;
     root.position.z = homeZ; root.position.y = 0;
     switch (state) {
@@ -437,9 +432,7 @@ export function createMusicPerformer() {
       pivotMatrix(joints[upper], pivots[upper], upperAngle, upperYaw, side * 0.012 * Math.sin(phase * 1.4));
       pivotMatrix(joints[lower], pivots[lower], elbowAngle);
       pivotMatrix(joints[wristTag], pivots[wristTag], wristAngle);
-      const hairTag = side < 0 ? 9 : 10;
-      pivotMatrix(joints[hairTag], pivots[hairTag], 0.018 * Math.sin(phase * 1.3 + offset), 0.035 * Math.sin(phase * 0.9 + offset));
-      for (let f = 0; f < 5; f++) {
+      for (let f = 0; f < FINGERS.length; f++) {
         const tag = (side < 0 ? 11 : 16) + f;
         const fingerAngle = drumMode
           ? 0.38 + 0.1 * Math.sin(phase * 8 + f * 0.8 + offset)
@@ -457,50 +450,32 @@ export function createMusicPerformer() {
       pivotMatrix(joints[kneeTag], pivots[kneeTag], kneeAngle);
       pivotMatrix(joints[footTag], pivots[footTag], footAngle);
     }
-    for (let side = -1; side <= 1; side += 2) {
-      const tag = side < 0 ? 30 : 31;
-      pivotMatrix(joints[tag], pivots[tag], 0.055 * Math.sin(phase * 1.4 + side), 0.13 * Math.sin(phase * 1.1 + side));
-    }
+    const braidSway = walking ? .065 : .022;
+    pivotMatrix(joints[9], pivots[9], braidSway * Math.sin(phase * 2.1), braidSway * Math.sin(phase * 1.7));
     if (Math.abs(outfit - lastOutfit) > 0.0005) {
-      for (let i = 0; i < parts.length; i++) {
-        const p = parts[i];
+      for (const p of parts) {
         if (!p.costume) continue;
         color.copy(p.uniformColor).lerp(p.dressColor, outfit);
-        mesh.setColorAt(i, color);
+        p.mesh.setColorAt(p.slot, color);
       }
-      mesh.instanceColor.needsUpdate = true;
+      for (const mesh of meshes) mesh.instanceColor.needsUpdate = true;
       lastOutfit = outfit;
     }
-    for (let i = 0; i < parts.length; i++) {
-      const p = parts[i];
-      const dress = p.dress, blend = p.costume ? outfit : 0;
+    for (const p of parts) {
+      const { dress, seated, mesh, slot } = p;
+      const blend = p.costume ? outfit : 0;
       dummy.position.set(mix(p.x, dress?.x ?? p.x, blend), mix(p.y, dress?.y ?? p.y, blend), mix(p.z, dress?.z ?? p.z, blend));
-      // Seated cloth rests on the lap; the long hem folds forward over
-      // the knees instead of extending vertically through the cushion.
-      if (i >= skirtStart && i < skirtEnd) {
-        const seated = clothSeated;
-        if (i === skirtBody) {
-          dummy.position.y = mix(dummy.position.y, .56, seated);
-          dummy.position.z = mix(dummy.position.z, .16, seated);
-        } else if (i !== skirtWaist && i !== beltLine) {
-          dummy.position.y = mix(dummy.position.y, .54 + (p.y - .49) * .65, seated);
-          dummy.position.z = mix(dummy.position.z, .48 + (p.z - .174) * .12, seated);
-        }
-      }
       if (walking && (p.limb === 21 || p.limb === 22)) {
         const footPhase = phase * 7.3 + (p.limb === 22 ? Math.PI : 0);
         dummy.position.y += Math.max(0, Math.sin(footPhase)) * 0.065;
       }
       if (drumMode && p.grip) dummy.position.y += 0.035;
       dummy.scale.set(mix(p.w, dress?.w ?? p.w, blend), mix(p.h, dress?.h ?? p.h, blend), mix(p.d, dress?.d ?? p.d, blend));
-      if (i >= skirtStart && i < skirtEnd) {
-        const seated = clothSeated;
-        if (i === skirtBody) {
-          dummy.scale.y = mix(dummy.scale.y, .18, seated);
-          dummy.scale.z = mix(dummy.scale.z, .58, seated);
-        } else if (i !== skirtWaist && i !== beltLine) {
-          dummy.scale.y = mix(dummy.scale.y, Math.min(p.h, .14), seated);
-        }
+      if (seated) {
+        dummy.position.y = mix(dummy.position.y, seated.y, clothSeated);
+        dummy.position.z = mix(dummy.position.z, seated.z, clothSeated);
+        dummy.scale.y = mix(dummy.scale.y, seated.h, clothSeated);
+        dummy.scale.z = mix(dummy.scale.z, seated.d, clothSeated);
       }
       if (p.drumstick && !drumMode) dummy.scale.set(0, 0, 0);
       if (drumMode && p.finger) dummy.scale.set(0, 0, 0);
@@ -514,7 +489,7 @@ export function createMusicPerformer() {
         if (!drumMode) {
           dummy.scale.set(0, 0, 0);
           dummy.updateMatrix();
-          mesh.setMatrixAt(i, dummy.matrix);
+          mesh.setMatrixAt(slot, dummy.matrix);
           continue;
         }
         const side = p.gripHand;
@@ -523,15 +498,14 @@ export function createMusicPerformer() {
         const direction = gripDirections[side].copy(target).sub(grip).normalize();
         const across = gripAcross[side].set(direction.z, 0, -direction.x).normalize();
         const up = gripUps[side].crossVectors(direction, across).normalize();
-        const along = [0.075, 0.14, 0.205, 0.105][p.gripFinger];
-        const acrossOffset = p.gripFinger === 3 ? 0.035 : 0;
-        const upOffset = p.gripFinger === 3 ? 0.03 : 0.014;
+        const along = gripOffsets[p.gripFinger];
+        const acrossOffset = p.gripFinger === 3 ? .022 : 0;
+        const upOffset = p.gripFinger === 3 ? .022 : .01;
         dummy.position.copy(grip).addScaledVector(direction, along)
           .addScaledVector(across, acrossOffset).addScaledVector(up, upOffset);
-        dummy.scale.set(p.gripFinger === 3 ? 0.066 : 0.09, 0.026, 0.044);
         dummy.quaternion.setFromRotationMatrix(gripBases[side].makeBasis(across, up, direction));
         dummy.updateMatrix();
-        mesh.setMatrixAt(i, dummy.matrix);
+        mesh.setMatrixAt(slot, dummy.matrix);
         continue;
       }
       if (p.drumstick && drumMode) {
@@ -545,35 +519,27 @@ export function createMusicPerformer() {
         dummy.rotation.set(0, 0, 0);
         dummy.quaternion.setFromUnitVectors(stickForward, direction.normalize());
         dummy.updateMatrix();
-        mesh.setMatrixAt(i, dummy.matrix);
+        mesh.setMatrixAt(slot, dummy.matrix);
         continue;
       }
-      mesh.setMatrixAt(i, matrix);
+      mesh.setMatrixAt(slot, matrix);
     }
     // Ground the complete pose from the transformed soles, including gait
     // and pedal rotation. Bounds include the rug rather than world y=0.
-    let soleBottom = Infinity;
-    for (let i = 0; i < parts.length; i++) {
-      if (parts[i].color !== COLORS.sole) continue;
-      mesh.getMatrixAt(i, matrix);
-      const e = matrix.elements;
-      soleBottom = Math.min(soleBottom, e[13] - .5 * (Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9])));
-    }
-    if (walkBlend > 0) root.position.y = Math.max(root.position.y, MUSIC_FLOOR - soleBottom);
+    const leftBottom = soleBottom(soles[0]), rightBottom = soleBottom(soles[1]);
+    if (walkBlend > 0) root.position.y = Math.max(root.position.y, MUSIC_FLOOR - Math.min(leftBottom, rightBottom));
     // While seated, lift both shoe assemblies together without moving the hip.
-    for (const tag of [21, 22]) {
-      let bottom = Infinity;
-      for (let i = 0; i < parts.length; i++) if (parts[i].limb === tag && parts[i].color === COLORS.sole) {
-        mesh.getMatrixAt(i, matrix); const e = matrix.elements;
-        bottom = e[13] - .5 * (Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9]));
-      }
-      const contact = MUSIC_FLOOR + (drumMode ? .025 : 0);
-      const lift = walkBlend > 0 ? Math.max(0, contact - root.position.y - bottom) : contact - root.position.y - bottom;
-      if (lift) for (let i = 0; i < parts.length; i++) if (parts[i].limb === tag) {
-        mesh.getMatrixAt(i, matrix); matrix.elements[13] += lift; mesh.setMatrixAt(i, matrix);
+    const contact = MUSIC_FLOOR + (drumMode ? .025 : 0);
+    for (let i = 0; i < feet.length; i++) {
+      const needed = contact - root.position.y - (i === 0 ? leftBottom : rightBottom);
+      const lift = walkBlend > 0 ? Math.max(0, needed) : needed;
+      if (lift) for (const { mesh, slot } of feet[i]) {
+        mesh.getMatrixAt(slot, matrix);
+        matrix.elements[13] += lift;
+        mesh.setMatrixAt(slot, matrix);
       }
     }
-    mesh.instanceMatrix.needsUpdate = true;
+    for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
   }
   update(0);
   return { group: root, update };

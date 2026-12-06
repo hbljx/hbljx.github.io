@@ -94,11 +94,13 @@ export function build({ grid, layer, materials, stage }) {
   return {
     batches: furn.batches, planes: atlasPlanes(furn.planes), obstacles: furn.obstacles, lights: furn.lights, bakes: furn.lighting,
     hotspots: furn.hotspots, animated: furn.animated, surfaces: furn.surfaces,
-    sites: [basement, outer, mountain, furn.stairs, third.source, carrier, submarine, furn.partitions, seaBridge,transit.platform,transit.approach,transit.tunnel,habitat,roadCover], sitesAfter: [elevator],
+    sites: [basement, outer, mountain, furn.stairs, third.source, carrier, submarine, offshore, furn.partitions, seaBridge,transit.platform,transit.approach,transit.tunnel,habitat,roadCover], sitesAfter: [elevator],
     named: {
       basement, habitat, seaSwimming: { bedAt: oceanLife.bedAt }, seaBridge, transit, seaTunnel:transit.tunnel, drawTransitMap:transit.drawMap,
       travelLandscape(actor, world, nav, x, z, y, resume) {
-        return elevator.navigate(actor, world, nav, x, z, y) ?? travelLandscape(actor, world, nav, x, z, y, resume);
+        return elevator.navigate(actor, world, nav, x, z, y)
+          ?? offshore.navigate(actor, world, x, z, y)
+          ?? travelLandscape(actor, world, nav, x, z, y, resume);
       },
       outer, mountain, elevator, carrier, submarine, offshore, aircraftFleet, oceanLife, thirdFloor: third.source, drawMap,
     },

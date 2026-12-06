@@ -186,7 +186,7 @@ export function createAvatar(skinUrl, { onFace } = {}) {
   }
 
   function update(dt, s) {
-    // s: { speed, run, lookYaw, lookPitch, fly (-1 on foot, else 0–1 of top speed), air,
+    // s: { speed, run, lookYaw, lookPitch, fly (-1 on foot, else 0–1 of top speed), air, ladder (climb height),
     //      swim: { pitch, roll, stroke, fast, surface, lie, climb, dive } in the water }
     const moving = s.speed > 0.05, w = s.swim;
     phase += dt * (s.run ? 12 : 8.5) * Math.min(1, s.speed * 1.2);
@@ -207,6 +207,10 @@ export function createAvatar(skinUrl, { onFace } = {}) {
     } else if (s.zip) {
       // Swinging on a web: the right arm reaches up the line, legs tucked.
       Object.assign(target, { legR: -0.7, legL: 0.35, armR: -2.55, armL: 0.55, armRz: 0.12, armLz: 0.3, lean: 0.18 });
+    } else if (s.ladder !== undefined) {
+      const rung = Math.sin(s.ladder * Math.PI / .32);
+      Object.assign(target, { legR: -.33 + rung * .34, legL: -.33 - rung * .34,
+        armR: -1.75 - rung * .52, armL: -1.75 + rung * .52, armRz: -.08, armLz: .08, lean: .04 });
     } else if (s.air) {
       Object.assign(target, { legR: -0.5, legL: 0.3, armR: -0.7, armL: -0.45, armRz: -0.12, armLz: 0.12, lean: 0.04 });
     }
@@ -237,7 +241,7 @@ export function createAvatar(skinUrl, { onFace } = {}) {
     } else {
       // A small step bob keeps the walk readable without a physics body.
       body.rotation.set(pose.lean, 0, 0);
-      body.position.y = s.fly >= 0 ? Math.sin(idleT * 2) * 0.05 : moving ? Math.abs(Math.sin(phase)) * 0.035 : 0;
+      body.position.y = s.fly >= 0 ? Math.sin(idleT * 2) * 0.05 : moving && s.ladder === undefined ? Math.abs(Math.sin(phase)) * 0.035 : 0;
       body.position.z = 0;
     }
     // The head looks where it is told, within a natural range. Swimming on

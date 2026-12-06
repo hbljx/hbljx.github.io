@@ -36,6 +36,8 @@ export const RIM = { x: -19.28, y: 3.05, z: (COURT.z0 + COURT.z1) / 2, r: 0.31 }
 // wall: its pole, and the vanes reaching north (yaw π/2) over open floor, so
 // there is a clear run-up to jump from.
 export const VERTEC = { x: -5.6, z: 15.05, yaw: Math.PI / 2 };
+// The pull-up station sits north of the open aisle into the basement.
+export const GYM_PULLUP = { x: -18.25, z: 12.05 };
 
 // The dry observation room sits below the island slab.
 export const BASEMENT = { x0: -25, x1: 29, z0: -27, z1: 16, y: -16, ceiling: -2 };

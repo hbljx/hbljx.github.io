@@ -2,7 +2,13 @@ import * as THREE from 'three';
 import { BASEMENT, HOUSE_ELEVATOR, ISLAND } from './layout.js';
 
 export { BASEMENT };
-const hole = { x0: -24, x1: -20, z0: 6, z1: 14 };
+const stair = { x0: -25, x1: -21, topZ: 12, run: .25, flightSteps: 48, landing: 2 };
+const flightRun = stair.run * stair.flightSteps;
+const riser = -BASEMENT.y / (2 * stair.flightSteps);
+const middleZ = stair.topZ - flightRun, lowerZ = middleZ - stair.landing;
+const endZ = lowerZ - flightRun;
+// Keep the opening long enough to give the avatar headroom under the slab.
+const hole = { x0: stair.x0, x1: stair.x1, z0: 5, z1: stair.topZ };
 const inside = (r, x, z, pad = 0) => x > r.x0 + pad && x < r.x1 - pad && z > r.z0 + pad && z < r.z1 - pad;
 const elevatorEntrance = { z0: HOUSE_ELEVATOR.z0 + .08, z1: HOUSE_ELEVATOR.z1 - .08, top: BASEMENT.y + 2.8 };
 
@@ -16,7 +22,9 @@ export function excavateBasement(grid) {
 export function buildBasement({ grid, B, planes, obstacles, lighting }) {
   const r = BASEMENT, wood = { tex: 'maple' }, metal = { tex: 'black_metal', tint: 0x36545a },
     stone = { tex: 'travertine', tint: 0xd6ded8 }, glow = { tex: 'paint', tint: 0xbdebe1, emissive: .75 };
-  const foot = { x: -23, y: 0, z: 15 }, exit = { x: -21, y: r.y, z: 15 };
+  const stairX = (stair.x0 + stair.x1) / 2;
+  const foot = { x: stairX, y: 0, z: stair.topZ + 1.5 };
+  const exit = { x: stairX, y: r.y, z: endZ - 1.25 };
   const points = [foot], treads = [], barriers = [], hit = new THREE.Vector3();
   // Finish the exposed underside of the shore slab, following its actual
   // outline rather than leaving isolated dirt faces suspended above the sea.
@@ -38,16 +46,23 @@ export function buildBasement({ grid, B, planes, obstacles, lighting }) {
   }
   for(const {x0,x1,z0,z1} of slabs) B.box((x0+x1)/2,-2.06,(z0+z1)/2,x1-x0,.06,z1-z0,stone);
   B.box(2, r.y-.3, -5.5, 54, .3, 43, stone);
-  // Voxel terrain deliberately omits submerged bottom faces. Supply a real
-  // ceiling here, with an opening matching the complete stairwell.
-  for(const [x0,x1,z0,z1] of [[-25,-24,-27,16],[-24,-20,-27,6],[-24,-20,14,16],[-20,29,-27,16]])
-    B.box((x0+x1)/2,-2.12,(z0+z1)/2,x1-x0,.12,z1-z0,{tex:'plaster',tint:0xc9d8d5});
-  // Facing sits inside the opening, clear of the voxel wall plane.
-  // The former outer faces were exactly coplanar with the soil/floor faces.
-  for(const x of [-23.9775,-20.0225])B.box(x,-2.08,10,.04,2.08,7.94,stone);
-  B.box(-22,-2.08,6.0225,3.92,2.08,.04,stone);
-  for(const x of [-23.94,-20.06])B.box(x,-.10,10,.08,.075,7.94,wood);
-  B.box(-22,-.10,6.06,3.80,.075,.08,wood);
+  // Voxel terrain omits submerged bottom faces. Finish the ceiling around
+  // the opening using the same bounds as the excavation.
+  for (const [x0, x1, z0, z1] of [
+    [r.x0, hole.x0, r.z0, r.z1], [hole.x0, hole.x1, r.z0, hole.z0],
+    [hole.x0, hole.x1, hole.z1, r.z1], [hole.x1, r.x1, r.z0, r.z1],
+  ]) {
+    if (x1 > x0 && z1 > z0) {
+      B.box((x0 + x1) / 2, r.ceiling - .12, (z0 + z1) / 2, x1 - x0, .12, z1 - z0, { tex: 'plaster', tint: 0xc9d8d5 });
+    }
+  }
+  const openingDepth = hole.z1 - hole.z0, openingCenterZ = (hole.z0 + hole.z1) / 2;
+  for (const x of [hole.x0 + .0225, hole.x1 - .0225]) {
+    B.box(x, r.ceiling - .08, openingCenterZ, .04, -r.ceiling + .08, openingDepth - .06, stone);
+    B.box(x, -.10, openingCenterZ, .075, .075, openingDepth - .06, wood);
+  }
+  B.box(stairX, r.ceiling - .08, hole.z0 + .0225, hole.x1 - hole.x0 - .08, -r.ceiling + .08, .04, stone);
+  B.box(stairX, -.10, hole.z0 + .06, hole.x1 - hole.x0 - .16, .075, .08, wood);
   // Thin warm timber inlay and recessed perimeter lights frame the sea view.
   for (const x of [r.x0 + .45, r.x1 - .45]) {
     B.box(x, r.y+.006, -5.5, .18, .012, 41.9, wood);
@@ -92,50 +107,59 @@ export function buildBasement({ grid, B, planes, obstacles, lighting }) {
   material.forceSinglePass=true;
   const glazing=new THREE.Mesh(geometry,material);glazing.name='basement-four-glass-walls';glazing.renderOrder=3;planes.push(glazing);
   const stairStone=new THREE.MeshPhongMaterial({color:0x839b99,shininess:12,specular:0x283b3b});
-  // Each flight is a closed, stepped prism with one continuous sloping soffit.
-  // Timber caps stop short of the stone cheeks; no face is layered on a wall.
-  function flight(x0,x1,startZ,endZ,startY) {
-    const shape=new THREE.Shape(),direction=Math.sign(endZ-startZ);
-    shape.moveTo(-startZ,startY-.045);
-    for(let i=0;i<24;i++) {
-      const za=startZ+direction*i*.25,zb=za+direction*.25,y=startY-(i+1)/6;
-      shape.lineTo(-za,y-.045);shape.lineTo(-zb,y-.045);
+  // Two flights share the same heading. A level landing breaks the descent
+  // halfway and the basement opens straight ahead at the bottom.
+  function tread(z0, z1, y, landing = false) {
+    const width = stair.x1 - stair.x0;
+    if (y > r.y + .001) B.box(stairX, y - .045, (z0 + z1) / 2, width - .12, .045, z1 - z0 - .006, wood);
+    if (landing) B.box(stairX, y - .30, (z0 + z1) / 2, width - .04, .255, z1 - z0 - .008, stone);
+    treads.push({
+      y, box: new THREE.Box3(
+        new THREE.Vector3(stair.x0, y - .12, z0),
+        new THREE.Vector3(stair.x1, y, z1),
+      ),
+    });
+    points.push({ x: stairX, y, z: (z0 + z1) / 2 });
+  }
+  function flight(startZ, startY) {
+    const end = startZ - flightRun, bottom = startY - stair.flightSteps * riser;
+    const shape = new THREE.Shape();
+    shape.moveTo(-startZ, startY - .045);
+    for (let i = 0; i < stair.flightSteps; i++) {
+      const z = startZ - i * stair.run, nextZ = z - stair.run, y = startY - (i + 1) * riser;
+      shape.lineTo(-z, y - .045);
+      shape.lineTo(-nextZ, y - .045);
+      tread(nextZ, z, y);
+      if (i % 3 === 0) B.box(stairX, y + .006, z - .024, stair.x1 - stair.x0 - .55, .013, .015, glow);
     }
-    shape.lineTo(-endZ,startY-4.32);shape.lineTo(-startZ,startY-.32);shape.closePath();
-    const solid=new THREE.ExtrudeGeometry(shape,{depth:x1-x0-.04,steps:1,bevelEnabled:false});
-    // End caps also need clearance from the original floor's vertical edge.
-    const positions=solid.attributes.position;
-    for(let i=0;i<positions.count;i++)positions.setX(i,THREE.MathUtils.clamp(positions.getX(i),-Math.max(startZ,endZ)+.008,-Math.min(startZ,endZ)-.008));
+    shape.lineTo(-end, bottom - .32);
+    shape.lineTo(-startZ, startY - .32);
+    shape.closePath();
+    const solid = new THREE.ExtrudeGeometry(shape, { depth: stair.x1 - stair.x0 - .04, bevelEnabled: false });
+    const vertices = solid.attributes.position;
+    for (let i = 0; i < vertices.count; i++) {
+      vertices.setX(i, THREE.MathUtils.clamp(vertices.getX(i), -startZ + .008, -end - .008));
+    }
     solid.computeVertexNormals();
-    const body=new THREE.Mesh(solid,stairStone);
-    body.rotation.y=Math.PI/2;body.position.x=x0+.02;
-    body.name='basement-solid-stair-flight';body.castShadow=true;body.receiveShadow=true;planes.push(body);
+    const body = new THREE.Mesh(solid, stairStone);
+    body.rotation.y = Math.PI / 2;
+    body.position.x = stair.x0 + .02;
+    body.name = 'basement-solid-stair-flight';
+    body.castShadow = true;
+    body.receiveShadow = true;
+    planes.push(body);
   }
-  function tread(x0,x1,z0,z1,y,landing=false) {
-    // The last step joins the basement floor: the floor owns that face.
-    if(y>r.y+.001)B.box((x0+x1)/2,y-.045,(z0+z1)/2,x1-x0-.12,.045,z1-z0-.006,wood);
-    if(landing)B.box((x0+x1)/2,y-.30,(z0+z1)/2,x1-x0-.04,.255,z1-z0-.008,stone);
-    treads.push({x0,x1,z0,z1,y,box:new THREE.Box3(new THREE.Vector3(x0,y-.12,z0),new THREE.Vector3(x1,y,z1))});
-  }
-  // Stack pairs of switchbacks. Keep the original 1/6 m rise and 1/4 m run.
-  const flights = -r.y / 4;
-  for (let k = 0; k < flights; k++) {
-    const x = k % 2 ? -21 : -23, start = k % 2 ? 8 : 14, end = 22 - start;
-    const top = -4 * k, dir = Math.sign(end - start);
-    flight(x-1,x+1,start,end,top);
-    for (let i=0;i<24;i++) {
-      const z=start+dir*(i+.5)*.25, y=top-(i+1)/6;
-      tread(x-1,x+1,z-.125,z+.125,y);
-      points.push({x,y,z});
-      if(i%3===0)B.box(x,y+.035,z-dir*.129,1.38,.025,.012,glow);
-    }
-    if (k+1 < flights) {
-      const y=top-4, z=end+dir;
-      tread(-24,-20,z-1,z+1,y,true);
-      points.push({x,y,z},{x:k%2?-23:-21,y,z});
-    }
-  }
+  const middleY = -stair.flightSteps * riser;
+  flight(stair.topZ, 0);
+  tread(lowerZ, middleZ, middleY, true);
+  flight(lowerZ, middleY);
   points.push(exit);
+  const treadAt = z => {
+    if (z > stair.topZ || z < endZ) return null;
+    if (z > middleZ) return treads[Math.floor((stair.topZ - z) / stair.run)];
+    if (z >= lowerZ) return treads[stair.flightSteps];
+    return treads[stair.flightSteps + 1 + Math.min(stair.flightSteps - 1, Math.floor((lowerZ - z) / stair.run))];
+  };
   // Proper newel feet, slender balusters and warm timber handrails.
   const postKeys=new Set();
   function post(x,y,z) {
@@ -151,35 +175,21 @@ export function buildBasement({ grid, B, planes, obstacles, lighting }) {
     B.box((x0+x1)/2,(y0+y1)/2+.45,(z0+z1)/2,.035,.035,length,metal,rotation);
     const n=Math.ceil(run/.75);for(let i=0;i<=n;i++)post(x0+dx*i/n,y0+dy*i/n,z0+dz*i/n);
   }
-  for(const x of [-24,-20]) {
-    rail(x,0,6,x,0,14);
-    obstacles.push({x0:x-.12,x1:x+.12,z0:6,z1:14,level:0});
+  function rim(x0, z0, x1, z1) {
+    rail(x0, 0, z0, x1, 0, z1);
+    const edge = { x0: Math.min(x0, x1) - .07, x1: Math.max(x0, x1) + .07,
+      z0: Math.min(z0, z1) - .07, z1: Math.max(z0, z1) + .07 };
+    obstacles.push({ ...edge, level: 0 });
+    barriers.push({ ...edge, y0: 0, y1: 1.05 });
   }
-  rail(-24,0,6,-20,0,6);
-  obstacles.push({x0:-24,x1:-20,z0:5.9,z1:6.1,level:0});
-  // Offset the two central rails: the old flights duplicated the turn's posts.
-  for (let k=0;k<flights;k++) {
-    const y=-4*(k+1), end=k%2?14:8, back=k%2?15.80:6.12;
-    for(const x of k%2?[-21.90,-20.10]:[-23.90,-22.10])
-      rail(x,y+4,22-end,x,y,end);
-    if(k+1===flights)continue;
-    for(const x of [-23.90,-20.10])rail(x,y,end,x,y,back);
-    rail(-23.90,y,back,-20.10,y,back);
-    for(const x of [-24,-20])barriers.push({x0:x-.08,x1:x+.08,z0:Math.min(end,back),z1:Math.max(end,back),y0:y,y1:y+1.05});
-    barriers.push({x0:-24,x1:-20,z0:back-.05,z1:back+.05,y0:y,y1:y+1.05});
+  for (const x of [hole.x0, hole.x1]) rim(x, hole.z0, x, hole.z1);
+  rim(hole.x0, hole.z0, hole.x1, hole.z0);
+  const handrails = [stair.x0 + .16, stair.x1 - .16];
+  for (const x of handrails) {
+    rail(x, 0, stair.topZ, x, middleY, middleZ);
+    rail(x, middleY, middleZ, x, middleY, lowerZ);
+    rail(x, middleY, lowerZ, x, r.y, endZ);
   }
-  // Piers end beneath each landing and resume above its timber cap.
-  for (let k=1;k<flights;k++) {
-    const top=-4*k-.30, bottom=Math.max(r.y,-4*k-8), z=k%2?6.26:15.68;
-    for(const x of [-23.78,-20.22]) {
-      B.box(x,bottom,z,.18,top-bottom,.18,metal);
-      barriers.push({x0:x-.09,x1:x+.09,z0:z-.09,z1:z+.09,y0:bottom,y1:top});
-    }
-  }
-  barriers.push({x0:-24.1,x1:-23.94,z0:6,z1:14,y0:r.y+2,y1:1.05},
-    {x0:-20.06,x1:-19.9,z0:6,z1:14,y0:r.y+2,y1:1.05},
-    {x0:-24,x1:-20,z0:5.9,z1:6.08,y0:r.y+4,y1:1.05},
-    {x0:-22.08,x1:-21.92,z0:8,z1:14,y0:r.y,y1:1});
   // Long, low benches leave all window sightlines and the central floor open.
   for(const [x,z,w,d] of [[-18,-23,9,.7],[20,-23,9,.7],[25,7,.7,8],[-12,12,8,.7]]) {
     B.box(x,r.y+.35,z,w,.12,d,wood);
@@ -188,21 +198,30 @@ export function buildBasement({ grid, B, planes, obstacles, lighting }) {
   }
   for(const [x,z] of [[-20,-20],[23,-20],[-20,10],[23,10],[2,-6]])
     lighting.push({id:'basement-lamp',position:[x,r.y+6,z],power:1.2,radius:16,direction:[0,-1,0]});
-  function levels(x,z,out) {
-    if(inside(r,x,z))out.push({y:r.y,site:'basement'});
-    for(const s of treads)if(x>=s.x0&&x<=s.x1&&z>=s.z0&&z<=s.z1)out.push({y:s.y,site:'basement-stairs',tread:true,route:'basement-stair'});
+  const onRun = x => x >= stair.x0 && x <= stair.x1;
+  function levels(x, z, out) {
+    if (inside(r, x, z)) out.push({ y: r.y, site: 'basement' });
+    const step = onRun(x) && treadAt(z);
+    if (step) out.push({ y: step.y, site: 'basement-stairs', tread: true, route: 'basement-stair' });
   }
   function obstructed(x,z,y) {
     if(inside(r,x,z)&&!inside(hole,x,z)&&y<-2&&y+1.8>-2.12)return true;
     const inElevatorEntrance = x > r.x1 - .14 && z > elevatorEntrance.z0 && z < elevatorEntrance.z1 &&
       y >= r.y - .1 && y + 1.8 <= elevatorEntrance.top;
     if(y<-1.9&&y>r.y-.4&&inside(r,x,z,-.3)&&!inside(r,x,z,.13)&&!inElevatorEntrance)return true;
+    const step = onRun(x) && treadAt(z);
+    if (step && y < step.y - .02 && y + 1.8 > step.y - .32) return true;
+    if (step && y < step.y + 1.05 && y + 1.8 > step.y - .12 &&
+        handrails.some(edge => Math.abs(x - edge) < .07)) return true;
     return barriers.some(b=>x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1&&y<b.y1&&y+1.8>b.y0);
   }
-  const onStairs=(x,z,y)=>x>hole.x0-.05&&x<hole.x1+.05&&z>hole.z0-.05&&z<r.z1&&y>r.y+.05;
+  const onStairs = (x, z, y) => {
+    const step = onRun(x) && treadAt(z);
+    return step && y > r.y + .05 && Math.abs(step.y - y) < .7;
+  };
   function floorRoute(ax,az,bx,bz) {
-    const valid=(x,z)=>inside(r,x,z,.4)&&!inside(hole,x,z,-.35)&&
-      [[0,0],[.32,0],[-.32,0],[0,.32],[0,-.32]].every(([dx,dz])=>!obstructed(x+dx,z+dz,r.y));
+    const valid = (x, z) => inside(r, x, z, .4) &&
+      [[0, 0], [.32, 0], [-.32, 0], [0, .32], [0, -.32]].every(([dx, dz]) => !obstructed(x + dx, z + dz, r.y));
     const clear=(x,z,tx,tz)=>{const n=Math.ceil(Math.hypot(tx-x,tz-z)*4);for(let i=0;i<=n;i++)if(!valid(x+(tx-x)*i/(n||1),z+(tz-z)*i/(n||1)))return false;return true;};
     if(clear(ax,az,bx,bz))return [{x:bx,y:r.y,z:bz}];
     const nx=54,nz=43,pos=k=>({x:-24.5+k%nx,y:r.y,z:-26.5+Math.floor(k/nx)});
@@ -228,12 +247,8 @@ export function buildBasement({ grid, B, planes, obstacles, lighting }) {
     const path=from===to?[]:points.slice(Math.min(from,to),Math.max(from,to)+1);
     if(from>to)path.reverse();
     const result=path.map(p=>({...p,route:'basement-stair'}));
-    // Clear the lower stair mouth before crossing the room. A diagonal from
-    // the landing would otherwise step back onto the neighbouring flight.
-    const approach={x:-18.8,y:r.y,z:15};
-    if(from===points.length-1&&to!==from)result.unshift(...floorRoute(ax,az,approach.x,approach.z));
-    if(to===points.length-1&&from!==to)result.push(approach);
-    if(to===points.length-1)result.push(...floorRoute(approach.x,approach.z,bx,bz));
+    if (from === points.length - 1) result.unshift(...floorRoute(ax, az, exit.x, exit.z));
+    if (to === points.length - 1) result.push(...floorRoute(exit.x, exit.z, bx, bz));
     else if(by<-.05)result.push({x:bx,y:by,z:bz});
     return result;
   }
@@ -278,7 +293,13 @@ export function buildBasement({ grid, B, planes, obstacles, lighting }) {
     installView(stage,player,coast){
       // Reuse the sea shader's world coordinates and preserve the tunnel mask.
       const m=coast.sea.material,compile=m.onBeforeCompile,key=m.customProgramCacheKey();
-      m.onBeforeCompile=function(shader,renderer){compile.call(this,shader,renderer);shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(vOceanXZ.x>-24.&&vOceanXZ.x<-20.&&vOceanXZ.y>6.&&vOceanXZ.y<14.)discard;');};
+      const mask = 'if(vOceanXZ.x>' + hole.x0.toFixed(1) + '&&vOceanXZ.x<' + hole.x1.toFixed(1) +
+        '&&vOceanXZ.y>' + hole.z0.toFixed(1) + '&&vOceanXZ.y<' + hole.z1.toFixed(1) + ')discard;';
+      m.onBeforeCompile = function(shader, renderer) {
+        compile.call(this, shader, renderer);
+        shader.fragmentShader = shader.fragmentShader.replace('#include <clipping_planes_fragment>',
+          '#include <clipping_planes_fragment>\n' + mask);
+      };
       m.customProgramCacheKey=()=>key+'-basement';m.needsUpdate=true;
       const scene=stage.scene,before=scene.onBeforeRender,after=scene.onAfterRender,water=new THREE.Color(0x285d6a),fog=new THREE.Color();
       const state={},bounce=new THREE.Color(0xa3c5cc),groundColor=new THREE.Color();let saved=null;

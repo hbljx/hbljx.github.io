@@ -15,7 +15,7 @@ import { createMusicPerformer } from './music-performer.js';
 import { createIslandDoors } from './doors.js';
 import { createDinoRunner } from './dino-runner.js';
 import { HOUSE_COLORS as colors } from './house-palette.js';
-import { HOUSE, COURT, RIM, VERTEC, LOFT, LOFT_STAIR_DOOR, LOFT_ELEVATOR_DOOR, BED, STAIRS, SECRET, GARAGE, POOL, POOL_LAMPS, ENTRANCE, BACKDOOR, HOUSE_ELEVATOR, STUDIO_WALL_END } from './layout.js';
+import { HOUSE, COURT, RIM, VERTEC, GYM_PULLUP, LOFT, LOFT_STAIR_DOOR, LOFT_ELEVATOR_DOOR, BED, STAIRS, SECRET, GARAGE, POOL, POOL_LAMPS, ENTRANCE, BACKDOOR, HOUSE_ELEVATOR, STUDIO_WALL_END } from './layout.js';
 
 const L = {
   // Two interior wood finishes: the existing floor and the wall-panel timber.
@@ -177,11 +177,13 @@ export function furnish({ layer, additionalDoors = [] }) {
   hot('court', (COURT.x0 + COURT.x1) / 2, 0, RIM.z, COURT.x1 - COURT.x0, 0.1, COURT.z1 - COURT.z0);
 
   // Dusty plum rubber marks the training zone beneath the exercise equipment.
-  B.box(-12.15, 0, 13.7, 14.4, 0.025, 3.6, L.paint(0x786987));
+  B.box(-12.15, 0, 13.525, 14.4, 0.025, 3.95, L.paint(0x786987));
   const frame = L.paint(0x747d80), pad = L.paint(0x242a2d);
-  for (const x of [-19.3, -17.8]) B.box(x, 0, 13.8, 0.09, 2.4, 0.09, frame);
-  B.box(-18.55, 2.35, 13.8, 1.6, 0.07, 0.07, L.steel);
-  B.box(-18.55, 0, 13.8, 1.8, 0.06, 0.8, frame); foot(-18.55, 13.8, 1.9, 0.9);
+  const pullup = GYM_PULLUP;
+  for (const dx of [-.75, .75]) B.box(pullup.x + dx, 0, pullup.z, .09, 2.4, .09, frame);
+  B.box(pullup.x, 2.35, pullup.z, 1.6, .07, .07, L.steel);
+  B.box(pullup.x, 0, pullup.z, 1.8, .06, .8, frame);
+  foot(pullup.x, pullup.z, 1.9, .9);
   for (const x of [-16.35, -14.85]) B.box(x, 0, 14.5, 0.08, 0.9, 0.5, frame);
   for (const y of [0.15, 0.65]) {
     B.box(-15.6, y, 14.5, 1.6, 0.05, 0.5, frame);

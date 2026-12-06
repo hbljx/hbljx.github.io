@@ -952,7 +952,7 @@ async function boot() {
     },
     view: toggleView,
     jump: () => { rig.skipIntro(); player.jump(); },
-    verticalOnly: () => player.oceanSwimming,
+    verticalOnly: () => player.oceanSwimming || player.mode === 'ladder' && player.island === world.offshore?.ladder?.site,
     toggleFly,
     phone: () => togglePhone(),
     map: () => minimap.toggleBig(),
@@ -1131,7 +1131,9 @@ async function boot() {
     viewButton.setAttribute('aria-pressed', String(fp));
     syncFlyButton();
     syncSwimControls();
-    flightPad?.show((player.flying && !player.piloting || player.oceanSwimming) && !paused && !rig.introActive && !phone.up, player.oceanSwimming);
+    const atOffshoreTurbine = player.island === world.offshore?.ladder?.site;
+    flightPad?.show((player.flying && !player.piloting || player.oceanSwimming || atOffshoreTurbine) &&
+      !paused && !rig.introActive && !phone.up, player.oceanSwimming);
 
     // A page closes itself once the player walks away from where it belongs.
     if (openStation && openStation !== 'portal' && !pageKeepsScene) {
