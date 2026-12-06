@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BASEMENT, HOUSE_ELEVATOR, ISLAND } from './layout.js';
+import { BASEMENT, BASEMENT_SWIM_EXIT, HOUSE_ELEVATOR, ISLAND } from './layout.js';
 
 export { BASEMENT };
 const stair = { x0: -25, x1: -21, topZ: 12, run: .25, flightSteps: 48, landing: 2 };
@@ -101,7 +101,11 @@ export function buildBasement({ grid, B, planes, obstacles, lighting }) {
   wall(r.x1,r.z0,r.x1,elevatorEntrance.z0);
   wall(r.x1,elevatorEntrance.z0,r.x1,elevatorEntrance.z1,elevatorEntrance.top);
   wall(r.x1,elevatorEntrance.z1,r.x1,r.z1);
-  wall(r.x1,r.z1,r.x0,r.z1); wall(r.x0,r.z1,r.x0,r.z0);
+  const swimExit = BASEMENT_SWIM_EXIT;
+  wall(r.x1,r.z1,swimExit.x1,r.z1);
+  wall(swimExit.x1,r.z1,swimExit.x0,r.z1,swimExit.top);
+  wall(swimExit.x0,r.z1,r.x0,r.z1);
+  wall(r.x0,r.z1,r.x0,r.z0);
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.computeVertexNormals();
   const material=new THREE.MeshPhongMaterial({color:0xb9e6e5,shininess:90,specular:0xbde8e4,transparent:true,opacity:.13,depthWrite:false,side:THREE.DoubleSide});
   material.forceSinglePass=true;
@@ -208,7 +212,9 @@ export function buildBasement({ grid, B, planes, obstacles, lighting }) {
     if(inside(r,x,z)&&!inside(hole,x,z)&&y<-2&&y+1.8>-2.12)return true;
     const inElevatorEntrance = x > r.x1 - .14 && z > elevatorEntrance.z0 && z < elevatorEntrance.z1 &&
       y >= r.y - .1 && y + 1.8 <= elevatorEntrance.top;
-    if(y<-1.9&&y>r.y-.4&&inside(r,x,z,-.3)&&!inside(r,x,z,.13)&&!inElevatorEntrance)return true;
+    const inSwimEntrance = z > r.z1 - .14 && x > swimExit.x0 && x < swimExit.x1 &&
+      y >= r.y - .1 && y + 1.8 <= swimExit.top;
+    if(y<-1.9&&y>r.y-.4&&inside(r,x,z,-.3)&&!inside(r,x,z,.13)&&!inElevatorEntrance&&!inSwimEntrance)return true;
     const step = onRun(x) && treadAt(z);
     if (step && y < step.y - .02 && y + 1.8 > step.y - .32) return true;
     if (step && y < step.y + 1.05 && y + 1.8 > step.y - .12 &&

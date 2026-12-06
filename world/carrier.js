@@ -11,7 +11,10 @@ import { createSailingArea, SAIL_BOUNDS, CARRIER_PATROL, sampleCarrierPatrol } f
 const DOCK_Z=CARRIER_ACCESS.z;
 const HOME={...CARRIER_HOME,y:SEA_LEVEL+1.08,heading:0},DECK=3.4,WORLD_DECK=HOME.y+DECK;
 const GANGWAY={x0:SEA_BRIDGE.x+SEA_BRIDGE.width/2,x1:HOME.x-7.6,fixedEnd:HOME.x-40,flat:33,rampEnd:62,z:DOCK_Z,width:CARRIER_ACCESS.width};
+const GANGWAY_DECK_DEPTH = .24;
+const GANGWAY_GIRDER_DEPTH = .9;
 const gangwayHeight=x=>bridgeHeight(DOCK_Z)+(WORLD_DECK-bridgeHeight(DOCK_Z))*THREE.MathUtils.clamp((x-GANGWAY.flat)/(GANGWAY.rampEnd-GANGWAY.flat),0,1);
+const girderWidth = x => GANGWAY.width - (x > GANGWAY.flat && x < GANGWAY.rampEnd ? 1.24 : 1.2);
 const withinGangway=(x,z,margin=0)=>x>=GANGWAY.x0&&x<=GANGWAY.x1&&Math.abs(z-DOCK_Z)<=GANGWAY.width/2-margin;
 const STERN=-32,BOW=33;
 // Broaden the forward deck to leave a flat weapon platform beside the ski jump.
@@ -153,18 +156,28 @@ export function buildCarrier(layer,staticBatch){
   const spans=[[GANGWAY.x0,GANGWAY.flat],[GANGWAY.flat,GANGWAY.rampEnd],[GANGWAY.rampEnd,GANGWAY.fixedEnd]];
   const outlet=GANGWAY.flat+(GANGWAY.rampEnd-GANGWAY.flat)*(SEA_LEVEL+.35-foot.y)/(WORLD_DECK-foot.y);
   const pressure=buildPressureGangway(B,'carrier-pressure-gangway',[GANGWAY.x0+.14,GANGWAY.flat,outlet],DOCK_Z,GANGWAY.width,gangwayHeight);
+  const girder = { tex: 'paint', tint: 0x506972 };
   // A wide, gradual ramp joins the bridge to the floating flight deck.
   // The analytic surface below is also used for walking, driving and picking.
   for(const [a,b] of spans){
-    const ya=gangwayHeight(a),yb=gangwayHeight(b),angle=Math.atan2(yb-ya,b-a),t=.24;
+    const ya=gangwayHeight(a),yb=gangwayHeight(b),angle=Math.atan2(yb-ya,b-a),t=GANGWAY_DECK_DEPTH;
     B.box((a+b)/2+t*Math.sin(angle)/2,(ya+yb)/2-t*Math.cos(angle)/2-t/2,DOCK_Z,Math.hypot(b-a,yb-ya),t,GANGWAY.width,floor,{rz:angle});
+    // A recessed steel box girder follows the fixed deck in place of the hanging posts.
+    // Seat the sloped section into the level ends with its side faces slightly inset.
+    const midX = (a + b) / 2;
+    const girderTop = t - .08;
+    const girderHeight = (GANGWAY_GIRDER_DEPTH - girderTop) * Math.cos(angle);
+    const girderCenterY = (ya + yb - girderTop - GANGWAY_GIRDER_DEPTH) / 2;
+    B.box(midX, girderCenterY - girderHeight / 2, DOCK_Z,
+      Math.hypot(b - a, yb - ya) + girderHeight * Math.abs(Math.tan(angle)),
+      girderHeight, girderWidth(midX), girder, { rz: angle });
     const stripeTint={tex:'paint',tint:0xd2b26c};
     for(const side of [-1,1]) B.box((a+b)/2+t*Math.sin(angle)/2,(ya+yb)/2-t*Math.cos(angle)/2+.012,DOCK_Z+side*(GANGWAY.width/2-.34),Math.hypot(b-a,yb-ya),.018,.08,stripeTint,{rz:angle});
     for(const side of [-1,1])for(const up of [.48,1])B.box((a+b)/2,(ya+yb)/2+up-.04,DOCK_Z+side*(GANGWAY.width/2-.08),Math.hypot(b-a,yb-ya),.08,.08,steel,{rz:angle});
   }
   for(let x=GANGWAY.x0+1;x<GANGWAY.fixedEnd-1;x+=2)for(const side of [-1,1]){
     const y=gangwayHeight(x),z=DOCK_Z+side*(GANGWAY.width/2-.08);
-    B.box(x,-2.3,z,.14,y+3.38,.14,steel);
+    B.box(x,y-.025,z,.14,1.105,.14,steel);
     if(x%4===0)B.box(x,y+1.04,z,.22,.12,.22,{tex:'paint',tint:0xffdf9b,emissive:.65});
   }
   // Static pier pieces share the furniture batch; the entire moving ship is one draw.
@@ -241,7 +254,15 @@ export function buildCarrier(layer,staticBatch){
     },
     levels(x,z,out){if(onGangway(x,z))out.push({y:gangwayHeight(x),site:'carrier'});const p=toLocal(x,z);if(onDeck(p.x,p.z))out.push({y:surfaceY(p.x,p.z),site:'carrier'});},
     obstructed(x,z,y){const p=toLocal(x,z),localY=y-HOME.y;return pressure.collides(x,y,z)||planeObstacle(x,z,y)||localY>=DECK-.1&&localY<6.3&&obstacles.some(o=>p.x>o.x0-.05&&p.x<o.x1+.05&&p.z>o.z0-.05&&p.z<o.z1+.05)||localY>=6.3&&localY<8.4&&p.x>2.4&&p.x<6.9&&p.z>-3.4&&p.z<8.4;},
-    collides(x,y,z){const p=toLocal(x,z);return onGangway(x,z)&&y<gangwayHeight(x)-.02&&y+1.8>gangwayHeight(x)-.24||onDeck(p.x,p.z)&&y<surfaceY(p.x,p.z)-.02&&y+1.8>HOME.y-2.8||this.obstructed(x,z,y);},
+    collides(x,y,z){
+      if (onGangway(x,z)) {
+        const deck = gangwayHeight(x);
+        const depth = x <= GANGWAY.fixedEnd && Math.abs(z - DOCK_Z) < girderWidth(x) / 2 ? GANGWAY_GIRDER_DEPTH : GANGWAY_DECK_DEPTH;
+        if (y < deck - .02 && y + 1.8 > deck - depth) return true;
+      }
+      const p=toLocal(x,z);
+      return onDeck(p.x,p.z)&&y<surfaceY(p.x,p.z)-.02&&y+1.8>HOME.y-2.8||this.obstructed(x,z,y);
+    },
     pick(ray){
       let best=null;const pickSpans=docked()?[...spans,[GANGWAY.fixedEnd,GANGWAY.x1]]:spans;for(const [a,b] of pickSpans){const slope=(gangwayHeight(b)-gangwayHeight(a))/(b-a),plane=new THREE.Plane(new THREE.Vector3(-slope,1,0),slope*a-gangwayHeight(a));if(ray.intersectPlane(plane,hit)&&hit.x>=a&&hit.x<=b&&onGangway(hit.x,hit.z)){const t=hit.distanceTo(ray.origin);if(!best||t<best.t)best={t,point:hit.clone(),site:'carrier'};}}
       const o=toLocal(ray.origin.x,ray.origin.z),c=Math.cos(mesh.rotation.y),s=Math.sin(mesh.rotation.y),dz=ray.direction.x*s+ray.direction.z*c,dx=ray.direction.x*c-ray.direction.z*s;

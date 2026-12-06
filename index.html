@@ -21,8 +21,8 @@
   "@world/":"./world/",
   "@world/build.js":"./world/build.js?v=20261203-taller-floors",
   "./world/deep-sea.js":"./world/deep-sea.js?v=20261203-taller-floors",
-  "./world/ocean-life.js":"./world/ocean-life.js?v=20261203-taller-floors",
-  "./world/ocean-models.js":"./world/ocean-models.js?v=20261110-seabed",
+  "./world/ocean-life.js":"./world/ocean-life.js?v=20261206-basement-hatch",
+  "./world/ocean-models.js":"./world/ocean-models.js?v=20261206-ocean-build",
   "./world/sea-transit.js":"./world/sea-transit.js?v=20261130-open-ocean",
   "./world/transit-vehicle.js":"./world/transit-vehicle.js?v=20261107-transit-door-frames",
   "./world/transit-layout.js":"./world/transit-layout.js?v=20261105-garage-tunnel",
@@ -30,13 +30,14 @@
   "./world/submarine-path.js":"./world/submarine-path.js?v=20261130-open-ocean",
   "./world/submarine.js":"./world/submarine.js?v=20261130-open-ocean",
   "./world/offshore.js":"./world/offshore.js?v=20261130-open-ocean",
-  "@world/layout.js":"./world/layout.js?v=20261203-taller-floors",
-  "./world/layout.js":"./world/layout.js?v=20261203-taller-floors",
+  "@world/layout.js":"./world/layout.js?v=20261206-basement-swim-exit",
+  "./world/layout.js":"./world/layout.js?v=20261206-basement-swim-exit",
   "./world/house.js":"./world/house.js?v=20261202-tide-hall",
-  "./world/basement.js":"./world/basement.js?v=20261203-taller-floors",
+  "./world/basement.js":"./world/basement.js?v=20261206-basement-swim-exit",
   "./world/roof-access.js":"./world/roof-access.js?v=20261130-elevator-finish",
   "./world/elevator-ride.js":"./world/elevator-ride.js?v=20261130-elevator-finish",
-  "./world/submerged-home.js":"./world/submerged-home.js?v=20261130-scene-cleanup",
+  "./world/submerged-home.js":"./world/submerged-home.js?v=20261206-basement-hatch",
+  "./world/basement-hatch.js":"./world/basement-hatch.js?v=20261206-basement-hatch",
   "./world/house-palette.js":"./world/house-palette.js?v=20261202-tide-hall",
   "./world/paint.js":"./world/paint.js?v=20261110-lavender-house",
   "./world/doors.js":"./world/doors.js?v=20261129-underwater-house",
@@ -63,13 +64,13 @@
   "./world/life-actions.js":"./world/life-actions.js?v=20261130-scene-cleanup",
   "./world/parents.js":"./world/parents.js?v=20261109-parent-head-depth",
   "./world/vertec.js":"./world/vertec.js?v=20261109-resident-activities",
-  "./world/carrier.js":"./world/carrier.js?v=20261130-open-ocean",
+  "./world/carrier.js":"./world/carrier.js?v=20261206-gangway-girder",
   "./world/carrier-wake.js":"./world/carrier-wake.js?v=20261130-open-ocean",
   "./world/female-routine.js":"./world/female-routine.js?v=20261130-scene-cleanup",
   "./world/female-props.js":"./world/female-props.js?v=20261102-resident-life",
   "./world/npc-navigation.js":"./world/npc-navigation.js?v=20261103-bridge-mountain",
   "./world/household.js":"./world/household.js?v=20261203-taller-floors",
-  "./world/outer.js":"./world/outer.js?v=20261130-scene-cleanup",
+  "./world/outer.js":"./world/outer.js?v=20261206-floating-pier",
   "./world/sea-bridge.js":"./world/sea-bridge.js?v=20261202-tide-hall",
   "./engine/ui/minimap.js":"./engine/ui/minimap.js?v=20261130-scene-cleanup",
   "./engine/ui/loading.js":"./engine/ui/loading.js?v=20261130-scene-cleanup",
@@ -83,13 +84,31 @@
   "./engine/hud.js":"./engine/hud.js?v=20261130-swim-icons",
   "./engine/ui/icons.js":"./engine/ui/icons.js?v=20261130-swim-icons",
   "./engine/ui/flightpad.js":"./engine/ui/flightpad.js?v=20261130-swim-depth",
-  "./engine/world/player.js":"./engine/world/player.js?v=20261130-swim-depth",
+  "./engine/world/player.js":"./engine/world/player.js?v=20261206-basement-swim-exit",
   "./engine/world/fx.js":"./engine/world/fx.js?v=20261031-life",
   "./engine/world/landscape.js":"./engine/world/landscape.js?v=20261130-open-ocean",
   "./engine/world/weather-fx.js":"./engine/world/weather-fx.js?v=20261130-open-ocean",
   "./engine/world/world.js":"./engine/world/world.js?v=20261130-open-ocean",
+  "./engine/world/lighting.js":"./engine/world/lighting.js?v=20261206-light-bake",
+  "./navigation/world-ui.js":"./navigation/world-ui.js?v=20261114-stable-startup",
   "@config":"./home.config.js?v=20261106-terry-only"
 }}</script>
+<noscript id="flat-styles">
+  <link rel="stylesheet" blocking="render" href="navigation/home.base.bundle.css?v=d6151a8e57c4">
+  <link rel="stylesheet" blocking="render" href="navigation/home.scenes.bundle.css?v=c0cb21984699">
+  <link rel="stylesheet" blocking="render" href="navigation/home.effects.bundle.css?v=2aaa4de422de">
+  <link rel="stylesheet" blocking="render" href="navigation/home.theme.bundle.css?v=a131dd30b203">
+</noscript>
+<style>
+  html.world-mode{background:#7fb2e8}
+  .world-mode :is(.site-header,#flat-home){display:none}
+  :where(.world-mode) a{text-decoration:none}
+  :where(.world-mode) :is(input,button){font:inherit}
+  :where(.world-mode) :is(a,button,input):focus-visible{outline:3px solid #82b946;outline-offset:4px}
+  #startupNotice[hidden],#localServerNotice[hidden]{display:none!important}
+  html:not(.world-failed) #startupNotice{display:none!important}
+  #localServerNotice{max-width:676px;margin:28px auto;padding:24px;background:#e0ded5;color:#34322e;border:2px solid #373737;font:16px/1.7 system-ui}
+</style>
 <script>
   const params = new URLSearchParams(location.search);
   const door = new URLSearchParams(location.hash.slice(1)).get('homecraft') === '1' && params.has('from');
@@ -103,13 +122,14 @@
   }
   // Start downloads before CSS or the body can block discovery. Execute after parsing.
   const isWorld = document.documentElement.classList.contains('world-mode');
-  const homeEntry = isWorld ? './navigation/home.js?v=20261204-preload' : './navigation/home.bundle.js?v=6374fdde16bf';
+  const homeEntry = isWorld ? './navigation/home.js?v=20261206-entry' : './navigation/home.bundle.js?v=5b1b38d984a7';
+  let worldStyles;
   if (location.protocol !== 'file:') {
     const modules = [homeEntry];
     if (isWorld) {
       const { imports } = JSON.parse(document.querySelector('script[type="importmap"]').textContent);
       modules.push(imports['./engine/ui/loading.js'], imports['./engine/main.js'], imports['@world/build.js'],
-        imports.three, './vendor/three/three.core.min.js');
+        imports.three, './vendor/three/three.core.min.js', imports['./navigation/world-ui.js']);
     }
     for (const href of modules) {
       const hint = document.createElement('link');
@@ -118,17 +138,33 @@
       document.head.append(hint);
     }
   }
+  if (isWorld) {
+    const loaderStyle = document.createElement('link');
+    loaderStyle.rel = 'stylesheet';
+    loaderStyle.href = 'engine/ui/loading.css';
+    loaderStyle.setAttribute('blocking', 'render');
+    document.head.append(loaderStyle);
+    if (location.protocol !== 'file:') {
+      worldStyles = Promise.all([
+        'engine/style.css?v=20261130-swim-icons',
+        'navigation/world-ui.css?v=20261206-airlock-control',
+        'navigation/activities.css?v=20261206-airlock-control',
+      ].map(href => new Promise((resolve, reject) => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = href;
+        link.onload = resolve;
+        link.onerror = () => reject(new Error(`样式加载失败：${href}`));
+        document.head.append(link);
+      })));
+      // The entry handles stylesheet errors once the document has been parsed.
+      worldStyles.catch(() => {});
+    }
+  } else {
+    // With scripting enabled, the stylesheet markup in <noscript> is inert text.
+    document.head.insertAdjacentHTML('beforeend', document.querySelector('#flat-styles').textContent);
+  }
 </script>
-<link rel="stylesheet" href="navigation/home.base.bundle.css?v=d6151a8e57c4">
-<link rel="stylesheet" href="navigation/home.scenes.bundle.css?v=c0cb21984699">
-<link rel="stylesheet" href="navigation/home.effects.bundle.css?v=2aaa4de422de">
-<link rel="stylesheet" href="navigation/home.theme.bundle.css?v=a131dd30b203">
-<link rel="stylesheet" href="engine/ui/loading.css">
-<style>
-  #startupNotice[hidden],#localServerNotice[hidden]{display:none!important}
-  html:not(.world-failed) #startupNotice{display:none!important}
-  #localServerNotice{max-width:676px;margin:28px auto;padding:24px;background:#e0ded5;color:#34322e;border:2px solid #373737;font:16px/1.7 system-ui}
-</style>
 </head>
 <body>
 <header class="site-header">
@@ -335,7 +371,7 @@
 <a id="li-brand" href="./" aria-label="LI+ 像素导航首页" hidden><b>LI+</b><span>像素导航</span></a>
 </template>
 <noscript><style>.world-mode :is(.site-header,#flat-home){display:revert}</style></noscript>
-<!-- Mount the loading image before downloading any world modules. -->
+<!-- Mount the loading screen before starting the world. -->
 <script>
 if (document.documentElement.classList.contains('world-mode')) {
   document.body.append(document.querySelector('#world-page').content.cloneNode(true));

@@ -116,7 +116,7 @@ export function createOceanLife(deepBatch,tunnelPath=null){
   // a reef garden and a small school; paths remain outside the glass envelope.
   const gardens = [
     [BASEMENT.x0-7, -9, 3.7], [BASEMENT.x1+7, -10, 4.5],
-    [2, BASEMENT.z0-7, 3.7], [20, BASEMENT.z1+7, 4.1],
+    [2, BASEMENT.z0-7, 3.7], [26, BASEMENT.z1+8.2, 4.1],
   ];
   for (const [i,[x,z,rise]] of gardens.entries()) {
     const reef=animal('reef',x,bedAt(x,z)-.23,z,0,0,0);

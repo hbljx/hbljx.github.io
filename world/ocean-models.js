@@ -6,18 +6,30 @@ import { appendCoral, SHALLOW_REEFS } from './coral-models.js';
 export function createOceanModel(kind,{fishCount=18,groundAt,reefIndex}={}){
   const data={position:[],normal:[],color:[],swimWeight:[],swimAxis:[]};
   const color=new THREE.Color(),shade=new THREE.Color();let offset=[0,0,0];
-  function append(geometry,tint,weight=0,axis=[.08,0,0]){
-    const g=geometry.index?geometry.toNonIndexed():geometry;
-    if(!g.attributes.normal)g.computeVertexNormals();
-    for(let i=0;i<g.attributes.position.count;i++){
-      const x=g.attributes.position.getX(i),y=g.attributes.position.getY(i),z=g.attributes.position.getZ(i);
-      data.position.push(x+offset[0],y+offset[1],z+offset[2]);
-      data.normal.push(g.attributes.normal.getX(i),g.attributes.normal.getY(i),g.attributes.normal.getZ(i));
-      if(tint===undefined&&g.attributes.color)color.fromBufferAttribute(g.attributes.color,i);
-      else color.setHex(typeof tint==='function'?tint(x,y,z):tint);
-      data.color.push(color.r,color.g,color.b);data.swimWeight.push(typeof weight==='function'?weight(x,y,z):weight);data.swimAxis.push(...axis);
+  function append(geometry, tint, weight = 0, axis = [.08, 0, 0]) {
+    // Read indexed faces directly into the batch, reusing their existing normals.
+    // For an indexed primitive with no normals, keep its flat face normals.
+    const g = geometry.index && !geometry.attributes.normal ? geometry.toNonIndexed() : geometry;
+    if (!g.attributes.normal) g.computeVertexNormals();
+    const { position, normal, color: vertexColor } = g.attributes;
+    const indices = g.index?.array, count = indices?.length ?? position.count;
+    const tintAt = typeof tint === 'function' ? tint : null;
+    const weightAt = typeof weight === 'function' ? weight : null;
+    const useVertexColor = tint === undefined && vertexColor;
+    if (!tintAt && !useVertexColor) color.setHex(tint);
+    for (let i = 0; i < count; i++) {
+      const v = indices ? indices[i] : i;
+      const x = position.getX(v), y = position.getY(v), z = position.getZ(v);
+      data.position.push(x + offset[0], y + offset[1], z + offset[2]);
+      data.normal.push(normal.getX(v), normal.getY(v), normal.getZ(v));
+      if (useVertexColor) color.fromBufferAttribute(vertexColor, v);
+      else if (tintAt) color.setHex(tintAt(x, y, z));
+      data.color.push(color.r, color.g, color.b);
+      data.swimWeight.push(weightAt ? weightAt(x, y, z) : weight);
+      data.swimAxis.push(axis[0], axis[1], axis[2]);
     }
-    if(g!==geometry)g.dispose();geometry.dispose();
+    if (g !== geometry) g.dispose();
+    geometry.dispose();
   }
   function ell(x,y,z,w,h,d,tint,weight=0,axis,segments=12){
     const g=new THREE.SphereGeometry(1,segments,segments===8?5:8);g.scale(w/2,h/2,d/2);g.translate(x,y,z);append(g,tint,weight,axis);

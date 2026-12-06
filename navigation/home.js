@@ -1,14 +1,5 @@
 const worldMode = document.documentElement.classList.contains('world-mode');
 
-function stylesheet(href) {
-  const link = Object.assign(document.createElement('link'), { href, rel: 'stylesheet' });
-  return new Promise((resolve, reject) => {
-    link.onload = resolve;
-    link.onerror = () => reject(new Error(`样式加载失败：${href}`));
-    document.head.append(link);
-  });
-}
-
 if (worldMode) {
   if (location.protocol !== 'file:') {
     document.documentElement.classList.add('world-booting');
@@ -17,14 +8,9 @@ if (worldMode) {
       const loading = await import('../engine/ui/loading.js');
       hideLoading = loading.hideLoading;
       loading.showLoading('正在加载世界资源', 0);
-      const assets = [
-        'engine/style.css?v=20261130-swim-icons',
-        'navigation/world-ui.css?v=20261130-elevator-finish',
-        'navigation/activities.css?v=20261130-elevator-finish',
-      ];
-      await Promise.all(assets.map(stylesheet));
+      await worldStyles;
       await import('../engine/main.js');
-      await import('./world-ui.js?v=20261114-stable-startup');
+      await import('./world-ui.js');
     } catch (error) {
       hideLoading?.();
       document.getElementById('loading')?.remove();

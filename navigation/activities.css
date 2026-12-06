@@ -36,11 +36,11 @@
 #activity-ui p{margin:9px 0;font-size:15px}
 :is(#activity-ui,#house-elevator-floors) .activity-status{font-weight:600;min-height:24px;color:var(--ink-soft)}
 #activity-ui .activity-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-:is(#activity-ui,#house-elevator) button{font:600 15px/1.3 var(--text);min-height:44px;padding:10px 12px;border:0;border-radius:0;background:var(--btn);color:#fff;text-shadow:2px 2px 0 #0006;box-shadow:0 0 0 2px var(--line),inset 2px 2px 0 #ffffff52,inset -2px -3px 0 #0006;cursor:pointer}
+:is(#activity-ui,#house-elevator) button,#habitat-airlock-control.south-airlock{font:600 15px/1.3 var(--text);min-height:44px;padding:10px 12px;border:0;border-radius:0;background:var(--btn);color:#fff;text-shadow:2px 2px 0 #0006;box-shadow:0 0 0 2px var(--line),inset 2px 2px 0 #ffffff52,inset -2px -3px 0 #0006;cursor:pointer}
 #activity-ui button{touch-action:none}
-#activity-ui button:hover,#house-elevator button:enabled:hover{background:var(--btn-hover)}
-:is(#activity-ui,#house-elevator) button:active{transform:translateY(1px)}
-:is(#activity-ui,#house-elevator) button:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+#activity-ui button:hover,#house-elevator button:enabled:hover,#habitat-airlock-control.south-airlock:enabled:hover{background:var(--btn-hover)}
+:is(#activity-ui,#house-elevator) button:active,#habitat-airlock-control.south-airlock:active{transform:translateY(1px)}
+:is(#activity-ui,#house-elevator) button:focus-visible,#habitat-airlock-control.south-airlock:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
 #activity-ui .activity-heading>[data-action=collapse]{min-height:36px;padding:6px 9px;font-size:14px;flex-shrink:0}
 #activity-ui .activity-meter{height:18px;position:relative;background:var(--slot);border:2px solid var(--line);border-radius:0;box-shadow:inset 2px 2px 0 var(--slot-shade);overflow:hidden;margin:12px 0}
 #activity-ui .activity-meter i{position:absolute;inset:0 auto 0 0;background:var(--gold);width:0}

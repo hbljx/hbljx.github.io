@@ -420,21 +420,23 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     return false;
   }
 
-  function seaBed(x, z) {
+  function seaBed(x, z, feet) {
     const bed = sea.bedAt(x, z);
-    const islandBed = floodedWorld && solidAt(Math.floor(x), -1, Math.floor(z)) ? 0 : -Infinity;
+    // A shoreline voxel supports a swimmer above it. The flooded space
+    // below an excavated slab still uses the actual seabed and voxel collision.
+    const islandBed = floodedWorld && feet >= -.15 && solidAt(Math.floor(x), -1, Math.floor(z)) ? 0 : -Infinity;
     return Math.min(Math.max(bed, islandBed), sea.water - 1.5);
   }
 
-  function oceanBedLevel(pitch, x, z) {
-    const bed = seaBed(x, z);
+  function oceanBedLevel(pitch, x, z, feet = y) {
+    const bed = seaBed(x, z, feet);
     // Keep the upright collision body clear of raised voxel terrain even
     // while the visible swimmer is lying flat.
     return bed >= 0 ? bed + PIVOT : bedLevel(pitch, bed);
   }
 
   function swimAt(x, height, z, angle = heading) {
-    if (!isWetAt(x, height + .75, z) || height < seaBed(x, z) - .1 || blocked(x, height, z)) return false;
+    if (!isWetAt(x, height + .75, z) || height < seaBed(x, z, height) - .1 || blocked(x, height, z)) return false;
     cancel();
     pos.set(x, 0, z);
     heading = angle;
@@ -447,7 +449,7 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
   function swimCollision(x, feet, z) {
     return swim.ocean
       ? (floodedWorld ? ground?.isDry?.(x, feet + .8, z) : !seaAt(x, z))
-        || blocked(x, feet, z) || feet + PIVOT < oceanBedLevel(swim.pitch, x, z) - 0.04
+        || blocked(x, feet, z) || feet + PIVOT < oceanBedLevel(swim.pitch, x, z, feet) - 0.04
       : hitsActor(x, feet, z);
   }
 

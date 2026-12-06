@@ -41,6 +41,7 @@ export const GYM_PULLUP = { x: -18.25, z: 12.05 };
 
 // The dry observation room sits below the island slab.
 export const BASEMENT = { x0: -25, x1: 29, z0: -27, z1: 16, y: -16, ceiling: -2 };
+export const BASEMENT_SWIM_EXIT = { x0: 17.9, x1: 21.1, z: BASEMENT.z1, top: BASEMENT.y + 2.9 };
 // A full-floor master suite, reached by a broad stair along its east edge.
 export const LOFT = { x0: -26, x1: -3, z0: -16, z1: -4, y: 6 };
 export const LOFT_STAIR_DOOR = { x: LOFT.x0 + .02, y: LOFT.y, z0: -6, z1: -4 };

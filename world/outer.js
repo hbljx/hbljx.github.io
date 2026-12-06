@@ -2,7 +2,6 @@
 import * as THREE from 'three';
 import { BoxBatch } from '@engine/world/blocks.js';
 import { SEA_LEVEL } from './layout.js';
-import { seabedAt } from './deep-sea.js';
 
 const PIER_FLOOR = SEA_LEVEL + 1.28;
 export const PIER = { x: -31.6, z: 2, length: 12.8, width: 3.8, deck: PIER_FLOOR - .08 };
@@ -12,6 +11,80 @@ const paint = tint => ({ tex: 'paint', tint });
 const WHITE = paint(0xf1efe9), CHARCOAL = paint(0x2f3438);
 const WARM = { tex: 'paint', tint: 0xffd8a0, emissive: 0.85 };
 const BOAT_WATERLINE = SEA_LEVEL - .22;
+
+// Both the landing and the floating sections share the same level deck.
+function buildPier(box) {
+  const { width, length, deck } = PIER;
+  const edge = width / 2 - .09;
+  const joints = [-LANDING, 2.55, 5.85, 9.15, length];
+  const endTrim = .14;
+  const frame = paint(0x364248), fitting = paint(0x7a8c8c);
+  const floatBody = paint(0x365d62), floatRim = paint(0x29454a);
+  const rubber = { tex: 'rubber', tint: 0x626e70 };
+  const boards = [0xf1e2cc, 0xe4cdb2, 0xf9ead6, 0xe9d7c0, 0xdec4a6].map(tint => ({ ...OAK, tint }));
+
+  for (let i = 0; i < joints.length - 1; i++) {
+    const start = joints[i], end = joints[i + 1], span = end - start, center = (start + end) / 2;
+    const boardStart = i === 0 ? start + endTrim : start;
+    const boardEnd = end === length ? end - endTrim : end;
+    const boardSpan = boardEnd - boardStart;
+    const boardCount = Math.round(boardSpan / .26), pitch = boardSpan / boardCount;
+    box(0, deck - .18, center, width - .16, .18, span - .05, frame);
+    for (let j = 0; j < boardCount; j++) {
+      const z = boardStart + (j + .5) * pitch;
+      box(0, deck, z, width - .36, .08, pitch - .018, boards[(j * 3 + Math.floor(j / 4) + i) % boards.length]);
+    }
+    for (const side of [-1, 1]) {
+      const railX = side * edge;
+      box(railX, deck - .15, (boardStart + boardEnd) / 2, .18, .23, boardSpan - .035, WALNUT);
+
+      // Twin sealed floats sit directly under the frame, with a stepped hull at the waterline.
+      const floatX = side * (edge - .49), floatLength = span - .27;
+      box(floatX, SEA_LEVEL - .31, center, .95, .25, floatLength - .22, floatRim);
+      box(floatX, SEA_LEVEL - .06, center, 1.08, .83, floatLength, floatBody);
+      box(floatX, SEA_LEVEL + .77, center, 1.16, .32, floatLength + .04, floatRim);
+      box(railX, deck - .27, center, .24, .15, span - .29, rubber);
+      for (const offset of [-.96, .96]) {
+        box(side * (edge + .068), SEA_LEVEL + .3, center + offset, .09, .68, .15, frame);
+        box(side * (edge + .11), deck - .29, center + offset, .035, .12, .16, fitting);
+      }
+    }
+  }
+
+  // Hinges bridge the seams at the edges of the walking lane.
+  for (const z of joints.slice(1, -1)) for (const x of [-edge, edge]) {
+    box(x, deck - .09, z, .19, .19, .25, fitting);
+    for (const dz of [-.07, .07]) box(x, PIER_FLOOR + .02, z + dz, .05, .025, .042, frame);
+  }
+  for (const z of [-LANDING + endTrim / 2, length - endTrim / 2]) box(0, deck - .15, z, width, .23, endTrim, WALNUT);
+  box(0, deck - .27, length - .03, width - .25, .15, .16, rubber);
+
+  for (const side of [-1, 1]) {
+    const x = side * (edge - .055);
+    // Handrails cover the approach. The outer sections stay open for casting.
+    for (const z of [-1.22, .34, 2.28]) {
+      box(x, PIER_FLOOR, z, .21, .04, .2, fitting);
+      box(x, PIER_FLOOR + .04, z, .11, .78, .11, frame);
+    }
+    box(x, PIER_FLOOR + .78, .53, .16, .10, 3.66, WALNUT);
+    box(x, PIER_FLOOR + .39, .53, .065, .055, 3.5, frame);
+
+    // Low dock cleats and shielded corner lamps fit along the edge of the deck.
+    for (const z of [6.32, 10.28]) {
+      box(x, PIER_FLOOR, z, .22, .04, .34, fitting);
+      for (const dz of [-.09, .09]) box(x, PIER_FLOOR + .04, z + dz, .09, .095, .075, frame);
+      box(x, PIER_FLOOR + .135, z, .12, .055, .39, frame);
+    }
+    const tip = length - .33;
+    box(x, PIER_FLOOR, tip, .28, .07, .28, fitting);
+    box(x, PIER_FLOOR + .07, tip, .2, .63, .2, frame);
+    box(x, PIER_FLOOR + .70, tip, .16, .17, .16, WARM);
+    for (const dx of [-.08, .08]) for (const dz of [-.08, .08]) {
+      box(x + dx, PIER_FLOOR + .70, tip + dz, .036, .17, .036, frame);
+    }
+    box(x, PIER_FLOOR + .87, tip, .26, .065, .26, frame);
+  }
+}
 
 export function buildOuter(layer, materials, staticBatch = null) {
   const root = new THREE.Group(); root.name = 'shore';
@@ -34,19 +107,10 @@ export function buildOuter(layer, materials, staticBatch = null) {
     B = outerBatch; root.add(group); return group;
   }
   cluster('shore-pier', () => {
-    // The pier: planks on posts running out from the shore, rails, two lamps.
     // Built along its own length (local z), turned to point west.
     const P = PIER;
-    B.at(P.x, 0, P.z, -Math.PI / 2, () => {
-      box(0, P.deck, (P.length - LANDING) / 2, P.width, .08, P.length + LANDING, OAK);
-      for (let z = -1; z < P.length; z += 2) for (const o of [-P.width / 2 + .1, P.width / 2 - .1]) {
-        const bed = seabedAt(P.x - z, P.z + o) - .4;
-        box(o, bed, z, .32, P.deck - bed, .32, WALNUT);
-      }
-      for (const o of [-P.width / 2 + .1, P.width / 2 - .1]) box(o, P.deck + 0.85, P.length / 2 + 0.5, 0.06, 0.06, P.length - 1, WALNUT);
-      for (const o of [-P.width / 2 + .1, P.width / 2 - .1]) { box(o, P.deck, P.length - 0.3, 0.08, 1.8, 0.08, STEEL); box(o, P.deck + 1.8, P.length - 0.3, 0.24, 0.28, 0.24, WARM); }
-    });
-    // A mooring buoy sits above the old pier, beside the floating sailboat.
+    B.at(P.x, 0, P.z, -Math.PI / 2, () => buildPier(box));
+    // A mooring buoy sits beside the floating sailboat.
     const anchorX = P.x - P.length, anchorZ = P.z + 2.6;
     box(anchorX, SEA_LEVEL - .22, anchorZ, .52, .35, .52, paint(0xd17955));
     box(anchorX, SEA_LEVEL + .13, anchorZ, .2, .16, .2, WHITE);

@@ -61,6 +61,12 @@ export function createInteriorLighting(grid, sources, volume = null) {
   const lamps = sources.map(source => ({ ...source,
     direction: source.direction ? new THREE.Vector3(...source.direction).normalize().toArray() : null,
   }));
+  // Only lamps whose radius reaches a depth slice can contribute there.
+  // Keep their original order so the floating-point sums stay unchanged.
+  const lampsBySlice = Array.from({ length: sz }, (_, k) => {
+    const z = MIN[2] + (k + .5) * EXTENT[2] / sz;
+    return lamps.filter(lamp => Math.abs(lamp.position[2] - z) <= lamp.radius);
+  });
   const encode = value => Math.max(0, Math.min(255, Math.round(128 + value * 255 / (RANGE * 2))));
   let peak = 0;
   for (let k = 0; k < sz; k++) for (let j = 0; j < sy; j++) for (let i = 0; i < sx; i++) {
@@ -71,8 +77,9 @@ export function createInteriorLighting(grid, sources, volume = null) {
     if (!blocked(x, y, z)) {
       // Restrained bounced fill belongs to the house, not the night sky/sea.
       if (HOUSE && x > HOUSE.x0 && x < HOUSE.x1 && z > HOUSE.z0 && z < HOUSE.z1 && y > 0 && y < HOUSE.height) energy = .095;
-      for (const lamp of lamps) {
+      for (const lamp of lampsBySlice[k]) {
         const dx = lamp.position[0] - x, dy = lamp.position[1] - y, dz = lamp.position[2] - z;
+        if (Math.abs(dx) > lamp.radius || Math.abs(dy) > lamp.radius) continue;
         const distance = Math.hypot(dx, dy, dz);
         if (distance >= lamp.radius || occluded(x, y, z, dx, dy, dz, distance)) continue;
         const inv = 1 / Math.max(distance, .1), edge = 1 - (distance / lamp.radius) ** 2;

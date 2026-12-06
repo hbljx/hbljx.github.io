@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BoxBatch } from '@engine/world/blocks.js';
-import { BACKDOOR, ENTRANCE, HOUSE, HOUSE_ELEVATOR, LOFT_STAIR_DOOR, SEA_LEVEL } from './layout.js';
+import { BACKDOOR, BASEMENT, BASEMENT_SWIM_EXIT, ENTRANCE, HOUSE, HOUSE_ELEVATOR, LOFT_STAIR_DOOR, SEA_LEVEL } from './layout.js';
+import { buildBasementHatch } from './basement-hatch.js';
 import { flattenGlazing } from './glazing.js';
 
 const mid = (a, b) => (a + b) / 2;
@@ -19,24 +20,27 @@ const FRAME = { tex: 'steel', tint: 0x658087 };
 const SILL = { tex: 'paint', tint: 0x2d4956 };
 const LAMP = { tex: 'paint', tint: 0xa0ede1, emissive: .72 };
 const NO_SHADOW = { shadow: false };
-const FLOOR = 0;
-const LOCK_TOP = 3.22;
+const LOCK_HEIGHT = 3.22;
+const PANEL_HEIGHT = LOCK_HEIGHT - .32;
 const PANEL_DEPTH = .13;
 const ACTIVATE_RANGE = 1.58;
 const DOOR_TIME = .43;
 const PRESSURE_TIME = .88;
+const SWIM_EXIT_LIFT = .22;
+const WALK_POSE = { speed: 2.4, fly: -1 };
+const SWIM_POSE = { speed: 0, fly: -1, swim: { pitch: 1.15, roll: 0, stroke: .8, style: 'freestyle', lie: 0 } };
 const within = (box, x, z) => x >= box.x0 && x <= box.x1 && z >= box.z0 && z <= box.z1;
 const inside = (box, x, y, z) => y >= box.y0 && y < box.y1 && within(box, x, z);
 const clamp01 = value => Math.max(0, Math.min(1, value));
 const smooth = value => value * value * (3 - 2 * value);
 
-function defineLock(name, x0, x1, front, inner, outer) {
+function defineLock(name, x0, x1, front, inner, outer, floor = 0) {
   const direction = Math.sign(outer - front);
   const x = mid(x0, x1);
   return {
-    name, x0, x1, x, front, inner, outer, direction,
-    y0: FLOOR - .12, y1: LOCK_TOP, z0: Math.min(front, outer), z1: Math.max(front, outer),
-    center: mid(inner, outer), dryZ: inner - direction * .68, wetZ: outer + direction * .79,
+    name, x0, x1, x, front, inner, outer, direction, floor,
+    y0: floor - .12, y1: floor + LOCK_HEIGHT, z0: Math.min(front, outer), z1: Math.max(front, outer),
+    center: mid(inner, outer), dryZ: inner - direction * .68, wetZ: outer + direction * (floor < 0 ? 1.64 : .79),
     yaw: direction > 0 ? 0 : Math.PI,
     flooded: false,
   };
@@ -89,32 +93,38 @@ function buildLiftLink(batch, barriers) {
 }
 
 function buildLockShell(batch, lock, barriers, obstacles) {
-  const { x0, x1, x, z0, z1 } = lock;
+  const { x0, x1, x, z0, z1, floor, y1: top } = lock;
   const width = x1 - x0, depth = z1 - z0;
   const box = (x, y, z, w, h, d, look) => batch.box(x, y, z, w, h, d, look, NO_SHADOW);
   const barrier = (x0, x1, z0, z1, y0, y1, blockNav = false) => {
     barriers.push({ x0, x1, z0, z1, y0, y1 });
     if (blockNav) obstacles.push({ x0, x1, z0, z1, level: 0, dynamic: true });
   };
-  for (const side of [x0, x1]) {
-    box(side, FLOOR, mid(z0, z1), .055, LOCK_TOP, depth, GLASS);
-    box(side, FLOOR, mid(z0, z1), .16, .19, depth, SILL);
-    box(side, LOCK_TOP - .15, mid(z0, z1), .16, .15, depth, FRAME);
-    barrier(side - .07, side + .07, z0, z1, FLOOR, LOCK_TOP, true);
+  if (floor < 0) {
+    box(x, floor - .16, mid(z0, z1), width + .18, .16, depth, SILL);
+    barrier(x0, x1, z0, z1, floor - .16, floor);
   }
-  box(x, LOCK_TOP, mid(z0, z1), width + .18, .14, depth + .16, SILL);
-  barrier(x0, x1, z0, z1, LOCK_TOP, LOCK_TOP + .14);
+  for (const side of [x0, x1]) {
+    box(side, floor, mid(z0, z1), .055, LOCK_HEIGHT, depth, GLASS);
+    box(side, floor, mid(z0, z1), .16, .19, depth, SILL);
+    box(side, top - .15, mid(z0, z1), .16, .15, depth, FRAME);
+    barrier(side - .07, side + .07, z0, z1, floor, top, floor === 0);
+  }
+  box(x, top, mid(z0, z1), width + .18, .14, depth + .16, SILL);
+  barrier(x0, x1, z0, z1, top, top + .14);
   for (const z of [lock.inner, lock.outer]) {
-    for (const j of [x0 + .08, x1 - .08]) {
-      box(j, FLOOR, z, .2, LOCK_TOP, .23, FRAME);
-      box(j, FLOOR + .96, z, .23, .3, .26, SILL);
-      box(j, FLOOR + 1.05, z, .25, .09, .28, LAMP);
+    if (floor === 0) {
+      for (const j of [x0 + .08, x1 - .08]) {
+        box(j, floor, z, .2, LOCK_HEIGHT, .23, FRAME);
+        box(j, floor + .96, z, .23, .3, .26, SILL);
+        box(j, floor + 1.05, z, .25, .09, .28, LAMP);
+      }
+      box(x, top - .32, z, width, .32, .24, SILL);
+      box(x, top - .17, z, width - .5, .038, .26, LAMP);
     }
-    box(x, LOCK_TOP - .32, z, width, .32, .24, SILL);
-    box(x, LOCK_TOP - .17, z, width - .5, .038, .26, LAMP);
     // NPCs keep out of the pressure chamber. The rider crosses through the
     // matching animated doors while movement is handled by the cycle.
-    barrier(x0, x1, z - PANEL_DEPTH / 2, z + PANEL_DEPTH / 2, FLOOR, LOCK_TOP, true);
+    barrier(x0, x1, z - PANEL_DEPTH / 2, z + PANEL_DEPTH / 2, floor, top, floor === 0);
   }
 }
 
@@ -124,7 +134,6 @@ function buildPanels(locks) {
   panels.name = 'residential-pressure-doors';
   panels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   const matrix = new THREE.Matrix4(), position = new THREE.Vector3(), size = new THREE.Vector3(), orientation = new THREE.Quaternion();
-  const panelHeight = LOCK_TOP - .32;
   let index = 0;
   for (const lock of locks) {
     lock.gates = {
@@ -137,11 +146,12 @@ function buildPanels(locks) {
     const gate = lock.gates[name];
     if (gate.open === value) return;
     gate.open = value;
+    lock.hatch?.setOpen(name, value);
     const width = (lock.x1 - lock.x0 - .25) * .5;
     const leaf = width * (1 - value);
     for (let side = 0; side < 2; side++) {
-      position.set(lock.x + (side ? 1 : -1) * (width - leaf / 2), FLOOR + panelHeight / 2, gate.z);
-      size.set(Math.max(.006, leaf - .014), panelHeight - .035, PANEL_DEPTH);
+      position.set(lock.x + (side ? 1 : -1) * (width - leaf / 2), lock.floor + PANEL_HEIGHT / 2, gate.z);
+      size.set(Math.max(.006, leaf - .014), PANEL_HEIGHT - .035, PANEL_DEPTH);
       panels.setMatrixAt(gate.first + side, matrix.compose(position, orientation, size));
     }
     panels.instanceMatrix.needsUpdate = true;
@@ -158,20 +168,29 @@ function buildPanels(locks) {
 export function buildSubmergedHome({ layer, materials, obstacles }) {
   const group = new THREE.Group();
   group.name = 'submerged-home-access';
+  const exit = BASEMENT_SWIM_EXIT;
+  const swimExit = defineLock('海底出口', exit.x0, exit.x1, exit.z, exit.z, exit.z + 3.45, BASEMENT.y);
   const locks = [
     defineLock('南侧气闸', ENTRANCE.x0 - .32, ENTRANCE.x1 + .32, HOUSE.z1 - .02, HOUSE.z1 + 3.43, HOUSE.z1 + 5.97),
     defineLock('北侧气闸', BACKDOOR.x0 - .31, BACKDOOR.x1 + .31, HOUSE.z0 + .02, HOUSE.z0 - 2.52, HOUSE.z0 - 5.15),
+    swimExit,
   ];
   const batch = new BoxBatch(layer), barriers = [];
   buildStairShell(batch, barriers);
   buildLiftLink(batch, barriers);
   for (const lock of locks) buildLockShell(batch, lock, barriers, obstacles);
+  swimExit.hatch = buildBasementHatch(batch, swimExit, PANEL_HEIGHT, PANEL_DEPTH);
   for (const mesh of batch.build(materials)) {
     flattenGlazing(mesh, materials.boxGlass);
     group.add(mesh);
   }
   const { panels, setDoor } = buildPanels(locks);
-  group.add(panels);
+  group.add(panels, swimExit.hatch.mesh);
+  const chamber = new THREE.Box3(
+    new THREE.Vector3(swimExit.x0, swimExit.y0, swimExit.z0),
+    new THREE.Vector3(swimExit.x1, swimExit.y1 + .14, swimExit.z1),
+  );
+  const viewRay = new THREE.Ray(), viewHit = new THREE.Vector3();
 
   function solidAt(x, y, z, radius) {
     for (const b of barriers) {
@@ -194,6 +213,10 @@ export function buildSubmergedHome({ layer, materials, obstacles }) {
     },
     obstructed(x, z, y) { return solidAt(x, y, z, 0); },
     collides(x, y, z) { return solidAt(x, y, z, .28); },
+    viewBlock(origin, direction, far) {
+      if (chamber.distanceToPoint(origin) > far) return Infinity;
+      return viewRay.set(origin, direction).intersectBox(chamber, viewHit) ? viewHit.distanceTo(origin) : Infinity;
+    },
     maskWater(coast) {
       const material = coast.sea.material, compile = material.onBeforeCompile;
       const key = material.customProgramCacheKey();
@@ -220,28 +243,16 @@ function mountAccess({ player, avatar, rig, sound }, locks, setDoor, available) 
   button.id = 'habitat-airlock-control';
   button.hidden = true;
   document.body.append(button);
-  const style = document.createElement('style');
-  style.textContent = `
-#habitat-airlock-control{position:fixed;top:calc(76px + env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));z-index:18;
-  min-height:44px;padding:0 12px;border:1px solid #81b7b5;border-radius:4px;background:#19343f;color:#edf9f5;
-  box-shadow:0 3px #12212b;font:700 14px/1.4 var(--text,system-ui,sans-serif);cursor:pointer;touch-action:manipulation}
-#habitat-airlock-control[hidden],body.reading #habitat-airlock-control,body.phone-on #habitat-airlock-control,.world-booting #habitat-airlock-control{display:none}
-#habitat-airlock-control:not(:disabled):hover{background:#2a5257}
-#habitat-airlock-control:focus-visible{outline:2px solid #aee9d8;outline-offset:2px}
-@media(max-width:720px){
-  #habitat-airlock-control{left:max(12px,env(safe-area-inset-left));top:calc(60px + env(safe-area-inset-top))}
-}`;
-  document.head.append(style);
   const coarsePointer = matchMedia('(pointer:coarse)');
   let near = null, cycle = null;
 
   function findAccess() {
     if (rig.introActive) return null;
     const { x, z } = player.pos;
-    if (player.y < -.25 || player.y > 1.65) return null;
     const incoming = player.oceanSwimming;
     if (!incoming && player.mode !== 'ground') return null;
     for (const lock of locks) {
+      if (player.y < lock.floor - .25 || player.y > lock.floor + 1.65) continue;
       const distance = Math.hypot(x - lock.x, z - (incoming ? lock.wetZ : lock.dryZ));
       const side = (z - lock.outer) * lock.direction;
       if (distance < ACTIVATE_RANGE && (!incoming || side > .11) && available() &&
@@ -254,8 +265,11 @@ function mountAccess({ player, avatar, rig, sound }, locks, setDoor, available) 
     const hidden = !near && !cycle, disabled = !!cycle;
     if (button.hidden !== hidden) button.hidden = hidden;
     if (button.disabled !== disabled) button.disabled = disabled;
+    button.classList.toggle('south-airlock', (cycle?.lock ?? near)?.direction === 1);
+    const action = near?.floor < 0 ? (player.oceanSwimming ? '返回地下观景层' : '打开海底出口') :
+      near && `${near.name} · ${player.oceanSwimming ? '进屋' : '下潜'}`;
     const label = cycle ? (cycle.step === 'equalize' || cycle.step === 'match-first' ? '气闸调节水压中' : '气闸通行中') :
-      near ? `${near.name} · ${player.oceanSwimming ? '进屋' : '下潜'}${coarsePointer.matches ? '' : ' E'}` : '';
+      action ? `${action}${coarsePointer.matches ? '' : ' E'}` : '';
     if (button.textContent !== label) button.textContent = label;
   }
 
@@ -263,6 +277,7 @@ function mountAccess({ player, avatar, rig, sound }, locks, setDoor, available) 
     cycle.step = step;
     cycle.duration = duration;
     cycle.time = 0;
+    cycle.lock.hatch?.setPressure(step === 'match-first' || step === 'equalize' ? 0 : null);
     sync();
   }
 
@@ -281,20 +296,22 @@ function mountAccess({ player, avatar, rig, sound }, locks, setDoor, available) 
     return true;
   }
 
-  function walk(x, y, z, dt) {
+  function moveThrough(x, y, z, dt, swimming) {
     player.moveAnchor(x, y, z, cycle.angle);
     avatar.root.position.set(player.pos.x, player.y, player.pos.z);
     avatar.root.rotation.set(0, cycle.angle, 0);
-    avatar.update(dt, { speed: 2.4, fly: -1 });
+    avatar.update(dt, swimming ? SWIM_POSE : WALK_POSE);
   }
 
   function update(dt) {
     if (!cycle) { near = findAccess(); sync(); return; }
     const { lock, incoming, first, last, startX, startY, startZ, angle } = cycle;
+    const { floor } = lock, atBasement = floor < 0;
     cycle.time = Math.min(cycle.duration, cycle.time + dt);
     const p = smooth(clamp01(cycle.time / cycle.duration));
     switch (cycle.step) {
       case 'match-first':
+        lock.hatch?.setPressure(p);
         if (p === 1) { lock.flooded = incoming; next('open-first', DOOR_TIME); }
         break;
       case 'open-first':
@@ -302,7 +319,8 @@ function mountAccess({ player, avatar, rig, sound }, locks, setDoor, available) 
         if (p === 1) next('enter', .85 + .25 * Math.abs(startZ - lock.center));
         break;
       case 'enter':
-        walk(THREE.MathUtils.lerp(startX, lock.x, p), THREE.MathUtils.lerp(startY, FLOOR, p), THREE.MathUtils.lerp(startZ, lock.center, p), dt);
+        moveThrough(THREE.MathUtils.lerp(startX, lock.x, p), THREE.MathUtils.lerp(startY, floor, p),
+          THREE.MathUtils.lerp(startZ, lock.center, p), dt, atBasement && incoming);
         if (p === 1) next('close-first', DOOR_TIME);
         break;
       case 'close-first':
@@ -310,6 +328,7 @@ function mountAccess({ player, avatar, rig, sound }, locks, setDoor, available) 
         if (p === 1) next('equalize', PRESSURE_TIME);
         break;
       case 'equalize':
+        lock.hatch?.setPressure(p);
         if (p === 1) { lock.flooded = !incoming; next('open-last', DOOR_TIME); }
         break;
       case 'open-last':
@@ -318,12 +337,17 @@ function mountAccess({ player, avatar, rig, sound }, locks, setDoor, available) 
         break;
       case 'exit': {
         const z = incoming ? lock.dryZ : lock.wetZ;
-        walk(lock.x, FLOOR, THREE.MathUtils.lerp(lock.center, z, p), dt);
+        const swimming = atBasement && !incoming;
+        moveThrough(lock.x, floor + (swimming ? SWIM_EXIT_LIFT * p : 0), THREE.MathUtils.lerp(lock.center, z, p), dt, swimming);
         if (p === 1) {
-          if (incoming) player.restore(lock.x, FLOOR, z, angle) ||
-            player.restore(lock.x, FLOOR, z - .72 * lock.direction, angle);
-          else if (!player.swimAt(lock.x, FLOOR + .06, z, angle) &&
-                   !player.swimAt(lock.x, FLOOR + .55, z, angle)) player.startFlying();
+          if (incoming) player.restore(lock.x, floor, z, angle) ||
+            player.restore(lock.x, floor, z - .72 * lock.direction, angle);
+          else if (!player.swimAt(lock.x, floor + (swimming ? SWIM_EXIT_LIFT : .06), z, angle) &&
+                   !player.swimAt(lock.x, floor + .55, z, angle)) {
+            if (atBasement) player.restore(lock.x, floor, lock.dryZ, angle + Math.PI);
+            else player.startFlying();
+          }
+          if (swimming && player.oceanSwimming) rig.recenter(player, true);
           next('close-last', DOOR_TIME);
         }
         break;

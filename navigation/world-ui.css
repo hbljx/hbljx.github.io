@@ -77,12 +77,27 @@ body.reading:has(#panel[data-kind="embed"][open]) #hotbar { visibility: hidden; 
 #game-help h3{margin:0 0 4px;color:var(--accent);font-size:16px}
 #game-help p{margin:0;color:var(--ink);overflow-wrap:anywhere}
 
-#house-elevator {
+#house-elevator,#habitat-airlock-control.south-airlock {
   position:fixed;right:max(16px,env(safe-area-inset-right));top:calc(max(16px,env(safe-area-inset-top)) + 60px);
-  z-index:18;width:min(288px,calc(100vw - 32px));display:grid;justify-items:end;gap:8px;pointer-events:none
+  z-index:18
 }
+#house-elevator {
+  width:min(288px,calc(100vw - 32px));display:grid;justify-items:end;gap:8px;pointer-events:none
+}
+#habitat-airlock-control {touch-action:manipulation}
+#habitat-airlock-control.south-airlock:disabled {cursor:default}
+/* Leave room for the swim buttons and their labels at the water-side entrance. */
+body:has(#swimControls:not([hidden])) #habitat-airlock-control.south-airlock {margin-top:72px}
+#habitat-airlock-control:not(.south-airlock) {
+  position:fixed;top:calc(76px + env(safe-area-inset-top));left:max(16px,env(safe-area-inset-left));z-index:18;
+  min-height:44px;padding:0 12px;border:1px solid #81b7b5;border-radius:4px;background:#19343f;color:#edf9f5;
+  box-shadow:0 3px #12212b;font:700 14px/1.4 var(--text,system-ui,sans-serif);cursor:pointer
+}
+#habitat-airlock-control:not(.south-airlock):enabled:hover {background:#2a5257}
+#habitat-airlock-control:not(.south-airlock):focus-visible {outline:2px solid #aee9d8;outline-offset:2px}
 #house-elevator[hidden],#house-elevator [hidden],body.reading #house-elevator,body.phone-on #house-elevator,
-.world-booting #house-elevator {display:none}
+.world-booting #house-elevator,#habitat-airlock-control[hidden],body.reading #habitat-airlock-control,
+body.phone-on #habitat-airlock-control,.world-booting #habitat-airlock-control {display:none}
 body.elevator-riding :is(#corner,#hotbar) button {pointer-events:none}
 #house-elevator button {touch-action:manipulation}
 #house-elevator button:disabled {cursor:default}
@@ -105,7 +120,16 @@ body.elevator-riding :is(#corner,#hotbar) button {pointer-events:none}
 #house-elevator button.elevator-selected {background:var(--accent)}
 #house-elevator-floors .activity-status {margin:10px 0 0;font-size:14px}
 @media(max-width:720px),(max-height:520px){
-  #house-elevator {right:max(12px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 52px)}
+  #house-elevator,#habitat-airlock-control.south-airlock {
+    right:max(12px,env(safe-area-inset-right));top:calc(max(12px,env(safe-area-inset-top)) + 52px)
+  }
+}
+@media(max-width:720px){
+  #habitat-airlock-control:not(.south-airlock) {left:max(12px,env(safe-area-inset-left));top:calc(60px + env(safe-area-inset-top))}
+}
+@media(max-height:420px) and (orientation:landscape){
+  body:has(#swimControls:not([hidden])) #habitat-airlock-control.south-airlock {margin-top:0}
+  body:has(#habitat-airlock-control.south-airlock:not([hidden])) #swimControls {margin-right:160px}
 }
 @media(pointer:coarse){#house-elevator-call kbd{display:none}}
 @media(max-width:600px){#game-help{max-height:calc(100dvh - 24px)}#game-help header{padding:12px 14px}#game-help h2{font-size:19px}#game-help .help-content{grid-template-columns:1fr;padding:4px 14px 16px;gap:0}#game-help p{font-size:14px}}
