@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { registerActor } from '@engine/world/actor-collision.js';
-import { facetedProfileGeometry } from './faceted-character.js';
+import { facetedProfileGeometry, pleatedSection, superellipseSection } from './faceted-character.js';
+import { softBoxGeometry } from './soft-box.js';
 
 const FLOOR = 11;
 const TABLE = { x: -11, z: -1.5 };
@@ -21,153 +22,187 @@ function routeLength(route) {
   return route;
 }
 
-const section = [
-  [-.38, .5], [.38, .5], [.5, .325], [.5, -.325],
-  [.38, -.5], [-.38, -.5], [-.5, -.325], [-.5, .325],
-];
+const headSection = superellipseSection(20, 2.25);
+const limbSection = superellipseSection(18, 2.25);
 
-// The jaw, shoulders and fabric each have their own set of flat planes.
 const characterGeometry = {
-  trim: new THREE.BoxGeometry(1, 1, 1),
+  trim: softBoxGeometry(),
   face: facetedProfileGeometry([
-    [-.5, .6, -.39, .31], [-.34, .84, -.43, .43], [-.06, 1, -.5, .5],
-    [.31, .96, -.505, .475], [.5, .72, -.43, .35],
-  ], section),
+    [-.50, .25, -.15, .23], [-.35, .59, -.33, .41], [-.17, .87, -.44, .48],
+    [0, 1.00, -.50, .50], [.20, .98, -.50, .48], [.38, .80, -.43, .40], [.50, .36, -.22, .18],
+  ], headSection, { smoothCaps: true }),
+  hairCap: facetedProfileGeometry([
+    [-.50, .46, -.44, -.12], [-.24, .84, -.49, .06], [.06, 1.00, -.50, .34],
+    [.28, .96, -.48, .48], [.42, .76, -.40, .40], [.50, .34, -.20, .18],
+  ], headSection, { smoothCaps: true }),
   jacket: facetedProfileGeometry([
-    [-.5, .9, -.44, .44], [-.27, .86, -.44, .44], [.19, 1, -.5, .5],
-    [.37, .98, -.47, .47], [.5, .66, -.36, .36],
-  ], section),
+    [-.50, .85, -.46, .47], [-.25, .78, -.43, .44], [.10, .95, -.47, .51],
+    [.30, 1.00, -.48, .48], [.43, .76, -.40, .40], [.50, .36, -.22, .22],
+  ], limbSection, { smoothCaps: true }),
   taper: facetedProfileGeometry([
-    [-.5, .94, -.46, .46], [-.36, 1, -.5, .5], [.35, .76, -.38, .38], [.5, .64, -.32, .32],
-  ], section),
+    [-.50, .45, -.24, .24], [-.36, .98, -.49, .49], [-.14, 1.00, -.50, .50],
+    [.28, .80, -.40, .40], [.44, .72, -.35, .35], [.50, .38, -.20, .20],
+  ], limbSection, { smoothCaps: true }),
+  pleats: facetedProfileGeometry([
+    [-.50, 1.00, -.50, .50], [-.12, .88, -.47, .47], [.28, .75, -.42, .41], [.50, .67, -.38, .38],
+  ], pleatedSection(14, .024)),
 };
 const characterMaterial = new THREE.MeshLambertMaterial();
 
-function makePerson(scene, nav, woman) {
+function makePerson(groups, nav, woman) {
   const colors = woman ? {
-    skin: 0xe7b392, skinShade: 0xcf9275, hair: 0x4b3229, hairHi: 0x694939,
-    jacket: 0x9e5847, seam: 0x824538, accent: 0xc78469, shirt: 0xe3d6ba,
-    trousers: 0x596052, waist: 0x4a5146, shoes: 0x634537, sole: 0x34302e,
-    eye: 0x302723, lip: 0x995952, pin: 0xc59f60,
+    skin: 0xf8d8c2, skinShade: 0xe2af93, blush: 0xf09da0,
+    sclera: 0xfdf9f4, iris: 0x5a382c, pupil: 0x1e161a, lash: 0x281b18,
+    hair: 0x38241e, hairMid: 0x4c3128,
+    jacket: 0xe9d9c3, seam: 0xd1bca2, accent: 0x58887c, shirt: 0xfefcf8,
+    trousers: 0x568075, waist: 0x44675e, shoes: 0x7c5343, sole: 0x2c2524,
+    lip: 0xcf6670, pin: 0xe3bf78, jade: 0x7eb8a9, pearl: 0xfefbf6,
   } : {
-    skin: 0xd7a381, skinShade: 0xbd8064, hair: 0x302b29, hairHi: 0x4b4139,
-    jacket: 0x3e5a6c, seam: 0x304656, accent: 0x658092, shirt: 0xd4c3a2,
-    trousers: 0x393c43, waist: 0x2c3037, shoes: 0x473a32, sole: 0x262626,
-    eye: 0x2b2929, lip: 0x8e554c, pin: 0xaf976d,
+    skin: 0xebc0a0, skinShade: 0xd09d7c,
+    sclera: 0xfbf7f0, iris: 0x3b2f2c, pupil: 0x1a1517, lash: 0x241d1b,
+    hair: 0x26201e, hairMid: 0x352c29,
+    jacket: 0x2b4257, seam: 0x1f3243, accent: 0x43627d, shirt: 0xf7f0e6,
+    trousers: 0x343944, waist: 0x262221, shoes: 0x3e2c24, sole: 0x211f21,
+    lip: 0xad6a62, pin: 0xcba76d, pearl: 0xfaf5ec,
   };
-  const parts = [], groups = new Map();
-  const add = (x, y, z, w, h, d, color, group = 'body', shape = 'trim', roll = 0, pitch = 0) => {
-    const part = { x, y, z, w, h, d, color, group, roll, pitch };
+  const parts = [];
+  const add = (x, y, z, w, h, d, color, group = 'body', shape = 'trim', roll = 0, pitch = 0, yaw = 0) => {
+    const part = { x, y, z, w, h, d, color, group, roll, pitch, yaw };
     parts.push(part);
     if (!groups.has(shape)) groups.set(shape, []);
     groups.get(shape).push(part);
     return part;
   };
   const moving = (color, shape = 'taper') => add(0, 0, 0, 0, 0, 0, color, 'moving', shape);
-  const head = (x, y, z, w, h, d, color, shape, roll, pitch) =>
-    add(x, y, z, w, h, d, color, 'head', shape, roll, pitch);
+  const head = (x, y, z, w, h, d, color, shape = 'trim', roll = 0, pitch = 0, yaw = 0) =>
+    add(x, y, z, w, h, d, color, 'head', shape, roll, pitch, yaw);
 
-  const shoulder = woman ? .177 : .202;
-  const topWidth = woman ? .385 : .437;
-  add(0, 1.09, 0, topWidth, .55, .277, colors.jacket, 'body', 'jacket');
-  add(0, 1.292, .121, woman ? .116 : .119, .132, .028, colors.shirt);
-  add(0, 1.397, -.003, .112, .157, .116, colors.skin, 'body', 'taper');
-  add(0, .807, -.005, woman ? .360 : .370, .133, .238, colors.waist, 'body', 'jacket');
-  add(0, .872, .118, .273, .029, .014, colors.seam);
+  const shoulder = woman ? .164 : .198;
+  const topWidth = woman ? .348 : .430;
+  add(0, woman ? 1.142 : 1.112, 0, topWidth, woman ? .506 : .565, .246, colors.jacket, 'body', 'jacket');
+  add(0, woman ? 1.404 : 1.410, -.002, woman ? .086 : .112, .148, woman ? .088 : .114, colors.skin, 'body', 'taper');
+  add(0, woman ? .864 : .830, -.002, woman ? .312 : .350, woman ? .058 : .088, woman ? .228 : .222, colors.waist, 'body', 'jacket');
 
   if (woman) {
-    // A fine cardigan placket and buttons over a light top.
-    add(0, 1.063, .136, .027, .249, .011, colors.seam);
-    for (const y of [.942, 1.004, 1.066, 1.128, 1.19]) {
-      add(.006, y, .145, .013, .012, .009, colors.pin);
+    // Champagne-silk tea cardigan over a continuous pearl-ivory blouse with celadon collar & rose frog-clasp.
+    add(0, 1.225, .098, .132, .295, .076, colors.shirt, 'body', 'jacket');
+    add(0, 1.358, .026, .116, .048, .118, colors.shirt, 'body', 'jacket');
+    for (const side of [-1, 1]) {
+      add(side * .055, 1.246, .122, .028, .206, .018, colors.accent, 'body', 'trim', side * -.25, -.08, side * .18);
+      add(side * .088, .948, .106, .052, .014, .015, colors.seam, 'body', 'trim', side * -.06, 0, side * .26);
     }
-    add(-.070, 1.277, .137, .027, .112, .017, colors.accent, 'body', 'trim', -.37);
-    add(.070, 1.277, .137, .027, .112, .017, colors.accent, 'body', 'trim', .37);
+    add(0, 1.045, .122, .015, .200, .010, colors.seam);
+    add(-.017, 1.136, .128, .024, .010, .010, colors.lip, 'body', 'trim', .12);
+    add(.017, 1.136, .128, .024, .010, .010, colors.lip, 'body', 'trim', -.12);
+    add(0, 1.136, .132, .013, .013, .012, colors.pin);
+    for (const y of [.980, 1.032, 1.084]) {
+      add(.004, y, .128, .011, .011, .009, colors.pin);
+    }
+    add(0, .864, .115, .030, .020, .012, colors.pin);
   } else {
-    // Open shirt-jacket and one patch pocket with a stitched opening.
-    add(0, 1.10, .130, .070, .348, .025, colors.shirt, 'body', 'taper');
-    add(-.074, 1.284, .134, .052, .121, .018, colors.accent, 'body', 'taper', -.45);
-    add(.074, 1.284, .134, .052, .121, .018, colors.accent, 'body', 'taper', .45);
-    add(-.044, 1.06, .140, .016, .264, .012, colors.seam);
-    add(.044, 1.06, .140, .016, .264, .012, colors.seam);
-    add(.128, 1.139, .136, .064, .062, .017, colors.seam);
-    add(.128, 1.167, .149, .068, .010, .012, colors.accent);
+    // Tailored deep-navy casual blazer over a crisp warm-ivory open-collar linen shirt.
+    add(0, 1.158, .098, .136, .372, .076, colors.shirt, 'body', 'jacket');
+    add(0, 1.368, .024, .136, .050, .136, colors.shirt, 'body', 'jacket');
+    for (const side of [-1, 1]) {
+      add(side * .046, 1.356, .110, .052, .034, .018, colors.shirt, 'body', 'trim', side * .22, -.12, side * .20);
+      add(side * .075, 1.216, .122, .038, .246, .020, colors.accent, 'body', 'trim', side * -.22, -.07, side * .18);
+    }
+    add(0, .948, .124, .013, .150, .010, colors.seam);
+    for (const y of [1.008, .934]) add(.010, y, .129, .013, .013, .010, colors.pin);
+    // Breast welt pocket with a folded ivory pocket square.
+    add(.114, 1.202, .114, .060, .050, .015, colors.seam, 'body', 'trim', 0, 0, .20);
+    add(.114, 1.233, .117, .044, .018, .011, colors.pearl, 'body', 'trim', -.08, 0, .20);
+    add(0, .834, .113, .032, .022, .012, colors.pin);
   }
 
-  const faceY = woman ? 1.575 : 1.590;
-  const faceW = woman ? .251 : .269;
-  head(0, faceY, .009, faceW, woman ? .267 : .282, .248, colors.skin, 'face');
+  const faceY = woman ? 1.522 : 1.548;
+  const faceW = woman ? .232 : .246;
+  const faceH = woman ? .248 : .260;
+  const faceD = woman ? .232 : .242;
+  head(0, faceY, .008, faceW, faceH, faceD, colors.skin, 'face');
   for (const side of [-1, 1]) {
-    head(side * (faceW * .495), faceY - .015, -.023, .039, .061, .037, colors.skin, 'taper');
-    head(side * .051, faceY + .026, .134, .040, .016, .009, 0xeae0cf);
-    head(side * .051, faceY + .026, .141, .018, .016, .007, colors.eye);
-    head(side * .052, faceY + .035, .139, .045, .009, .009, colors.eye, 'trim', side * .08);
-    head(side * .052, faceY + .066, .134, .044, .010, .011, colors.hair, 'trim', side * .14);
+    head(side * (faceW * .50), faceY - .010, .004, .027, .048, .036, colors.skin, 'face', side * -.10, 0, side * -.18);
+    if (woman) {
+      head(side * .120, faceY - .032, .012, .013, .013, .013, colors.pearl);
+      head(side * .047, faceY + .002, .1188, .037, .024, .008, colors.sclera, 'trim', 0, 0, side * .31);
+      head(side * .046, faceY + .001, .1216, .023, .023, .007, colors.iris, 'trim', 0, 0, side * .30);
+      head(side * .046, faceY + .001, .1236, .013, .015, .006, colors.pupil, 'trim', 0, 0, side * .30);
+      head(side * .040, faceY + .008, .1258, .0065, .0065, .005, colors.pearl, 'trim', 0, 0, side * .28);
+      head(side * .048, faceY + .016, .1212, .041, .0072, .009, colors.lash, 'trim', side * -.05, 0, side * .31);
+      head(side * .066, faceY + .014, .1145, .013, .0055, .008, colors.lash, 'trim', side * .16, 0, side * .42);
+      head(side * .048, faceY + .042, .1162, .040, .0068, .008, colors.hairMid, 'trim', side * .07, 0, side * .31);
+      head(side * .065, faceY - .026, .0998, .025, .0105, .008, colors.blush, 'trim', 0, 0, side * .54);
+      head(side * .014, faceY - .050, .1162, .009, .0058, .008, colors.lip, 'trim', side * .18, 0, side * .16);
+    } else {
+      head(side * .050, faceY + .004, .1235, .039, .022, .008, colors.sclera, 'trim', 0, 0, side * .30);
+      head(side * .049, faceY + .004, .1262, .022, .021, .007, colors.iris, 'trim', 0, 0, side * .29);
+      head(side * .049, faceY + .004, .1282, .012, .014, .006, colors.pupil, 'trim', 0, 0, side * .29);
+      head(side * .044, faceY + .010, .1302, .006, .006, .005, colors.pearl, 'trim', 0, 0, side * .27);
+      head(side * .050, faceY + .016, .1258, .042, .0065, .008, colors.lash, 'trim', side * -.03, 0, side * .30);
+      head(side * .051, faceY + .041, .1216, .044, .0085, .009, colors.hairMid, 'trim', side * .04, 0, side * .30);
+      head(side * .016, faceY - .055, .1200, .009, .0055, .008, colors.lip, 'trim', side * .14, 0, side * .15);
+    }
   }
-  head(0, faceY - .013, .142, .030, .051, .030, colors.skin, 'taper', 0, .15);
-  head(0, faceY - .036, .152, .034, .017, .024, colors.skinShade, 'taper');
-  add(0, faceY - .080, .127, woman ? .057 : .052, .008, .010, colors.lip, 'mouth');
+  head(0, faceY - (woman ? .018 : .016), woman ? .124 : .129, woman ? .015 : .018, woman ? .022 : .028, woman ? .015 : .018, colors.skin, 'trim', 0, -.23);
+  add(0, faceY - (woman ? .052 : .057), woman ? .118 : .122, woman ? .027 : .033, .0082, .009, colors.lip, 'mouth');
 
   if (woman) {
-    // Jaw-length bob, tucked behind the ear on the clip side.
-    head(0, 1.564, -.090, .288, .273, .173, colors.hair, 'jacket');
-    head(0, 1.681, -.003, .291, .133, .286, colors.hair, 'taper', -.022, -.34);
-    head(-.113, 1.576, .031, .060, .201, .120, colors.hair, 'face', -.055);
-    head(.119, 1.601, .015, .060, .158, .139, colors.hair, 'face', .08);
-    head(-.055, 1.671, .102, .170, .052, .067, colors.hairHi, 'taper', .24);
-    head(.089, 1.676, .094, .103, .042, .077, colors.hair, 'taper', -.39);
-    head(.118, 1.646, .083, .048, .008, .010, colors.pin, 'trim', -.37);
-    head(.128, 1.526, -.008, .014, .024, .014, colors.pin, 'taper');
+    // Seamless sculpted hair cap + flowing shoulder-length chestnut locks, soft bangs, and jade hairpin.
+    head(0, faceY + .022, -.004, .268, .268, .264, colors.hair, 'hairCap');
+    head(0, faceY - .112, -.084, .248, .232, .126, colors.hair, 'face', 0, .08);
+    head(0, faceY - .198, -.096, .222, .124, .102, colors.hairMid, 'face', 0, .14);
+    head(0, faceY - .032, -.134, .094, .080, .062, colors.hairMid, 'face');
+    head(.010, faceY - .022, -.146, .130, .010, .011, colors.pin, 'trim', .22);
+    head(.076, faceY - .008, -.144, .019, .019, .018, colors.jade, 'face');
+    // Smooth curved bangs hugging the forehead without stick bars.
+    head(-.028, faceY + .068, .052, .154, .082, .132, colors.hairMid, 'face', .16, -.10, -.12);
+    head(.056, faceY + .068, .048, .114, .078, .128, colors.hair, 'face', -.20, -.10, .22);
+    for (const side of [-1, 1]) {
+      head(side * .109, faceY - .026, .036, .048, .172, .086, colors.hair, 'face', side * -.05, .04, side * .16);
+    }
+    head(.104, faceY + .046, .084, .032, .009, .010, colors.pin, 'trim', -.28, 0, .42);
+    head(.092, faceY + .051, .092, .011, .011, .011, colors.jade);
   } else {
-    // Short hair with a low nape and a broad side-swept front.
-    head(0, 1.628, -.091, .280, .188, .169, colors.hair, 'face');
-    head(0, 1.698, .002, .296, .122, .284, colors.hair, 'taper', .045, -.30);
-    head(-.123, 1.626, -.032, .046, .091, .120, colors.hair, 'taper', -.06);
-    head(.123, 1.632, -.036, .048, .088, .128, colors.hair, 'taper', .06);
-    head(-.039, 1.696, .108, .205, .049, .068, colors.hair, 'taper', .17);
-    head(-.028, 1.713, .134, .140, .016, .012, colors.hairHi, 'trim', .17);
+    // Clean, short tapered modern men's haircut stopping neatly above the collar with seamless temple sideburns.
+    head(0, faceY + .048, -.006, .272, .222, .266, colors.hair, 'hairCap');
+    for (const side of [-1, 1]) {
+      head(side * .119, faceY + .022, .012, .020, .056, .046, colors.hair, 'face', 0, .12, side * .10);
+    }
+    head(-.026, faceY + .082, .056, .160, .074, .134, colors.hairMid, 'face', .14, -.12, -.10);
+    head(.062, faceY + .080, .050, .114, .070, .128, colors.hair, 'face', -.18, -.10, .20);
   }
 
   const arms = [-1, 1].map(side => ({
-    side, upper: moving(colors.jacket), lower: moving(colors.jacket), cuff: moving(colors.seam),
-    hand: moving(colors.skin), thumb: moving(colors.skinShade),
+    side,
+    upper: moving(colors.jacket),
+    lower: moving(colors.jacket),
+    cuff: moving(woman ? colors.seam : colors.shirt),
+    hand: moving(colors.skin),
+    thumb: moving(colors.skinShade),
   }));
+  const skirt = woman ? moving(colors.trousers, 'pleats') : null;
   const legs = [-1, 1].map(side => ({
-    side, upper: moving(colors.trousers), lower: moving(colors.trousers),
-    shoe: moving(colors.shoes), sole: moving(colors.sole), vamp: moving(woman ? 0x825c45 : 0x534237, 'trim'),
+    side,
+    upper: moving(colors.trousers),
+    lower: moving(woman ? colors.skin : colors.trousers),
+    shoe: moving(colors.shoes),
+    sole: moving(colors.sole, 'trim'),
+    vamp: moving(woman ? colors.pin : 0x5c4438, 'trim'),
   }));
 
-  const root = new THREE.Group(), meshes = [];
-  root.name = woman ? 'tea-room-woman' : 'tea-room-man';
-  const name = woman ? 'tea-couple-woman' : 'tea-couple-man';
-  const tint = new THREE.Color();
-  for (const [shape, batch] of groups) {
-    const mesh = new THREE.InstancedMesh(characterGeometry[shape], characterMaterial, batch.length);
-    mesh.name = shape === 'jacket' ? name : `${name}-${shape}`;
-    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    // The bound covers standing, reaching and sitting without recomputing it per frame.
-    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .94, 0), 1.5);
-    batch.forEach((part, index) => {
-      part.mesh = mesh;
-      part.index = index;
-      mesh.setColorAt(index, tint.setHex(part.color));
-    });
-    meshes.push(mesh);
-    root.add(mesh);
-  }
-  scene.add(root);
-  const dummy = new THREE.Object3D(), matrix = new THREE.Matrix4(), bodyMatrix = new THREE.Matrix4(), headMatrix = new THREE.Matrix4();
+  const dummy = new THREE.Object3D(), matrix = new THREE.Matrix4(), rootMatrix = new THREE.Matrix4();
+  const bodyMatrix = new THREE.Matrix4(), headMatrix = new THREE.Matrix4();
   const bodyOffset = new THREE.Matrix4(), bodyRotationMatrix = new THREE.Matrix4(), bodyUndo = new THREE.Matrix4();
   const headOffset = new THREE.Matrix4(), headRotationMatrix = new THREE.Matrix4(), headUndo = new THREE.Matrix4();
   const bodyRotation = new THREE.Euler(), headRotation = new THREE.Euler(), bodyQuat = new THREE.Quaternion(), headQuat = new THREE.Quaternion();
   const up = new THREE.Vector3(0, 1, 0), direction = new THREE.Vector3();
   const start = new THREE.Vector3(), end = new THREE.Vector3();
   const person = {
-    woman, parts, arms, legs, root, meshes, dummy, matrix, bodyMatrix, headMatrix, shoulder, faceY,
+    woman, parts, arms, legs, skirt, dummy, matrix, rootMatrix, bodyMatrix, headMatrix, shoulder, faceY,
     bodyRotation, headRotation, bodyQuat, headQuat, bodyOffset, bodyRotationMatrix, bodyUndo,
     headOffset, headRotationMatrix, headUndo, up, direction, start, end,
     x: woman ? FEMALE_SEAT.x : MALE_SEAT.x, z: woman ? FEMALE_SEAT.z : MALE_SEAT.z,
-    yaw: woman ? 0 : Math.PI, seatBlend: 1, mode: 'chat', wristL: { x: -.34, y: 1.08, z: .78 },
+    yaw: woman ? 0 : Math.PI, y: FLOOR, seatBlend: 1, mode: 'chat', wristL: { x: -.34, y: 1.08, z: .78 },
     wristR: { x: .34, y: 1.08, z: .78 }, headYaw: 0, headPitch: 0, lean: 0, gait: 0,
   };
   person.collider = { x: person.x, y: FLOOR, z: person.z };
@@ -196,7 +231,9 @@ function turnToward(person, yaw, amount) {
 }
 
 function applyPerson(person, clock, gesture) {
-  const { parts, arms, legs, dummy, bodyMatrix, headMatrix, bodyRotation, headRotation, bodyQuat, headQuat } = person;
+  const { parts, arms, legs, skirt, dummy, rootMatrix, bodyMatrix, headMatrix, bodyRotation, headRotation, bodyQuat, headQuat } = person;
+  rootMatrix.makeRotationY(person.yaw);
+  rootMatrix.setPosition(person.x, person.y, person.z);
   const seated = person.seatBlend;
   const breath = Math.sin(clock * 1.45 + (person.woman ? 1.3 : 0)) * .004;
   bodyRotation.set(person.lean, 0, Math.sin(clock * .7 + (person.woman ? .8 : 0)) * .009);
@@ -204,7 +241,7 @@ function applyPerson(person, clock, gesture) {
   person.bodyOffset.makeTranslation(0, -.145 * seated + breath, 0);
   person.bodyRotationMatrix.makeRotationFromQuaternion(bodyQuat);
   person.bodyUndo.makeTranslation(0, 1.08, 0);
-  bodyMatrix.copy(person.bodyOffset).multiply(person.bodyUndo).multiply(person.bodyRotationMatrix);
+  bodyMatrix.copy(rootMatrix).multiply(person.bodyOffset).multiply(person.bodyUndo).multiply(person.bodyRotationMatrix);
   person.bodyUndo.makeTranslation(0, -1.08, 0); bodyMatrix.multiply(person.bodyUndo);
   headRotation.set(person.headPitch, person.headYaw, Math.sin(clock * 1.1 + (person.woman ? .5 : 0)) * .009);
   headQuat.setFromEuler(headRotation);
@@ -215,51 +252,61 @@ function applyPerson(person, clock, gesture) {
   for (const part of parts) {
     if (part.group === 'moving') continue;
     const speaking = part.group === 'mouth' && person.mode === 'chat';
-    const mouthH = speaking ? .012 * Math.max(0, Math.sin(clock * 4.4 + (person.woman ? 0 : 2.7))) : 0;
+    const mouthH = speaking ? .010 * Math.max(0, Math.sin(clock * 4.4 + (person.woman ? 0 : 2.7))) : 0;
     dummy.position.set(part.x, part.y, part.z);
-    dummy.rotation.set(part.pitch, 0, part.roll);
+    dummy.rotation.set(part.pitch, part.yaw, part.roll);
     dummy.scale.set(part.w, part.h + mouthH, part.d);
     writePart(person, part, part.group === 'head' || part.group === 'mouth' ? headMatrix : bodyMatrix);
   }
 
   const phase = clock * 8.5;
   const walk = person.gait;
+  if (skirt) {
+    const skirtY = .602 * (1 - seated) + .648 * seated;
+    const skirtZ = .010 * (1 - seated) + .245 * seated;
+    const skirtH = .485 * (1 - seated) + .235 * seated;
+    const skirtD = .360 * (1 - seated) + .605 * seated;
+    const skirtW = .430 * (1 - seated) + .455 * seated;
+    const skirtPitch = walk * Math.sin(phase) * .035 * (1 - seated) + .06 * seated;
+    setBox(person, skirt, 0, skirtY, skirtZ, skirtW, skirtH, skirtD, skirtPitch, 0, rootMatrix);
+  }
   for (const leg of legs) {
     const angle = phase + (leg.side < 0 ? Math.PI : 0);
     const swing = Math.sin(angle) * walk * .205;
-    const x = leg.side * (person.woman ? .096 : .102), hipY = .807 - .061 * seated;
-    const kneeY = .474 + .205 * seated, kneeZ = .02 + .45 * seated + swing * .42;
+    const x = leg.side * (person.woman ? .086 : .102), hipY = .807 - .061 * seated;
+    const kneeY = .474 + (person.woman ? .085 : .205) * seated;
+    const kneeZ = .02 + (person.woman ? .37 : .45) * seated + swing * .42;
     const ankleY = .070 + Math.max(0, Math.cos(angle)) * walk * .052;
-    const ankleZ = .02 + .52 * seated + swing;
-    setSegment(person, leg.upper, x, hipY, 0, x, kneeY, kneeZ, person.woman ? .157 : .174, .174, null);
-    setSegment(person, leg.lower, x, kneeY, kneeZ, x, ankleY, ankleZ, person.woman ? .114 : .131, .134, null);
+    const ankleZ = .02 + (person.woman ? .47 : .52) * seated + swing;
+    setSegment(person, leg.upper, x, hipY, 0, x, kneeY, kneeZ, person.woman ? .128 : .168, person.woman ? .134 : .170, rootMatrix);
+    setSegment(person, leg.lower, x, kneeY, kneeZ, x, ankleY, ankleZ, person.woman ? .086 : .126, person.woman ? .088 : .130, rootMatrix);
     const footY = ankleY - .07, footZ = ankleZ + .045, pitch = swing * .14;
-    setBox(person, leg.shoe, x, footY + .052, footZ, .129, .074, .228, pitch, 0, null);
-    setBox(person, leg.sole, x, footY + .021, footZ - .003, .139, .035, .237, pitch, 0, null);
-    setBox(person, leg.vamp, x, footY + .083, footZ + .019, .090, .011, .035, pitch, 0, null);
+    const shoeW = person.woman ? .104 : .124, shoeD = person.woman ? .208 : .228;
+    setBox(person, leg.shoe, x, footY + .050, footZ, shoeW, .066, shoeD, pitch, 0, rootMatrix);
+    setBox(person, leg.sole, x, footY + .018, footZ - .002, shoeW + .008, .028, shoeD + .010, pitch, 0, rootMatrix);
+    setBox(person, leg.vamp, x, footY + .078, footZ + (person.woman ? -.005 : .018), person.woman ? .096 : .088, .012, .026, pitch, 0, rootMatrix);
   }
   for (const arm of arms) {
     const wrist = arm.side < 0 ? person.wristL : person.wristR;
     const gestureLift = gesture && arm.side > 0 ? .102 + .027 * Math.sin(clock * 4) : 0;
     const armSwing = Math.sin(phase + (arm.side < 0 ? Math.PI : 0)) * walk * .135;
     const wristX = wrist.x, wristY = wrist.y + gestureLift + Math.abs(armSwing) * .08, wristZ = wrist.z + armSwing;
-    const shoulderX = arm.side * person.shoulder, shoulderY = 1.303, shoulderZ = -.008;
+    const shoulderX = arm.side * person.shoulder, shoulderY = person.woman ? 1.296 : 1.303, shoulderZ = -.008;
     const bend = walk ? .043 : .109;
     const elbowX = (shoulderX + wristX) * .5 + arm.side * bend;
     const elbowY = (shoulderY + wristY) * .5 - .038;
     const elbowZ = (shoulderZ + wristZ) * .5 - .091;
-    const cuffX = wristX * .91 + elbowX * .09, cuffY = wristY * .91 + elbowY * .09;
-    const cuffZ = wristZ * .91 + elbowZ * .09;
+    const cuffX = wristX * .88 + elbowX * .12, cuffY = wristY * .88 + elbowY * .12;
+    const cuffZ = wristZ * .88 + elbowZ * .12;
     setSegment(person, arm.upper, shoulderX, shoulderY, shoulderZ, elbowX, elbowY, elbowZ,
-      person.woman ? .132 : .151, person.woman ? .128 : .149, bodyMatrix);
-    setSegment(person, arm.lower, elbowX, elbowY, elbowZ, cuffX, cuffY, cuffZ, .109, .115, bodyMatrix);
-    setSegment(person, arm.cuff, cuffX, cuffY, cuffZ, wristX, wristY, wristZ, .083, .086, bodyMatrix);
+      person.woman ? .116 : .146, person.woman ? .114 : .144, bodyMatrix);
+    setSegment(person, arm.lower, elbowX, elbowY, elbowZ, cuffX, cuffY, cuffZ, person.woman ? .096 : .112, person.woman ? .098 : .114, bodyMatrix);
+    setSegment(person, arm.cuff, cuffX, cuffY, cuffZ, wristX, wristY, wristZ, person.woman ? .080 : .088, person.woman ? .082 : .090, bodyMatrix);
     const handY = wristY - .041 * walk, handZ = wristZ + .035 * (1 - walk);
-    setBox(person, arm.hand, wristX, handY, handZ, .075, .053, .094, walk * 1.39, arm.side * -.16, bodyMatrix);
-    setBox(person, arm.thumb, wristX - arm.side * .038, handY + .004, handZ - .008,
-      .030, .032, .053, walk * 1.39, arm.side * -.32, bodyMatrix);
+    setBox(person, arm.hand, wristX, handY, handZ, person.woman ? .068 : .074, .048, .090, walk * 1.39, arm.side * -.16, bodyMatrix);
+    setBox(person, arm.thumb, wristX - arm.side * .036, handY + .004, handZ - .008,
+      .026, .028, .050, walk * 1.39, arm.side * -.32, bodyMatrix);
   }
-  for (const mesh of person.meshes) mesh.instanceMatrix.needsUpdate = true;
 }
 
 function writePart(person, part, parentMatrix) {
@@ -320,7 +367,7 @@ function configurePose(person, clock, mode, phase) {
     const sip = actionBlend(phase, person.woman ? 43 : 38, person.woman ? 46 : 41);
     person.headPitch = -.15 * sip + Math.sin(phase * 2) * .012 * sip;
     setWrist(person, 1, .19 - .070 * sip,
-      .974 + (person.faceY - .115 - .974) * sip, .42 - .228 * sip);
+      .974 + (person.faceY - .105 - .974) * sip, .42 - .228 * sip);
   } else if (mode === 'kiss') {
     person.headYaw = person.woman ? -.22 : .22; person.headPitch = .18; person.lean = .12;
     setWrist(person, -1, -.26, 1.36, .45); setWrist(person, 1, .27, 1.31, .48);
@@ -337,14 +384,29 @@ function configurePose(person, clock, mode, phase) {
 }
 
 export function createTeaCouple(scene, nav) {
-  const male = makePerson(scene, nav, false), female = makePerson(scene, nav, true);
+  const sharedGroups = new Map();
+  const male = makePerson(sharedGroups, nav, false), female = makePerson(sharedGroups, nav, true);
+  const coupleRoot = new THREE.Group(), sharedMeshes = [], tint = new THREE.Color();
+  coupleRoot.name = 'tea-room-couple';
+  for (const [shape, batch] of sharedGroups) {
+    const mesh = new THREE.InstancedMesh(characterGeometry[shape], characterMaterial, batch.length);
+    mesh.name = `tea-couple-${shape}`;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(-12.8, FLOOR + 1, -1.5), 5.5);
+    batch.forEach((part, index) => {
+      part.mesh = mesh;
+      part.index = index;
+      mesh.setColorAt(index, tint.setHex(part.color));
+    });
+    sharedMeshes.push(mesh);
+    coupleRoot.add(mesh);
+  }
+  scene.add(coupleRoot);
   routeLength(MALE_TO_KETTLE); routeLength(MALE_FROM_KETTLE);
   routeLength(MALE_TO_MEET); routeLength(FEMALE_TO_MEET);
   routeLength(MALE_FROM_MEET); routeLength(FEMALE_FROM_MEET);
   const teaParts = [], teaColors = [];
   const addTeaBox = (kind, x, y, z, w, h, d, color) => { teaParts.push({ kind, x, y, z, w, h, d, color }); teaColors.push(color); return teaParts.length - 1; };
-  // A ceramic kettle, warming stand, two hand-painted cups and tea leaves are
-  // built from the same crisp voxel forms used by the tea pavilion furniture.
   addTeaBox('static', -.30, 1.035, 0, .42, .075, .39, 0x384746);
   addTeaBox('static', -.30, 1.08, 0, .29, .04, .28, 0xd18c51);
   addTeaBox('kettle', -.30, 1.20, 0, .34, .245, .32, 0x668c86);
@@ -448,7 +510,6 @@ export function createTeaCouple(scene, nav) {
     male.x = MALE_SEAT.x; male.z = MALE_SEAT.z; male.yaw = Math.PI;
     female.x = FEMALE_SEAT.x; female.z = FEMALE_SEAT.z; female.yaw = 0;
     if (t >= 16 && t < 17) {
-      // Stand clear of the cushion before walking out through the chair's open front.
       male.seatBlend = 1 - smooth(t - 16); maleMode = 'chat';
     } else if (t >= 17 && t < 19) {
       male.seatBlend = 0; maleMode = 'walk'; positionPath(male, MALE_TO_KETTLE, (t - 17) / 2);
@@ -485,12 +546,12 @@ export function createTeaCouple(scene, nav) {
     }
     const maleGesture = configurePose(male, elapsed, maleMode, t);
     const femaleGesture = configurePose(female, elapsed, femaleMode, t);
-    male.root.position.set(male.x, FLOOR + Math.abs(Math.sin(elapsed * 8.5)) * male.gait * .014, male.z);
-    female.root.position.set(female.x, FLOOR + Math.abs(Math.sin(elapsed * 8.5 + Math.PI)) * female.gait * .014, female.z);
+    male.y = FLOOR + Math.abs(Math.sin(elapsed * 8.5)) * male.gait * .014;
+    female.y = FLOOR + Math.abs(Math.sin(elapsed * 8.5 + Math.PI)) * female.gait * .014;
     male.collider.x = male.x; male.collider.y = FLOOR; male.collider.z = male.z;
     female.collider.x = female.x; female.collider.y = FLOOR; female.collider.z = female.z;
-    male.root.rotation.set(0, male.yaw, 0); female.root.rotation.set(0, female.yaw, 0);
     applyPerson(male, elapsed, maleGesture); applyPerson(female, elapsed, femaleGesture);
+    for (const mesh of sharedMeshes) mesh.instanceMatrix.needsUpdate = true;
     moveProps(t);
   }
 
@@ -504,8 +565,6 @@ export function createTeaCouple(scene, nav) {
     out.y = 1.075 + (y - .02 - 1.075) * sip;
     out.z = restZ + (handZ - restZ) * sip;
   }
-  // Write a complete, correctly bounded pose before the first render.
   update(0);
   return { update };
 }
-
