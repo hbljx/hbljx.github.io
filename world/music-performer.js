@@ -15,11 +15,11 @@ const COLORS = {
 };
 
 const PIANIST = { x: 25.1, z: 5.38, yaw: 0 };
-const SHOULDER = [0.164, 1.058, 0.006];
-const ELBOW = [0.236, 0.842, 0.221];
-const WRIST = [0.315, 0.751, 0.386];
+const SHOULDER = [0.192, 1.058, 0.006];
+const ELBOW = [0.258, 0.842, 0.221];
+const WRIST = [0.322, 0.751, 0.386];
 const FINGERS = [
-  [-.021, .056], [0, .063], [.021, .057], [.04, .044],
+  [-.022, .056], [0, .063], [.022, .057], [.042, .044],
 ];
 
 export function createMusicPerformer() {
@@ -50,116 +50,106 @@ export function createMusicPerformer() {
       width, thickness, length + overlap, color, limb, jointAngles.x, jointAngles.y, jointAngles.z);
   };
 
-  // Fitted concert bolero jacket with sloped shoulders over a silk ivory blouse.
-  shaped('jacket', 0, .922, .002, .346, .465, .228, COLORS.blue, 1);
-  shaped('jacket', 0, .978, .084, .132, .312, .072, COLORS.ivory, 1);
-  shaped('taper', 0, 1.158, .004, .086, .088, .132, COLORS.skin, 1, -Math.PI / 2);
-  shaped('jacket', 0, 1.116, .028, .122, .048, .124, COLORS.ivory, 1);
+  // Healthy medium-proportioned concert bolero jacket over a silk ivory blouse.
+  shaped('jacket', 0, .922, .002, .406, .468, .268, COLORS.blue, 1);
+  shaped('jacket', 0, .978, .104, .156, .314, .080, COLORS.ivory, 1);
+  shaped('taper', 0, 1.158, .004, .104, .106, .134, COLORS.skin, 1, -Math.PI / 2);
+  shaped('jacket', 0, 1.116, .034, .140, .050, .142, COLORS.ivory, 1);
   for (const side of [-1, 1]) {
     // Crisp folded silk collar wings and tailored blazer lapels.
-    part(side * .042, 1.106, .100, .060, .028, .020, COLORS.ivory, 1, -.14, side * .20, side * .24);
-    part(side * .066, 1.002, .104, .032, .192, .020, COLORS.blueLight, 1, -.04, side * .18, side * -.25);
-    // Ribbon bow loops and delicate trailing ribbons flush against the blouse.
-    part(side * .026, 1.066, .117, .044, .022, .014, COLORS.red, 1, -.06, side * .14, side * .22);
-    part(side * .017, 1.030, .117, .016, .052, .011, COLORS.red, 1, -.06, 0, side * -.24);
+    part(side * .048, 1.106, .118, .068, .030, .022, COLORS.ivory, 1, -.14, side * .20, side * .24);
+    part(side * .078, 1.002, .128, .036, .194, .022, COLORS.blueLight, 1, -.05, side * .18, side * -.24);
+    // Ribbon bow loops and trailing ribbons flush against the fuller blouse.
+    part(side * .028, 1.066, .140, .048, .023, .015, COLORS.red, 1, -.06, side * .14, side * .22);
+    part(side * .019, 1.028, .140, .018, .054, .012, COLORS.red, 1, -.06, 0, side * -.24);
     // Flush pocket piping.
-    part(side * .092, .796, .092, .054, .014, .014, COLORS.blueLight, 1, 0, side * .28, side * -.08);
+    part(side * .108, .796, .114, .062, .015, .016, COLORS.blueLight, 1, 0, side * .26, side * -.08);
   }
-  part(0, 1.067, .122, .018, .018, .014, COLORS.gold, 1);
-  part(0, .930, .118, .011, .146, .008, COLORS.pearl, 1);
-  for (const y of [.964, .908, .852]) part(0, y, .121, .012, .012, .009, COLORS.gold, 1);
+  part(0, 1.067, .146, .020, .020, .015, COLORS.gold, 1);
+  part(0, .930, .143, .013, .148, .009, COLORS.pearl, 1);
+  for (const y of [.964, .908, .852]) part(0, y, .147, .013, .013, .010, COLORS.gold, 1);
 
-  // High-waisted fluted A-line skirt that covers the thighs cleanly when seated
-  // and flares into an evening midi gown for the drum performance.
-  const skirt = shaped('pleats', 0, .578, .006, .426, .282, .342, COLORS.skirt, 1);
-  skirt.dress = { y: .395, w: .512, h: .635, d: .386 };
-  skirt.seated = { y: .562, z: .186, w: .462, h: .202, d: .565 };
-  const waistband = shaped('jacket', 0, .708, .003, .278, .044, .216, COLORS.blueDark, 1);
-  waistband.dress = { w: .284, d: .224 };
-  part(0, .708, .110, .025, .020, .013, COLORS.gold, 1);
+  // Pleated A-line skirt proportioned to match the fuller waist and hips.
+  const skirt = shaped('pleats', 0, .578, .006, .488, .284, .392, COLORS.skirt, 1);
+  skirt.dress = { y: .395, w: .576, h: .636, d: .436 };
+  skirt.seated = { y: .562, z: .192, w: .526, h: .218, d: .585 };
+  const waistband = shaped('jacket', 0, .708, .003, .354, .046, .256, COLORS.blueDark, 1);
+  waistband.dress = { w: .362, d: .264 };
+  part(0, .708, .131, .028, .022, .014, COLORS.gold, 1);
 
   for (const side of [-1, 1]) {
-    const x = side * .096;
+    const x = side * .106;
     const hipTag = side < 0 ? 23 : 24, kneeTag = side < 0 ? 25 : 26, footTag = side < 0 ? 21 : 22;
-    segment([x, .56, .005], [x, .41, .34], .118, .112, COLORS.skirt, hipTag, 'taper', .040);
-    segment([x, .41, .34], [x, .12, .52], .092, .090, COLORS.leg, kneeTag, 'taper', .032);
-    segment([x, .182, .482], [x, .118, .522], .098, .096, COLORS.sock, kneeTag, 'taper', .012);
-    shaped('taper', x, .046, .616, .108, .064, .212, COLORS.shoe, footTag);
-    part(x, .014, .622, .114, .025, .222, COLORS.sole, footTag);
-    part(x, .076, .596, .102, .013, .026, COLORS.shoe, footTag, .14);
-    part(x + side * .044, .077, .596, .013, .013, .017, COLORS.gold, footTag);
+    segment([x, .56, .005], [x, .41, .34], .154, .148, COLORS.skirt, hipTag, 'taper', .046);
+    segment([x, .41, .34], [x, .12, .52], .124, .122, COLORS.leg, kneeTag, 'taper', .038);
+    segment([x, .186, .480], [x, .118, .522], .130, .128, COLORS.sock, kneeTag, 'taper', .014);
+    shaped('taper', x, .047, .618, .126, .068, .222, COLORS.shoe, footTag);
+    part(x, .014, .624, .132, .025, .232, COLORS.sole, footTag);
+    part(x, .078, .598, .120, .014, .028, COLORS.shoe, footTag, .14);
+    part(x + side * .052, .079, .598, .014, .014, .018, COLORS.gold, footTag);
   }
   for (const detail of parts) detail.costume = true;
   for (const detail of parts) {
     if (detail.color === COLORS.skin || detail.color === COLORS.leg) detail.costume = false;
   }
 
-  // Bright, expressive oval face with lively sparkling eyes and soft blush.
-  const HY = 1.308;
-  shaped('face', 0, HY, .008, .236, .252, .236, COLORS.skin, 2);
+  // Softly rounded oval face with healthy cheek fullness and lively eyes.
+  const HY = 1.310;
+  shaped('face', 0, HY, .008, .250, .256, .248, COLORS.skin, 2);
   for (const side of [-1, 1]) {
-    shaped('face', side * .118, HY - .011, .006, .028, .050, .038, COLORS.skin, 2, 0, side * -.18, side * -.10);
-    part(side * .121, HY - .033, .014, .013, .013, .013, COLORS.pearl, 2);
-    // Gentle arched chestnut eyebrows.
-    part(side * .049, HY + .043, .1175, .040, .0068, .008, COLORS.hairShade, 2, 0, side * .31, side * .07);
-    // Open, bright eyes with clear sclera, warm iris, pupil, and sparkling catchlight.
-    part(side * .048, HY + .002, .1205, .038, .025, .008, COLORS.sclera, 2, 0, side * .31);
-    part(side * .047, HY + .001, .1235, .024, .024, .007, COLORS.iris, 2, 0, side * .30);
-    part(side * .047, HY + .001, .1255, .014, .016, .006, COLORS.pupil, 2, 0, side * .30);
-    part(side * .041, HY + .008, .1278, .007, .007, .005, COLORS.pearl, 2, 0, side * .28);
-    // Upper lash sitting cleanly along the top eyelid rim so eyes look bright and awake.
-    part(side * .049, HY + .016, .1228, .042, .0072, .009, COLORS.lash, 2, 0, side * .31, side * -.05);
-    part(side * .067, HY + .014, .1160, .013, .0055, .008, COLORS.lash, 2, 0, side * .42, side * .16);
-    // Flush rosy cheek blush.
-    part(side * .067, HY - .026, .1015, .025, .0105, .008, COLORS.blush, 2, 0, side * .54);
-    part(side * .014, HY - .050, .1182, .010, .0058, .008, COLORS.lip, 2, 0, side * .16, side * .18);
+    shaped('face', side * .125, HY - .011, .006, .029, .051, .039, COLORS.skin, 2, 0, side * -.18, side * -.10);
+    part(side * .128, HY - .033, .014, .013, .013, .013, COLORS.pearl, 2);
+    part(side * .051, HY + .043, .1230, .042, .0070, .008, COLORS.hairShade, 2, 0, side * .31, side * .07);
+    part(side * .050, HY + .002, .1262, .039, .025, .008, COLORS.sclera, 2, 0, side * .31);
+    part(side * .049, HY + .001, .1292, .024, .024, .007, COLORS.iris, 2, 0, side * .30);
+    part(side * .049, HY + .001, .1312, .014, .016, .006, COLORS.pupil, 2, 0, side * .30);
+    part(side * .043, HY + .008, .1335, .007, .007, .005, COLORS.pearl, 2, 0, side * .28);
+    part(side * .051, HY + .016, .1285, .043, .0074, .009, COLORS.lash, 2, 0, side * .31, side * -.05);
+    part(side * .070, HY + .014, .1212, .014, .0056, .008, COLORS.lash, 2, 0, side * .42, side * .16);
+    part(side * .071, HY - .026, .1072, .026, .011, .008, COLORS.blush, 2, 0, side * .54);
+    part(side * .015, HY - .050, .1238, .010, .006, .008, COLORS.lip, 2, 0, side * .16, side * .18);
   }
-  part(0, HY - .019, .1255, .015, .022, .015, COLORS.skin, 2, -.26);
-  part(0, HY - .052, .1198, .027, .0082, .009, COLORS.lip, 2);
+  part(0, HY - .019, .1312, .016, .022, .015, COLORS.skin, 2, -.26);
+  part(0, HY - .052, .1255, .028, .0085, .009, COLORS.lip, 2);
 
-  // Seamless sculpted hair cap + silky parted bangs, cheek-framing locks, and side braid.
-  shaped('hairCap', 0, HY + .018, -.004, .272, .282, .268, COLORS.hair, 2);
-  // Smooth back-nape hair taper centered behind the neck rather than a side bulge.
-  shaped('hairCap', 0, HY - .042, -.028, .244, .205, .210, COLORS.hair, 2);
-  // Silky parted curtain bangs hugging the forehead without stick blocks.
-  shaped('face', -.030, HY + .070, .054, .158, .084, .136, COLORS.hairShade, 2, -.10, -.12, .16);
-  shaped('face', .058, HY + .070, .050, .118, .080, .132, COLORS.hair, 2, -.10, .22, -.20);
-  // Continuous temple-to-cheek framing side locks.
+  // Seamless sculpted hair cap + silky parted bangs, cheek-framing locks, and fuller side braid.
+  shaped('hairCap', 0, HY + .018, -.004, .288, .286, .282, COLORS.hair, 2);
+  shaped('hairCap', 0, HY - .042, -.028, .258, .208, .222, COLORS.hair, 2);
+  shaped('face', -.032, HY + .071, .057, .166, .086, .142, COLORS.hairShade, 2, -.10, -.12, .16);
+  shaped('face', .061, HY + .071, .053, .124, .082, .138, COLORS.hair, 2, -.10, .22, -.20);
   for (const side of [-1, 1]) {
-    shaped('face', side * .112, HY - .024, .036, .050, .176, .090, COLORS.hair, 2, .04, side * .16, side * -.05);
+    shaped('face', side * .118, HY - .024, .038, .054, .178, .095, COLORS.hair, 2, .04, side * .16, side * -.05);
   }
-  // Gold and pearl barrette clip tucked above her left temple.
-  part(.107, HY + .048, .086, .034, .009, .011, COLORS.gold, 2, 0, .42, -.30);
-  part(.094, HY + .053, .094, .011, .011, .011, COLORS.pearl, 2);
+  part(.113, HY + .048, .090, .035, .009, .011, COLORS.gold, 2, 0, .42, -.30);
+  part(.099, HY + .053, .098, .011, .011, .011, COLORS.pearl, 2);
 
-  // Lush woven side braid over the shoulder with a matching costume ribbon bow.
-  segment([.074, HY - .005, -.104], [.142, HY - .094, -.062], .102, .088, COLORS.hair, 9, 'taper', .034);
+  segment([.080, HY - .005, -.110], [.158, HY - .094, -.064], .110, .096, COLORS.hair, 9, 'taper', .036);
   for (let i = 0; i < 6; i++) {
-    const x = .146 + .009 * i, y = (HY - .096) - .042 * i, z = -.060 + .021 * i;
-    const width = .078 - .006 * i;
+    const x = .162 + .010 * i, y = (HY - .096) - .042 * i, z = -.062 + .022 * i;
+    const width = .086 - .006 * i;
     const roll = i % 2 ? -.28 : .28;
     segment([x - .007, y + .025, z - .010], [x + .008, y - .025, z + .011],
-      width, .070 - .005 * i, i % 2 ? COLORS.hair : COLORS.hairShade, 9, 'taper', .016);
-    part(x + .014, y, z + .011, .028 - .003 * i, .015, .020, COLORS.hairLight, 9, 0, 0, roll);
+      width, .078 - .005 * i, i % 2 ? COLORS.hair : COLORS.hairShade, 9, 'taper', .016);
+    part(x + .015, y, z + .012, .030 - .003 * i, .016, .022, COLORS.hairLight, 9, 0, 0, roll);
   }
   const bowY = HY - .322;
-  const hairBowL = part(.192, bowY, .052, .034, .019, .020, COLORS.red, 9, -.22, .12, .26);
-  const hairBowR = part(.218, bowY - .004, .048, .034, .019, .020, COLORS.red, 9, -.22, -.12, -.22);
-  const hairBowKnot = part(.205, bowY - .002, .056, .015, .015, .017, COLORS.gold, 9);
+  const hairBowL = part(.212, bowY, .056, .036, .020, .021, COLORS.red, 9, -.22, .12, .26);
+  const hairBowR = part(.238, bowY - .004, .052, .036, .020, .021, COLORS.red, 9, -.22, -.12, -.22);
+  const hairBowKnot = part(.225, bowY - .002, .060, .016, .016, .018, COLORS.gold, 9);
   hairBowL.costume = hairBowR.costume = hairBowKnot.costume = true;
-  segment([.205, bowY - .005, .050], [.216, bowY - .066, .078], .045, .043, COLORS.hairShade, 9, 'taper');
+  segment([.225, bowY - .005, .054], [.236, bowY - .066, .082], .050, .048, COLORS.hairShade, 9, 'taper');
 
   for (const side of [-1, 1]) {
     const upperTag = side < 0 ? 3 : 6, lowerTag = side < 0 ? 4 : 7, handTag = side < 0 ? 5 : 8;
     const shoulder = [side * SHOULDER[0], SHOULDER[1], SHOULDER[2]];
     const elbow = [side * ELBOW[0], ELBOW[1], ELBOW[2]];
     const wrist = [side * WRIST[0], WRIST[1], WRIST[2]];
-    segment(shoulder, elbow, .114, .116, COLORS.blue, upperTag, 'taper', .064).costume = true;
-    segment(elbow, wrist, .095, .091, COLORS.blue, lowerTag, 'taper', .036).costume = true;
-    const cuff = wrist.map((value, axis) => THREE.MathUtils.lerp(value, elbow[axis], .21));
-    segment(cuff, wrist, .078, .074, COLORS.ivory, lowerTag, 'taper', .008).costume = true;
-    part(wrist[0] + side * .036, wrist[1] + .015, wrist[2] - .024, .011, .011, .011, COLORS.gold, lowerTag).costume = true;
-    const palm = shaped('taper', wrist[0], wrist[1] - .012, wrist[2] + .032, .096, .044, .086, COLORS.skin, handTag, .05);
+    segment(shoulder, elbow, .142, .144, COLORS.blue, upperTag, 'taper', .068).costume = true;
+    segment(elbow, wrist, .122, .118, COLORS.blue, lowerTag, 'taper', .042).costume = true;
+    const cuff = wrist.map((value, axis) => THREE.MathUtils.lerp(value, elbow[axis], .22));
+    segment(cuff, wrist, .102, .098, COLORS.ivory, lowerTag, 'taper', .010).costume = true;
+    part(wrist[0] + side * .048, wrist[1] + .016, wrist[2] - .025, .012, .012, .012, COLORS.gold, lowerTag).costume = true;
+    const palm = shaped('taper', wrist[0], wrist[1] - .012, wrist[2] + .032, .104, .050, .090, COLORS.skin, handTag, .05);
     palm.palm = true;
     palm.handSide = side < 0 ? 0 : 1;
     for (let f = 0; f < FINGERS.length; f++) {
@@ -170,13 +160,13 @@ export function createMusicPerformer() {
       const end = [bend[0], start[1] - .039, start[2] + length];
       const tag = (side < 0 ? 11 : 16) + f;
       for (const finger of [
-        segment(start, bend, .017, .017, COLORS.skin, tag, 'detail', .008),
-        segment(bend, end, .014, .015, COLORS.skin, tag, 'detail', .008),
+        segment(start, bend, .019, .019, COLORS.skin, tag, 'detail', .008),
+        segment(bend, end, .016, .017, COLORS.skin, tag, 'detail', .008),
       ]) { finger.grip = true; finger.finger = true; }
     }
-    const thumbX = wrist[0] - side * .046;
+    const thumbX = wrist[0] - side * .049;
     const thumb = segment([thumbX, wrist[1] - .012, wrist[2] + .024],
-      [thumbX - side * .022, wrist[1] - .044, wrist[2] + .074], .021, .023, COLORS.skin, handTag);
+      [thumbX - side * .023, wrist[1] - .044, wrist[2] + .075], .023, .025, COLORS.skin, handTag);
     thumb.grip = true;
     thumb.finger = true;
     const stick = part(wrist[0], wrist[1] - .021, wrist[2] + .22, .016, .016, .46, 0xb8925e, handTag, .32);
@@ -186,7 +176,7 @@ export function createMusicPerformer() {
 
   for (let hand = 0; hand < 2; hand++) {
     for (let finger = 0; finger < 4; finger++) {
-      const detail = part(0, 0, 0, finger === 3 ? .042 : .068, .021, .025, COLORS.skin);
+      const detail = part(0, 0, 0, finger === 3 ? .046 : .074, .023, .027, COLORS.skin);
       detail.dynamicGrip = true;
       detail.gripHand = hand;
       detail.gripFinger = finger;
@@ -197,23 +187,23 @@ export function createMusicPerformer() {
   const geometries = {
     detail: softBoxGeometry(),
     jacket: facetedProfileGeometry([
-      [-.50, .84, -.46, .47], [-.26, .72, -.42, .43], [.08, .93, -.46, .52],
-      [.30, 1.00, -.47, .47], [.43, .76, -.39, .39], [.50, .38, -.22, .22],
+      [-.50, .92, -.48, .48], [-.24, .86, -.46, .47], [.08, .97, -.48, .52],
+      [.30, 1.00, -.48, .48], [.43, .78, -.40, .40], [.50, .40, -.23, .23],
     ], undefined, { smoothCaps: true }),
     face: facetedProfileGeometry([
-      [-.50, .24, -.14, .22], [-.36, .58, -.32, .40], [-.18, .86, -.44, .48],
-      [0, 1.00, -.50, .50], [.20, .98, -.50, .48], [.38, .80, -.43, .40], [.50, .36, -.22, .18],
+      [-.50, .28, -.16, .24], [-.36, .64, -.34, .42], [-.18, .90, -.45, .49],
+      [0, 1.00, -.50, .50], [.20, .98, -.50, .48], [.38, .81, -.43, .40], [.50, .38, -.22, .18],
     ], headSection, { smoothCaps: true }),
     hairCap: facetedProfileGeometry([
       [-.50, .58, -.46, -.04], [-.24, .92, -.50, .18], [.05, 1.00, -.50, .36],
       [.26, .96, -.48, .48], [.42, .76, -.40, .40], [.50, .34, -.20, .18],
     ], headSection, { smoothCaps: true }),
     taper: facetedProfileGeometry([
-      [-.50, .46, -.24, .24], [-.36, .98, -.49, .49], [-.12, 1.00, -.50, .50],
-      [.28, .84, -.42, .42], [.44, .74, -.37, .37], [.50, .38, -.20, .20],
+      [-.50, .52, -.26, .26], [-.36, .98, -.49, .49], [-.10, 1.00, -.50, .50],
+      [.24, .92, -.46, .46], [.42, .86, -.43, .43], [.50, .46, -.23, .23],
     ], undefined, { smoothCaps: true }).rotateX(Math.PI / 2),
     pleats: facetedProfileGeometry([
-      [-.50, 1.00, -.50, .50], [-.12, .88, -.47, .47], [.30, .74, -.42, .41], [.50, .66, -.38, .38],
+      [-.50, 1.00, -.50, .50], [-.12, .90, -.48, .48], [.30, .79, -.44, .43], [.50, .72, -.40, .40],
     ], pleatedSection(14, .026)),
   };
   const material = new THREE.MeshLambertMaterial();
@@ -239,7 +229,7 @@ export function createMusicPerformer() {
   setPivot(1, 0, 0.68, 0); setPivot(2, 0, 1.182, 0);
   for (const side of [-1, 1]) {
     const upper = side < 0 ? 3 : 6, lower = side < 0 ? 4 : 7, wristTag = side < 0 ? 5 : 8;
-    const footX = side * .096;
+    const footX = side * .106;
     setPivot(upper, side * SHOULDER[0], SHOULDER[1], SHOULDER[2]);
     setPivot(lower, side * ELBOW[0], ELBOW[1], ELBOW[2]);
     setPivot(wristTag, side * WRIST[0], WRIST[1], WRIST[2]);
@@ -250,7 +240,7 @@ export function createMusicPerformer() {
       setPivot((side < 0 ? 11 : 16) + f, side * (WRIST[0] + FINGERS[f][0]), WRIST[1] - .014, WRIST[2] + .064);
     }
   }
-  setPivot(9, .074, HY - .005, -.104);
+  setPivot(9, .080, HY - .005, -.110);
 
   const chains = Array.from({ length: 27 }, () => null);
   chains[1] = [1]; chains[2] = [1, 2];
