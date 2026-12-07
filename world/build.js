@@ -23,6 +23,7 @@ import { createHousehold } from './household.js';
 import { flattenGlazing, flattenBatchGlazing } from './glazing.js';
 import { buildSeaTransit } from './sea-transit.js';
 import { buildBasement, excavateBasement } from './basement.js';
+import { createBasementObservation } from './basement-observation.js';
 import { createTeaCouple } from './tea-couple.js';
 import { buildSubmergedHome } from './submerged-home.js';
 import { buildSubmergedTransit } from './submerged-transit.js';
@@ -145,24 +146,27 @@ export function setup(app) {
   const available = () => !activities.active && !household.sleeping && !household.bathing && !household.walking;
   const elevatorRide = createElevatorRide(app, world.elevator, available);
   const airlock = world.habitat.createAccess(app, available);
+  const observation = createBasementObservation(app, () => available() && !airlock.locked && !elevatorRide.locked);
   world.elevator.ride = elevatorRide;
   world.animated.dinoRunner.start();
   const doorActors = [app.player, household.woman, ...household.parents.actors];
   return {
     activities,household,airlock,
-    get locked() { return airlock.locked || elevatorRide.locked || activities.active || household.sleeping || household.bathing; },
+    get locked() { return airlock.locked || elevatorRide.locked || observation.active || activities.active || household.sleeping || household.bathing; },
     get running() { return activities.running; },
     keyDown: e => {
       const key = e.key.toLowerCase();
       if(household.sleeping||household.walking){household.wakeMale();if(['e','escape'].includes(key))return true;}
       if (airlock.keyDown(e)) return true;
       if (elevatorRide.keyDown(e)) return true;
+      if (observation.keyDown(e)) return true;
       if (key === 'e' && !activities.active && world.animated.doors.interact(app.player, app.nav)) return true;
       return activities.keyDown(e);
     },
     keyUp: e => activities.keyUp(e),
     stop: (force = true) => {
       if (airlock.locked || elevatorRide.locked) return false;
+      if (observation.close()) return true;
       elevatorRide.close();
       household.wakeMale(); return activities.stop(force);
     },
@@ -180,6 +184,7 @@ export function setup(app) {
       world.carrier.update(dt,stage.camera);
       const cutaway = world.hidden.has('roof');
       world.oceanLife.update(dt,world.carrier,stage.camera);
+      observation.update(dt);
       world.aircraftFleet.update(cutaway);
       world.offshore.rotor.rotation.z -= dt * 0.42;
       const dx = app.player.pos.x - world.offshore.x, dz = app.player.pos.z - world.offshore.z;

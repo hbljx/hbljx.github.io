@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { BASEMENT, BASEMENT_SWIM_EXIT, HOUSE_ELEVATOR, ISLAND } from './layout.js';
+import { addBasementDivePrep } from './basement-dive-prep.js';
+import { addBasementObservation } from './basement-observation.js';
+import { addBasementWhale } from './basement-whale.js';
 
 export { BASEMENT };
 const stair = { x0: -25, x1: -21, topZ: 12, run: .25, flightSteps: 48, landing: 2 };
@@ -194,7 +197,7 @@ export function buildBasement({ grid, B, planes, obstacles, lighting }) {
     rail(x, middleY, middleZ, x, middleY, lowerZ);
     rail(x, middleY, lowerZ, x, r.y, endZ);
   }
-  // Long, low benches leave all window sightlines and the central floor open.
+  // Long, low benches leave window sightlines and the floor under the whale open.
   for(const [x,z,w,d] of [[-18,-23,9,.7],[20,-23,9,.7],[25,7,.7,8],[-12,12,8,.7]]) {
     B.box(x,r.y+.35,z,w,.12,d,wood);
     for(const side of [-1,1])B.box(x+(w>d?side*(w/2-.5):0),r.y,z+(d>w?side*(d/2-.5):0),.22,.35,.22,metal);
@@ -202,6 +205,9 @@ export function buildBasement({ grid, B, planes, obstacles, lighting }) {
   }
   for(const [x,z] of [[-20,-20],[23,-20],[-20,10],[23,10],[2,-6]])
     lighting.push({id:'basement-lamp',position:[x,r.y+6,z],power:1.2,radius:16,direction:[0,-1,0]});
+  addBasementWhale(B, r);
+  addBasementObservation(B, r, barriers, lighting);
+  addBasementDivePrep(B, r, swimExit, barriers);
   const onRun = x => x >= stair.x0 && x <= stair.x1;
   function levels(x, z, out) {
     if (inside(r, x, z)) out.push({ y: r.y, site: 'basement' });
