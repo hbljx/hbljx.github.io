@@ -7,6 +7,7 @@
       "title": "一纸婚书",
       "artist": "平生不晚 & 祥嘞嘞",
       "src": "music/一纸婚书.mp3",
+      "lrc": "music/一纸婚书.lrc",
       "duration": 193,
       "disc": "emerald"
     },
@@ -15,6 +16,7 @@
       "title": "传说 (戏腔版)",
       "artist": "平生不晚",
       "src": "music/传说(戏腔版).flac",
+      "lrc": "music/传说 (戏腔版).lrc",
       "duration": 193,
       "disc": "gold"
     },
@@ -23,6 +25,7 @@
       "title": "难却",
       "artist": "平生不晚",
       "src": "music/难却.flac",
+      "lrc": "music/难却.lrc",
       "duration": 204,
       "disc": "diamond"
     },
@@ -31,6 +34,7 @@
       "title": "黄梅戏",
       "artist": "平生不晚",
       "src": "music/黄梅戏.mp3",
+      "lrc": "music/黄梅戏.lrc",
       "duration": 222,
       "disc": "amethyst"
     }

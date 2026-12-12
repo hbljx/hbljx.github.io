@@ -74,15 +74,69 @@ function facade(p,x,z,yaw) {
   };
 }
 
+// The south-facing state rooms share an open gallery. Recessing the
+// furnishings behind the sash gives the near windows parallax on orbit.
+function stateRoom(p,x,index) {
+  const put=facade(p,x,front,0), dark=0x483440, brass=0xf8bd5a;
+  const curtain=[0x355275,0x7f4354,0x276a70,0x4b567d][index%4];
+  put(0,1.135,-.39,.763,.021,.71,0x883d46);
+  put(0,1.175,-.75,.769,1.26,.031,0x253c58);
+  for(const side of [-1,1]) {
+    put(.305*side,1.297,-.034,.156,.921,.093,wall);
+    put(.23*side,1.3,.033,.033,.915,.077,lead);
+    for(let j=0;j<4;j++) {
+      const u=side*(.239-.023*j);
+      p.rod([x+u,2.188,front-.086],[x+.23*side,1.72,front-.069],.024,curtain,6);
+      p.rod([x+.23*side,1.72,front-.069],[x+u,1.29,front-.098],.024,curtain,6);
+    }
+    put(.212*side,1.698,-.064,.068,.026,.067,brass);
+  }
+  put(0,1.31,.046,.019,.875,.022,stone);
+  for(let j=1;j<4;j++)put(0,1.31+.219*j,.049,.46,.017,.021,stone);
+  // Pendant lamps, carved mantels and writing tables alternate with sofas.
+  p.rod([x,2.44,front-.39],[x,2.062,front-.39],.012,brass,5);
+  for(let j=-1;j<=1;j++) {
+    p.rod([x,2.073,front-.39],[x+j*.091,2.032,front-.386],.009,brass,5);
+    p.ball(x+j*.091,2.048,front-.386,.028,.052,.028,0xffedb1);
+  }
+  if(index%3===0) {
+    for(let row=0;row<4;row++) {
+      put(0,1.248+row*.196,-.647,.61,.033,.137,dark);
+      for(let j=-3;j<=3;j++)put(.078*j,1.281+row*.196,-.635,.064,.139,.082,
+        [0x976344,0xf6b05b,0x436585,0xc5916d][(j+row+4)%4]);
+    }
+  } else {
+    put(0,1.71,-.713,.438,.309,.026,brass);
+    put(0,1.729,-.692,.399,.267,.024,0x568091);
+    if(index%2) {
+      put(0,1.156,-.621,.473,.387,.141,0xe5c295);
+      put(0,1.543,-.621,.527,.033,.181,white);
+      put(0,1.16,-.538,.311,.282,.041,dark);
+      for(let j=-1;j<=1;j++)p.cone(x+.055*j,1.164,front-.508,.057,.004,.116+.072*(j===0),0xff9042,6);
+    } else {
+      put(0,1.17,-.51,.579,.165,.245,curtain);
+      put(0,1.326,-.603,.58,.178,.087,curtain);
+      for(const u of [-.248,.248])put(u,1.319,-.49,.076,.119,.207,curtain);
+    }
+  }
+  p.cone(x,1.164,front-.31,.058,.03,.227,dark);
+  p.cone(x,1.391,front-.31,.153,.153,.025,0xb87846);
+  p.cone(x,1.416,front-.31,.038,.052,.105,0x94d6ee);
+  for(let i=-1;i<=1;i++)p.ball(x+.041*i,1.567-.017*Math.abs(i),front-.31,.034,.051,.033,0xffbfa8);
+}
+
 function bay(p,x,z,yaw,i,level,door=false) {
   const put=facade(p,x,z,yaw);
   const y=door?1.11:[.22,1.31,2.65][level];
   const h=door?1.075:[.52,.875,.615][level];
   const w=door?.55:level===0?.39:.445;
   const top=y+h;
-  put(0,y-.039,.015,w+.087,h+.072,.05,shade);
-  put(0,y,.043,w,h,.02,lead);
-  p.panel(x+Math.sin(yaw)*.056,y+h*.5,z+Math.cos(yaw)*.056,w-.029,h-.015,yaw,54,88,room(i,door));
+  if(z===front && level===1) stateRoom(p,x,i);
+  else {
+    put(0,y-.039,.015,w+.087,h+.072,.05,shade);
+    put(0,y,.043,w,h,.02,lead);
+    p.panel(x+Math.sin(yaw)*.056,y+h*.5,z+Math.cos(yaw)*.056,w-.029,h-.015,yaw,54,88,room(i,door));
+  }
   for(const d of [-1,1]) put(d*(w+.024)*.5,y,.065,.041,h,.055,white);
   put(0,y-.044,.074,w+.135,.057,.121,white);
   put(0,top,.057,w+.11,.061,.096,white);
@@ -226,7 +280,11 @@ function roofDetails(p,fx) {
 export function house(p,fx) {
   const {box}=p;
   // Three storeys with a rusticated ground floor and a dentilled cornice.
-  box(0,.026,middle,8.5,3.60,3.54,wall);
+  box(0,.026,middle,8.5,1.284,3.54,wall);
+  box(0,2.185,middle,8.5,1.441,3.54,wall);
+  box(0,1.31,middle-.39,8.5,.875,2.76,wall);
+  box(0,1.31,front-.39,2.3,.875,.78,wall);
+  for(const side of [-1,1])box(4.225*side,1.31,front-.39,.05,.875,.78,wall);
   for(const [y,h,w,color] of [[.026,.13,.13,shade],[.155,.065,.076,white],[.92,.134,.089,stone],
     [1.05,.062,.126,white],[2.475,.052,.043,stone],[3.408,.051,.054,shade],
     [3.467,.059,.069,white],[3.565,.083,.103,stone],[3.648,.088,.15,white]]) {

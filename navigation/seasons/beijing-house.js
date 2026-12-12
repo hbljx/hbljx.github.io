@@ -110,10 +110,18 @@ function beam({box,panel,rod},width,y,z,posts) {
   }
 }
 
-function lattice({box,glow},u,y,z,width,height,closed) {
+function lattice({box,glow,panel},u,y,z,width,height,closed) {
   if(closed) {
     box(u,y,z-.042,width,height,.03,amber);
     box(u,y+.044,z-.024,width-.1,height*.8,.023,lit);
+    for(const side of [-1,1])panel(u+side*width*.125,y+height*.55,z-.007,width*.217,width*.217,76,76,c=>{
+      c.translate(38,38); c.fillStyle='#d72824';
+      for(let i=0;i<8;i++){
+        c.rotate(Math.PI/4); c.fillRect(-2,-36,4,33);
+        c.beginPath(); c.arc(0,-27,5,0,Math.PI*2); c.fill();
+        c.beginPath(); c.ellipse(5,-14,5,9,.46,0,Math.PI*2); c.fill();
+      }
+    });
   }
   const thin = .031;
   for(const sign of [-1,1]) {
@@ -208,6 +216,7 @@ function northRoom(parts,lantern,icicles,fx) {
     // Paper lanterns and broad porch columns frame the open hall.
     for(const x of [1.632,3.42])lantern(...at(x*s,2.803,1.89),.295);
     glow(2.45*s,1.88,1.56,3.39,0xff9e46,.19);
+    fx.light(...at(2.45*s,1.65,1.44),3.54,0xffb642);
   }
   for(const x of [-2.5,0,2.5]){
     box(x,1.481,-1.689,1.71,.759,.044,lit);
@@ -222,6 +231,11 @@ function northRoom(parts,lantern,icicles,fx) {
   panel(0,2.696,1.899,1.544,.424,300,82,calligraphy('福满京华','#134657'));
   for(let i=0;i<2;i++)box(0,i*.105+.004,2.097-i*.17,2.67-i*.166,.104,.48,grey,true);
   hallInterior(local,parts);
+  rod([0,2.94,.49],[0,2.236,.49],.021,wood);
+  local.cone(0,1.886,.49,.187,.324,.236,lit,8);
+  local.cone(0,2.12,.49,.325,.105,.122,red,8);
+  local.cone(0,1.832,.49,.111,.188,.059,gold,8);
+  fx.light(...at(0,1.916,.76),2.61,0xffbe59);
   roof(local,9.38,4.087,3.055,1.278,icicles);
   for(const x of [-3.41,3.64]){
     const z=-4.44;
@@ -319,4 +333,8 @@ export function houses(parts,lantern,icicles,fx) {
   northRoom(parts,lantern,icicles,fx);
   for(const side of [-1,1]) wing(parts,side,lantern,icicles);
   gate(parts,lantern,icicles);
+  for(const side of [-1,1]) {
+    fx.light(4.51*side,1.28,side<0?3.665:2.18,1.86,0xffb64f);
+    parts.glow(3.35+1.21*side,.145,4.886,1.47,0xff471c,.27);
+  }
 }

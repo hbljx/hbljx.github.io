@@ -85,7 +85,14 @@ function creek(scene,p,fx) {
     const r=.05+.126*p.random();
     p.ball(x,.025,z,r,.04+.11*p.random(),r,n%2?0xe1ffef:0x68d1d2);
   }
+  // Small ballistic drops at the foot of the falls, in one draw.
+  const splash=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),
+    new THREE.MeshBasicMaterial({color:0xdbfffb}),54);
+  splash.frustumCulled=false;
+  scene.add(splash);
   fx.smoke(4.45,.08,-.69,.82,1.41,0xc3e7ea,.41);
+  fx.smoke(-3.56,.21,3.31,.783,2.29,0xffbc89,.17);
+  fx.smoke(-4.383,1.256,-1.117,.841,2.74,0xeac6e6,.16);
   fx.smoke(3.88,.12,1.18,.75,1.99,0xffecca,.15);
   // Tiny maple leaves floating downstream, all in a single instance batch.
   const count=22;
@@ -96,6 +103,14 @@ function creek(scene,p,fx) {
   scene.add(leaves);
   return phase=>{
     time.value=phase.time;
+    for(let i=0;i<splash.count;i++) {
+      const t=(phase.time*(1.32+.17*(i%4))+i*.382)%1;
+      const r=.043*(1-t);
+      matrix.makeScale(r,r*1.46,r).setPosition(4.43+.556*Math.sin(i*3.84)+.22*t*Math.sin(i),
+        .053+(1.01+(i%6)*.154)*t*(1-t),-.704+t*(.412+.26*Math.cos(i*7.14)));
+      splash.setMatrixAt(i,matrix);
+    }
+    splash.instanceMatrix.needsUpdate=true;
     for(let n=0;n<count;n++){
       const t=phase.time;
       const x=4.88-((n*4.278+t*(.36+n%3*.039))%10.63);
@@ -252,6 +267,49 @@ function landscape(p,fx){
     cone(x,y,z,.19,.198,.445,0x854122,10);
     for(const h of [.056,.357])cone(x,y+h,z,.205,.205,.05,iron,10);
     cone(x,y+.44,z,.184,.184,.022,stone,10);
+  }
+  // A fingerpost, luggage, toadstools and a seat along the walk.
+  rod([-1.389,.442,5.62],[-1.389,1.63,5.62],.041,iron,7);
+  for(const side of [-1,1]) {
+    const y=1.362+side*.107,x=-1.389+.077*side;
+    box(x,y,5.62,.476,.137,.061,stone);
+    p.face([[x+.236*side,y-.02,5.62],[x+.362*side,y+.067,5.62],[x+.236*side,y+.154,5.62]],light);
+    for(let i=0;i<3;i++)box(x-.107+.092*i,y+.046,5.662,.064,.033,.025,shadow);
+    box(-2.699+side*.39,1.183,-4.475,.084,.61,.084,iron);
+    box(-2.699+side*.39,1.183,-4.21,.084,.289,.084,iron);
+    for(const z of [4.73,5.73])for(let i=0;i<6;i++){
+      const u=side*(3.62+random()*1.92),v=z+random()*.157;
+      cone(u,.425,v,.034,.019,.098,light,5);
+      cone(u,.513,v,.084,.025,.082,i%2?0xde3920:0xffb741,7);
+    }
+  }
+  for(let i=0;i<3;i++){
+    box(-2.699,1.467,-4.408+.117*i,1.029,.043,.11,stone);
+    box(-2.699,1.556+.112*i,-4.449,1.029,.092,.057,stone);
+  }
+  for(const x of [-2.956,-2.565]){
+    box(x,.446,5.571,.364,.334,.36,0x98532d,0,true);
+    for(const a of [-.76,.76])p.slab(x,.611,5.762,.414,.041,.031,light,0,0,a);
+  }
+  // A small carved fountain feeds the terrace, with fallen leaves caught
+  // on the bank and irregular facets along the exposed rock strata.
+  const x=-5.359,z=-2.73;
+  cone(x,1.17,z,.437,.407,.137,shadow,16);
+  cone(x,1.307,z,.447,.455,.089,light,16);
+  cone(x,1.397,z,.396,.397,.009,0x70b4af,16);
+  cone(x,1.402,z,.126,.047,.317,stone);
+  cone(x,1.714,z,.083,.259,.092,light,14);
+  ball(x,1.852,z,.078,.136,.078,0x8bc9d5,1);
+  for(let i=0;i<50;i++){
+    const u=-5.72+random()*11.44, v=-5.613+random()*.624;
+    const h=u>3.48?1.023:1.172;
+    ball(u,h,v,.086+random()*.153,.067+random()*.196,.172,i%2?0x865233:0x787032);
+    if(i%4===0)ball(u,h+.12,v,.184,.14,.142,rock[i%5]);
+  }
+  for(let i=0;i<33;i++) {
+    const z=-5.825+i*.122;
+    ball(5.89,.728,z,.111,.25+random()*.155,.152,rock[i%5]);
+    if(i%2===0)ball(5.731,1.04,z,.132,.082+random()*.145,.113,0x82592a);
   }
   carriage(p,1.956,4.913);
   lantern(p,-2.04,.44,5.271,1.261);

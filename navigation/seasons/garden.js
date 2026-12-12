@@ -125,7 +125,8 @@ export function flyingFlag(scene,x,y,z,w,h,type){
 
 // Birds and butterflies follow closed paths. The wing vertices flap around
 // the spine, and the heading follows the tangent instead of facing the camera.
-export function flock(scene, parts, isBird, x,y,z,radius,count) {
+export function flock(scene, parts, count, {route, x=0, y=0, z=0, radius=0}) {
+  const isBird=Boolean(route);
   const geo=new THREE.BufferGeometry(), vertices=[], colors=[], indices=[];
   const flyers=[];
   const color=new THREE.Color();
@@ -135,7 +136,7 @@ export function flock(scene, parts, isBird, x,y,z,radius,count) {
     for(let wing=0;wing<2;wing++){
       for(let k=0;k<5;k++){
         vertices.push(x,y,z);
-        color.setHex(k===2||k===3?paint:0x342e47);
+        color.setHex(isBird && k===1 ? 0xd4aa80 : k===2||k===3 ? paint : 0x342e47);
         colors.push(color.r,color.g,color.b);
       }
       const a=base+wing*5;
@@ -152,17 +153,29 @@ export function flock(scene, parts, isBird, x,y,z,radius,count) {
   scene.add(mesh);
   const wing=isBird?[[0,0],[.3,.24],[1,-.47],[.48,-.21],[0,-.63]]:
                     [[0,.28],[.74,.79],[1,.24],[.67,-.66],[0,-.32]];
-  return ({time,wind,switchPulse})=>{
+  return phase=>{
+    const {time,wind,switchPulse}=phase;
     for(let i=0;i<count;i++){
       const {offset,speed,r}=flyers[i], a=time*speed+offset;
-      const cx=x+r*Math.cos(a),cz=z+r*.75*Math.sin(a);
-      const cy=y+.18*Math.sin(3*a)+.46*wind+.39*switchPulse;
-      const flap=Math.sin((isBird?12:27)*time+offset), size=isBird?.166:.092;
+      let direction=a, air=1;
+      let cx=x+r*Math.cos(a),cz=z+r*.75*Math.sin(a);
+      let cy=y+.18*Math.sin(3*a)+.46*wind+.39*switchPulse;
+      if(route) {
+        [cx,cy,cz,direction,air]=route(phase,i);
+      } else {
+        // Hover and briefly fold the wings over the beds between short flights.
+        air=Math.min(1,Math.max(switchPulse,wind,.68+.77*Math.cos(a*.77)));
+        const side=i%2?-1:1;
+        cx=THREE.MathUtils.lerp(side*(1.24+.53*(i%3)),cx,air);
+        cy=THREE.MathUtils.lerp(.45,cy,air)+.34*switchPulse;
+        cz=THREE.MathUtils.lerp(5.16-.44*(i%3),cz,air);
+      }
+      const flap=Math.sin((isBird?12:27)*time+offset)*air, size=isBird?.189:.116;
       for(let j=0;j<10;j++){
         const [reach,side]=wing[j%5];
-        const dx=reach*(j<5?-1:1)*(.93-.26*flap*flap);
-        points.setXYZ(i*10+j,cx+size*(Math.cos(a)*dx-Math.sin(a)*side),
-          cy+size*reach*(.21+.78*flap),cz+size*(Math.sin(a)*dx+Math.cos(a)*side));
+        const dx=reach*(j<5?-1:1)*(.93-.26*flap*flap)*(.32+.68*air);
+        points.setXYZ(i*10+j,cx+size*(Math.cos(direction)*dx-Math.sin(direction)*side),
+          cy+size*reach*(.21+.78*flap),cz+size*(Math.sin(direction)*dx+Math.cos(direction)*side));
       }
     }
     points.needsUpdate=true;

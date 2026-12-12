@@ -1,4 +1,5 @@
 import defaultPlaylist from './music-playlist.json';
+import { BUNDLED_LYRICS } from './music-lyrics-fallback.js';
 
 const STORAGE_KEY = 'li-mc-jukebox-v1';
 
@@ -68,17 +69,69 @@ function formatTime(seconds) {
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
 }
 
+export function parseLrc(rawText, fallbackDuration = 180) {
+  if (typeof rawText !== 'string' || !rawText.trim()) return [];
+  const clean = rawText.replace(/^\uFEFF/, '');
+  const rawLines = clean.split(/\r?\n/);
+  let offsetSec = 0;
+  const entries = [];
+  const plainLines = [];
+  const timeRe = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+
+  for (const rawLine of rawLines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const offsetMatch = /^\[offset:\s*([+-]?\d+)\s*\]$/i.exec(line);
+    if (offsetMatch) {
+      offsetSec = Number(offsetMatch[1]) / 1000;
+      continue;
+    }
+    if (/^\[(ti|ar|al|by|au|length|re|ve):.*\]$/i.test(line)) continue;
+
+    const stamps = [...line.matchAll(timeRe)];
+    if (stamps.length) {
+      const text = line.replace(timeRe, '').trim();
+      if (!text || /未经著作权人许可/.test(text)) continue;
+      for (const m of stamps) {
+        const mins = Number(m[1]);
+        const secs = Number(m[2]);
+        const frac = m[3] ? Number(m[3].padEnd(3, '0')) / 1000 : 0;
+        const time = Math.max(0, mins * 60 + secs + frac - offsetSec);
+        entries.push({ time, text });
+      }
+    } else if (!/^\[.*\]$/.test(line) && !/未经著作权人许可/.test(line)) {
+      plainLines.push(line);
+    }
+  }
+
+  if (entries.length) {
+    entries.sort((a, b) => a.time - b.time);
+    return entries;
+  }
+
+  if (plainLines.length) {
+    const dur = fallbackDuration > 0 ? fallbackDuration : 180;
+    const step = dur / Math.max(1, plainLines.length);
+    return plainLines.map((text, idx) => ({ time: +(idx * step).toFixed(2), text }));
+  }
+
+  return [];
+}
+
 function normalizeTracks(rawTracks) {
   if (!Array.isArray(rawTracks)) return [];
   return rawTracks
     .filter(item => item && typeof item.src === 'string' && item.src.trim())
     .map((item, idx) => {
-      const fileBase = item.src.split('/').pop().replace(/\.[^.]+$/, '');
+      const src = item.src.trim();
+      const fileBase = src.split('/').pop().replace(/\.[^.]+$/, '');
+      const deducedLrc = src.replace(/\.[^.]+$/, '.lrc');
       return {
         id: item.id || `track-${idx + 1}`,
         title: (item.title || fileBase || `曲目 ${idx + 1}`).trim(),
         artist: (item.artist || '像素小岛伴奏').trim(),
-        src: item.src.trim(),
+        src,
+        lrc: typeof item.lrc === 'string' && item.lrc.trim() ? item.lrc.trim() : deducedLrc,
         duration: Number.isFinite(item.duration) && item.duration > 0 ? item.duration : 0,
         disc: DISC_PALETTES[item.disc] ? item.disc : DISC_KEYS[idx % DISC_KEYS.length],
       };
@@ -124,6 +177,13 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   const shuffleHistory = [];
   let shuffleBag = [];
 
+  // Lyrics state
+  const lyricsCache = new Map();
+  let activeLyrics = [];
+  let activeLyricIndex = -1;
+  let lyricRaf = 0;
+  let lyricLoadToken = 0;
+
   const audio = new Audio();
   audio.preload = 'none';
   audio.volume = volume;
@@ -158,6 +218,12 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
           </button>
         </div>
         <div class="mc-mini-progress" aria-hidden="true"><i></i></div>
+      </div>
+      <div class="mc-mini-lyrics-bar" aria-label="实时滚动歌词">
+        <span class="mc-lyrics-tag" aria-hidden="true">♪ 词</span>
+        <div class="mc-lyrics-viewport">
+          <div class="mc-lyrics-reel" aria-live="off"></div>
+        </div>
       </div>
     </div>
 
@@ -195,6 +261,13 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
                 <span class="mc-xp-percent">0%</span>
               </div>
             </div>
+          </div>
+        </div>
+
+        <div class="mc-panel-lyrics-bar" aria-label="实时滚动歌词">
+          <span class="mc-lyrics-tag" aria-hidden="true">♪ 词</span>
+          <div class="mc-lyrics-viewport">
+            <div class="mc-lyrics-reel" aria-live="off"></div>
           </div>
         </div>
 
@@ -245,6 +318,10 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   const miniModeBtn = miniEl.querySelector('[data-action="cycle-mode"]');
   const expandBtn = miniEl.querySelector('[data-action="expand"]');
   const collapseBtn = panelEl.querySelector('[data-action="collapse"]');
+  const miniLyricsViewport = miniEl.querySelector('.mc-lyrics-viewport');
+  const miniLyricsReel = miniEl.querySelector('.mc-lyrics-reel');
+  const panelLyricsViewport = panelEl.querySelector('.mc-lyrics-viewport');
+  const panelLyricsReel = panelEl.querySelector('.mc-lyrics-reel');
   const nowDiscEl = panelEl.querySelector('.mc-now-disc');
   const nowTitleEl = panelEl.querySelector('.mc-now-title');
   const nowArtistEl = panelEl.querySelector('.mc-now-artist');
@@ -280,6 +357,159 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     if (loadedTrackSrc !== track.src) {
       loadedTrackSrc = track.src;
       audio.src = encodeAudioSrc(track.src);
+    }
+  }
+
+  function buildReelDom(reelEl, lines) {
+    reelEl.replaceChildren();
+    const list = lines.length
+      ? lines
+      : [{ time: 0, text: `${currentTrack().title} - ${currentTrack().artist}` }];
+    for (const item of list) {
+      const row = document.createElement('div');
+      row.className = 'mc-lyric-line';
+      const span = document.createElement('span');
+      span.textContent = item.text;
+      row.append(span);
+      reelEl.append(row);
+    }
+  }
+
+  function updateLineOverflow(viewportEl, lineEl) {
+    if (!lineEl) return;
+    const span = lineEl.firstElementChild;
+    if (!span) return;
+    const vw = viewportEl.clientWidth;
+    const sw = span.scrollWidth;
+    if (vw > 0 && sw > vw + 6) {
+      const shift = vw - sw - 8;
+      const dur = Math.max(4.5, Math.min(14, Math.abs(shift) / 18 + 3));
+      lineEl.dataset.overflow = 'true';
+      lineEl.style.setProperty('--marquee-shift', `${shift}px`);
+      lineEl.style.setProperty('--marquee-dur', `${dur.toFixed(1)}s`);
+    } else {
+      delete lineEl.dataset.overflow;
+      lineEl.style.removeProperty('--marquee-shift');
+      lineEl.style.removeProperty('--marquee-dur');
+    }
+  }
+
+  function findLyricIndexAt(timeSec) {
+    if (!activeLyrics.length) return 0;
+    const target = timeSec + 0.08;
+    let lo = 0;
+    let hi = activeLyrics.length - 1;
+    let ans = 0;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (activeLyrics[mid].time <= target) {
+        ans = mid;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+    return ans;
+  }
+
+  function applyActiveLyricIndex(nextIdx, force = false) {
+    if (!force && nextIdx === activeLyricIndex) return;
+    const prevIdx = activeLyricIndex;
+    activeLyricIndex = nextIdx;
+
+    for (const [viewportEl, reelEl] of [
+      [miniLyricsViewport, miniLyricsReel],
+      [panelLyricsViewport, panelLyricsReel],
+    ]) {
+      reelEl.style.setProperty('--lyric-index', String(nextIdx));
+      const children = reelEl.children;
+      if (prevIdx >= 0 && prevIdx < children.length) {
+        delete children[prevIdx].dataset.current;
+        delete children[prevIdx].dataset.overflow;
+      }
+      const curLine = children[nextIdx];
+      if (curLine) {
+        curLine.dataset.current = 'true';
+        updateLineOverflow(viewportEl, curLine);
+      }
+    }
+  }
+
+  function syncLyricsToCurrentTime(overrideSec = null) {
+    const track = currentTrack();
+    const sec = overrideSec !== null
+      ? overrideSec
+      : (loadedTrackSrc === track.src && Number.isFinite(audio.currentTime)
+          ? audio.currentTime
+          : (pendingSeekRatio !== null ? pendingSeekRatio * effectiveDuration(track) : 0));
+    applyActiveLyricIndex(findLyricIndexAt(sec));
+  }
+
+  function stopLyricLoop() {
+    if (lyricRaf) {
+      cancelAnimationFrame(lyricRaf);
+      lyricRaf = 0;
+    }
+  }
+
+  function tickLyricLoop() {
+    lyricRaf = 0;
+    if (!playing || audio.paused || document.hidden) return;
+    if (!scrubbing) syncLyricsToCurrentTime();
+    lyricRaf = requestAnimationFrame(tickLyricLoop);
+  }
+
+  function startLyricLoop() {
+    if (!lyricRaf && playing && !document.hidden) {
+      lyricRaf = requestAnimationFrame(tickLyricLoop);
+    }
+  }
+
+  function mountParsedLyrics(lines) {
+    activeLyrics = lines;
+    activeLyricIndex = -1;
+    buildReelDom(miniLyricsReel, lines);
+    buildReelDom(panelLyricsReel, lines);
+    const track = currentTrack();
+    const cur = loadedTrackSrc === track.src && Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
+    applyActiveLyricIndex(findLyricIndexAt(cur), true);
+  }
+
+  async function loadLyricsForCurrentTrack() {
+    const track = currentTrack();
+    const lrcKey = track.lrc;
+    const token = ++lyricLoadToken;
+
+    if (lyricsCache.has(lrcKey)) {
+      mountParsedLyrics(lyricsCache.get(lrcKey));
+      return;
+    }
+
+    // Immediate zero-latency render from bundled fallback if present
+    const bundledRaw = BUNDLED_LYRICS[lrcKey];
+    if (bundledRaw) {
+      const parsed = parseLrc(bundledRaw, effectiveDuration(track));
+      lyricsCache.set(lrcKey, parsed);
+      mountParsedLyrics(parsed);
+    } else {
+      mountParsedLyrics([]);
+    }
+
+    // Fetch live .lrc file over HTTP(S) so updated or newly added .lrc files work without rebuild
+    if (location.protocol !== 'file:' && lrcKey) {
+      try {
+        const res = await fetch(encodeAudioSrc(lrcKey));
+        if (res.ok) {
+          const text = await res.text();
+          const parsed = parseLrc(text, effectiveDuration(track));
+          if (parsed.length) {
+            lyricsCache.set(lrcKey, parsed);
+            if (token === lyricLoadToken && currentTrack().lrc === lrcKey) {
+              mountParsedLyrics(parsed);
+            }
+          }
+        }
+      } catch {}
     }
   }
 
@@ -327,6 +557,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     }
     xpPercentEl.textContent = `${Math.round(ratio * 100)}%`;
     nowTimeEl.textContent = `${formatTime(displayCur)} / ${dur > 0 ? formatTime(dur) : '--:--'}`;
+    syncLyricsToCurrentTime(displayCur);
   }
 
   function updateTrackHeaderUI() {
@@ -335,7 +566,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     nowDiscEl.innerHTML = discSvg(track.disc, true);
     miniTitleEl.textContent = track.title;
     miniArtistEl.textContent = track.artist;
-    nowTitleEl.textContent = `${track.title}`;
+    nowTitleEl.textContent = track.title;
     nowArtistEl.textContent = track.artist;
 
     for (const [idx, slot] of [...playlistEl.children].entries()) {
@@ -358,6 +589,8 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     mainPlayIcon.innerHTML = playing ? ICONS.pause : ICONS.play;
     mainPlayLabel.textContent = playing ? '暂停' : '播放';
     mainPlayBtn.setAttribute('aria-label', playing ? '暂停音乐' : '播放音乐');
+    if (playing) startLyricLoop();
+    else stopLyricLoop();
   }
 
   function updateModeUI() {
@@ -389,6 +622,12 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     panelEl.hidden = !expanded;
     expandBtn.setAttribute('aria-expanded', String(expanded));
     collapseBtn.setAttribute('aria-expanded', String(expanded));
+    // Re-measure active lyric line overflow for the newly visible viewport
+    requestAnimationFrame(() => {
+      const viewportEl = expanded ? panelLyricsViewport : miniLyricsViewport;
+      const reelEl = expanded ? panelLyricsReel : miniLyricsReel;
+      updateLineOverflow(viewportEl, reelEl.children[activeLyricIndex]);
+    });
     if (expanded) {
       const activeSlot = playlistEl.querySelector('[data-active="true"]');
       activeSlot?.scrollIntoView({ block: 'nearest' });
@@ -454,6 +693,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     ensureAudioSource();
     audio.currentTime = 0;
     persist();
+    void loadLyricsForCurrentTrack();
     updateTrackHeaderUI();
     const activeSlot = playlistEl.querySelector('[data-active="true"]');
     if (expanded) activeSlot?.scrollIntoView({ block: 'nearest' });
@@ -615,14 +855,21 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   audio.addEventListener('ended', () => {
     if (mode === 'single') {
       audio.currentTime = 0;
+      applyActiveLyricIndex(0, true);
       void playCurrent();
     } else {
       stepNext(true);
     }
   });
 
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) stopLyricLoop();
+    else if (playing && !audio.paused) startLyricLoop();
+  });
+
   // Initial render
   renderPlaylist();
+  void loadLyricsForCurrentTrack();
   updateTrackHeaderUI();
   updatePlaybackButtonsUI();
   updateModeUI();
@@ -636,13 +883,15 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
       .then(data => {
         const fresh = normalizeTracks(data?.tracks);
         if (!fresh.length) return;
-        const same = fresh.length === tracks.length && fresh.every((t, i) => t.src === tracks[i].src && t.title === tracks[i].title);
+        const same = fresh.length === tracks.length
+          && fresh.every((t, i) => t.src === tracks[i].src && t.title === tracks[i].title && t.lrc === tracks[i].lrc);
         if (same) return;
         const activeSrc = currentTrack().src;
         tracks = fresh;
         const matchIdx = tracks.findIndex(t => t.src === activeSrc);
         currentIndex = matchIdx >= 0 ? matchIdx : 0;
         renderPlaylist();
+        void loadLyricsForCurrentTrack();
         updateTrackHeaderUI();
         updateModeUI();
       })

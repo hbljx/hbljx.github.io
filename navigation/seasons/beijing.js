@@ -84,6 +84,19 @@ function hutong({rod,box,ball,cone,glow,shadow,random}) {
   glow(x+.677,2.856,z+.026,2.588,0xffb041,.85);
   glow(x+.655,.096,z+.082,2.747,0xff9a40,.258);
   shadow(x,.028,z,.666,.631);
+  // An old timber utility pole and sagging wires over the hutong.
+  for(const [u,h] of [[-5.68,3.73],[5.69,3.5]]) {
+    cone(u,0,4.49,.088,.064,h,bark,8);
+    box(u,h-.21,4.49,.1,.086,.85,navy);
+    for(const v of [4.17,4.81]) {
+      cone(u,h-.126,v,.058,.038,.107,stone,8);
+      cone(u,h-.019,v,.059,.057,.049,snow,8);
+    }
+  }
+  for(const v of [4.17,4.81]) {
+    const wire=t=>[-5.68+11.37*t,3.738-.23*t-4*t*(1-t)*(v<4.5?.36:.54),v];
+    for(let i=0;i<24;i++)rod(wire(i/24),wire((i+1)/24),.011,navy,4);
+  }
   // Bicycle, chain stay, saddle, spokes and wire basket.
   const at=(u,y)=>[u-2.241,y,4.489];
   const strut=(a,b,r=.026,color=navy)=>rod(at(...a),at(...b),r,color,6);
@@ -133,6 +146,16 @@ function garden(p,fx) {
   rod([x+.056,.822,z],[x+.24,.931,z],.04,0x246676);
   fx.smoke(x+.226,.958,z,.739,.238,0xfff4dc,.58);
   for(const dz of [-.139,.13])cone(x+.262,.723,z+dz,.036,.055,.101,0xffedcb,8);
+  // Bamboo bird cage, hung from the veranda rather than planted on the snow.
+  const hook=-2.91, front=-1.497;
+  rod([hook,2.969,front],[hook,2.969,-1.967],.025,bark);
+  rod([hook,2.969,front],[hook,2.105,front],.016,gold);
+  for(const h of [1.59,1.98])cone(hook,h,front,.207,.207,.042,copper,16);
+  for(let i=0;i<12;i++){
+    const a=tau*i/12, u=hook+.19*Math.cos(a), v=front+.19*Math.sin(a);
+    rod([u,1.625,v],[u,2.013,v],.009,gold,4);
+    rod([u,2.013,v],[hook,2.119,front],.011,gold,4);
+  }
   // Water crock and a glowing coal stove at the corner of the verandah.
   cone(-2.643,0,-1.044,.247,.364,.578,0x325171);
   cone(-2.643,.578,-1.044,.376,.376,.062,snow);
@@ -146,8 +169,14 @@ function garden(p,fx) {
   fx.smoke(1.503,.528,-.967,1.008,.444,0xffe8cf,.25);
 }
 
-function tree(parts,fx,x,z,plum) {
-  const {rod,ball,shadow,random}=parts;
+function tree(scene,parts,fx,x,z,plum) {
+  const {shadow,random}=parts;
+  const pivot=new THREE.Group(), branches=new THREE.Group();
+  branches.position.set(-x,0,-z);
+  pivot.position.set(x,0,z);
+  pivot.add(branches);
+  scene.add(pivot);
+  const {rod,ball,finish}=model(branches);
   const size = plum?.757:1;
   const point=(u,y,v)=>[x+u*size,y*size,z+v*size];
   const limb=(a,b,r)=>{
@@ -198,11 +227,16 @@ function tree(parts,fx,x,z,plum) {
     fx.petals(x,2.818,z,1.176,0xff4358,35);
     for(let i=0;i<36;i++)ball(x+(random()-.5)*1.95,.029,z+(random()-.5)*1.739,.049,.021,.042,0xe73550);
   }
-  return ends;
+  finish();
+  return { ends, sway({time,wind}) {
+    const flutter=Math.sin(7.1*time+x)*.008;
+    pivot.rotation.z=wind*(flutter-(plum?.042:.027));
+    pivot.rotation.x=.005*wind*Math.cos(9*time);
+  }};
 }
 
 // Each lantern reuses the same painted globe, brass collars and silk fringe.
-function lanterns(scene) {
+function lanterns(scene,fx) {
   const template = new THREE.Group();
   const {cone,rod,ball,glow,finish} = model(template);
   rod([0,0,0],[0,-.799,0],.053,gold);
@@ -216,7 +250,8 @@ function lanterns(scene) {
     const p=t=>[Math.cos(t)*Math.cos(a)*1.012,-1.29+.94*Math.sin(t),Math.cos(t)*Math.sin(a)*1.012];
     for(let j=0;j<4;j++)rod(p(j*.522-1.044),p(j*.522-.522),.025,0xff8039,4);
   }
-  glow(0,-1.276,.42,6.28,0xff4e11,.71);
+  // Halo diameters are in world units, independent of the scaled globe.
+  glow(0,-1.276,.42,2.06,0xff4e11,.49);
   finish();
   const fringe = new THREE.Group(), silk = model(fringe);
   silk.cone(0,-.273,0,.099,.068,.297,gold,7);
@@ -231,12 +266,14 @@ function lanterns(scene) {
       globe.position.set(x,y,z);
       tassel.position.y=-2.094;
       globe.add(tassel); scene.add(globe);
+      fx.light(x,y-size*1.28,z+size,1.85,0xff7d32);
       lights.push({globe,tassel});
     },
     update({time,wind,focus,signal,switchPulse}) {
       for(let i=0;i<lights.length;i++){
         const {globe,tassel}=lights[i];
-        globe.rotation.z=Math.sin(time*1.498+i*1.81)*.069+wind*.235;
+        const sway=Math.sin(time*2.13+i*.78);
+        globe.rotation.z=.063*sway+wind*(.187+.119*sway);
         tassel.rotation.z=Math.sin(time*2.614-i)*.135+wind*.257+switchPulse*.314;
       }
       template.children[0].material.color.setScalar(.953+.085*Math.sin(time*2.347)+focus*.23+signal*.195);
@@ -250,11 +287,16 @@ function falling(scene,positions,flakes) {
   const transform=new THREE.Matrix4();
   particles.frustumCulled=false;
   scene.add(particles);
-  return ({time,wind})=>{
+  return ({time,wind,gust})=>{
+    // Loosen snow at the branch after the first tremor, then let it fall.
+    particles.visible=!flakes || (gust>.05 && gust<.82);
+    if(!particles.visible)return;
     for(let i=0;i<positions.length;i++){
       const [x,y,z]=positions[i];
-      const t=(time*(flakes?.813:.442)+i*.363)%1;
-      const size=flakes?.054*wind*(1-t):.026*(1-t);
+      const delay=(i*.363)%1;
+      const age=flakes?(gust-.07-delay*.41)/.312:(time*.146+delay)%1;
+      const t=flakes?THREE.MathUtils.clamp(age,0,1):Math.max(0,(age-.91)/.09);
+      const size=flakes?.083*Math.min(1,t*16)*(1-t):.036*age*(1-t);
       transform.makeScale(size,size*(flakes?1:2.056),size);
       transform.setPosition(x+(flakes?wind*t*.529:0),y-y*t*t,z);
       particles.setMatrixAt(i,transform);
@@ -264,17 +306,28 @@ function falling(scene,positions,flakes) {
 }
 
 export function buildScene(scene,parts,fx) {
-  const lights=lanterns(scene), icicles=[];
+  const lights=lanterns(scene,fx), icicles=[];
   courtyard(parts);
   houses(parts,lights.hang,icicles,fx);
   hutong(parts);
   garden(parts,fx);
-  tree(parts,fx,2.25,1.316,true);
-  const branches=tree(parts,fx,-2.379,2.347,false);
-  const drift=falling(scene,branches,true);
+  const plum=tree(scene,parts,fx,2.25,1.316,true);
+  const locust=tree(scene,parts,fx,-2.379,2.347,false);
+  const drift=falling(scene,locust.ends,true);
+  for(let i=0;i<54;i++) {
+    const x=parts.random()*8.96-4.48;
+    const t=parts.random();
+    if(i%3===0) fx.sparkle(-1.97+x*.83,1.315,4.13,.193);
+    else {
+      const level=t<.42?1-.53*t/.42:t<.77?.47-.32*(t-.42)/.35:.15*(1-t)/.23;
+      fx.sparkle(x,3.199+1.278*level,-3.76+2.044*t,.241);
+    }
+  }
   const drip=falling(scene,icicles.slice(0,6),false);
   return phase=>{
     lights.update(phase);
+    plum.sway(phase);
+    locust.sway(phase);
     drift(phase);
     drip(phase);
   };

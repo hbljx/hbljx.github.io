@@ -73,11 +73,10 @@
 /* ---------- Collapsed Mini Jukebox Bar (Default) ---------- */
 .mc-jukebox-mini {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  display: grid;
+  gap: 5px;
   padding: 7px 9px;
-  width: min(468px, 100%);
+  width: min(476px, 100%);
   background:
     repeating-linear-gradient(180deg, #ffffff08 0 2px, transparent 2px 5px, #00000018 5px 7px),
     linear-gradient(180deg, var(--jb-wood-hi), var(--jb-wood-mid) 56%, var(--jb-wood-lo));
@@ -190,6 +189,110 @@
   align-items: center;
   gap: 4px;
   flex: none;
+}
+
+/* ---------- Mini Bar & Panel Auto-Scrolling Lyrics ---------- */
+.mc-mini-lyrics-bar,
+.mc-panel-lyrics-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 10px;
+  background: linear-gradient(180deg, #102027, #142830);
+  border: 2px solid;
+  border-color: #081216 #4d7178 #567d85 #081216;
+  box-shadow: inset 2px 2px 0 #071014;
+  overflow: hidden;
+}
+
+.mc-lyrics-tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 2px 5px;
+  background: #173139;
+  border: 1px solid #598288;
+  color: var(--jb-emerald);
+  font: 700 10px/1 Consolas, "Microsoft YaHei", monospace;
+  letter-spacing: .04em;
+  text-shadow: 1px 1px 0 #061014;
+}
+
+.mc-jukebox[data-playing="true"] .mc-lyrics-tag {
+  color: var(--jb-lime);
+  border-color: #9be06c88;
+  box-shadow: 0 0 8px #8dd7c129;
+}
+
+.mc-lyrics-viewport {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  overflow: hidden;
+}
+
+.mc-panel-lyrics-bar .mc-lyrics-viewport {
+  height: 42px;
+}
+
+.mc-lyrics-reel {
+  display: grid;
+  transform: translateY(calc(var(--lyric-index, 0) * -20px));
+  transition: transform .32s cubic-bezier(.22, .8, .26, 1);
+  will-change: transform;
+}
+
+.mc-panel-lyrics-bar .mc-lyrics-reel {
+  transform: translateY(calc(var(--lyric-index, 0) * -21px));
+}
+
+.mc-lyric-line {
+  height: 20px;
+  line-height: 20px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #88abb0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: .72;
+  transition: color .2s, opacity .2s, text-shadow .2s;
+}
+
+.mc-panel-lyrics-bar .mc-lyric-line {
+  height: 21px;
+  line-height: 21px;
+}
+
+.mc-lyric-line[data-current="true"] {
+  font-size: 13px;
+  font-weight: 750;
+  color: #dcffa4;
+  opacity: 1;
+  text-shadow: 1px 1px 0 #061014, 0 0 10px #8dd7c142;
+}
+
+.mc-lyric-line > span {
+  display: inline-block;
+}
+
+.mc-jukebox[data-playing="true"] .mc-lyric-line[data-current="true"][data-overflow="true"] {
+  text-overflow: clip;
+}
+
+.mc-jukebox[data-playing="true"] .mc-lyric-line[data-current="true"][data-overflow="true"] > span {
+  animation: mc-lyric-marquee var(--marquee-dur, 7s) .8s linear infinite alternate;
+}
+
+@keyframes mc-lyric-marquee {
+  0%, 12% { transform: translateX(0); }
+  88%, 100% { transform: translateX(var(--marquee-shift, -40px)); }
 }
 
 /* ---------- Pixel Tactile Buttons ---------- */
@@ -790,9 +893,9 @@
     max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
   }
 
-  /* Lift #back-to-top above the mini bar on narrow screens so they never collide */
+  /* Lift #back-to-top above the two-row mini bar + lyrics bar on narrow screens */
   html:not(.world-mode) #back-to-top {
-    bottom: calc(84px + env(safe-area-inset-bottom));
+    bottom: calc(138px + env(safe-area-inset-bottom));
   }
 
   .mc-jukebox-mini {

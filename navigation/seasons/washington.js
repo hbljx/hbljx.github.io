@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { model } from '../rain-shop/model.js';
 import { house } from './washington-house.js';
 import { fountain } from './washington-fountain.js';
 
@@ -48,9 +49,9 @@ function lawn(scene,p) {
   }
   const turf=new THREE.CanvasTexture(canvas);
   turf.anisotropy=4;
-  const clock={value:0};
+  const clock={value:0}, gust={value:0};
   const grass=new THREE.Mesh(new THREE.PlaneGeometry(12,12),new THREE.ShaderMaterial({
-    uniforms:{turf:{value:turf},clock},
+    uniforms:{turf:{value:turf},clock,gust},
     vertexShader:`
       varying vec2 coord;
       void main(){coord=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
@@ -58,18 +59,26 @@ function lawn(scene,p) {
     fragmentShader:`
       varying vec2 coord;
       uniform sampler2D turf;
-      uniform float clock;
+      uniform float clock, gust;
       void main(){
         vec2 p=coord*4.+vec2(-clock*.076,clock*.023);
         float shadow=sin(2.8*p.x+sin(2.5*p.y))+sin(2.3*p.y+.9*cos(2.*p.x));
         vec3 sunlight=mix(vec3(.825,.89,.96),vec3(1.02,1.,.99),smoothstep(-1.97,-.72,shadow));
-        gl_FragColor=vec4(texture2D(turf,coord).rgb*sunlight,1.);
+        vec3 albedo=texture2D(turf,coord).rgb;
+        float blades=sin(coord.x*869.+3.*sin(coord.y*598.));
+        float wave=sin(coord.x*38.+5.*cos(coord.y*15.)-clock*2.9);
+        float grass=smoothstep(.0,.19,albedo.g-albedo.r);
+        albedo+=grass*(.023+.052*gust)*smoothstep(.31,1.,wave)*(.54+.46*blades);
+        gl_FragColor=vec4(albedo*sunlight,1.);
       }
     `,
   }));
   grass.rotation.x=-Math.PI/2;
   scene.add(grass);
-  return time=>{clock.value=time;};
+  return phase=>{
+    clock.value=phase.time;
+    gust.value=phase.wind;
+  };
 }
 
 function bench(p,x,z,angle){
@@ -161,16 +170,55 @@ function gardens(p,fx) {
     p.ball(x,.008,z,.035,.012,.021,i%3?0xffdbdf:0xf885ad);
   }
   fx.butterflies(0,.57,3.69,2.64,5);
-  fx.birds(0,5.07,-1.71,4.71,3);
+  // At rest the birds sit on low boughs. Each visits a different spot
+  // on the fountain coping, then follows an arc back to its branch.
+  fx.birds(2,({time},i)=>{
+    const side=i?1:-1, t=(time+10*i)%23;
+    const out=THREE.MathUtils.smoothstep(t,3,6), back=THREE.MathUtils.smoothstep(t,10,13);
+    const u=out-back, air=Math.sin(Math.PI*u);
+    return [side*(4.46-3.18*u),1.66-1.31*u+.99*air,4.15-1.42*u+.63*air,
+      side*(t<8?2.0:-1.14),Math.min(1,air*3)];
+  });
+  for(let i=0;i<24;i++) {
+    const a=i*2.4;
+    fx.sparkle(Math.cos(a)*1.03,.337,poolZ+Math.sin(a)*1.03,.184);
+  }
+  for(const side of [-1,1]) for(let i=2;i<=5;i++) {
+    fx.sparkle(.766*side*i+.09,(i%2?1.89:2.92),-.546,.221);
+  }
+  // Watering can, handle, spout and a trowel beside the left bench.
+  p.cone(-4.28,.01,3.313,.131,.123,.191,0x297974);
+  p.rod([-4.24,.071,3.313],[-4.03,.219,3.313],.026,0x437c78);
+  const handle=a=>[-4.28+.082*Math.cos(a),.193+.088*Math.sin(a),3.313];
+  for(let i=0;i<8;i++)p.rod(handle(i*Math.PI/8),handle((i+1)*Math.PI/8),.014,bronze,6);
+  p.rod([-4.512,.045,3.129],[-4.613,.037,3.39],.025,0x9a4e23);
+  p.ball(-4.63,.037,3.452,.06,.016,.095,0xb7c9d5);
 }
 
 export function buildScene(scene,parts,fx){
   const light=lawn(scene,parts);
-  house(parts,fx);
+  // Project the moving lawn shade onto the mansion in the same coordinates.
+  const mansion=new THREE.Group(), walls=model(mansion), clock={value:0};
+  house(walls,fx);
+  walls.finish();
+  for(const mesh of mansion.children) {
+    if(!mesh.material.vertexColors)continue;
+    mesh.material.onBeforeCompile=shader=>{
+      shader.uniforms.morning=clock;
+      shader.vertexShader='uniform float morning;\n'+shader.vertexShader.replace('#include <color_vertex>', `
+        #include <color_vertex>
+        vec2 sky=(vec2(position.x,-position.z)+6.)/3.+vec2(-morning*.076,morning*.023);
+        float shade=sin(2.8*sky.x+sin(2.5*sky.y))+sin(2.3*sky.y+.9*cos(2.*sky.x));
+        vColor.rgb*=mix(vec3(.74,.81,.94),vec3(1.),smoothstep(-1.97,-.72,shade));
+      `);
+    };
+  }
+  scene.add(mansion);
   gardens(parts,fx);
   const spray=fountain(scene,parts,poolZ);
   return phase=>{
-    light(phase.time);
+    clock.value=phase.time;
+    light(phase);
     spray(phase);
   };
 }

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { model } from '../rain-shop/model.js';
 import { castleGround } from './castle-ground.js';
 
 const tau = Math.PI*2, east = Math.PI/2;
-const bone = 0xffdda0, stone = 0xe5a276, shade = 0x884b52;
+const bone = 0xffe0af, stone = 0xd9aa89, shade = 0x765065;
 const roof = 0x344372, slate = 0x242748, copper = 0xc57240, gilding = 0xffbb49;
 const umber = 0x573143, fire = 0xffbd43;
 const ground = 1.17;
@@ -114,7 +115,10 @@ function turret(p,fx,x,z,r,top,h,flag) {
       const win=(y,w,h)=>dormer(p,x+(r+.012)*s,y,z+(r+.012)*c,w,h,a);
       win(top-1.095,Math.min(.36,r*.58),.64);
       if(top>3.52) win(top-2.02,Math.min(.29,r*.5),.57);
-      if(i%4===0) glow(x+(r+.1)*s,top-.83,z+(r+.1)*c,1.27,fire,.29);
+      if(i%4===0) {
+        glow(x+(r+.1)*s,top-.83,z+(r+.1)*c,1.27,fire,.21);
+        fx.light(x+(r+.086)*s,top-.83,z+(r+.086)*c,1.36,0xffbb35);
+      }
     }
     for(let k=0;k<3;k++){
       const y=ground+.38+random()*(top-ground-.93);
@@ -175,6 +179,7 @@ function clockTower(scene,p,fx) {
       for(let j=0;j<6;j++) box(...front(u,4.2+j*.33,.092),.18,.11,.068,stone,a);
     }
     for(const u of [-.39,0,.39]) dormer(p,...front(u,3.81,.035),.28,.67,a);
+    fx.light(...front(0,4.17,.082),1.74,0xffb43a);
     for(let j=0;j<19;j++)
       box(...front((random()-.5)*1.36,3.74+random()*2.25,.008),.18,.075,.025,stone,a);
     if(i===0) {
@@ -207,18 +212,42 @@ function clockTower(scene,p,fx) {
   rod([x,8.15,z],[x,8.91,z],.026,gilding,6);
   fx.flag(x,8.87,z,1.11,.48,'red');
 
+  // The escapement is visible through two dark apertures in the clock face.
+  const gears=[[-.111,-.132,.114,12],[.087,-.16,.079,8]].map(([u,v,r,n])=>{
+    const wheel=new THREE.Group(), teeth=model(wheel);
+    const pt=a=>[r*Math.sin(a),r*Math.cos(a),0];
+    const cx=x+u,cy=5.39+v;
+    rod([cx,cy,edge+.063],[cx,cy,edge+.067],r*1.23,umber,20);
+    for(let i=0;i<n;i++) {
+      const a=i*tau/n;
+      teeth.rod(pt(a),pt(a+tau/n),.011,gilding,5);
+      teeth.slab(...pt(a),.021,.04,.011,copper,0,0,-a);
+      if(i%2===0)teeth.rod([0,0,0],pt(a),.009,gilding,4);
+    }
+    teeth.ball(0,0,0,.023,.023,.011,gilding);
+    teeth.finish();
+    wheel.position.set(cx,cy,edge+.077);
+    scene.add(wheel);
+    return wheel;
+  });
   const hands=[.349,.518].map(length=>{
     const shape=new THREE.Shape();
     shape.moveTo(-.033,-.08);shape.lineTo(-.034,length*.62);shape.lineTo(-.069,length*.72);
     shape.lineTo(0,length);shape.lineTo(.069,length*.72);shape.lineTo(.034,length*.62);
     shape.lineTo(.033,-.08);
     const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape),new THREE.MeshBasicMaterial({color:0x301a36}));
-    mesh.position.set(x,5.39,edge+.082+length*.015);
+    mesh.position.set(x,5.39,edge+.094+length*.015);
+    const inlay=new THREE.Mesh(mesh.geometry,new THREE.MeshBasicMaterial({color:0xffba21}));
+    inlay.scale.set(.39,.91,1);
+    inlay.position.z=.002;
+    mesh.add(inlay);
     scene.add(mesh);
     return mesh;
   });
   ball(x,5.39,edge+.116,.048,.048,.042,gilding,1);
   return time=>{
+    gears[0].rotation.z=time*.39;
+    gears[1].rotation.z=-time*.585+Math.PI/8;
     const minutes=8+time*.43;
     hands[0].rotation.z=-(10+minutes/60)*tau/12;
     hands[1].rotation.z=-minutes*tau/60;
@@ -371,6 +400,23 @@ function greatHall(p,fx) {
   }
 }
 
+function weatherVane(scene,p) {
+  const vane=new THREE.Group(), brass=model(vane);
+  const x=-2.73,z=-2.28;
+  p.rod([x,5.67,z],[x,6.586,z],.024,copper,7);
+  p.ball(x,6.023,z,.093,.106,.093,gilding,1);
+  brass.rod([-.4,0,0],[.42,0,0],.021,gilding,6);
+  brass.face([[.54,0,0],[.309,.113,0],[.309,-.113,0]],gilding);
+  brass.face([[-.184,0,0],[-.46,.135,0],[-.46,-.135,0]],copper);
+  brass.ball(0,0,0,.057,.064,.057,gilding,1);
+  brass.finish();
+  vane.position.set(x,6.329,z);
+  scene.add(vane);
+  return ({time,wind,switchPulse})=>{
+    vane.rotation.y=.39+.31*Math.sin(.69*time)+.14*Math.cos(.32*time)+wind*1.63+switchPulse*.41;
+  };
+}
+
 export function buildScene(scene,parts,fx) {
   const water=castleGround(scene,parts,fx);
   greatHall(parts,fx);
@@ -380,8 +426,19 @@ export function buildScene(scene,parts,fx) {
   turret(parts,fx,2.72,-1.83,.702,4.25,1.99,'red');
   const clock=clockTower(scene,parts,fx);
   const firelight=library(scene,parts);
-  fx.birds(.14,6.58,-.17,4.71,4);
+  const vane=weatherVane(scene,parts);
+  for(const x of [1.023,1.77,2.51])fx.light(x,2.597,1.124,1.71,0xff9f31);
+  // A startled flock makes a single loop above the roofs, returning to
+  // the same cornice. Stagger each take-off to avoid uniform movement.
+  fx.birds(4,({gust},i)=>{
+    const u=THREE.MathUtils.clamp((gust-i*.036)/.88,0,1);
+    const a=tau*u+1.13+i*.19, fly=Math.min(1,Math.sin(Math.PI*u)*2.7);
+    const x=THREE.MathUtils.lerp(-1.86+i*.344,4.16*Math.cos(a),fly);
+    const z=THREE.MathUtils.lerp(.71,3.28*Math.sin(a),fly);
+    return [x,6.374+fly*(1.06+.35*Math.sin(3*a)+i*.157),z,a,fly];
+  });
   return phase=>{
+    vane(phase);
     clock(phase.time);
     water(phase);
     firelight(phase);
