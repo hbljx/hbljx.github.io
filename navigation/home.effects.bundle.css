@@ -156,7 +156,19 @@
   .hero-copy h1 {font-size:32px}
   .hero-copy .intro {font-size:14px;margin:8px 0 12px}
 }
-@media(max-height:600px) and (min-width:701px) {.hero-copy {top:calc(50% + var(--header)/2 - 5px)}}
+/* Keep the search shadow clear of the expanded mini player and its lyrics. */
+@media (min-width:701px) {
+  .hero-copy {
+    --player-space:calc(132px + 16px + 28px + env(safe-area-inset-bottom));
+    transform:translateY(min(calc(-50% - 36px), calc(50svh - 100% - var(--player-space))));
+  }
+}
+@media (min-width:701px) and (min-height:601px) and (max-height:760px) {
+  .hero-copy h1 {font-size:min(5.6vw, calc(40svh - 210px))}
+}
+@media (max-width:700px) {
+  .hero-copy {bottom:calc(121px + 12px + 28px + env(safe-area-inset-bottom))}
+}
 @media(prefers-reduced-motion:reduce) {
   .site-search[data-energy-mounted],.site-search[data-energy-mounted] *,.search-environment * {transition:none!important;animation:none!important}
   .search-trigger-face::after {animation:none!important}
