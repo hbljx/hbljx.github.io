@@ -30,6 +30,7 @@ const ICONS = {
   volMute: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10L5 10H2zm9-1h2v2h2V5h1v2h-1v2h1v2h-1V9h-2v2h-2V9h1V7h-1z"/></svg>',
   up: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 4h2v2h2v2h2v3H3V8h2V6h2z"/></svg>',
   down: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5h10v3h-2v2H9v2H7v-2H5V8H3z"/></svg>',
+  vinylMini: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1h6v1h2v2h2v6h-2v2h-2v2H5v-2H3v-2H1V4h2V2h2zm1 4v1H5v4h1v1h4v-1h1V6h-1V5zm1 2h2v2H7z"/></svg>',
 };
 
 function jukeboxBoxSvg() {
@@ -54,6 +55,35 @@ function discSvg(discKey = 'emerald', spin = false) {
     <path fill="${lo}" d="M6 5h4v1h1v4h-1v1H6v-1H5V6h1z"/>
     <path fill="${hi}" d="M6 5h3v1H6zm-1 1h1v3H5zm2 0h3v3H7z"/>
     <path fill="#11161b" d="M7 7h2v2H7z"/>
+  </svg>`;
+}
+
+function gramophoneVinylSvg(discKey = 'emerald') {
+  const [hi, lo] = DISC_PALETTES[discKey] || DISC_PALETTES.emerald;
+  return `<svg viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="#0c1115" d="M8 1h8v1h3v1h2v2h1v3h1v8h-1v3h-1v2h-2v1h-3v1H8v-1H5v-1H3v-2H2v-3H1V8h1V5h1V3h2V2h3z"/>
+    <path fill="#1b232b" d="M8 2h8v1h3v2h2v3h1v8h-1v3h-2v2h-3v1H8v-1H5v-2H3v-3H2V8h1V5h2V3h3z"/>
+    <path fill="#27333e" d="M8 4h8v1h2v2h1v2h1v6h-1v2h-1v2h-2v1H8v-1H6v-2H5v-2H4V9h1V7h1V5h2z"/>
+    <path fill="#151c23" d="M9 6h6v1h2v2h1v6h-1v2h-2v1H9v-1H7v-2H6V9h1V7h2z"/>
+    <path fill="#5a7184" d="M8 3h3v1H8zM5 5h2v1H5zM3 8h1v3H3zm17 5h1v3h-1zm-3 5h2v1h-2zm-4 2h3v1h-3z"/>
+    <path fill="#7c96ab" d="M6 6h2v1H6zM4 9h1v2H4zm15 4h1v2h-1zm-3 4h2v1h-2z"/>
+    <path fill="${lo}" d="M9 8h6v1h1v6h-1v1H9v-1H8V9h1z"/>
+    <path fill="${hi}" d="M9 8h5v1H9zM8 9h2v4H8zm2 0h4v4h-4z"/>
+    <path fill="#effff5" d="M9 9h2v1H9z"/>
+    <path fill="#0b1014" d="M11 11h2v2h-2z"/>
+  </svg>`;
+}
+
+function gramophoneTonearmSvg() {
+  return `<svg class="mc-tonearm" viewBox="0 0 28 34" aria-hidden="true">
+    <path fill="#2a160c" d="M17 1h9v9h-9z"/>
+    <path fill="#c78a52" d="M18 2h7v7h-7z"/>
+    <path fill="#ffe2b5" d="M19 3h3v2h-3z"/>
+    <path fill="#4f2c19" d="M20 4h3v3h-3z"/>
+    <path fill="#24130a" d="M19 9h4v4h-2v4h-2v4h-2v4h-2v3H9v-5h3v-3h2v-4h2v-4h2V9z"/>
+    <path fill="#e5b178" d="M20 9h2v4h-2v4h-2v4h-2v3h-2V21h2v-4h2v-4h2z"/>
+    <path fill="#8c542f" d="M10 23h5v4h-5z"/>
+    <path fill="#c7f776" d="M9 26h3v3H9z"/>
   </svg>`;
 }
 
@@ -158,6 +188,16 @@ function saveState(state) {
   } catch {}
 }
 
+function isValidAnchor(anchor) {
+  return Boolean(
+    anchor
+    && (anchor.h === 'left' || anchor.h === 'right')
+    && (anchor.v === 'top' || anchor.v === 'bottom')
+    && Number.isFinite(anchor.x)
+    && Number.isFinite(anchor.y)
+  );
+}
+
 export function mountMusicPlayer(host = document.querySelector('#flat-home') || document.body) {
   if (!host || document.querySelector('.mc-jukebox')) return null;
 
@@ -169,8 +209,9 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   let mode = MODES.some(m => m.id === saved.mode) ? saved.mode : 'sequence';
   let volume = typeof saved.volume === 'number' ? Math.min(1, Math.max(0.25, saved.volume)) : 0.75;
   let muted = Boolean(saved.muted);
-  // Always collapse into the mini jukebox bar on startup as requested.
-  let expanded = false;
+  let anchor = isValidAnchor(saved.anchor) ? saved.anchor : null;
+  // Stage 1 ('disc') -> Stage 2 ('mini') -> Stage 3 ('panel'). Always default to 'disc' on startup.
+  let stage = 'disc';
   let playing = false;
   let scrubbing = false;
   let pendingSeekRatio = null;
@@ -195,12 +236,24 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   root.setAttribute('aria-label', '我的世界风格音乐歌单播放器');
   root.dataset.playing = 'false';
   root.dataset.mode = mode;
+  root.dataset.stage = stage;
+  if (anchor) root.dataset.customPos = 'true';
 
   root.innerHTML = `
-    <div class="mc-jukebox-mini">
+    <button type="button" class="mc-jukebox-turntable" data-action="to-mini" aria-label="展开迷你唱片条（按住可拖动位置）">
+      ${rivetsHtml()}
+      <span class="mc-turntable-notes" aria-hidden="true">♪♫</span>
+      <span class="mc-turntable-well">
+        <span class="mc-vinyl-platter"></span>
+      </span>
+      ${gramophoneTonearmSvg()}
+      <span class="mc-turntable-hint">点击展开 · 按住拖动</span>
+    </button>
+
+    <div class="mc-jukebox-mini" hidden>
       ${rivetsHtml()}
       <div class="mc-mini-deck">
-        <button type="button" class="mc-mini-lead" aria-label="展开音乐歌单面板">
+        <button type="button" class="mc-mini-lead" data-action="to-panel" aria-label="展开完整音乐歌单面板">
           ${jukeboxBoxSvg()}
           <span class="mc-mini-disc"></span>
           <span class="mc-mini-title-wrap">
@@ -213,8 +266,11 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
           <button type="button" class="mc-btn mc-btn-icon mc-btn-play" data-action="toggle" aria-label="播放音乐" title="播放">${ICONS.play}</button>
           <button type="button" class="mc-btn mc-btn-icon" data-action="next" aria-label="下一首" title="下一首">${ICONS.next}</button>
           <button type="button" class="mc-btn mc-btn-icon" data-action="cycle-mode" aria-label="切换播放模式" title="播放模式"></button>
-          <button type="button" class="mc-btn mc-btn-wood" data-action="expand" aria-expanded="false" aria-controls="mc-jukebox-panel">
+          <button type="button" class="mc-btn mc-btn-wood" data-action="to-panel" aria-controls="mc-jukebox-panel" title="展开完整歌单面板">
             ${ICONS.up}<span class="mc-btn-expand-label">歌单</span>
+          </button>
+          <button type="button" class="mc-btn mc-btn-icon" data-action="to-disc" aria-label="收起为留声机黑胶碟片" title="收起为黑胶碟片">
+            ${ICONS.vinylMini}
           </button>
         </div>
         <div class="mc-mini-progress" aria-hidden="true"><i></i></div>
@@ -231,12 +287,18 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
       <header class="mc-panel-header">
         ${rivetsHtml()}
         <div class="mc-header-brand">
+          <span class="mc-drag-grip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
           ${jukeboxBoxSvg()}
           <h2 class="mc-header-title">${defaultPlaylist.title || '唱片机歌单 · JUKEBOX'}</h2>
         </div>
-        <button type="button" class="mc-btn mc-btn-wood" data-action="collapse" aria-expanded="true" aria-controls="mc-jukebox-panel">
-          ${ICONS.down}<span>收起</span>
-        </button>
+        <div class="mc-header-actions">
+          <button type="button" class="mc-btn mc-btn-wood" data-action="to-mini" title="收起为迷你唱片条">
+            ${ICONS.down}<span>迷你</span>
+          </button>
+          <button type="button" class="mc-btn mc-btn-icon mc-btn-wood" data-action="to-disc" aria-label="收起为留声机黑胶碟片" title="收起为黑胶碟片">
+            ${ICONS.vinylMini}
+          </button>
+        </div>
       </header>
 
       <div class="mc-panel-body">
@@ -309,6 +371,9 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
 
   host.append(root);
 
+  const turntableEl = root.querySelector('.mc-jukebox-turntable');
+  const vinylPlatterEl = turntableEl.querySelector('.mc-vinyl-platter');
+  const turntableHintEl = turntableEl.querySelector('.mc-turntable-hint');
   const miniEl = root.querySelector('.mc-jukebox-mini');
   const panelEl = root.querySelector('.mc-jukebox-panel');
   const miniDiscEl = root.querySelector('.mc-mini-disc');
@@ -316,8 +381,8 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   const miniArtistEl = root.querySelector('.mc-mini-artist');
   const miniPlayBtn = miniEl.querySelector('[data-action="toggle"]');
   const miniModeBtn = miniEl.querySelector('[data-action="cycle-mode"]');
-  const expandBtn = miniEl.querySelector('[data-action="expand"]');
-  const collapseBtn = panelEl.querySelector('[data-action="collapse"]');
+  const miniToPanelBtn = miniEl.querySelector('.mc-mini-controls [data-action="to-panel"]');
+  const panelToMiniBtn = panelEl.querySelector('[data-action="to-mini"]');
   const miniLyricsViewport = miniEl.querySelector('.mc-lyrics-viewport');
   const miniLyricsReel = miniEl.querySelector('.mc-lyrics-reel');
   const panelLyricsViewport = panelEl.querySelector('.mc-lyrics-viewport');
@@ -338,7 +403,32 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   const playlistEl = panelEl.querySelector('.mc-playlist-box');
 
   function persist() {
-    saveState({ index: currentIndex, mode, volume, muted });
+    saveState({ index: currentIndex, mode, volume, muted, anchor });
+  }
+
+  function edgePad() {
+    return window.innerWidth <= 700 ? 8 : 12;
+  }
+
+  function applyAnchoredPosition() {
+    if (!anchor) return;
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const vh = document.documentElement.clientHeight || window.innerHeight;
+    const pad = edgePad();
+    const rect = root.getBoundingClientRect();
+    const w = rect.width || root.offsetWidth || 72;
+    const h = rect.height || root.offsetHeight || 72;
+
+    const desiredLeft = anchor.h === 'left' ? anchor.x : (vw - w - anchor.x);
+    const desiredTop = anchor.v === 'top' ? anchor.y : (vh - h - anchor.y);
+    const clampedLeft = Math.min(Math.max(pad, desiredLeft), Math.max(pad, vw - w - pad));
+    const clampedTop = Math.min(Math.max(pad, desiredTop), Math.max(pad, vh - h - pad));
+
+    root.style.left = `${Math.round(clampedLeft)}px`;
+    root.style.top = `${Math.round(clampedTop)}px`;
+    root.style.right = 'auto';
+    root.style.bottom = 'auto';
+    root.dataset.customPos = 'true';
   }
 
   function currentTrack() {
@@ -485,7 +575,6 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
       return;
     }
 
-    // Immediate zero-latency render from bundled fallback if present
     const bundledRaw = BUNDLED_LYRICS[lrcKey];
     if (bundledRaw) {
       const parsed = parseLrc(bundledRaw, effectiveDuration(track));
@@ -495,7 +584,6 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
       mountParsedLyrics([]);
     }
 
-    // Fetch live .lrc file over HTTP(S) so updated or newly added .lrc files work without rebuild
     if (location.protocol !== 'file:' && lrcKey) {
       try {
         const res = await fetch(encodeAudioSrc(lrcKey));
@@ -562,6 +650,9 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
 
   function updateTrackHeaderUI() {
     const track = currentTrack();
+    vinylPlatterEl.innerHTML = gramophoneVinylSvg(track.disc);
+    turntableHintEl.textContent = `${track.title} · 点击展开`;
+    turntableEl.title = `${track.title} - ${track.artist}（点击展开，按住可拖动）`;
     miniDiscEl.innerHTML = discSvg(track.disc, true);
     nowDiscEl.innerHTML = discSvg(track.disc, true);
     miniTitleEl.textContent = track.title;
@@ -616,25 +707,30 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     }
   }
 
-  function setExpanded(nextExpanded, restoreFocus = false) {
-    expanded = Boolean(nextExpanded);
-    miniEl.hidden = expanded;
-    panelEl.hidden = !expanded;
-    expandBtn.setAttribute('aria-expanded', String(expanded));
-    collapseBtn.setAttribute('aria-expanded', String(expanded));
-    // Re-measure active lyric line overflow for the newly visible viewport
+  function setStage(nextStage, restoreFocus = false) {
+    if (!['disc', 'mini', 'panel'].includes(nextStage)) return;
+    stage = nextStage;
+    root.dataset.stage = stage;
+    turntableEl.hidden = stage !== 'disc';
+    miniEl.hidden = stage !== 'mini';
+    panelEl.hidden = stage !== 'panel';
+
+    applyAnchoredPosition();
+
     requestAnimationFrame(() => {
-      const viewportEl = expanded ? panelLyricsViewport : miniLyricsViewport;
-      const reelEl = expanded ? panelLyricsReel : miniLyricsReel;
-      updateLineOverflow(viewportEl, reelEl.children[activeLyricIndex]);
+      if (stage === 'mini') {
+        updateLineOverflow(miniLyricsViewport, miniLyricsReel.children[activeLyricIndex]);
+      } else if (stage === 'panel') {
+        updateLineOverflow(panelLyricsViewport, panelLyricsReel.children[activeLyricIndex]);
+        const activeSlot = playlistEl.querySelector('[data-active="true"]');
+        activeSlot?.scrollIntoView({ block: 'nearest' });
+      }
+      if (restoreFocus) {
+        if (stage === 'disc') turntableEl.focus({ preventScroll: true });
+        else if (stage === 'mini') miniToPanelBtn.focus({ preventScroll: true });
+        else if (stage === 'panel') panelToMiniBtn.focus({ preventScroll: true });
+      }
     });
-    if (expanded) {
-      const activeSlot = playlistEl.querySelector('[data-active="true"]');
-      activeSlot?.scrollIntoView({ block: 'nearest' });
-      if (restoreFocus) collapseBtn.focus({ preventScroll: true });
-    } else if (restoreFocus) {
-      expandBtn.focus({ preventScroll: true });
-    }
   }
 
   async function playCurrent() {
@@ -696,7 +792,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     void loadLyricsForCurrentTrack();
     updateTrackHeaderUI();
     const activeSlot = playlistEl.querySelector('[data-active="true"]');
-    if (expanded) activeSlot?.scrollIntoView({ block: 'nearest' });
+    if (stage === 'panel') activeSlot?.scrollIntoView({ block: 'nearest' });
     if (autoPlay) {
       void playCurrent();
     } else {
@@ -737,21 +833,119 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     setMode(MODES[(idx + 1) % MODES.length].id);
   }
 
-  // Event bindings
+  // ---------- Unified Pointer Drag-Anywhere Controller ----------
+  let dragState = null;
+  let suppressClickUntil = 0;
+
+  root.addEventListener('mousedown', event => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (target && !target.closest('.mc-xp-range')) {
+      event.preventDefault();
+    }
+  });
+
+  window.addEventListener('dragstart', event => {
+    if (dragState) event.preventDefault();
+  }, true);
+
+  root.addEventListener('pointerdown', event => {
+    if (event.button !== 0 && event.pointerType === 'mouse') return;
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    // Let range sliders and scrollable playlist box handle their own pointer gestures
+    if (target.closest('.mc-xp-range, .mc-playlist-box')) return;
+
+    const rect = root.getBoundingClientRect();
+    dragState = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      offsetX: event.clientX - rect.left,
+      offsetY: event.clientY - rect.top,
+      width: rect.width,
+      height: rect.height,
+      moved: false,
+      lastLeft: rect.left,
+      lastTop: rect.top,
+    };
+  });
+
+  window.addEventListener('pointermove', event => {
+    if (!dragState || event.pointerId !== dragState.pointerId) return;
+    const dx = event.clientX - dragState.startX;
+    const dy = event.clientY - dragState.startY;
+
+    if (!dragState.moved) {
+      if (Math.hypot(dx, dy) <= 5) return;
+      dragState.moved = true;
+      root.classList.add('is-dragging');
+    }
+
+    if (event.cancelable) event.preventDefault();
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const vh = document.documentElement.clientHeight || window.innerHeight;
+    const pad = edgePad();
+    const nextLeft = Math.min(Math.max(pad, event.clientX - dragState.offsetX), Math.max(pad, vw - dragState.width - pad));
+    const nextTop = Math.min(Math.max(pad, event.clientY - dragState.offsetY), Math.max(pad, vh - dragState.height - pad));
+
+    dragState.lastLeft = nextLeft;
+    dragState.lastTop = nextTop;
+    root.style.left = `${Math.round(nextLeft)}px`;
+    root.style.top = `${Math.round(nextTop)}px`;
+    root.style.right = 'auto';
+    root.style.bottom = 'auto';
+    root.dataset.customPos = 'true';
+  }, { passive: false });
+
+  function finishDrag(event) {
+    if (!dragState || event.pointerId !== dragState.pointerId) return;
+    const wasMoved = dragState.moved;
+    const { lastLeft, lastTop, width, height } = dragState;
+    dragState = null;
+    root.classList.remove('is-dragging');
+    if (wasMoved) {
+      suppressClickUntil = performance.now() + 260;
+      const vw = document.documentElement.clientWidth || window.innerWidth;
+      const vh = document.documentElement.clientHeight || window.innerHeight;
+      const hSide = (lastLeft + width / 2 <= vw / 2) ? 'left' : 'right';
+      const vSide = (lastTop + height / 2 <= vh / 2) ? 'top' : 'bottom';
+      anchor = {
+        h: hSide,
+        x: Math.round(hSide === 'left' ? lastLeft : Math.max(edgePad(), vw - (lastLeft + width))),
+        v: vSide,
+        y: Math.round(vSide === 'top' ? lastTop : Math.max(edgePad(), vh - (lastTop + height))),
+      };
+      persist();
+    }
+  }
+
+  window.addEventListener('pointerup', finishDrag);
+  window.addEventListener('pointercancel', finishDrag);
+
+  // Suppress synthetic click anywhere immediately following a completed drag gesture
+  window.addEventListener('click', event => {
+    if (performance.now() < suppressClickUntil) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      suppressClickUntil = 0;
+    }
+  }, true);
+
+  window.addEventListener('resize', () => {
+    if (anchor) applyAnchoredPosition();
+  }, { passive: true });
+
+  // ---------- Action & Control Clicks ----------
   root.addEventListener('click', event => {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
 
-    if (target.closest('.mc-mini-lead')) {
-      setExpanded(true, true);
-      return;
-    }
-
     const actionBtn = target.closest('[data-action]');
     if (actionBtn) {
       const action = actionBtn.dataset.action;
-      if (action === 'expand') setExpanded(true, true);
-      else if (action === 'collapse') setExpanded(false, true);
+      if (action === 'to-mini') setStage('mini', true);
+      else if (action === 'to-panel') setStage('panel', true);
+      else if (action === 'to-disc') setStage('disc', true);
       else if (action === 'toggle') togglePlay();
       else if (action === 'prev') stepPrev(true);
       else if (action === 'next') stepNext(true);
@@ -799,9 +993,9 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   });
 
   root.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && expanded) {
+    if (event.key === 'Escape' && stage !== 'disc') {
       event.stopPropagation();
-      setExpanded(false, true);
+      setStage(stage === 'panel' ? 'mini' : 'disc', true);
     }
   });
 
@@ -867,16 +1061,15 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     else if (playing && !audio.paused) startLyricLoop();
   });
 
-  // Initial render
+  // Initial render: always start at Stage 1 ('disc')
   renderPlaylist();
   void loadLyricsForCurrentTrack();
   updateTrackHeaderUI();
   updatePlaybackButtonsUI();
   updateModeUI();
   updateVolumeUI();
-  setExpanded(false);
+  setStage('disc');
 
-  // Sync runtime edits to navigation/music-playlist.json if served over HTTP(S).
   if (location.protocol !== 'file:') {
     fetch('navigation/music-playlist.json')
       .then(res => (res.ok ? res.json() : null))
@@ -906,6 +1099,6 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     next: () => stepNext(true),
     prev: () => stepPrev(true),
     setMode,
-    setExpanded,
+    setStage,
   };
 }

@@ -638,11 +638,34 @@ html:not(.world-mode) .stage-copy :is(a,button):focus-visible {outline-color:#39
   position: fixed;
   left: calc(16px + env(safe-area-inset-left));
   bottom: calc(16px + env(safe-area-inset-bottom));
-  z-index: 7;
+  z-index: 8;
   font-family: Geist, "Microsoft YaHei", system-ui, sans-serif;
   color: var(--jb-text);
   user-select: none;
-  max-width: calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  touch-action: none;
+  max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+}
+
+.mc-jukebox,
+.mc-jukebox-turntable,
+.mc-jukebox-mini,
+.mc-jukebox-panel,
+.mc-jukebox :is(header, div, span, p, strong, small, svg, button) {
+  touch-action: none;
+}
+
+.mc-jukebox .mc-xp-range {
+  touch-action: pan-x;
+}
+
+.mc-jukebox .mc-playlist-box,
+.mc-jukebox .mc-playlist-box * {
+  touch-action: pan-y;
+}
+
+.mc-jukebox.is-dragging,
+.mc-jukebox.is-dragging * {
+  cursor: grabbing !important;
 }
 
 .world-mode .mc-jukebox {
@@ -686,6 +709,167 @@ html:not(.world-mode) .stage-copy :is(a,button):focus-visible {outline-color:#39
 .mc-rivet-tr { top: 3px; right: 3px; }
 .mc-rivet-bl { bottom: 3px; left: 3px; }
 .mc-rivet-br { bottom: 3px; right: 3px; }
+
+/* ---------- Stage 1: Minecraft Gramophone Spinning Vinyl Disc (Default) ---------- */
+.mc-jukebox-turntable {
+  position: relative;
+  width: 72px;
+  height: 72px;
+  padding: 0;
+  border: 3px solid;
+  border-color: var(--jb-copper-hi) var(--jb-copper-lo) #2f1910 var(--jb-copper-mid);
+  border-radius: 4px;
+  background:
+    repeating-linear-gradient(180deg, #ffffff0a 0 2px, transparent 2px 5px, #00000022 5px 7px),
+    linear-gradient(145deg, var(--jb-wood-hi), var(--jb-wood-mid) 55%, var(--jb-wood-lo));
+  box-shadow:
+    inset 0 0 0 2px #2c1810,
+    0 5px 0 #0d1a20,
+    0 12px 24px #040d11aa;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
+}
+
+.mc-jukebox:not(.is-dragging) .mc-jukebox-turntable:hover {
+  transform: translateY(-2px);
+  border-color: #ffe2b3 #6a3d28 #3c2015 #f2c38e;
+  box-shadow:
+    inset 0 0 0 2px #2c1810,
+    0 7px 0 #0d1a20,
+    0 0 18px #8dd7c140,
+    0 14px 28px #040d11bb;
+}
+
+.mc-jukebox[data-playing="true"] .mc-jukebox-turntable {
+  box-shadow:
+    inset 0 0 0 2px #2c1810,
+    0 5px 0 #0d1a20,
+    0 0 18px #c7f77655,
+    0 12px 24px #040d11aa;
+}
+
+.mc-turntable-well {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle, #182e37 0 56%, #0b161b 60% 100%);
+  border: 2px solid;
+  border-color: #091217 #567b82 #567b82 #091217;
+  box-shadow: inset 2px 2px 0 #050c0f;
+}
+
+.mc-vinyl-platter {
+  width: 50px;
+  height: 50px;
+  display: grid;
+  place-items: center;
+  animation: mc-disc-rotate 9s steps(36) infinite;
+}
+
+.mc-jukebox[data-playing="true"] .mc-vinyl-platter {
+  animation-duration: 3.4s;
+}
+
+.mc-vinyl-platter svg {
+  width: 50px;
+  height: 50px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 2px #03090c);
+}
+
+/* Pixel Gramophone Tonearm & Needle Overlay */
+.mc-tonearm {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 28px;
+  height: 34px;
+  pointer-events: none;
+  z-index: 3;
+  transform-origin: 22px 6px;
+  transform: rotate(8deg);
+  transition: transform .28s cubic-bezier(.2, .8, .3, 1);
+  filter: drop-shadow(1px 2px 0 #081115);
+}
+
+.mc-jukebox[data-playing="true"] .mc-tonearm {
+  transform: rotate(0deg);
+}
+
+.mc-turntable-notes {
+  position: absolute;
+  top: -8px;
+  left: -4px;
+  pointer-events: none;
+  font: 700 13px/1 Consolas, monospace;
+  color: var(--jb-lime);
+  text-shadow: 1px 1px 0 #071317, 0 0 6px #8dd7c180;
+  opacity: 0;
+  z-index: 4;
+}
+
+.mc-jukebox[data-playing="true"] .mc-turntable-notes {
+  opacity: 1;
+  animation: mc-note-float 1.7s steps(6) infinite;
+}
+
+.mc-turntable-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  background: #12242cf2;
+  border: 2px solid;
+  border-color: var(--jb-emerald) #0b171c #0b171c var(--jb-emerald);
+  box-shadow: 0 3px 0 #071014;
+  color: #effff9;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .15s, visibility .15s;
+}
+
+.mc-jukebox:not(.is-dragging) .mc-jukebox-turntable:is(:hover, :focus-visible) .mc-turntable-hint {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* Drag grip affordances on Stage 2 & Stage 3 */
+.mc-jukebox-mini,
+.mc-panel-header {
+  cursor: grab;
+}
+
+.mc-drag-grip {
+  display: inline-grid;
+  grid-template-columns: repeat(2, 3px);
+  gap: 2px;
+  margin-right: 2px;
+  opacity: .7;
+  flex: none;
+}
+
+.mc-drag-grip i {
+  width: 3px;
+  height: 3px;
+  background: #ffdcb2;
+  box-shadow: 1px 1px 0 #2a150d;
+}
+
+.mc-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+}
 
 /* ---------- Collapsed Mini Jukebox Bar (Default) ---------- */
 .mc-jukebox-mini {
@@ -1336,6 +1520,7 @@ html:not(.world-mode) .stage-copy :is(a,button):focus-visible {outline-color:#39
   padding: 5px;
   max-height: 196px;
   overflow-y: auto;
+  touch-action: pan-y;
   scrollbar-width: thin;
   scrollbar-color: #6f9297 #0f1d23;
   display: grid;
@@ -1510,9 +1695,30 @@ html:not(.world-mode) .stage-copy :is(a,button):focus-visible {outline-color:#39
     max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
   }
 
-  /* Lift #back-to-top above the two-row mini bar + lyrics bar on narrow screens */
-  html:not(.world-mode) #back-to-top {
+  /* Lift #back-to-top on narrow screens only when mini bar is expanded at bottom */
+  html:not(.world-mode):has(.mc-jukebox[data-stage="mini"]:not([data-custom-pos="true"])) #back-to-top {
     bottom: calc(138px + env(safe-area-inset-bottom));
+  }
+
+  .mc-jukebox-turntable {
+    width: 62px;
+    height: 62px;
+  }
+
+  .mc-turntable-well {
+    width: 48px;
+    height: 48px;
+  }
+
+  .mc-vinyl-platter,
+  .mc-vinyl-platter svg {
+    width: 42px;
+    height: 42px;
+  }
+
+  .mc-tonearm {
+    width: 24px;
+    height: 29px;
   }
 
   .mc-jukebox-mini {
