@@ -1,0 +1,67 @@
+/* The same links and scroll tracking as the beveled header, with a quieter surface. */
+[data-header-style="light"] .site-header {
+  --nav-gap:clamp(14px, 2.4vw, 38px);
+  --nav-padding:13px;
+  border-bottom:0;
+}
+/* With reduced motion the hero sits below the header, so keep its solid backdrop. */
+@media (prefers-reduced-motion:no-preference) {
+  [data-header-style="light"] .site-header:not(.is-scrolled) {
+    background:linear-gradient(#0a1f2c61, #0a1f2c40 50%, transparent);
+  }
+}
+[data-header-style="light"] .site-header > .brand {margin-right:auto}
+[data-header-style="light"] .site-header :is(.header-rail,.header-aura-clip) {display:none}
+[data-header-style="light"] .site-header :is(nav a,#scene-links a,.about-nav,.world-link) {
+  min-width:44px;
+  min-height:44px;
+  padding:0 var(--nav-padding);
+  gap:8px;
+  font-weight:550;
+  letter-spacing:.2px;
+  color:#f4f7f4;
+  text-shadow:0 1px 4px #0a152399;
+  background:var(--nav-fill,transparent);
+  border:1px solid var(--nav-edge,transparent);
+  border-radius:6px;
+  box-shadow:none;
+  transform:none;
+}
+[data-header-style="light"] .site-header :is(nav a,#scene-links a,.about-nav,.world-link)::after {display:none}
+[data-header-style="light"] .site-header :is(nav a,#scene-links a,.about-nav)[aria-current] {
+  color:#a2ead5;
+  font-weight:650;
+}
+[data-header-style="light"] .site-header a[aria-current]::before {
+  content:"";
+  position:absolute;
+  bottom:2px;
+  left:50%;
+  transform:translateX(-50%);
+  width:26px;
+  height:2px;
+  background:#90e7ce;
+}
+[data-header-style="light"] .site-header .world-link {
+  --nav-edge:#dac9fa6e;
+  --nav-fill:#18203438;
+  margin-left:auto;
+  font-size:15px;
+}
+[data-header-style="light"] .world-link .cube-mark {transform:scale(.84);filter:brightness(1.16)}
+[data-header-style="light"] .world-link span:last-child {color:#dfd4f5}
+@media (hover:hover) and (pointer:fine) {
+  [data-header-style="light"] .site-header :is(nav a,#scene-links a,.about-nav,.world-link):hover {
+    background:#b3f7e51b;
+    color:#b5f8e8;
+  }
+  [data-header-style="light"] .site-header .world-link:hover {--nav-edge:#dac9fab3}
+}
+[data-header-style="light"] .site-header :is(nav a,#scene-links a,.about-nav,.world-link):is(:focus-visible,:active) {
+  background:#b3f7e526;
+  color:#b5f8e8;
+}
+@media (max-width:960px) {
+  [data-header-style="light"] .site-header {--nav-gap:10px;--nav-padding:7px}
+  [data-header-style="light"] .site-header .world-link {font-size:var(--nav-font-size)}
+}

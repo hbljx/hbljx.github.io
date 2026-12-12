@@ -10,6 +10,9 @@ try {
   for(const host of ['www.baidu.com','www.bing.com','www.google.com']) await context.route(`https://${host}/**`,route=>route.fulfill({body:'Search destination verified'}));
   const page=await context.newPage();
   await page.goto(base);await page.waitForSelector('.room-card');
+  const headerStyle=()=>page.locator('html').getAttribute('data-header-style');
+  const initialHeader=await headerStyle();
+  assert(['classic','light'].includes(initialHeader));
   for(const [provider,host,param] of [['baidu','www.baidu.com','wd'],['bing','www.bing.com','q'],['google','www.google.com','q']]){
     await page.locator(`.search-engines label:has(input[value="${provider}"])`).click();
     await page.locator('#home-query').fill('  像素世界 C++ & 资源?  ');
@@ -20,6 +23,9 @@ try {
     assert.equal(await popup.evaluate(()=>window.opener),null);await popup.close();
   }
   await page.reload();await page.waitForSelector('.room-card');
+  assert.equal(await headerStyle(),initialHeader==='light'?'classic':'light');
+  await page.reload();await page.waitForSelector('.room-card');
+  assert.equal(await headerStyle(),initialHeader);
   assert(await page.locator('.search-engines input[value="google"]').isChecked());
   await page.waitForSelector('.search-environment[data-effect-ready]');
   const resources=await page.evaluate(()=>performance.getEntriesByType('resource').map(r=>r.name));

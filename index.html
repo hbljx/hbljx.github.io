@@ -25,7 +25,7 @@
   <link rel="stylesheet" blocking="render" href="navigation/home.base.bundle.css?v=d3603042c4ba">
   <link rel="stylesheet" blocking="render" href="navigation/home.scenes.bundle.css?v=5dc8aa526d5b">
   <link rel="stylesheet" blocking="render" href="navigation/home.effects.bundle.css?v=1519fa5e74b0">
-  <link rel="stylesheet" blocking="render" href="navigation/home.theme.bundle.css?v=1abe03c0fa42">
+  <link rel="stylesheet" blocking="render" href="navigation/home.theme.bundle.css?v=1065b5b06f74">
 </noscript>
 <style>
   html.world-mode{background:#7fb2e8}
@@ -89,6 +89,20 @@
       worldStyles.catch(() => {});
     }
   } else {
+    // Choose before first paint. Each tab starts randomly, then alternates on homepage loads.
+    const headerKey = 'li-home-header';
+    let previous = history.state?.[headerKey];
+    try { previous ??= sessionStorage.getItem(headerKey); } catch { /* Storage may be blocked. */ }
+    const light = previous === 'classic' || (previous !== 'light' && Math.random() < .5);
+    const style = light ? 'light' : 'classic';
+    document.documentElement.dataset.headerStyle = style;
+    try {
+      sessionStorage.setItem(headerKey, style);
+    } catch {
+      // History entries survive a reload even when browser storage is disabled.
+      try { history.replaceState({ ...history.state, [headerKey]: style }, ''); } catch {}
+    }
+
     const hero = document.createElement('link');
     hero.rel = 'preload'; hero.as = 'image'; hero.href = 'assets/scenes/hero.webp';
     hero.fetchPriority = 'high'; document.head.append(hero);
