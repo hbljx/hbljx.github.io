@@ -992,10 +992,12 @@ html:not(.world-mode) .stage-copy :is(a,button):focus-visible {outline-color:#39
   top: calc(100% + 10px);
 }
 
-.mc-jukebox:not(.is-dragging) .mc-jukebox-turntable:is(:hover, :focus-visible) .mc-turntable-hint {
-  opacity: 1;
-  visibility: visible;
-  transform: translateY(0);
+@media (hover: hover) and (pointer: fine) {
+  .mc-jukebox:not(.is-dragging) .mc-jukebox-turntable:hover .mc-turntable-hint {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+  }
 }
 
 /* Drag grip affordances on Stage 2 & Stage 3 */

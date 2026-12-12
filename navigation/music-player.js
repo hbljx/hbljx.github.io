@@ -814,7 +814,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     const track = currentTrack();
     vinylPlatterEl.innerHTML = gramophoneVinylSvg(track.disc);
     turntableHintSongEl.textContent = track.title;
-    turntableEl.title = `${track.title} - ${track.artist}（点击展开，按住可拖动）`;
+    turntableEl.setAttribute('aria-label', `${track.title}，点击展开播放器`);
     miniDiscEl.innerHTML = discSvg(track.disc, true);
     nowDiscEl.innerHTML = discSvg(track.disc, true);
     wingTrackDiscEl.innerHTML = discSvg(track.disc, true);
@@ -1161,12 +1161,13 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     const actionBtn = target.closest('[data-action]');
     if (actionBtn) {
       const action = actionBtn.dataset.action;
-      if (action === 'to-mini') setStage('mini', { restoreFocus: true, withLyrics: false });
-      else if (action === 'to-panel') setStage('panel', { restoreFocus: true, withLyrics: false });
-      else if (action === 'open-lyrics-panel') setStage('panel', { restoreFocus: true, withLyrics: true });
+      const fromKeyboard = event.detail === 0;
+      if (action === 'to-mini') setStage('mini', { restoreFocus: fromKeyboard, withLyrics: false });
+      else if (action === 'to-panel') setStage('panel', { restoreFocus: fromKeyboard, withLyrics: false });
+      else if (action === 'open-lyrics-panel') setStage('panel', { restoreFocus: fromKeyboard, withLyrics: true });
       else if (action === 'toggle-lyrics-wing') setLyricsWing(!lyricsWingOpen);
       else if (action === 'close-lyrics') setLyricsWing(false);
-      else if (action === 'to-disc') setStage('disc', { restoreFocus: true, withLyrics: false });
+      else if (action === 'to-disc') setStage('disc', { restoreFocus: fromKeyboard, withLyrics: false });
       else if (action === 'toggle') togglePlay();
       else if (action === 'prev') stepPrev(true);
       else if (action === 'next') stepNext(true);
