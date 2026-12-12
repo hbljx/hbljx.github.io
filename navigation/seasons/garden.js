@@ -108,7 +108,7 @@ export function flyingFlag(scene,x,y,z,w,h,type){
   const tint=new THREE.BufferAttribute(new Float32Array(3*position.count),3);
   geometry.setAttribute('color',tint);
   return ({time,wind,switchPulse})=>{
-    const force=.56+.62*wind+.37*switchPulse;
+    const force=.72+.73*wind+.42*switchPulse;
     for(let i=0;i<position.count;i++){
       const u=uv.getX(i), v=uv.getY(i);
       const ripple=u*9-time*4.8+v*.56;
@@ -116,7 +116,7 @@ export function flyingFlag(scene,x,y,z,w,h,type){
       const value=.85+.21*Math.cos(ripple);
       tint.setXYZ(i,value,value,value);
       position.setXYZ(i, u*w*(.95+.016*fold),
-        (v-1)*h+u*(.073*fold*force-.132/force)*h,
+        (v-1)*h+u*(.129*fold*force-.17/force)*h,
         w*u*force*(.117*fold+.12*Math.sin(time*1.86)));
     }
     position.needsUpdate=tint.needsUpdate=true;
@@ -132,11 +132,11 @@ export function flock(scene, parts, count, {route, x=0, y=0, z=0, radius=0}) {
   const color=new THREE.Color();
   for(let i=0;i<count;i++){
     const base=vertices.length/3;
-    const paint=isBird?0x273048:[0xff9439,0xfff19a,0xe75397,0x6cb5ff][i%4];
+    const paint=isBird?0x273048:[0xff7a16,0xffde3a,0xff3188,0x259aff][i%4];
     for(let wing=0;wing<2;wing++){
       for(let k=0;k<5;k++){
         vertices.push(x,y,z);
-        color.setHex(isBird && k===1 ? 0xd4aa80 : k===2||k===3 ? paint : 0x342e47);
+        color.setHex(isBird && k===1 ? 0xffdfa2 : k===2||k===3 ? paint : 0x342e47);
         colors.push(color.r,color.g,color.b);
       }
       const a=base+wing*5;
@@ -170,12 +170,12 @@ export function flock(scene, parts, count, {route, x=0, y=0, z=0, radius=0}) {
         cy=THREE.MathUtils.lerp(.45,cy,air)+.34*switchPulse;
         cz=THREE.MathUtils.lerp(5.16-.44*(i%3),cz,air);
       }
-      const flap=Math.sin((isBird?12:27)*time+offset)*air, size=isBird?.189:.116;
+      const flap=Math.sin((isBird?12:21)*time+offset)*air, size=isBird?.236:.18;
       for(let j=0;j<10;j++){
         const [reach,side]=wing[j%5];
         const dx=reach*(j<5?-1:1)*(.93-.26*flap*flap)*(.32+.68*air);
         points.setXYZ(i*10+j,cx+size*(Math.cos(direction)*dx-Math.sin(direction)*side),
-          cy+size*reach*(.21+.78*flap),cz+size*(Math.sin(direction)*dx+Math.cos(direction)*side));
+          cy+size*reach*((isBird?.21:.46)+.78*flap),cz+size*(Math.sin(direction)*dx+Math.cos(direction)*side));
       }
     }
     points.needsUpdate=true;

@@ -33,7 +33,7 @@ function creek(scene,p,fx) {
         float sun=smoothstep(0.,1.,1.-abs(p.x-.52*p.y+.3+.31*flow)*.55);
         col=mix(col,vec3(.97,.55,.28),sun*.65);
         col+=mix(vec3(.45,.77,.89),vec3(1.,.73,.23),sun)*spark*.77;
-        col+=vec3(.59,.82,.81)*(1.-smoothstep(.3,1.6,rings))*smoothstep(.73,1.,sin(rings*20.-time*5.));
+        col+=vec3(.59,.82,.81)*(1.-smoothstep(.36,1.81,rings))*smoothstep(.55,1.,sin(rings*16.-time*6.8));
         col*=.52+.48*smoothstep(.3,1.65,abs(p.x+.54));
         gl_FragColor=vec4(col,1.);
       }`,
@@ -70,12 +70,16 @@ function creek(scene,p,fx) {
       varying vec2 v;
       uniform float time;
       void main(){
-        float streak=v.y*9.-time*13.;
-        float x=v.x+.009*sin(streak);
-        float f=sin(x*52.+sin(x*82.)+sin(streak)*.33);
-        float g=sin(streak*.73+10.*sin(x*12.));
-        vec3 color=mix(vec3(.13,.52,.63),vec3(.62,.99,.95),.56+.28*f+.18*g);
-        if(f>.75 && g>.1 || v.x<.049 || v.x>.954 || abs(v.y-1.)<.075) color=vec3(.92,1.,1.);
+        // Long broken white ribbons accelerate over the lip into the pool.
+        float fall=sqrt(v.y+.32)*2.46-time*1.91;
+        float x=v.x+.013*sin(fall*9.+v.x*16.);
+        float lane=sin(x*51.+.81*sin(x*82.));
+        float pulse=sin(fall*7.3+2.7*sin(x*13.));
+        float foam=smoothstep(.26,.73,pulse+.38*lane);
+        float crest=1.-smoothstep(.02,.12,abs(v.y-1.+.03*lane));
+        float edge=1.-smoothstep(.41,.5,abs(v.x-.5));
+        vec3 color=mix(vec3(.08,.43,.59),vec3(.46,.91,.95),.51+.25*lane+.23*pulse);
+        color=mix(color,vec3(.94,1.,1.),max(crest,max(1.-edge,foam*(.58+.38*lane))));
         gl_FragColor=vec4(color,1.);
       }`,
   }));
@@ -90,7 +94,7 @@ function creek(scene,p,fx) {
     new THREE.MeshBasicMaterial({color:0xdbfffb}),54);
   splash.frustumCulled=false;
   scene.add(splash);
-  fx.smoke(4.45,.08,-.69,.82,1.41,0xc3e7ea,.41);
+  fx.smoke(4.45,.08,-.58,1.01,1.82,0xd0f8ff,.57);
   fx.smoke(-3.56,.21,3.31,.783,2.29,0xffbc89,.17);
   fx.smoke(-4.383,1.256,-1.117,.841,2.74,0xeac6e6,.16);
   fx.smoke(3.88,.12,1.18,.75,1.99,0xffecca,.15);
@@ -105,9 +109,9 @@ function creek(scene,p,fx) {
     time.value=phase.time;
     for(let i=0;i<splash.count;i++) {
       const t=(phase.time*(1.32+.17*(i%4))+i*.382)%1;
-      const r=.043*(1-t);
+      const r=.062*(1-t);
       matrix.makeScale(r,r*1.46,r).setPosition(4.43+.556*Math.sin(i*3.84)+.22*t*Math.sin(i),
-        .053+(1.01+(i%6)*.154)*t*(1-t),-.704+t*(.412+.26*Math.cos(i*7.14)));
+        .053+(1.49+(i%6)*.236)*t*(1-t),-.704+t*(.59+.32*Math.cos(i*7.14)));
       splash.setMatrixAt(i,matrix);
     }
     splash.instanceMatrix.needsUpdate=true;

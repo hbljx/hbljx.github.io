@@ -169,7 +169,7 @@ function gardens(p,fx) {
     const side=p.random()>.5?1:-1, x=side*(3.31+p.random()*2.49),z=p.random()*5.64;
     p.ball(x,.008,z,.035,.012,.021,i%3?0xffdbdf:0xf885ad);
   }
-  fx.butterflies(0,.57,3.69,2.64,5);
+  fx.butterflies(0,.89,3.69,2.64,5);
   // At rest the birds sit on low boughs. Each visits a different spot
   // on the fountain coping, then follows an arc back to its branch.
   fx.birds(2,({time},i)=>{
@@ -181,7 +181,7 @@ function gardens(p,fx) {
   });
   for(let i=0;i<24;i++) {
     const a=i*2.4;
-    fx.sparkle(Math.cos(a)*1.03,.337,poolZ+Math.sin(a)*1.03,.184);
+    fx.sparkle(Math.cos(a)*1.03,.369,poolZ+Math.sin(a)*1.03,.318);
   }
   for(const side of [-1,1]) for(let i=2;i<=5;i++) {
     fx.sparkle(.766*side*i+.09,(i%2?1.89:2.92),-.546,.221);

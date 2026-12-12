@@ -42,7 +42,9 @@
 }
 
 .mc-jukebox .mc-playlist-box,
-.mc-jukebox .mc-playlist-box * {
+.mc-jukebox .mc-playlist-box *,
+.mc-jukebox .mc-wing-scroll,
+.mc-jukebox .mc-wing-scroll * {
   touch-action: pan-y;
 }
 
@@ -93,136 +95,290 @@
 .mc-rivet-bl { bottom: 3px; left: 3px; }
 .mc-rivet-br { bottom: 3px; right: 3px; }
 
-/* ---------- Stage 1: Minecraft Gramophone Spinning Vinyl Disc (Default) ---------- */
+/* ---------- Stage 1: Compact 36x36 Minecraft Gramophone Spinning Vinyl Disc (Default, 1/2 size) ---------- */
 .mc-jukebox-turntable {
   position: relative;
-  width: 72px;
-  height: 72px;
+  width: 36px;
+  height: 36px;
   padding: 0;
-  border: 3px solid;
+  border: 2px solid;
   border-color: var(--jb-copper-hi) var(--jb-copper-lo) #2f1910 var(--jb-copper-mid);
-  border-radius: 4px;
+  border-radius: 3px;
   background:
-    repeating-linear-gradient(180deg, #ffffff0a 0 2px, transparent 2px 5px, #00000022 5px 7px),
+    repeating-linear-gradient(180deg, #ffffff0a 0 1px, transparent 1px 3px, #00000022 3px 4px),
     linear-gradient(145deg, var(--jb-wood-hi), var(--jb-wood-mid) 55%, var(--jb-wood-lo));
   box-shadow:
-    inset 0 0 0 2px #2c1810,
-    0 5px 0 #0d1a20,
-    0 12px 24px #040d11aa;
+    inset 0 0 0 1px #2c1810,
+    0 3px 0 #0d1a20,
+    0 8px 18px #040d11aa;
   display: grid;
   place-items: center;
+  overflow: visible;
   cursor: grab;
   transition: transform .15s ease, box-shadow .15s ease, border-color .15s ease;
 }
 
+.mc-jukebox-turntable .mc-rivet {
+  width: 4px;
+  height: 4px;
+  box-shadow: none;
+}
+.mc-jukebox-turntable .mc-rivet::after {
+  display: none;
+}
+.mc-jukebox-turntable .mc-rivet-tl { top: 1px; left: 1px; }
+.mc-jukebox-turntable .mc-rivet-tr { top: 1px; right: 1px; }
+.mc-jukebox-turntable .mc-rivet-bl { bottom: 1px; left: 1px; }
+.mc-jukebox-turntable .mc-rivet-br { bottom: 1px; right: 1px; }
+
 .mc-jukebox:not(.is-dragging) .mc-jukebox-turntable:hover {
-  transform: translateY(-2px);
+  transform: translateY(-2px) scale(1.04);
   border-color: #ffe2b3 #6a3d28 #3c2015 #f2c38e;
   box-shadow:
-    inset 0 0 0 2px #2c1810,
-    0 7px 0 #0d1a20,
-    0 0 18px #8dd7c140,
-    0 14px 28px #040d11bb;
+    inset 0 0 0 1px #2c1810,
+    0 5px 0 #0d1a20,
+    0 0 14px #8dd7c155,
+    0 10px 22px #040d11bb;
 }
 
 .mc-jukebox[data-playing="true"] .mc-jukebox-turntable {
   box-shadow:
-    inset 0 0 0 2px #2c1810,
-    0 5px 0 #0d1a20,
-    0 0 18px #c7f77655,
-    0 12px 24px #040d11aa;
+    inset 0 0 0 1px #2c1810,
+    0 3px 0 #0d1a20,
+    0 0 16px #c7f77675,
+    0 8px 18px #040d11aa;
 }
 
 .mc-turntable-well {
   position: relative;
-  width: 56px;
-  height: 56px;
+  width: 28px;
+  height: 28px;
   display: grid;
   place-items: center;
   background: radial-gradient(circle, #182e37 0 56%, #0b161b 60% 100%);
-  border: 2px solid;
+  border: 1px solid;
   border-color: #091217 #567b82 #567b82 #091217;
-  box-shadow: inset 2px 2px 0 #050c0f;
+  box-shadow: inset 1px 1px 0 #050c0f;
 }
 
 .mc-vinyl-platter {
-  width: 50px;
-  height: 50px;
+  width: 25px;
+  height: 25px;
   display: grid;
   place-items: center;
   animation: mc-disc-rotate 9s steps(36) infinite;
 }
 
 .mc-jukebox[data-playing="true"] .mc-vinyl-platter {
-  animation-duration: 3.4s;
+  animation-duration: 3.2s;
 }
 
 .mc-vinyl-platter svg {
-  width: 50px;
-  height: 50px;
+  width: 25px;
+  height: 25px;
   image-rendering: pixelated;
-  filter: drop-shadow(0 2px 2px #03090c);
+  filter: drop-shadow(0 1px 1px #03090c);
 }
 
-/* Pixel Gramophone Tonearm & Needle Overlay */
+/* Pixel Gramophone Tonearm & Needle Overlay (scaled for 36x36) */
 .mc-tonearm {
   position: absolute;
-  top: 2px;
-  right: 2px;
-  width: 28px;
-  height: 34px;
+  top: 0;
+  right: 0;
+  width: 15px;
+  height: 18px;
   pointer-events: none;
   z-index: 3;
-  transform-origin: 22px 6px;
+  transform-origin: 12px 3px;
   transform: rotate(8deg);
   transition: transform .28s cubic-bezier(.2, .8, .3, 1);
-  filter: drop-shadow(1px 2px 0 #081115);
+  filter: drop-shadow(1px 1px 0 #081115);
 }
 
 .mc-jukebox[data-playing="true"] .mc-tonearm {
   transform: rotate(0deg);
 }
 
+/* Multi-Color Long-Range Minecraft Note Block Particle Fountain */
 .mc-turntable-notes {
   position: absolute;
-  top: -8px;
-  left: -4px;
+  left: 50%;
+  top: 4px;
+  width: 0;
+  height: 0;
   pointer-events: none;
-  font: 700 13px/1 Consolas, monospace;
-  color: var(--jb-lime);
-  text-shadow: 1px 1px 0 #071317, 0 0 6px #8dd7c180;
+  z-index: 5;
+  overflow: visible;
+}
+
+.mc-note-particle {
+  position: absolute;
+  left: -10px;
+  top: -10px;
+  width: var(--note-size, 22px);
+  height: var(--note-size, 22px);
+  color: var(--note-color, #c7f776);
   opacity: 0;
-  z-index: 4;
+  pointer-events: none;
+  filter:
+    drop-shadow(1px 2px 0 #061014)
+    drop-shadow(0 0 7px var(--note-glow, #c7f77688));
 }
 
-.mc-jukebox[data-playing="true"] .mc-turntable-notes {
-  opacity: 1;
-  animation: mc-note-float 1.7s steps(6) infinite;
+.mc-note-particle svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
 }
 
+.mc-jukebox[data-playing="true"] .mc-note-particle {
+  animation: mc-note-fountain var(--note-dur, 2.6s) var(--note-delay, 0s) cubic-bezier(.22, .62, .35, 1) infinite;
+}
+
+.mc-note-particle:nth-child(1) {
+  --note-color: #c7f776;
+  --note-glow: #c7f77699;
+  --note-size: 22px;
+  --note-dur: 2.5s;
+  --note-delay: 0s;
+  --nx1: 10px;  --ny1: -28px; --nr1: -12deg;
+  --nx2: -8px;  --ny2: -68px; --nr2: 10deg;
+  --nx3: 16px;  --ny3: -108px; --nr3: -8deg;
+}
+
+.mc-note-particle:nth-child(2) {
+  --note-color: #6ef2ff;
+  --note-glow: #6ef2ff99;
+  --note-size: 24px;
+  --note-dur: 2.85s;
+  --note-delay: .45s;
+  --nx1: 22px;  --ny1: -24px; --nr1: 14deg;
+  --nx2: 46px;  --ny2: -62px; --nr2: -10deg;
+  --nx3: 68px;  --ny3: -98px; --nr3: 16deg;
+}
+
+.mc-note-particle:nth-child(3) {
+  --note-color: #ffd863;
+  --note-glow: #ffd86399;
+  --note-size: 20px;
+  --note-dur: 2.4s;
+  --note-delay: .9s;
+  --nx1: -10px; --ny1: -30px; --nr1: -16deg;
+  --nx2: 14px;  --ny2: -74px; --nr2: 12deg;
+  --nx3: -4px;  --ny3: -114px; --nr3: -14deg;
+}
+
+.mc-note-particle:nth-child(4) {
+  --note-color: #d7a6ff;
+  --note-glow: #d7a6ff99;
+  --note-size: 23px;
+  --note-dur: 3.0s;
+  --note-delay: 1.35s;
+  --nx1: 18px;  --ny1: -32px; --nr1: 10deg;
+  --nx2: 34px;  --ny2: -76px; --nr2: -14deg;
+  --nx3: 54px;  --ny3: -116px; --nr3: 12deg;
+}
+
+.mc-note-particle:nth-child(5) {
+  --note-color: #ff8e7a;
+  --note-glow: #ff8e7a99;
+  --note-size: 21px;
+  --note-dur: 2.65s;
+  --note-delay: 1.8s;
+  --nx1: 6px;   --ny1: -26px; --nr1: 15deg;
+  --nx2: 26px;  --ny2: -64px; --nr2: -8deg;
+  --nx3: 38px;  --ny3: -102px; --nr3: 18deg;
+}
+
+.mc-note-particle:nth-child(6) {
+  --note-color: #8dd7c1;
+  --note-glow: #8dd7c199;
+  --note-size: 18px;
+  --note-dur: 2.3s;
+  --note-delay: 2.15s;
+  --nx1: 28px;  --ny1: -20px; --nr1: -10deg;
+  --nx2: 52px;  --ny2: -52px; --nr2: 16deg;
+  --nx3: 78px;  --ny3: -86px; --nr3: -12deg;
+}
+
+/* Flip note fountain direction inward if user drags disc to right/top edge */
+.mc-jukebox[data-h-side="right"] .mc-note-particle {
+  --nx1: -18px;
+  --nx2: -42px;
+  --nx3: -64px;
+}
+
+@keyframes mc-note-fountain {
+  0% {
+    opacity: 0;
+    transform: translate(0, 2px) scale(.55) rotate(0deg);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(var(--nx1), var(--ny1)) scale(1.08) rotate(var(--nr1));
+  }
+  58% {
+    opacity: .95;
+    transform: translate(var(--nx2), var(--ny2)) scale(1.16) rotate(var(--nr2));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--nx3), var(--ny3)) scale(.88) rotate(var(--nr3));
+  }
+}
+
+/* Enlarged, Edge-Safe Minecraft Hover Tooltip ("歌曲名 · 点击展开") */
 .mc-turntable-hint {
   position: absolute;
-  left: 50%;
-  bottom: calc(100% + 8px);
-  transform: translateX(-50%);
-  padding: 4px 8px;
-  background: #12242cf2;
+  left: 0;
+  bottom: calc(100% + 10px);
+  padding: 7px 13px;
+  background: linear-gradient(180deg, #162d36f7, #0f2027f7);
   border: 2px solid;
-  border-color: var(--jb-emerald) #0b171c #0b171c var(--jb-emerald);
-  box-shadow: 0 3px 0 #071014;
-  color: #effff9;
-  font-size: 11px;
-  font-weight: 700;
+  border-color: var(--jb-emerald) #0a151a #0a151a var(--jb-emerald);
+  box-shadow:
+    inset 0 0 0 1px #caffec2b,
+    0 4px 0 #071014,
+    0 10px 22px #030a0dcc;
+  color: #f4fbf8;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: .02em;
+  text-shadow: 1px 2px 0 #050d10;
   white-space: nowrap;
   pointer-events: none;
+  z-index: 6;
   opacity: 0;
   visibility: hidden;
-  transition: opacity .15s, visibility .15s;
+  transform: translateY(4px);
+  transition: opacity .15s ease, transform .15s ease, visibility .15s;
+}
+
+.mc-turntable-hint-song {
+  color: var(--jb-lime);
+}
+
+.mc-turntable-hint-act {
+  color: #dff5ef;
+  font-weight: 700;
+}
+
+.mc-jukebox[data-h-side="right"] .mc-turntable-hint {
+  left: auto;
+  right: 0;
+}
+
+.mc-jukebox[data-v-side="top"] .mc-turntable-hint {
+  bottom: auto;
+  top: calc(100% + 10px);
 }
 
 .mc-jukebox:not(.is-dragging) .mc-jukebox-turntable:is(:hover, :focus-visible) .mc-turntable-hint {
   opacity: 1;
   visibility: visible;
+  transform: translateY(0);
 }
 
 /* Drag grip affordances on Stage 2 & Stage 3 */
@@ -375,7 +531,7 @@
   flex: none;
 }
 
-/* ---------- Mini Bar & Panel Auto-Scrolling Lyrics ---------- */
+/* ---------- Mini Bar & Panel Auto-Scrolling Lyrics (Clickable Triggers) ---------- */
 .mc-mini-lyrics-bar,
 .mc-panel-lyrics-bar {
   position: relative;
@@ -390,6 +546,40 @@
   border-color: #081216 #4d7178 #567d85 #081216;
   box-shadow: inset 2px 2px 0 #071014;
   overflow: hidden;
+  text-align: left;
+  cursor: url("cursors/hand.svg") 7 2, pointer;
+  transition: border-color .15s, background-color .15s, box-shadow .15s;
+}
+
+.mc-mini-lyrics-bar:hover,
+.mc-panel-lyrics-bar:hover {
+  background: linear-gradient(180deg, #142830, #19323c);
+  border-color: #6f9da3 #5c858c #6aa09a #6f9da3;
+  box-shadow: inset 2px 2px 0 #09151a, 0 0 10px #8dd7c124;
+}
+
+.mc-jukebox[data-lyrics-open="true"] .mc-panel-lyrics-bar {
+  border-color: var(--jb-emerald);
+  box-shadow: inset 0 0 0 1px #caffec2e, 0 0 10px #8dd7c130;
+}
+
+.mc-lyrics-open-hint {
+  flex: none;
+  padding: 2px 5px;
+  border: 1px solid #496e75;
+  background: #132830;
+  color: #9ec0c4;
+  font: 700 10px/1.2 Consolas, "Microsoft YaHei", monospace;
+  white-space: nowrap;
+  transition: color .15s, border-color .15s, background-color .15s;
+}
+
+.mc-mini-lyrics-bar:hover .mc-lyrics-open-hint,
+.mc-panel-lyrics-bar:hover .mc-lyrics-open-hint,
+.mc-jukebox[data-lyrics-open="true"] .mc-panel-lyrics-bar .mc-lyrics-open-hint {
+  color: var(--jb-lime);
+  border-color: #8dd7c199;
+  background: #173636;
 }
 
 .mc-lyrics-tag {
@@ -414,6 +604,7 @@
 }
 
 .mc-lyrics-viewport {
+  display: block;
   position: relative;
   flex: 1;
   min-width: 0;
@@ -437,6 +628,7 @@
 }
 
 .mc-lyric-line {
+  display: block;
   height: 20px;
   line-height: 20px;
   font-size: 11.5px;
@@ -548,10 +740,25 @@
   border-color: #ffd3a1 #462619 #3a1f14 #ecc08e;
 }
 
+/* ---------- Stage 3 Workspace: Left Full Jukebox + Right Equal-Size Lyrics Wing ---------- */
+.mc-jukebox-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 432px);
+  align-items: stretch;
+  max-width: 100%;
+}
+
+.mc-jukebox[data-lyrics-open="true"] .mc-jukebox-workspace {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(867px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  gap: 3px;
+}
+
 /* ---------- Expanded Full Jukebox Panel ---------- */
 .mc-jukebox-panel {
   position: relative;
-  width: min(432px, 100%);
+  width: 100%;
+  min-width: 0;
   background: var(--jb-slate-base);
   border: 3px solid;
   border-color: var(--jb-edge-hi) var(--jb-edge-lo) #091317 #6d9499;
@@ -657,40 +864,58 @@
   to { transform: rotate(360deg); }
 }
 
-/* Floating Pixel Musical Notes */
+/* Floating Pixel Musical Notes in Expanded Panel Disc Slot */
 .mc-notes {
   position: absolute;
-  top: 3px;
-  right: 4px;
+  top: 2px;
+  right: 2px;
   pointer-events: none;
-  font: 700 13px/1 Consolas, monospace;
-  color: var(--jb-emerald);
-  text-shadow: 1px 1px 0 #071317;
-  opacity: .35;
+  opacity: .3;
 }
 
 .mc-notes i {
   font-style: normal;
   display: inline-block;
+  font: 800 16px/1 Consolas, monospace;
+  filter: drop-shadow(1px 1px 0 #061014);
 }
+
+.mc-notes i:nth-child(1) { color: #c7f776; }
+.mc-notes i:nth-child(2) { color: #6ef2ff; }
+.mc-notes i:nth-child(3) { color: #ffd863; }
 
 .mc-jukebox[data-playing="true"] .mc-notes {
   opacity: 1;
 }
 
-.mc-jukebox[data-playing="true"] .mc-notes i:first-child {
-  animation: mc-note-float 1.8s steps(6) infinite;
+.mc-jukebox[data-playing="true"] .mc-notes i:nth-child(1) {
+  animation: mc-slot-note-1 1.9s cubic-bezier(.22, .62, .35, 1) infinite;
 }
 
-.mc-jukebox[data-playing="true"] .mc-notes i:last-child {
-  color: var(--jb-lime);
-  animation: mc-note-float 1.8s .75s steps(6) infinite;
+.mc-jukebox[data-playing="true"] .mc-notes i:nth-child(2) {
+  animation: mc-slot-note-2 2.2s .6s cubic-bezier(.22, .62, .35, 1) infinite;
 }
 
-@keyframes mc-note-float {
-  0% { transform: translate(0, 3px); opacity: 0; }
-  25% { opacity: 1; }
-  100% { transform: translate(3px, -8px); opacity: 0; }
+.mc-jukebox[data-playing="true"] .mc-notes i:nth-child(3) {
+  animation: mc-slot-note-3 2.0s 1.2s cubic-bezier(.22, .62, .35, 1) infinite;
+}
+
+@keyframes mc-slot-note-1 {
+  0% { transform: translate(0, 6px) scale(.6); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate(-10px, -26px) scale(1.15) rotate(-14deg); opacity: 0; }
+}
+
+@keyframes mc-slot-note-2 {
+  0% { transform: translate(0, 6px) scale(.6); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate(12px, -30px) scale(1.2) rotate(15deg); opacity: 0; }
+}
+
+@keyframes mc-slot-note-3 {
+  0% { transform: translate(-4px, 6px) scale(.6); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate(4px, -34px) scale(1.1) rotate(-8deg); opacity: 0; }
 }
 
 .mc-track-meta {
@@ -1062,6 +1287,234 @@
   display: inline-block;
 }
 
+/* ---------- Right-Side Equal-Width & Equal-Height Minecraft Lyrics Panel ---------- */
+.mc-lyrics-wing {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--jb-slate-base);
+  border: 3px solid;
+  border-color: var(--jb-edge-hi) var(--jb-edge-lo) #091317 #6d9499;
+  border-radius: 2px;
+  box-shadow:
+    inset 0 0 0 2px #2c4c57,
+    0 6px 0 #0c181e,
+    0 18px 40px #040d11bd;
+  overflow: hidden;
+}
+
+.mc-wing-header {
+  flex: none;
+  cursor: grab;
+}
+
+.mc-wing-book-icon {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  filter: drop-shadow(1px 2px 0 #1f100a);
+}
+
+.mc-wing-body {
+  flex: 1 1 0;
+  height: 0;
+  min-height: 0;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background:
+    radial-gradient(ellipse at 50% 45%, #8dd7c114, transparent 68%),
+    linear-gradient(180deg, #213c46, #172d35);
+}
+
+.mc-wing-banner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #152931;
+  border: 2px solid;
+  border-color: #0b171c #4e737a #567d85 #0b171c;
+  box-shadow: inset 1px 1px 0 #081216;
+}
+
+.mc-wing-track {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.mc-wing-track-disc {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+
+.mc-wing-track-disc .mc-disc-svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mc-wing-track-name {
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--jb-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mc-wing-clock {
+  flex: none;
+  padding: 2px 6px;
+  background: #102329;
+  border: 1px solid #598389;
+  color: var(--jb-emerald);
+  font: 700 11px/1.2 Consolas, "IBM Plex Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-wing-scroll {
+  position: relative;
+  flex: 1 1 0;
+  height: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 84px 8px;
+  background:
+    repeating-linear-gradient(0deg, #ffffff03 0 1px, transparent 1px 22px),
+    #0f1e25;
+  border: 2px solid;
+  border-color: #081115 #4e737a #587f86 #081115;
+  box-shadow: inset 2px 2px 0 #071014;
+  scrollbar-width: thin;
+  scrollbar-color: #6f9297 #0d1a20;
+  display: grid;
+  align-content: start;
+  gap: 4px;
+}
+
+.mc-wing-scroll::-webkit-scrollbar {
+  width: 10px;
+}
+
+.mc-wing-scroll::-webkit-scrollbar-track {
+  background: #0d1a20;
+  border-left: 1px solid #070f13;
+}
+
+.mc-wing-scroll::-webkit-scrollbar-thumb {
+  background: #5b8086;
+  border: 2px solid;
+  border-color: #93b8bd #1c333b #1c333b #93b8bd;
+}
+
+.mc-wing-line {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-height: 32px;
+  padding: 5px 9px;
+  border: 2px solid transparent;
+  background: transparent;
+  color: #9ab9bd;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.4;
+  text-align: left;
+  transition: background-color .16s, border-color .16s, color .16s, box-shadow .16s;
+}
+
+.mc-wing-line[data-past="true"] {
+  color: #6d8e93;
+}
+
+.mc-wing-line:hover {
+  background: #172e37;
+  border-color: #466a71 #0d1b21 #0d1b21 #3e6067;
+  color: #e6f4f0;
+}
+
+.mc-wing-line-mark {
+  font: 700 11px/1 Consolas, monospace;
+  color: transparent;
+  text-align: center;
+}
+
+.mc-wing-line:hover .mc-wing-line-mark {
+  color: var(--jb-emerald);
+}
+
+.mc-wing-line-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mc-wing-line-time {
+  font: 600 11px/1 Consolas, "IBM Plex Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  color: #6c8e93;
+  opacity: 0;
+  transition: opacity .15s;
+}
+
+.mc-wing-line:hover .mc-wing-line-time {
+  opacity: 1;
+}
+
+.mc-wing-line[data-current="true"] {
+  background: linear-gradient(90deg, #183d3b, #1e4b46 50%, #183d3b);
+  border-color: var(--jb-emerald);
+  box-shadow:
+    inset 0 0 0 1px #caffec33,
+    0 2px 0 #081317,
+    0 0 14px #8dd7c12e;
+  color: #e4ffb0;
+  font-size: 15px;
+  font-weight: 800;
+  text-shadow: 1px 2px 0 #061014, 0 0 10px #8dd7c14d;
+}
+
+.mc-wing-line[data-current="true"] .mc-wing-line-mark {
+  color: var(--jb-lime);
+}
+
+.mc-wing-line[data-current="true"] .mc-wing-line-time {
+  opacity: 1;
+  color: var(--jb-emerald);
+}
+
+.mc-wing-footer {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 9px;
+  background: #13252c;
+  border: 2px solid;
+  border-color: #091318 #4a6e75 #52787f #091318;
+  font: 600 11px/1.2 Consolas, "Microsoft YaHei", monospace;
+  color: var(--jb-muted);
+}
+
+.mc-wing-count {
+  color: var(--jb-emerald);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Pixel SVG Icons inside buttons */
 .mc-pixel-svg {
   width: 14px;
@@ -1084,24 +1537,30 @@
   }
 
   .mc-jukebox-turntable {
-    width: 62px;
-    height: 62px;
+    width: 34px;
+    height: 34px;
   }
 
   .mc-turntable-well {
-    width: 48px;
-    height: 48px;
+    width: 26px;
+    height: 26px;
   }
 
   .mc-vinyl-platter,
   .mc-vinyl-platter svg {
-    width: 42px;
-    height: 42px;
+    width: 23px;
+    height: 23px;
   }
 
   .mc-tonearm {
-    width: 24px;
-    height: 29px;
+    width: 14px;
+    height: 17px;
+    transform-origin: 11px 3px;
+  }
+
+  .mc-turntable-hint {
+    font-size: 14px;
+    padding: 6px 11px;
   }
 
   .mc-jukebox-mini {
@@ -1128,11 +1587,30 @@
     width: 29px;
   }
 
-  .mc-jukebox-panel {
+  .mc-jukebox-workspace,
+  .mc-jukebox[data-lyrics-open="true"] .mc-jukebox-workspace {
+    grid-template-columns: minmax(0, 1fr);
     width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
     max-height: calc(100dvh - var(--header, 70px) - 24px);
+    overflow-y: auto;
+  }
+
+  .mc-jukebox[data-lyrics-open="true"] .mc-lyrics-wing {
+    height: 240px;
+  }
+
+  .mc-jukebox-panel {
+    width: 100%;
     display: flex;
     flex-direction: column;
+  }
+
+  .mc-jukebox[data-lyrics-open="true"] .mc-wing-body {
+    padding: 8px;
+  }
+
+  .mc-jukebox[data-lyrics-open="true"] .mc-wing-scroll {
+    padding: 48px 6px;
   }
 
   .mc-panel-body {

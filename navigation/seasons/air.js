@@ -15,8 +15,11 @@ export function atmosphere(scene, parts, season, vents, lights) {
     rgb.setHex(color).convertLinearToSRGB();
     tint.push(rgb.r,rgb.g,rgb.b,opacity);
   }
-  for(const [x,y,z,h,w,paint=0xfff4dc,opacity=.35] of vents) {
-    for(let i=0;i<15;i++) sprite(x,y,z,1,w,h,.22+.13*random(),paint,opacity);
+  for(const [x,y,z,h,w,paint=0xfff4dc,opacity=.35,chimney=false] of vents) {
+    for(let i=0;i<15;i++) {
+      sprite(x,y,z,chimney?6:1,w,h,chimney?.244:.22+.13*random(),paint,opacity);
+      if(chimney) appearance[appearance.length-2]=i/15;
+    }
   }
   if(season==='beijing') {
     for(let i=0;i<580;i++){
@@ -24,9 +27,21 @@ export function atmosphere(scene, parts, season, vents, lights) {
       sprite(x,0,z,0,.024+.064*random(),7.8,.096+.135*random(),0xf5fcff,.6+.4*random());
     }
   } else if(season==='castle') {
-    for(let i=0;i<38;i++){
-      const x=random()*11-5.5, z=random()*3+2.36;
-      sprite(x,random()*1.75+.55,z,2,.21+random()*.15,0,1.5+random()*1.7,0xffe889,.86);
+    // Pools of light around the bridge, red maples and shaded stream.
+    for(const [x,y,z,r] of [[-.4,1.46,3.83,1.49],[-3.86,.64,3.05,1.52],[3.71,.52,2.84,1.52],[4.59,.42,.24,.76]]){
+      for(let i=0;i<16;i++){
+        sprite(x+(random()-.5)*2*r,y+random()*1.32,z+(random()-.5)*2.24,
+          2,.36+random()*.29,0,1.45+random()*1.97,i%3?0xffdb55:0xfff6a5,1);
+      }
+    }
+    for(const [x,y,z] of [[-3.95,1.06,2.13],[3.92,.6,1.24],[-3.43,1.56,-1.1],[1.71,.73,3.88]]){
+      for(let i=0;i<6;i++) sprite(x,y+random()*.54,z+random()-.5,5,2.2+random()*1.43,0,
+        .047+.036*random(),0xe3d1ff,.22);
+    }
+  } else if(season==='washington') {
+    for(let i=0;i<82;i++){
+      sprite(random()*10.7-5.35,.31+random()*5.48,random()*7.96-2.83,
+        2,.106+random()*.138,0,1.19+random()*1.84,0xffe29a,.89);
     }
   }
   for(const [x,y,z,kind,size,color] of lights) {
@@ -69,15 +84,28 @@ export function atmosphere(scene, parts, season, vents, lights) {
           color.a*=sin(t*3.14159)*(1.-t);
           size*=.22+1.12*t;
         }else if(kind<2.5){
-          p.x+=sin(time*.81+seed.y*9.)*.28;
-          p.y+=sin(time*.67+seed.x*21.)*.23;
-          color.a*=pow(.5+.5*sin(time*motion.w+seed.y*22.),3.);
+          p.x+=sin(time*.81+seed.y*9.)*.43+wind*.22;
+          p.y+=sin(time*.97+seed.x*21.)*.32;
+          p.z+=cos(time*.72+seed.y*16.)*.31;
+          color.a*=.08+.92*pow(.5+.5*sin(time*motion.w+seed.y*22.),2.);
         }else if(kind<3.5){
           // Only a few crystals catch the light at any one time.
           color.a=pow(max(0.,cos(time*motion.w+seed.x*27.)),42.);
           size*=.5+.5*color.a;
-        }else{
+        }else if(kind<4.5){
           color.a=warmth*(.95+.05*sin(seed.y*11.+time*2.3));
+        }else if(kind<5.5){
+          // Let each bank of valley fog drift past, fading at both ends.
+          p.x+=(t-.5)*3.7+wind*.37;
+          p.y+=.12*sin(time*.72+seed.y*24.);
+          color.a*=sin(t*3.14159);
+        }else{
+          // Each column traces a shared curving plume with a wispy tip.
+          p.y+=t*motion.z;
+          p.x+=t*(.72+1.13*wind+.39*sin(time*1.42-6.*t))+.08*cos(seed.y*13.);
+          p.z+=.26*t*sin(time*.84-4.4*t);
+          size*=.22+1.1*t;
+          color.a*=sin(3.14159*t)*(1.-t);
         }
         gl_PointSize=max(1.,size*width*projectionMatrix[0][0]*.5);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
@@ -88,11 +116,25 @@ export function atmosphere(scene, parts, season, vents, lights) {
       void main(){
         vec2 p=2.*gl_PointCoord-1.;
         float d=dot(p,p);
-        float intensity=kind<.5 ? 1.-smoothstep(.17,1.,d):
-          kind<1.5 ? pow(max(0.,1.-d),2.):.51*exp(-4.*d)+.84*exp(-38.*d);
-        if(kind>3.5) intensity=pow(max(0.,1.-d),3.);
-        else if(kind>2.5) intensity+=exp(-65.*abs(p.x*p.y))*max(0.,1.-d);
-        gl_FragColor=vec4(color.rgb,color.a*intensity);
+        float intensity;
+        vec3 rgb=color.rgb;
+        if(kind<.5){
+          intensity=1.-smoothstep(.17,1.,d);
+        }else if(kind<1.5){
+          intensity=pow(max(0.,1.-d),2.);
+        }else if(kind<2.5){
+          rgb=mix(rgb,vec3(1.,1.,.86),exp(-65.*d));
+          intensity=.56*exp(-5.*d)+1.1*exp(-56.*d);
+        }else if(kind<3.5){
+          intensity=.51*exp(-4.*d)+.84*exp(-38.*d);
+          intensity+=exp(-65.*abs(p.x*p.y))*max(0.,1.-d);
+        }else if(kind>4.5 && kind<5.5){
+          vec2 q=vec2(p.x,p.y*3.8+.24*sin(p.x*6.));
+          intensity=pow(max(0.,1.-dot(q,q)),2.);
+        }else{
+          intensity=pow(max(0.,1.-d),3.);
+        }
+        gl_FragColor=vec4(rgb,color.a*intensity);
       }`,
   });
   const dots=new THREE.Points(geometry,material);
@@ -128,6 +170,7 @@ export function fallingLeaves(scene,parts,season,sources) {
   const geometry=new THREE.InstancedBufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(point,3));
   geometry.setIndex(index);
+  // pigment.w selects a path: canopy, typing, local gust, sky, wind front.
   const origin=[],params=[],colors=[];
   const {random}=parts;
   const color=new THREE.Color();
@@ -157,7 +200,30 @@ export function fallingLeaves(scene,parts,season,sources) {
     }
     color.convertLinearToSRGB();
     colors.push(color.r,color.g,color.b,2);
-    params.push(random(),angle,.47+.26*random(),(maple?.083:.061)*(.72+.55*random()));
+    params.push(random(),angle,.47+.26*random(),(maple?.122:.103)*(.72+.55*random()));
+  }
+  // Distribute the fall through three bands of the diorama. Stagger the
+  // initial heights so the sky is already alive on the very first frame.
+  if(spring || maple){
+    const palette=maple?[0xff5724,0xffc231,0xf73c21,0xff8123,0xffdc63]:
+      [0xffb1ce,0xff7aa8,0xffdbe5,0xff9fc0,0xff5b93];
+    const height=maple?9.48:8.42;
+    for(const [n,back,front,size] of [[98,-5.72,-1.6,.069],[116,-1.6,3.74,.104],[32,3.74,5.72,.165]]){
+      for(let i=0;i<n;i++){
+        const z=back+(front-back)*random();
+        origin.push(11.7*random()-6.05,height+.26*z-.68*random(),z,.47+.53*random());
+        params.push((i+random())/n,random()*tau,.111+.072*random(),size*(.76+.51*random())*(spring?1.24:1));
+        color.setHex(palette[i%palette.length]).convertLinearToSRGB();
+        colors.push(color.r,color.g,color.b,3);
+      }
+    }
+    // A gust carries a separate wave from the left tree line across the facade.
+    for(let i=0;i<(spring?118:54);i++){
+      origin.push(-5.9+random()*3.61,1.65+random()*(spring?3.93:5.64),.66+random()*4.14,random());
+      params.push(random(),random()*tau,.48+.31*random(),.074+random()*.093);
+      color.setHex(palette[i%palette.length]).convertLinearToSRGB();
+      colors.push(color.r,color.g,color.b,4);
+    }
   }
   for(const [name,values] of [['origin',origin],['params',params],['pigment',colors]])
     geometry.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(values),4));
@@ -172,39 +238,65 @@ export function fallingLeaves(scene,parts,season,sources) {
       mat2 rot(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
       void main(){
         float t=fract(time*params.z+params.x);
-        float angle=params.y+time*.62+2.6*wind;
         vec3 p=origin.xyz;
-        p.y*=1.-t;
-        p.xz+=vec2(cos(angle),sin(angle))*(.38+params.x*.88)*origin.w;
-        p.x+=t*(.53+1.6*wind)+.23*sin(params.y+time*2.);
-        p.y+=wind*.57*t+.08*sin(angle*3.);
         vec3 v=position*params.w;
-        v.xy=rot(angle+time)*v.xy;
-        v.xz=rot(params.y+time*2.3)*v.xz;
-        v.yz=rot(t*12.+params.x)*v.yz;
-        tint=vec4(pigment.rgb*(.91+.17*sin(angle)),mix(1.,activity,pigment.w));
-        tint.a*=smoothstep(0.,.12,t)*(1.-smoothstep(.83,1.,t));
-        if(pigment.w>1.5){
-          float age=gust-params.x*.21;
-          float u=clamp(age/params.z,0.,1.);
-          float turn=params.y+u*12.;
-          float lift=sin(3.14159*u);
-          ${spring?`
-          vec2 pool=vec2(0.,3.12)+origin.w*vec2(cos(params.y+age),sin(params.y+age));
-          p.xz=mix(origin.xz,pool,u)+lift*vec2(.34*sin(turn),.61*cos(turn));
-          p.y=mix(origin.y,.313,u*u)+lift*(.36+.32*sin(turn));
-          tint.a=smoothstep(0.,.065,age)*(1.-smoothstep(.89,1.,gust));
-          `:`
-          float radius=(.38+.76*origin.w)*lift;
-          p=origin.xyz+vec3(radius*cos(turn),lift*(.63+1.49*origin.w),radius*sin(turn)-.58*lift);
-          tint.a=1.;
-          `}
-          v=position*params.w;
-          v.xy=rot(turn)*v.xy;
-          v.yz=rot(1.57+lift*(params.y+u*8.))*v.yz;
+        if(pigment.w>2.5){
+          // Each leaf sways in its own eddy. Keep a broad face visible
+          // between rolls, with a brighter edge when it turns in the light.
+          float spin=params.y+time*(1.24+origin.w)+wind*1.7;
+          float sway=time*(.86+origin.w*.51)+params.y;
+          float billow=sin(sway)*origin.w;
+          if(pigment.w>3.5){
+            float u=clamp((gust-.18*params.x)/params.z,0.,1.);
+            float arc=sin(3.14159*u);
+            p.x+=u*(8.2+2.1*origin.w);
+            p.y+=arc*(.79+.74*sin(spin))-1.44*u*u;
+            p.z+=arc*cos(spin);
+            tint.a=smoothstep(0.,.17,u)*(1.-smoothstep(.63,1.,u));
+          }else{
+            p.x+=.84*billow+t*1.05+wind*(.75+.58*billow);
+            p.z+=.51*cos(sway)*origin.w+wind*.43*sin(spin);
+            p.y=origin.y*(1.-t)+.16*cos(2.*sway)+wind*(.59+.41*billow);
+            tint.a=(.75+.25*origin.w)*smoothstep(0.,.14,t)*(1.-smoothstep(.91,1.,t));
+          }
+          v.xy=rot(spin+.52*billow)*v.xy;
+          v.xz=rot(.44+.82*cos(spin*1.41))*v.xz;
+          v.yz=rot(.77*sin(spin*1.21)+.36*wind)*v.yz;
+          tint.rgb=pigment.rgb*(.96+.106*sin(spin)+.095*position.y);
+        }else{
+          float angle=params.y+time*.62+2.6*wind;
+          tint=vec4(pigment.rgb*(.91+.17*sin(angle)),mix(1.,activity,pigment.w));
+          if(pigment.w<1.5){
+            p.y*=1.-t;
+            p.xz+=vec2(cos(angle),sin(angle))*(.38+params.x*.88)*origin.w;
+            p.x+=t*(.53+1.6*wind)+.23*sin(params.y+time*2.);
+            p.y+=wind*.57*t+.08*sin(angle*3.);
+            v.xy=rot(angle+time)*v.xy;
+            v.xz=rot(params.y+time*2.3)*v.xz;
+            v.yz=rot(t*12.+params.x)*v.yz;
+            tint.a*=smoothstep(0.,.12,t)*(1.-smoothstep(.83,1.,t));
+          }else{
+            float age=gust-params.x*.21;
+            float u=clamp(age/params.z,0.,1.);
+            float turn=params.y+u*12.;
+            float lift=sin(3.14159*u);
+            ${spring?`
+            vec2 pool=vec2(0.,3.12)+origin.w*vec2(cos(params.y+age),sin(params.y+age));
+            p.xz=mix(origin.xz,pool,u)+lift*vec2(.34*sin(turn),.61*cos(turn));
+            p.y=mix(origin.y,.313,u*u)+lift*(.36+.32*sin(turn));
+            tint.a=smoothstep(0.,.065,age)*(1.-smoothstep(.89,1.,gust));
+            `:`
+            float radius=(.42+1.03*origin.w)*lift;
+            p=origin.xyz+vec3(radius*cos(turn),lift*(.79+2.06*origin.w),radius*sin(turn)-.58*lift);
+            tint.a=1.;
+            `}
+            v.xy=rot(turn)*v.xy;
+            v.yz=rot(1.57+lift*(params.y+u*8.))*v.yz;
+          }
         }
         tint.a*=1.-smoothstep(5.54,6.14,max(abs(p.x),abs(p.z)));
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p+v,1.);
+        if(pigment.w>2.5) tint.a*=1.-smoothstep(.84,.98,gl_Position.y/gl_Position.w);
       }`,
     fragmentShader:'varying vec4 tint; void main(){gl_FragColor=tint;}',
   });

@@ -10,11 +10,11 @@ const seasons = {
   },
   washington: {
     view: { yaw: .35, pitch: .405, centre: 1.9, spanHeight: 6.9 },
-    trim: [0x203944, 0xe4cf91, 0x516f61, 0x92b95a], interval: [18, 30],
+    trim: [0x203944, 0xe4cf91, 0x516f61, 0x92b95a], interval: [10, 16],
   },
   castle: {
     view: { yaw: .46, pitch: .328, centre: 3.04, spanHeight: 9.35 },
-    trim: [0x31243d, 0xf6bd62, 0x634051, 0xac6b51], interval: [20, 35],
+    trim: [0x31243d, 0xf6bd62, 0x634051, 0xac6b51], interval: [12, 18],
   },
 };
 
@@ -62,7 +62,7 @@ function weather([min, max]) {
 
 export function createSeason(canvas, gl, start, name, buildScene) {
   const { view, trim, interval } = seasons[name];
-  return createDiorama(canvas, gl, start, scene => {
+  const variant = createDiorama(canvas, gl, start, scene => {
     const parts = model(scene), vents = [], sources = [], lights = [], animations = [];
     const advance = weather(interval);
     pedestal(parts, trim);
@@ -87,4 +87,22 @@ export function createSeason(canvas, gl, start, name, buildScene) {
       leaves?.(local);
     };
   }, view);
+  if (name === 'beijing') return variant;
+
+  // The search UI caps its easing step at 90 ms. Use actual visible seconds
+  // for spring and autumn so a slow frame cannot stretch the weather cycle.
+  let previous = null, elapsed = 0;
+  return {
+    ...variant,
+    release() {
+      previous = null;
+      variant.release();
+    },
+    render(phase) {
+      const now = phase.reduced ? null : performance.now();
+      if (now !== null && previous !== null) elapsed += (now - previous) / 1000;
+      previous = now;
+      variant.render({ ...phase, time: phase.reduced ? 0 : elapsed });
+    },
+  };
 }

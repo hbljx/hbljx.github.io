@@ -248,7 +248,7 @@ function clockTower(scene,p,fx) {
   return time=>{
     gears[0].rotation.z=time*.39;
     gears[1].rotation.z=-time*.585+Math.PI/8;
-    const minutes=8+time*.43;
+    const minutes=8+time*.72;
     hands[0].rotation.z=-(10+minutes/60)*tau/12;
     hands[1].rotation.z=-minutes*tau/60;
   };
@@ -363,7 +363,7 @@ function greatHall(p,fx) {
     const chimneyX=x+s*1.73;
     box(chimneyX,4.82,z,.37,1.36,.42,shade,0,true);
     for(const y of [5.76,6.03,6.17])box(chimneyX,y,z,.44,.075,.51,bone);
-    fx.smoke(chimneyX,6.28,z,1.42,.54,0xffdebf,.27);
+    fx.smoke(chimneyX,6.28,z,2.02,.93,0xffe0cf,.44,true);
   }
 
   // West gallery and twin gatehouse bastions.
@@ -430,7 +430,13 @@ export function buildScene(scene,parts,fx) {
   for(const x of [1.023,1.77,2.51])fx.light(x,2.597,1.124,1.71,0xff9f31);
   // A startled flock makes a single loop above the roofs, returning to
   // the same cornice. Stagger each take-off to avoid uniform movement.
-  fx.birds(4,({gust},i)=>{
+  fx.birds(6,({gust,time},i)=>{
+    // Two swifts keep circling above the tree line between gusts.
+    if(i>=4){
+      const a=time*(i===4?.54:.48)+(i===4?.03:1.14);
+      const y=7.1+(i-4)*.48+.58*Math.sin(a*2.);
+      return [4.76*Math.cos(a),y,3.92*Math.sin(a),a,.76+.24*Math.cos(a*4.)];
+    }
     const u=THREE.MathUtils.clamp((gust-i*.036)/.88,0,1);
     const a=tau*u+1.13+i*.19, fly=Math.min(1,Math.sin(Math.PI*u)*2.7);
     const x=THREE.MathUtils.lerp(-1.86+i*.344,4.16*Math.cos(a),fly);

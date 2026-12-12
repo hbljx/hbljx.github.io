@@ -10,14 +10,14 @@ function jets(scene,z,clock,power) {
   for(let j=0;j<12;j++){
     const a=j*tau/12;
     const x=Math.sin(a), d=Math.cos(a);
-    const height=j%2===0?.77:.52;
+    const height=j%2===0?1.22:.74;
     const r=j%2===0?.98:1.077;
     const offset=positions.length/3;
     for(let i=0;i<=18;i++){
       const t=i/18;
       for(let side=0;side<5;side++){
         const b=tau*side/5;
-        const w=.028*(1-.28*t);
+        const w=.038*(1-.36*t);
         const radius=.105+(r-.105)*t;
         positions.push(x*radius+w*d*Math.cos(b), .893-.598*t+w*Math.sin(b), d*radius-w*x*Math.cos(b));
         uv.push(t,j);
@@ -44,7 +44,7 @@ function jets(scene,z,clock,power) {
       void main(){
         float t=uv.x;
         vec3 p=position;
-        p.y+=4.*t*(1.-t)*heightLight.x*(power+.036*sin(clock*2.64+uv.y));
+        p.y+=4.*t*(1.-t)*heightLight.x*(power+.085*sin(clock*2.64+uv.y));
         coord=uv;light=heightLight.y;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       }`,
@@ -53,8 +53,9 @@ function jets(scene,z,clock,power) {
       varying float light;
       varying vec2 coord;
       void main(){
-        float shimmer=step(.57,sin(43.*coord.x-16.*clock+coord.y));
-        gl_FragColor=vec4(mix(vec3(.36,.83,.98),vec3(.99,1.,1.),light*.84+shimmer*.22),.78);
+        float shimmer=smoothstep(.22,.92,sin(36.*coord.x-14.*clock+coord.y));
+        vec3 water=mix(vec3(.13,.68,.91),vec3(.91,1.,1.),light*.76+shimmer*.32);
+        gl_FragColor=vec4(water,.83+.16*shimmer);
       }`,
   });
   const water=new THREE.Mesh(shape,material);
@@ -65,7 +66,7 @@ function jets(scene,z,clock,power) {
   for(let i=0;i<156;i++){
     const a=tau*(i%12)/12, angle=2.39*i;
     const r=i%2===0?.98:1.077;
-    drops.push(r*Math.sin(a),r*Math.cos(a),i*.623, Math.sin(angle),Math.cos(angle),.05+(i%9)*.017);
+    drops.push(r*Math.sin(a),r*Math.cos(a),i*.623, Math.sin(angle),Math.cos(angle),.08+(i%9)*.026);
   }
   const spray=new THREE.BufferGeometry();
   const buffer=new THREE.InterleavedBuffer(new Float32Array(drops),6);
@@ -83,8 +84,8 @@ function jets(scene,z,clock,power) {
         vec2 xz=position.xy+spray.xy*f*.19;
         vec3 p=vec3(xz.x,.295+f*(1.-f)*4.*spray.z*power,xz.y);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-        gl_PointSize=1.8+5.*projectionMatrix[0][0];
-        light=(1.-f)*.86;
+        gl_PointSize=2.3+10.*projectionMatrix[0][0];
+        light=(1.-f*f)*.94;
       }`,
     fragmentShader:`
       varying float light;
@@ -124,8 +125,11 @@ export function fountain(scene,p,z) {
         float ripples=sin(d*56.-clock*9.);
         float rays=sin(p.y*36.+clock*1.4+sin(p.x*23.+clock))*.04;
         vec3 color=mix(vec3(.13,.56,.68),vec3(.43,.91,.92),radius*.76+rays);
-        color+=.26*step(.73,ripples)*(1.-smoothstep(.0,.29,d));
-        color+=.13*step(.95,sin(44.*radius-4.*clock+5.*rays));
+        // Broken reflections of the jets beneath the spreading splash rings.
+        float reflection=1.-smoothstep(.01,.119,abs(jet+rays*2.4));
+        color+=vec3(.27,.22,.13)*reflection*smoothstep(.24,.79,radius);
+        color+=.32*smoothstep(.53,.91,ripples)*(1.-smoothstep(.02,.38,d));
+        color+=.17*smoothstep(.8,.97,sin(39.*radius-4.*clock+7.*rays));
         color-=.21*smoothstep(1.14,1.29,radius);
         gl_FragColor=vec4(color,1.);
       }`,

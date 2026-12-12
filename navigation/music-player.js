@@ -30,6 +30,7 @@ const ICONS = {
   volMute: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10L5 10H2zm9-1h2v2h2V5h1v2h-1v2h1v2h-1V9h-2v2h-2V9h1V7h-1z"/></svg>',
   up: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 4h2v2h2v2h2v3H3V8h2V6h2z"/></svg>',
   down: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5h10v3h-2v2H9v2H7v-2H5V8H3z"/></svg>',
+  left: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h2v10H9V11H7V9H5V7h2V5h2z"/></svg>',
   vinylMini: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1h6v1h2v2h2v6h-2v2h-2v2H5v-2H3v-2H1V4h2V2h2zm1 4v1H5v4h1v1h4v-1h1V6h-1V5zm1 2h2v2H7z"/></svg>',
 };
 
@@ -43,6 +44,18 @@ function jukeboxBoxSvg() {
     <path fill="#9d6641" d="M5.6 11.7h1.4v1.4H5.6zm2.4 1.2h1.4v1.4H8zm-2.4 2.2h1.4v1.4H5.6zm2.4 1.2h1.4v1.4H8z"/>
     <path fill="#5b3520" d="M12.7 12 20.8 8.1v9.2l-8.1 4z"/>
     <path fill="#452717" d="m13.6 14.3 6.3-3v1.3l-6.3 3zm0 3.1 6.3-3v1.3l-6.3 3z"/>
+  </svg>`;
+}
+
+function lyricTomeSvg() {
+  return `<svg class="mc-wing-book-icon" viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="#22120a" d="M4 2h15v2h2v16h-2v2H4v-2H2V4h2z"/>
+    <path fill="#7c482b" d="M4 4h14v16H4z"/>
+    <path fill="#5a321d" d="M4 4h3v16H4z"/>
+    <path fill="#f2e3c2" d="M18 5h2v14h-2zM7 4h10v1H7z"/>
+    <path fill="#e5b467" d="M7 6h1v12H7zm10 0h1v12h-1zM8 6h9v1H8zm0 11h9v1H8z"/>
+    <path fill="#98f58c" d="M12 8h4v2h-3v4h-3v-2h2V8z"/>
+    <path fill="#c7f776" d="M10 13h2v2h-2z"/>
   </svg>`;
 }
 
@@ -89,6 +102,32 @@ function gramophoneTonearmSvg() {
 
 function rivetsHtml() {
   return '<i class="mc-rivet mc-rivet-tl" aria-hidden="true"></i><i class="mc-rivet mc-rivet-tr" aria-hidden="true"></i><i class="mc-rivet mc-rivet-bl" aria-hidden="true"></i><i class="mc-rivet mc-rivet-br" aria-hidden="true"></i>';
+}
+
+function noteFountainHtml() {
+  const singleNote = `<svg viewBox="0 0 16 16" aria-hidden="true">
+    <path fill="#071216" d="M7 1h5v2h2v4h-3V5H9v7H8v2H4v-1H3v-3h1V9h3V1z"/>
+    <path fill="currentColor" d="M8 2h3v1h2v2h-2V4H9v8H5v-2h3V2z"/>
+    <path fill="#ffffffb8" d="M8 2h2v1H8zM5 10h1v1H5z"/>
+  </svg>`;
+  const doubleNote = `<svg viewBox="0 0 16 16" aria-hidden="true">
+    <path fill="#071216" d="M5 2h10v9h-1v2h-3v-1h-1v-2h1V9h2V5H7v8H6v2H2v-1H1v-2h1v-1h3V2z"/>
+    <path fill="currentColor" d="M6 3h8v2H7v8H3v-2h3V3zm8 2v6h-3V9h2V5h1z"/>
+    <path fill="#ffffffb8" d="M6 3h5v1H6zM3 11h1v1H3z"/>
+  </svg>`;
+  const sparkleNote = `<svg viewBox="0 0 16 16" aria-hidden="true">
+    <path fill="#071216" d="M6 2h8v2h1v6h-1v2h-3v-2h2V6H8v7H7v2H3v-2H2v-1h1v-1h3V2z"/>
+    <path fill="currentColor" d="M7 3h6v2H8v8H4v-2h3V3zm6 2v5h-2V9h1V5h1zM2 3h1V2h1v1h1v1H4v1H3V4H2V3z"/>
+    <path fill="#ffffffcc" d="M3 3h1v1H3zm4 0h4v1H7z"/>
+  </svg>`;
+  return [
+    singleNote,
+    doubleNote,
+    sparkleNote,
+    doubleNote,
+    singleNote,
+    sparkleNote,
+  ].map(svg => `<i class="mc-note-particle">${svg}</i>`).join('');
 }
 
 function formatTime(seconds) {
@@ -212,6 +251,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   let anchor = isValidAnchor(saved.anchor) ? saved.anchor : null;
   // Stage 1 ('disc') -> Stage 2 ('mini') -> Stage 3 ('panel'). Always default to 'disc' on startup.
   let stage = 'disc';
+  let lyricsWingOpen = false;
   let playing = false;
   let scrubbing = false;
   let pendingSeekRatio = null;
@@ -224,6 +264,8 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   let activeLyricIndex = -1;
   let lyricRaf = 0;
   let lyricLoadToken = 0;
+  let userWingScrollUntil = 0;
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
   const audio = new Audio();
   audio.preload = 'none';
@@ -237,17 +279,20 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   root.dataset.playing = 'false';
   root.dataset.mode = mode;
   root.dataset.stage = stage;
+  root.dataset.lyricsOpen = 'false';
+  root.dataset.hSide = anchor?.h || 'left';
+  root.dataset.vSide = anchor?.v || 'bottom';
   if (anchor) root.dataset.customPos = 'true';
 
   root.innerHTML = `
     <button type="button" class="mc-jukebox-turntable" data-action="to-mini" aria-label="展开迷你唱片条（按住可拖动位置）">
       ${rivetsHtml()}
-      <span class="mc-turntable-notes" aria-hidden="true">♪♫</span>
+      <span class="mc-turntable-notes" aria-hidden="true">${noteFountainHtml()}</span>
       <span class="mc-turntable-well">
         <span class="mc-vinyl-platter"></span>
       </span>
       ${gramophoneTonearmSvg()}
-      <span class="mc-turntable-hint">点击展开 · 按住拖动</span>
+      <span class="mc-turntable-hint"><span class="mc-turntable-hint-song"></span><span class="mc-turntable-hint-act"> · 点击展开</span></span>
     </button>
 
     <div class="mc-jukebox-mini" hidden>
@@ -266,7 +311,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
           <button type="button" class="mc-btn mc-btn-icon mc-btn-play" data-action="toggle" aria-label="播放音乐" title="播放">${ICONS.play}</button>
           <button type="button" class="mc-btn mc-btn-icon" data-action="next" aria-label="下一首" title="下一首">${ICONS.next}</button>
           <button type="button" class="mc-btn mc-btn-icon" data-action="cycle-mode" aria-label="切换播放模式" title="播放模式"></button>
-          <button type="button" class="mc-btn mc-btn-wood" data-action="to-panel" aria-controls="mc-jukebox-panel" title="展开完整歌单面板">
+          <button type="button" class="mc-btn mc-btn-wood" data-action="to-panel" aria-controls="mc-jukebox-workspace" title="展开完整歌单面板">
             ${ICONS.up}<span class="mc-btn-expand-label">歌单</span>
           </button>
           <button type="button" class="mc-btn mc-btn-icon" data-action="to-disc" aria-label="收起为留声机黑胶碟片" title="收起为黑胶碟片">
@@ -275,97 +320,130 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
         </div>
         <div class="mc-mini-progress" aria-hidden="true"><i></i></div>
       </div>
-      <div class="mc-mini-lyrics-bar" aria-label="实时滚动歌词">
+      <button type="button" class="mc-mini-lyrics-bar" data-action="open-lyrics-panel" aria-label="点击展开完整面板与右侧歌词面板" title="点击展开完整面板与右侧歌词面板">
         <span class="mc-lyrics-tag" aria-hidden="true">♪ 词</span>
-        <div class="mc-lyrics-viewport">
-          <div class="mc-lyrics-reel" aria-live="off"></div>
-        </div>
-      </div>
+        <span class="mc-lyrics-viewport">
+          <span class="mc-lyrics-reel" aria-live="off"></span>
+        </span>
+        <span class="mc-lyrics-open-hint" aria-hidden="true">词谱 ▸</span>
+      </button>
     </div>
 
-    <div class="mc-jukebox-panel" id="mc-jukebox-panel" hidden>
-      <header class="mc-panel-header">
-        ${rivetsHtml()}
-        <div class="mc-header-brand">
-          <span class="mc-drag-grip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-          ${jukeboxBoxSvg()}
-          <h2 class="mc-header-title">${defaultPlaylist.title || '唱片机歌单 · JUKEBOX'}</h2>
-        </div>
-        <div class="mc-header-actions">
-          <button type="button" class="mc-btn mc-btn-wood" data-action="to-mini" title="收起为迷你唱片条">
-            ${ICONS.down}<span>迷你</span>
-          </button>
-          <button type="button" class="mc-btn mc-btn-icon mc-btn-wood" data-action="to-disc" aria-label="收起为留声机黑胶碟片" title="收起为黑胶碟片">
-            ${ICONS.vinylMini}
-          </button>
-        </div>
-      </header>
-
-      <div class="mc-panel-body">
-        <div class="mc-now-playing">
-          <div class="mc-disc-slot">
-            <span class="mc-now-disc"></span>
-            <span class="mc-notes" aria-hidden="true"><i>♪</i><i>♫</i></span>
+    <div class="mc-jukebox-workspace" id="mc-jukebox-workspace" hidden>
+      <div class="mc-jukebox-panel" id="mc-jukebox-panel">
+        <header class="mc-panel-header">
+          ${rivetsHtml()}
+          <div class="mc-header-brand">
+            <span class="mc-drag-grip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            ${jukeboxBoxSvg()}
+            <h2 class="mc-header-title">${defaultPlaylist.title || '唱片机歌单 · JUKEBOX'}</h2>
           </div>
-          <div class="mc-track-meta">
-            <p class="mc-now-title"></p>
-            <div class="mc-now-subrow">
-              <span class="mc-now-artist"></span>
-              <span class="mc-now-time">00:00 / 00:00</span>
-            </div>
-            <div class="mc-xp-wrap">
-              <div class="mc-xp-bar">
-                <div class="mc-xp-fill"></div>
-                <input type="range" class="mc-xp-range" min="0" max="1000" value="0" aria-label="播放进度">
-              </div>
-              <div class="mc-xp-status">
-                <span class="mc-xp-mode-hint"></span>
-                <span class="mc-xp-percent">0%</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="mc-panel-lyrics-bar" aria-label="实时滚动歌词">
-          <span class="mc-lyrics-tag" aria-hidden="true">♪ 词</span>
-          <div class="mc-lyrics-viewport">
-            <div class="mc-lyrics-reel" aria-live="off"></div>
-          </div>
-        </div>
-
-        <div class="mc-transport-row">
-          <button type="button" class="mc-btn" data-action="prev" aria-label="上一首">
-            ${ICONS.prev}<span class="mc-btn-label">上一首</span>
-          </button>
-          <button type="button" class="mc-btn mc-btn-play" data-action="toggle" aria-label="播放音乐">
-            <span class="mc-main-play-icon">${ICONS.play}</span><span class="mc-main-play-label">播放</span>
-          </button>
-          <button type="button" class="mc-btn" data-action="next" aria-label="下一首">
-            ${ICONS.next}<span class="mc-btn-label">下一首</span>
-          </button>
-          <div class="mc-volume-box" role="group" aria-label="音量控制">
-            <button type="button" class="mc-mute-btn" data-action="mute" aria-label="静音切换" title="静音切换">${ICONS.volOn}</button>
-            <div class="mc-vol-bars">
-              <button type="button" class="mc-vol-step" data-step="1" aria-label="音量 25%"></button>
-              <button type="button" class="mc-vol-step" data-step="2" aria-label="音量 50%"></button>
-              <button type="button" class="mc-vol-step" data-step="3" aria-label="音量 75%"></button>
-              <button type="button" class="mc-vol-step" data-step="4" aria-label="音量 100%"></button>
-            </div>
-          </div>
-        </div>
-
-        <div class="mc-mode-row" role="radiogroup" aria-label="播放模式">
-          ${MODES.map(m => `
-            <button type="button" class="mc-btn mc-mode-btn" role="radio" data-mode="${m.id}" aria-checked="${m.id === mode}">
-              <span class="mc-mode-dot" aria-hidden="true"></span>
-              ${ICONS[m.id]}
-              <span>${m.label}</span>
+          <div class="mc-header-actions">
+            <button type="button" class="mc-btn mc-btn-wood" data-action="to-mini" title="收起为迷你唱片条">
+              ${ICONS.down}<span>迷你</span>
             </button>
-          `).join('')}
-        </div>
+            <button type="button" class="mc-btn mc-btn-icon mc-btn-wood" data-action="to-disc" aria-label="收起为留声机黑胶碟片" title="收起为黑胶碟片">
+              ${ICONS.vinylMini}
+            </button>
+          </div>
+        </header>
 
-        <div class="mc-playlist-box" role="listbox" aria-label="音乐歌单列表"></div>
+        <div class="mc-panel-body">
+          <div class="mc-now-playing">
+            <div class="mc-disc-slot">
+              <span class="mc-now-disc"></span>
+              <span class="mc-notes" aria-hidden="true"><i>♪</i><i>♫</i><i>♬</i></span>
+            </div>
+            <div class="mc-track-meta">
+              <p class="mc-now-title"></p>
+              <div class="mc-now-subrow">
+                <span class="mc-now-artist"></span>
+                <span class="mc-now-time">00:00 / 00:00</span>
+              </div>
+              <div class="mc-xp-wrap">
+                <div class="mc-xp-bar">
+                  <div class="mc-xp-fill"></div>
+                  <input type="range" class="mc-xp-range" min="0" max="1000" value="0" aria-label="播放进度">
+                </div>
+                <div class="mc-xp-status">
+                  <span class="mc-xp-mode-hint"></span>
+                  <span class="mc-xp-percent">0%</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <button type="button" class="mc-panel-lyrics-bar" data-action="toggle-lyrics-wing" aria-expanded="false" aria-controls="mc-lyrics-wing" title="点击展开或收起右侧歌词播放面板">
+            <span class="mc-lyrics-tag" aria-hidden="true">♪ 词</span>
+            <span class="mc-lyrics-viewport">
+              <span class="mc-lyrics-reel" aria-live="off"></span>
+            </span>
+            <span class="mc-lyrics-open-hint" data-role="panel-lyrics-hint" aria-hidden="true">词谱 ▸</span>
+          </button>
+
+          <div class="mc-transport-row">
+            <button type="button" class="mc-btn" data-action="prev" aria-label="上一首">
+              ${ICONS.prev}<span class="mc-btn-label">上一首</span>
+            </button>
+            <button type="button" class="mc-btn mc-btn-play" data-action="toggle" aria-label="播放音乐">
+              <span class="mc-main-play-icon">${ICONS.play}</span><span class="mc-main-play-label">播放</span>
+            </button>
+            <button type="button" class="mc-btn" data-action="next" aria-label="下一首">
+              ${ICONS.next}<span class="mc-btn-label">下一首</span>
+            </button>
+            <div class="mc-volume-box" role="group" aria-label="音量控制">
+              <button type="button" class="mc-mute-btn" data-action="mute" aria-label="静音切换" title="静音切换">${ICONS.volOn}</button>
+              <div class="mc-vol-bars">
+                <button type="button" class="mc-vol-step" data-step="1" aria-label="音量 25%"></button>
+                <button type="button" class="mc-vol-step" data-step="2" aria-label="音量 50%"></button>
+                <button type="button" class="mc-vol-step" data-step="3" aria-label="音量 75%"></button>
+                <button type="button" class="mc-vol-step" data-step="4" aria-label="音量 100%"></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="mc-mode-row" role="radiogroup" aria-label="播放模式">
+            ${MODES.map(m => `
+              <button type="button" class="mc-btn mc-mode-btn" role="radio" data-mode="${m.id}" aria-checked="${m.id === mode}">
+                <span class="mc-mode-dot" aria-hidden="true"></span>
+                ${ICONS[m.id]}
+                <span>${m.label}</span>
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="mc-playlist-box" role="listbox" aria-label="音乐歌单列表"></div>
+        </div>
       </div>
+
+      <section class="mc-lyrics-wing" id="mc-lyrics-wing" aria-label="我的世界风格歌词播放面板" hidden>
+        <header class="mc-panel-header mc-wing-header">
+          ${rivetsHtml()}
+          <div class="mc-header-brand">
+            ${lyricTomeSvg()}
+            <h3 class="mc-header-title">像素词谱 · LYRICS</h3>
+          </div>
+          <div class="mc-header-actions">
+            <button type="button" class="mc-btn mc-btn-wood" data-action="close-lyrics" aria-label="收起右侧歌词面板" title="收起右侧歌词面板">
+              ${ICONS.left}<span>收起</span>
+            </button>
+          </div>
+        </header>
+        <div class="mc-wing-body">
+          <div class="mc-wing-banner">
+            <div class="mc-wing-track">
+              <span class="mc-wing-track-disc"></span>
+              <strong class="mc-wing-track-name"></strong>
+            </div>
+            <span class="mc-wing-clock">00:00</span>
+          </div>
+          <div class="mc-wing-scroll" role="listbox" aria-label="完整滚动歌词列表"></div>
+          <div class="mc-wing-footer">
+            <span>♪ 点击任意歌词句可跳转播放</span>
+            <span class="mc-wing-count">00 / 00</span>
+          </div>
+        </div>
+      </section>
     </div>
   `;
 
@@ -373,9 +451,11 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
 
   const turntableEl = root.querySelector('.mc-jukebox-turntable');
   const vinylPlatterEl = turntableEl.querySelector('.mc-vinyl-platter');
-  const turntableHintEl = turntableEl.querySelector('.mc-turntable-hint');
+  const turntableHintSongEl = turntableEl.querySelector('.mc-turntable-hint-song');
   const miniEl = root.querySelector('.mc-jukebox-mini');
+  const workspaceEl = root.querySelector('.mc-jukebox-workspace');
   const panelEl = root.querySelector('.mc-jukebox-panel');
+  const wingEl = root.querySelector('.mc-lyrics-wing');
   const miniDiscEl = root.querySelector('.mc-mini-disc');
   const miniTitleEl = root.querySelector('.mc-mini-title');
   const miniArtistEl = root.querySelector('.mc-mini-artist');
@@ -383,10 +463,17 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   const miniModeBtn = miniEl.querySelector('[data-action="cycle-mode"]');
   const miniToPanelBtn = miniEl.querySelector('.mc-mini-controls [data-action="to-panel"]');
   const panelToMiniBtn = panelEl.querySelector('[data-action="to-mini"]');
+  const panelLyricsBtn = panelEl.querySelector('.mc-panel-lyrics-bar');
+  const panelLyricsHintEl = panelEl.querySelector('[data-role="panel-lyrics-hint"]');
   const miniLyricsViewport = miniEl.querySelector('.mc-lyrics-viewport');
   const miniLyricsReel = miniEl.querySelector('.mc-lyrics-reel');
   const panelLyricsViewport = panelEl.querySelector('.mc-lyrics-viewport');
   const panelLyricsReel = panelEl.querySelector('.mc-lyrics-reel');
+  const wingTrackDiscEl = wingEl.querySelector('.mc-wing-track-disc');
+  const wingTrackNameEl = wingEl.querySelector('.mc-wing-track-name');
+  const wingClockEl = wingEl.querySelector('.mc-wing-clock');
+  const wingScrollEl = wingEl.querySelector('.mc-wing-scroll');
+  const wingCountEl = wingEl.querySelector('.mc-wing-count');
   const nowDiscEl = panelEl.querySelector('.mc-now-disc');
   const nowTitleEl = panelEl.querySelector('.mc-now-title');
   const nowArtistEl = panelEl.querySelector('.mc-now-artist');
@@ -411,13 +498,27 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   }
 
   function applyAnchoredPosition() {
-    if (!anchor) return;
     const vw = document.documentElement.clientWidth || window.innerWidth;
     const vh = document.documentElement.clientHeight || window.innerHeight;
     const pad = edgePad();
     const rect = root.getBoundingClientRect();
-    const w = rect.width || root.offsetWidth || 72;
-    const h = rect.height || root.offsetHeight || 72;
+    const w = rect.width || root.offsetWidth || 36;
+    const h = rect.height || root.offsetHeight || 36;
+
+    if (!anchor) {
+      root.dataset.hSide = 'left';
+      root.dataset.vSide = 'bottom';
+      // Keep default bottom-left CSS placement unless widget exceeds viewport edge
+      if (rect.right > vw - pad || rect.top < pad) {
+        const clampedLeft = Math.min(Math.max(pad, rect.left), Math.max(pad, vw - w - pad));
+        const clampedTop = Math.min(Math.max(pad, rect.top), Math.max(pad, vh - h - pad));
+        root.style.left = `${Math.round(clampedLeft)}px`;
+        root.style.top = `${Math.round(clampedTop)}px`;
+        root.style.right = 'auto';
+        root.style.bottom = 'auto';
+      }
+      return;
+    }
 
     const desiredLeft = anchor.h === 'left' ? anchor.x : (vw - w - anchor.x);
     const desiredTop = anchor.v === 'top' ? anchor.y : (vh - h - anchor.y);
@@ -429,6 +530,8 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     root.style.right = 'auto';
     root.style.bottom = 'auto';
     root.dataset.customPos = 'true';
+    root.dataset.hSide = anchor.h;
+    root.dataset.vSide = anchor.v;
   }
 
   function currentTrack() {
@@ -456,13 +559,48 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
       ? lines
       : [{ time: 0, text: `${currentTrack().title} - ${currentTrack().artist}` }];
     for (const item of list) {
-      const row = document.createElement('div');
+      const row = document.createElement('span');
       row.className = 'mc-lyric-line';
       const span = document.createElement('span');
       span.textContent = item.text;
       row.append(span);
       reelEl.append(row);
     }
+  }
+
+  function buildWingDom(lines) {
+    wingScrollEl.replaceChildren();
+    const list = lines.length
+      ? lines
+      : [{ time: 0, text: `${currentTrack().title} - ${currentTrack().artist}` }];
+    list.forEach((item, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mc-wing-line';
+      btn.setAttribute('role', 'option');
+      btn.dataset.lineIndex = String(idx);
+      btn.innerHTML = `
+        <span class="mc-wing-line-mark" aria-hidden="true">♪</span>
+        <span class="mc-wing-line-text"></span>
+        <span class="mc-wing-line-time">${formatTime(item.time)}</span>
+      `;
+      btn.querySelector('.mc-wing-line-text').textContent = item.text;
+      wingScrollEl.append(btn);
+    });
+  }
+
+  function scrollWingToActiveLine(smooth = true) {
+    if (stage !== 'panel' || !lyricsWingOpen) return;
+    if (performance.now() < userWingScrollUntil) return;
+    const lineEl = wingScrollEl.children[activeLyricIndex];
+    if (!lineEl) return;
+    const viewH = wingScrollEl.clientHeight;
+    if (viewH <= 0) return;
+    const targetTop = Math.max(0, lineEl.offsetTop - (viewH / 2) + (lineEl.offsetHeight / 2));
+    wingScrollEl.scrollTo({
+      top: targetTop,
+      behavior: (smooth && !reducedMotion.matches) ? 'smooth' : 'instant',
+    });
   }
 
   function updateLineOverflow(viewportEl, lineEl) {
@@ -523,6 +661,27 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
         updateLineOverflow(viewportEl, curLine);
       }
     }
+
+    const wingLines = wingScrollEl.children;
+    const total = wingLines.length;
+    for (let i = 0; i < total; i++) {
+      const el = wingLines[i];
+      const isCur = i === nextIdx;
+      if (isCur) {
+        el.dataset.current = 'true';
+        el.setAttribute('aria-selected', 'true');
+        delete el.dataset.past;
+      } else {
+        delete el.dataset.current;
+        el.setAttribute('aria-selected', 'false');
+        if (i < nextIdx) el.dataset.past = 'true';
+        else delete el.dataset.past;
+      }
+    }
+    wingCountEl.textContent = total
+      ? `${String(Math.min(total, nextIdx + 1)).padStart(2, '0')} / ${String(total).padStart(2, '0')}`
+      : '00 / 00';
+    scrollWingToActiveLine(!force);
   }
 
   function syncLyricsToCurrentTime(overrideSec = null) {
@@ -532,6 +691,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
       : (loadedTrackSrc === track.src && Number.isFinite(audio.currentTime)
           ? audio.currentTime
           : (pendingSeekRatio !== null ? pendingSeekRatio * effectiveDuration(track) : 0));
+    wingClockEl.textContent = formatTime(sec);
     applyActiveLyricIndex(findLyricIndexAt(sec));
   }
 
@@ -558,8 +718,10 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   function mountParsedLyrics(lines) {
     activeLyrics = lines;
     activeLyricIndex = -1;
+    userWingScrollUntil = 0;
     buildReelDom(miniLyricsReel, lines);
     buildReelDom(panelLyricsReel, lines);
+    buildWingDom(lines);
     const track = currentTrack();
     const cur = loadedTrackSrc === track.src && Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
     applyActiveLyricIndex(findLyricIndexAt(cur), true);
@@ -651,14 +813,16 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   function updateTrackHeaderUI() {
     const track = currentTrack();
     vinylPlatterEl.innerHTML = gramophoneVinylSvg(track.disc);
-    turntableHintEl.textContent = `${track.title} · 点击展开`;
+    turntableHintSongEl.textContent = track.title;
     turntableEl.title = `${track.title} - ${track.artist}（点击展开，按住可拖动）`;
     miniDiscEl.innerHTML = discSvg(track.disc, true);
     nowDiscEl.innerHTML = discSvg(track.disc, true);
+    wingTrackDiscEl.innerHTML = discSvg(track.disc, true);
     miniTitleEl.textContent = track.title;
     miniArtistEl.textContent = track.artist;
     nowTitleEl.textContent = track.title;
     nowArtistEl.textContent = track.artist;
+    wingTrackNameEl.textContent = `${track.title} · ${track.artist}`;
 
     for (const [idx, slot] of [...playlistEl.children].entries()) {
       const active = idx === currentIndex;
@@ -707,13 +871,38 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     }
   }
 
-  function setStage(nextStage, restoreFocus = false) {
+  function syncLyricsWingUI() {
+    const showWing = stage === 'panel' && lyricsWingOpen;
+    root.dataset.lyricsOpen = String(showWing);
+    wingEl.hidden = !showWing;
+    panelLyricsBtn.setAttribute('aria-expanded', String(showWing));
+    panelLyricsHintEl.textContent = showWing ? '收起 ◂' : '词谱 ▸';
+  }
+
+  function setLyricsWing(open) {
+    lyricsWingOpen = Boolean(open);
+    syncLyricsWingUI();
+    applyAnchoredPosition();
+    if (stage === 'panel' && lyricsWingOpen) {
+      userWingScrollUntil = 0;
+      requestAnimationFrame(() => scrollWingToActiveLine(false));
+    }
+  }
+
+  function setStage(nextStage, { restoreFocus = false, withLyrics = null } = {}) {
     if (!['disc', 'mini', 'panel'].includes(nextStage)) return;
     stage = nextStage;
+    if (withLyrics !== null) {
+      lyricsWingOpen = Boolean(withLyrics);
+    } else if (stage !== 'panel') {
+      lyricsWingOpen = false;
+    }
+
     root.dataset.stage = stage;
     turntableEl.hidden = stage !== 'disc';
     miniEl.hidden = stage !== 'mini';
-    panelEl.hidden = stage !== 'panel';
+    workspaceEl.hidden = stage !== 'panel';
+    syncLyricsWingUI();
 
     applyAnchoredPosition();
 
@@ -724,6 +913,10 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
         updateLineOverflow(panelLyricsViewport, panelLyricsReel.children[activeLyricIndex]);
         const activeSlot = playlistEl.querySelector('[data-active="true"]');
         activeSlot?.scrollIntoView({ block: 'nearest' });
+        if (lyricsWingOpen) {
+          userWingScrollUntil = 0;
+          scrollWingToActiveLine(false);
+        }
       }
       if (restoreFocus) {
         if (stage === 'disc') turntableEl.focus({ preventScroll: true });
@@ -760,6 +953,22 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     } else {
       void playCurrent();
     }
+  }
+
+  function seekToSeconds(targetSec, autoPlay = true) {
+    const track = currentTrack();
+    const dur = effectiveDuration(track);
+    const clampedSec = Math.max(0, dur > 0 ? Math.min(dur, targetSec) : targetSec);
+    ensureAudioSource();
+    if (Number.isFinite(audio.duration) && audio.duration > 0) {
+      audio.currentTime = clampedSec;
+      pendingSeekRatio = null;
+    } else if (dur > 0) {
+      pendingSeekRatio = clampedSec / dur;
+    }
+    userWingScrollUntil = 0;
+    updateProgressUI(dur > 0 ? clampedSec / dur : 0);
+    if (autoPlay) void playCurrent();
   }
 
   function nextShuffleIndex() {
@@ -833,6 +1042,13 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     setMode(MODES[(idx + 1) % MODES.length].id);
   }
 
+  // Pause auto-center briefly when user manually scrolls the right lyrics list
+  const markManualWingScroll = () => {
+    userWingScrollUntil = performance.now() + 2400;
+  };
+  wingScrollEl.addEventListener('wheel', markManualWingScroll, { passive: true });
+  wingScrollEl.addEventListener('touchmove', markManualWingScroll, { passive: true });
+
   // ---------- Unified Pointer Drag-Anywhere Controller ----------
   let dragState = null;
   let suppressClickUntil = 0;
@@ -852,8 +1068,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     if (event.button !== 0 && event.pointerType === 'mouse') return;
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
-    // Let range sliders and scrollable playlist box handle their own pointer gestures
-    if (target.closest('.mc-xp-range, .mc-playlist-box')) return;
+    if (target.closest('.mc-xp-range, .mc-playlist-box, .mc-wing-scroll')) return;
 
     const rect = root.getBoundingClientRect();
     dragState = {
@@ -895,6 +1110,8 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     root.style.right = 'auto';
     root.style.bottom = 'auto';
     root.dataset.customPos = 'true';
+    root.dataset.hSide = anchor.h;
+    root.dataset.vSide = anchor.v;
   }, { passive: false });
 
   function finishDrag(event) {
@@ -915,6 +1132,8 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
         v: vSide,
         y: Math.round(vSide === 'top' ? lastTop : Math.max(edgePad(), vh - (lastTop + height))),
       };
+      root.dataset.hSide = hSide;
+      root.dataset.vSide = vSide;
       persist();
     }
   }
@@ -922,7 +1141,6 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   window.addEventListener('pointerup', finishDrag);
   window.addEventListener('pointercancel', finishDrag);
 
-  // Suppress synthetic click anywhere immediately following a completed drag gesture
   window.addEventListener('click', event => {
     if (performance.now() < suppressClickUntil) {
       event.preventDefault();
@@ -932,7 +1150,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   }, true);
 
   window.addEventListener('resize', () => {
-    if (anchor) applyAnchoredPosition();
+    applyAnchoredPosition();
   }, { passive: true });
 
   // ---------- Action & Control Clicks ----------
@@ -943,9 +1161,12 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     const actionBtn = target.closest('[data-action]');
     if (actionBtn) {
       const action = actionBtn.dataset.action;
-      if (action === 'to-mini') setStage('mini', true);
-      else if (action === 'to-panel') setStage('panel', true);
-      else if (action === 'to-disc') setStage('disc', true);
+      if (action === 'to-mini') setStage('mini', { restoreFocus: true, withLyrics: false });
+      else if (action === 'to-panel') setStage('panel', { restoreFocus: true, withLyrics: false });
+      else if (action === 'open-lyrics-panel') setStage('panel', { restoreFocus: true, withLyrics: true });
+      else if (action === 'toggle-lyrics-wing') setLyricsWing(!lyricsWingOpen);
+      else if (action === 'close-lyrics') setLyricsWing(false);
+      else if (action === 'to-disc') setStage('disc', { restoreFocus: true, withLyrics: false });
       else if (action === 'toggle') togglePlay();
       else if (action === 'prev') stepPrev(true);
       else if (action === 'next') stepNext(true);
@@ -955,6 +1176,15 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
         audio.muted = muted;
         persist();
         updateVolumeUI();
+      }
+      return;
+    }
+
+    const wingLineBtn = target.closest('.mc-wing-line');
+    if (wingLineBtn) {
+      const lineIdx = Number(wingLineBtn.dataset.lineIndex);
+      if (Number.isInteger(lineIdx) && activeLyrics[lineIdx]) {
+        seekToSeconds(activeLyrics[lineIdx].time, true);
       }
       return;
     }
@@ -995,7 +1225,11 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   root.addEventListener('keydown', event => {
     if (event.key === 'Escape' && stage !== 'disc') {
       event.stopPropagation();
-      setStage(stage === 'panel' ? 'mini' : 'disc', true);
+      if (stage === 'panel' && lyricsWingOpen) {
+        setLyricsWing(false);
+      } else {
+        setStage(stage === 'panel' ? 'mini' : 'disc', { restoreFocus: true });
+      }
     }
   });
 
@@ -1100,5 +1334,6 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     prev: () => stepPrev(true),
     setMode,
     setStage,
+    setLyricsWing,
   };
 }
