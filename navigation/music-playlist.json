@@ -1,0 +1,38 @@
+{
+  "title": "唱片机歌单 · JUKEBOX",
+  "subtitle": "Minecraft · 像素小岛伴奏",
+  "tracks": [
+    {
+      "id": "yizhi-hunshu",
+      "title": "一纸婚书",
+      "artist": "平生不晚 & 祥嘞嘞",
+      "src": "music/一纸婚书.mp3",
+      "duration": 193,
+      "disc": "emerald"
+    },
+    {
+      "id": "chuanshuo-xiqiang",
+      "title": "传说 (戏腔版)",
+      "artist": "平生不晚",
+      "src": "music/传说(戏腔版).flac",
+      "duration": 193,
+      "disc": "gold"
+    },
+    {
+      "id": "nanque",
+      "title": "难却",
+      "artist": "平生不晚",
+      "src": "music/难却.flac",
+      "duration": 204,
+      "disc": "diamond"
+    },
+    {
+      "id": "huangmeixi",
+      "title": "黄梅戏",
+      "artist": "平生不晚",
+      "src": "music/黄梅戏.mp3",
+      "duration": 222,
+      "disc": "amethyst"
+    }
+  ]
+}
