@@ -97,6 +97,39 @@
   --desktop-effect-width: min(46vw, 650px);
   --short-effect-width: clamp(154px,calc((100svh - 535px)*1.185),260px);
 }
+.search-environment[data-effect="d"] {
+  --desktop-effect-width: min(51vw, calc(100vw - var(--gutter) - 490px), 93svh, 790px);
+  --mobile-effect-width: min(98vw, clamp(155px, calc((100svh - 532px) * 1.22), 475px));
+  --short-effect-width: var(--mobile-effect-width);
+}
+.hero-stage .search-environment[data-effect="d"]::before {
+  width:min(88vw, 1220px);
+  aspect-ratio:1.2;
+  background: radial-gradient(ellipse, #080b29 5%, #111735ed 34%, #182648b0 48%, transparent 72%);
+  opacity: .94;
+}
+.hero-stage .search-environment[data-effect="d"]::after { display:none; }
+.search-observatory[data-effect="d"] { filter:drop-shadow(0 13px 14px #0c123675); }
+@media (max-width:700px) {
+  .hero-stage .search-environment[data-effect="d"]::before {
+    top:var(--header);
+    width:145vw;
+    transform:translate(-50%,-15%);
+  }
+}
+@media (min-width:701px) and (prefers-reduced-motion:no-preference) {
+  .hero-stage .search-environment[data-effect="d"]::before,
+  .search-observatory[data-effect="d"] {
+    left:max(73%, calc((100% + var(--gutter) + 470px) / 2));
+  }
+}
+.search-environment[data-effect-visible] .search-observatory[data-interactive] {
+  pointer-events:auto;
+  touch-action:pan-y;
+  cursor:grab;
+  user-select:none;
+}
+.search-environment[data-effect-visible] .search-observatory[data-dragging] {cursor:grabbing}
 .hero-stage .search-environment::before,
 .hero-stage .search-environment::after {
   content: '';
@@ -150,4 +183,26 @@
   .search-observatory,
   .hero-stage .search-environment::before,
   .hero-stage .search-environment::after { left:50%;width:94%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-stage > .search-environment[data-effect="d"] {
+    position:relative;
+    inset:auto;
+    width:min(100%, 440px);
+    aspect-ratio:32/27;
+    align-self:center;
+  }
+  .hero-stage > .search-environment[data-effect="d"]::before { display:none; }
+  .hero-stage > .search-environment[data-effect="d"] .search-observatory {
+    left:50%;
+    width:100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) and (min-width:1000px) {
+  .hero-stage > .search-environment[data-effect="d"] {
+    position:absolute;
+    top:calc(var(--header) + 30px);
+    right:var(--gutter);
+    width:min(100% - 2 * var(--gutter) - 600px, 535px);
+  }
 }

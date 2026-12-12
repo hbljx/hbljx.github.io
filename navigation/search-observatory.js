@@ -11,7 +11,6 @@ const MAX_CLICKS = 4;
 const THEME_DURATION = .64;
 const BREATH_DURATION = 6.8;
 const ROTATION_KEY = 'li-search-effect-rotation.v1';
-const EFFECT_IDS = ['a', 'b', 'c'];
 const EFFECTS = {
   a: {
     artwork: new URL('../assets/scenes/search-optics.webp', import.meta.url),
@@ -29,7 +28,12 @@ const EFFECTS = {
     tone: 'brightness(.96) saturate(.9)',
     load: () => import('./search-effect-portal.js?v=20261129-curtain-light').then(({ drawPortal: draw, drawClick }) => ({ draw, drawClick })),
   },
+  d: {
+    load: () => import('./search-effect-rain.js'),
+    poster: new URL('../assets/scenes/search-rain.webp', import.meta.url),
+  },
 };
+const EFFECT_IDS = Object.keys(EFFECTS);
 const ENGINES = {
   baidu: [70, 240, 166],
   bing: [77, 166, 255],
@@ -49,7 +53,7 @@ function nextEffect() {
   try {
     const saved = JSON.parse(localStorage.getItem(ROTATION_KEY));
     if (EFFECT_IDS.includes(saved?.last)) last = saved.last;
-    if (Array.isArray(saved?.remaining) && saved.remaining.length <= 2 &&
+    if (Array.isArray(saved?.remaining) && saved.remaining.length < EFFECT_IDS.length &&
         new Set(saved.remaining).size === saved.remaining.length &&
         saved.remaining.every(id => EFFECT_IDS.includes(id) && id !== last)) {
       remaining = saved.remaining;
@@ -63,7 +67,7 @@ function nextEffect() {
       const swap = Math.floor(Math.random() * (index + 1));
       [remaining[index], remaining[swap]] = [remaining[swap], remaining[index]];
     }
-    // Keep all three effects in each round and avoid a repeat across two rounds.
+    // Complete each shuffled round and avoid a repeat across two rounds.
     if (remaining[0] === last) {
       const swap = 1 + Math.floor(Math.random() * (remaining.length - 1));
       [remaining[0], remaining[swap]] = [remaining[swap], remaining[0]];
@@ -102,13 +106,8 @@ export function mountSearchObservatory(environment) {
   canvas.className = 'search-observatory';
   canvas.setAttribute('aria-hidden', 'true');
   environment.append(canvas);
-  const context = canvas.getContext('2d');
-  if (!context) return {
-    focus() {}, input() {}, launch() {}, visibility() {}, stop() {},
-    engine(id) {
-      if (Object.hasOwn(ENGINES, id)) stage?.style.setProperty('--search-energy', rgb(ENGINES[id]));
-    },
-  };
+  // Each canvas can acquire only one kind of context. Wait for the random choice.
+  let context;
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
@@ -125,6 +124,9 @@ export function mountSearchObservatory(environment) {
   let colorFrom = ENGINES.baidu, color = ENGINES.baidu;
   let pointerX = 0, pointerY = 0;
   const clicks = [];
+  // In the static layout the user can still rotate the model when the form
+  // has scrolled out of sight. No animation loop runs in that layout.
+  const canDraw = () => !document.hidden && (visible || (phase.reduced && !!variant?.render));
 
   function updateTheme(engineTime) {
     const progress = smooth(engineTime);
@@ -145,15 +147,19 @@ export function mountSearchObservatory(environment) {
   }
 
   function draw(now = performance.now()) {
-    if (!variant || !canvas.width || !canvas.height) return;
-    context.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0);
-    context.clearRect(0, 0, WIDTH, HEIGHT);
-    context.save();
+    if (!variant || !canDraw() || !canvas.width || !canvas.height) return;
     const entry = entranceAge / ENTRANCE_DURATION;
     phase.entrance = smooth(clamp((entry - .14) / .86));
     phase.time = phase.reduced ? 0 : time;
     phase.motionTime = phase.reduced ? 0 : motionTime;
     phase.breath = phase.reduced ? .5 : .5 - .5 * Math.cos(time * 2 * Math.PI / BREATH_DURATION);
+    if (variant.render) {
+      variant.render(phase);
+      return;
+    }
+    context.setTransform(canvas.width / WIDTH, 0, 0, canvas.height / HEIGHT, 0, 0);
+    context.clearRect(0, 0, WIDTH, HEIGHT);
+    context.save();
     const arrival = (1 - smooth(entry)) * 5;
     context.translate(phase.parallaxX * 5, ART_TOP + phase.parallaxY * 4 + arrival);
     drawSearchParticles(context, phase, canvas.dataset.effect);
@@ -212,7 +218,7 @@ export function mountSearchObservatory(environment) {
   }
 
   function start() {
-    if (!visible || document.hidden) return;
+    if (!canDraw()) return;
     if (phase.reduced) {
       themeAge = themeDuration;
       updateTheme(1);
@@ -233,7 +239,7 @@ export function mountSearchObservatory(environment) {
 
   function resize() {
     const { width, height } = canvas.getBoundingClientRect();
-    const density = Math.min(devicePixelRatio || 1, 2);
+    const density = Math.min(Math.max(devicePixelRatio || 1, variant?.density ?? 1), 2);
     canvas.width = Math.round(width * density);
     canvas.height = Math.round(height * density);
     phase.compact = width < 400;
@@ -249,7 +255,7 @@ export function mountSearchObservatory(environment) {
   }
 
   function positionOnEffect(event) {
-    if (!variant || !visible || document.hidden || phase.reduced || event.target.closest?.('a, button, form')) return null;
+    if (!variant || variant.render || !visible || document.hidden || phase.reduced || event.target.closest?.('a, button, form')) return null;
     const { left, top, width, height } = canvas.getBoundingClientRect();
     if (!width || !height) return null;
     const x = (event.clientX - left) / width * 2 - 1;
@@ -284,25 +290,59 @@ export function mountSearchObservatory(environment) {
 
   function suspend() {
     environment.removeAttribute('data-effect-visible');
+    variant?.release?.();
     clicks.length = 0;
     resetPointer();
     stop();
   }
   function resume() {
-    environment.toggleAttribute('data-effect-visible', visible && !document.hidden);
+    environment.toggleAttribute('data-effect-visible', canDraw());
     start();
+  }
+  function placeModel() {
+    // In the reduced-motion layout the island map never fades out. Give the
+    // model its own space so the map labels don't cover the shop windows.
+    if (environment.dataset.effect !== 'd' || !stage) return;
+    const parent = phase.reduced ? stage : surface;
+    if (environment.parentElement !== parent) parent.append(environment);
   }
   reducedMotion.addEventListener('change', () => {
     stop();
+    variant?.release?.();
     phase.reduced = reducedMotion.matches;
+    placeModel();
     resetPointer();
-    start();
+    resume();
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); else resume(); });
   window.addEventListener('pagehide', suspend);
   window.addEventListener('pageshow', resume);
   updateTheme(1);
   resume();
+
+  async function loadEffect(effect) {
+    if (effect.poster) {
+      try {
+        const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'low-power' });
+        if (!gl) throw new Error('WebGL2 unavailable');
+        const { createRainShop } = await effect.load();
+        variant = createRainShop(canvas, gl, start);
+        canvas.setAttribute('data-interactive', '');
+      } catch {
+        // The same model, rendered ahead of time for browsers with WebGL disabled.
+        canvas.style.background = `url("${effect.poster.href}") center/contain no-repeat`;
+      }
+    } else {
+      context = canvas.getContext('2d');
+      if (!context) return;
+      const [loadedVariant, image] = await Promise.all([effect.load(), loadArtwork(effect.artwork)]);
+      artwork = toneArtwork(image, effect.tone);
+      variant = loadedVariant;
+    }
+    environment.setAttribute('data-effect-ready', '');
+    resize();
+    resume();
+  }
 
   function selectEffect() {
     const id = nextEffect();
@@ -311,12 +351,8 @@ export function mountSearchObservatory(environment) {
     themeAge = themeAge / themeDuration * nextDuration;
     themeDuration = nextDuration;
     canvas.dataset.effect = environment.dataset.effect = id;
-    Promise.all([effect.load(), loadArtwork(effect.artwork)]).then(([loadedVariant, image]) => {
-      artwork = toneArtwork(image, effect.tone);
-      variant = loadedVariant;
-      environment.setAttribute('data-effect-ready', '');
-      start();
-    }).catch(() => {
+    placeModel();
+    loadEffect(effect).catch(() => {
       // Search remains available even if a decorative asset fails to load.
     });
   }
@@ -348,7 +384,7 @@ export function mountSearchObservatory(environment) {
     launch() { launchCharge = Math.max(phase.charge, targetCharge); launchAt = performance.now(); start(); },
     visibility(value) {
       visible = value;
-      if (visible) resume();
+      if (canDraw()) resume();
       else suspend();
     },
     stop,

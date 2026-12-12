@@ -22,8 +22,10 @@ try {
   await page.reload();await page.waitForSelector('.room-card');
   assert(await page.locator('.search-engines input[value="google"]').isChecked());
   await page.waitForSelector('.search-environment[data-effect-ready]');
-  assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource')
-    .some(r=>/\/(?:engine\/main\.js|vendor\/three\/)/.test(r.name))),false);
+  const resources=await page.evaluate(()=>performance.getEntriesByType('resource').map(r=>r.name));
+  assert(!resources.some(url=>url.includes('/engine/main.js')));
+  assert.equal(resources.some(url=>url.includes('/vendor/three/')),
+    await page.locator('.search-observatory[data-effect="d"][data-interactive]').count()===1);
   // The current header links directly to categories. Older headers use a dialog.
   if(await page.locator('[data-open-search]').count()){
     await page.locator('[data-open-search]').click();assert(await page.locator('#directory').isVisible());await page.keyboard.press('Escape');
