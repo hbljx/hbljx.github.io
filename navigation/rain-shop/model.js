@@ -7,10 +7,11 @@ export function model(parent) {
   const halos = [], contacts = [];
   const cube = new THREE.BoxGeometry();
   const outlineCube = new THREE.EdgesGeometry(cube);
-  const cylinders = new Map();
+  const cylinders = new Map(), ellipsoids = new Map();
   const up = new THREE.Vector3(0, 1, 0), direction = new THREE.Vector3();
   const point = new THREE.Vector3(), normal = new THREE.Vector3(), color = new THREE.Color();
   const rotation = new THREE.Quaternion();
+  const angles = new THREE.Euler(0, 0, 0, 'YXZ');
   const transform = new THREE.Matrix4(), normals = new THREE.Matrix3();
 
   function append(geometry, paint) {
@@ -27,7 +28,47 @@ export function model(parent) {
       positions.push(point.x, point.y, point.z);
       colors.push(color.r * light, color.g * light, color.b * light + (1 - Math.min(light, 1)) * .055);
     }
-    for (const i of geometry.index.array) indices.push(offset + i);
+    if (geometry.index) {
+      for (const i of geometry.index.array) indices.push(offset + i);
+    } else {
+      for (let i = 0; i < position.count; i++) indices.push(offset + i);
+    }
+  }
+
+  function slab(x, y, z, w, h, d, paint, rx = 0, ry = 0, rz = 0) {
+    transform.makeRotationFromEuler(angles.set(rx, ry, rz, 'YXZ'))
+      .scale(point.set(w, h, d)).setPosition(x, y, z);
+    append(cube, paint);
+  }
+
+  function ball(x, y, z, rx, ry, rz, paint, detail = 0) {
+    if (!ellipsoids.has(detail)) ellipsoids.set(detail, new THREE.IcosahedronGeometry(1, detail));
+    transform.makeScale(rx, ry, rz).setPosition(x, y, z);
+    append(ellipsoids.get(detail), paint);
+  }
+
+  function cone(x, y, z, base, top, height, paint, sides = 12, yaw = 0) {
+    const scale = Math.max(base, top);
+    if (!scale) return;
+    const key = [base / scale, top / scale, sides].join('/');
+    if (!cylinders.has(key)) {
+      cylinders.set(key, new THREE.CylinderGeometry(top / scale, base / scale, 1, sides));
+    }
+    transform.makeRotationY(yaw).scale(point.set(scale, height, scale)).setPosition(x, y + height / 2, z);
+    append(cylinders.get(key), paint);
+  }
+
+  // Thin surfaces such as roof tiles can be viewed from either side.
+  function face(vertices, paint) {
+    const first = positions.length / 3;
+    color.setHex(paint);
+    for (const [x,y,z] of vertices) {
+      positions.push(x,y,z);
+      colors.push(color.r, color.g, color.b);
+    }
+    for (let i = first + 1; i < first + vertices.length - 1; i++) {
+      indices.push(first, i, i+1, first, i+1, i);
+    }
   }
 
   function box(x, y, z, w, h, d, paint, yaw = 0, outline = false) {
@@ -79,9 +120,12 @@ export function model(parent) {
     cube.dispose();
     outlineCube.dispose();
     for (const shape of cylinders.values()) shape.dispose();
+    for (const shape of ellipsoids.values()) shape.dispose();
   }
 
-  return { box, rod, panel, finish,
+  let seed = 53813;
+  return { box, rod, panel, finish, slab, ball, cone, face,
+    random: () => (seed = seed * 16807 % 2147483647) / 2147483647,
     glow: (x,y,z,d,paint,alpha) => halos.push([x,y,z,d,d,paint,alpha]),
     shadow: (x,y,z,w,d,alpha = .55) => contacts.push([x,y+.009,z,w,d,0x080e27,alpha]),
   };

@@ -613,3 +613,870 @@ html:not(.world-mode) .stage-copy :is(a,button):focus-visible {outline-color:#39
   .copper-button:hover :is(.copper-icon img,.copper-arrow) { translate:none; }
   .copper-button .copper-sparks { display:none; }
 }
+
+/* music-player.css */
+/* Minecraft Jukebox + Inventory Music Playlist Player */
+.mc-jukebox {
+  --jb-wood-hi: #895635;
+  --jb-wood-mid: #643a26;
+  --jb-wood-lo: #47281b;
+  --jb-copper-hi: #f0be86;
+  --jb-copper-mid: #deac75;
+  --jb-copper-lo: #563122;
+  --jb-slate-deep: #15272f;
+  --jb-slate-base: #1f3943;
+  --jb-slate-raised: #2b4b56;
+  --jb-slate-slot: #112027;
+  --jb-edge-hi: #7fa6ab;
+  --jb-edge-lo: #0d1a20;
+  --jb-emerald: #8dd7c1;
+  --jb-lime: #c7f776;
+  --jb-lime-hi: #e8ffad;
+  --jb-lime-lo: #5e8929;
+  --jb-text: #eef5f1;
+  --jb-muted: #b4c9cc;
+  position: fixed;
+  left: calc(16px + env(safe-area-inset-left));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 7;
+  font-family: Geist, "Microsoft YaHei", system-ui, sans-serif;
+  color: var(--jb-text);
+  user-select: none;
+  max-width: calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right));
+}
+
+.world-mode .mc-jukebox {
+  display: none !important;
+}
+
+.mc-jukebox [hidden] {
+  display: none !important;
+}
+
+.mc-jukebox button {
+  font: inherit;
+  color: inherit;
+  cursor: url("cursors/hand.svg") 7 2, pointer;
+}
+
+.mc-jukebox :is(button, input):focus-visible {
+  outline: 2px solid var(--jb-lime);
+  outline-offset: 2px;
+}
+
+/* Shared pixel copper rivets */
+.mc-rivet {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  background: #c7925e;
+  border: 1px solid;
+  border-color: #ffe2b3 #4a2819 #4a2819 #ffe2b3;
+  box-shadow: 0 1px 0 #1b0e09;
+  pointer-events: none;
+  z-index: 2;
+}
+.mc-rivet::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  background: #5c3421;
+}
+.mc-rivet-tl { top: 3px; left: 3px; }
+.mc-rivet-tr { top: 3px; right: 3px; }
+.mc-rivet-bl { bottom: 3px; left: 3px; }
+.mc-rivet-br { bottom: 3px; right: 3px; }
+
+/* ---------- Collapsed Mini Jukebox Bar (Default) ---------- */
+.mc-jukebox-mini {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  width: min(468px, 100%);
+  background:
+    repeating-linear-gradient(180deg, #ffffff08 0 2px, transparent 2px 5px, #00000018 5px 7px),
+    linear-gradient(180deg, var(--jb-wood-hi), var(--jb-wood-mid) 56%, var(--jb-wood-lo));
+  border: 3px solid;
+  border-color: var(--jb-copper-hi) var(--jb-copper-lo) #351d14 var(--jb-copper-mid);
+  border-radius: 2px;
+  box-shadow:
+    inset 0 0 0 1px #2b1710,
+    0 5px 0 #0e1c22,
+    0 12px 26px #06121799;
+}
+
+.mc-mini-deck {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px 8px;
+  background: linear-gradient(180deg, #1b323b, #152830);
+  border: 2px solid;
+  border-color: #0c181d #53787f #5c838a #0c181d;
+  box-shadow: inset 2px 2px 0 #0b161b;
+  overflow: hidden;
+}
+
+.mc-mini-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: #0a1418;
+  pointer-events: none;
+}
+
+.mc-mini-progress > i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left;
+  transform: scaleX(var(--mc-progress, 0));
+  background: repeating-linear-gradient(90deg, var(--jb-lime) 0 6px, #4f8a48 6px 8px);
+  box-shadow: 0 0 6px #c7f77666;
+}
+
+.mc-mini-lead {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.mc-mini-lead:hover .mc-mini-title {
+  color: var(--jb-lime);
+}
+
+.mc-jukebox-box-icon {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  filter: drop-shadow(1px 2px 0 #0a1216);
+}
+
+.mc-mini-disc {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+
+.mc-mini-title-wrap {
+  min-width: 0;
+  flex: 1;
+}
+
+.mc-mini-title {
+  display: block;
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 1.25;
+  color: var(--jb-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 1px 1px 0 #091418;
+  transition: color .15s;
+}
+
+.mc-mini-artist {
+  display: block;
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--jb-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.mc-mini-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+/* ---------- Pixel Tactile Buttons ---------- */
+.mc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 8px;
+  background: linear-gradient(180deg, #355863, #27434d);
+  color: var(--jb-text);
+  border: 2px solid;
+  border-color: #84acb0 #13252c #102026 #739a9e;
+  border-radius: 1px;
+  box-shadow: inset 1px 1px 0 #a9cdd029, 0 2px 0 #0a161b;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 1px 1px 0 #0d1c22;
+  transition: background-color .12s, border-color .12s, transform .08s, box-shadow .08s;
+}
+
+.mc-btn:hover {
+  background: linear-gradient(180deg, #416a76, #30525d);
+  border-color: #a5cecf #172e36 #13252c #93bcbe;
+}
+
+.mc-btn:active {
+  transform: translateY(2px);
+  box-shadow: inset 2px 2px 0 #12242b;
+}
+
+.mc-btn-icon {
+  width: 32px;
+  padding: 0;
+}
+
+.mc-jukebox .mc-btn-play {
+  background: linear-gradient(180deg, #c9f878, #97d349);
+  color: #13240d;
+  border-color: var(--jb-lime-hi) #3f6118 #324f12 #d7ff91;
+  box-shadow: inset 1px 1px 0 #f4ffd67a, 0 2px 0 #0c1811, 0 0 12px #b6f55b38;
+  text-shadow: 0 1px 0 #e6ffb280;
+}
+
+.mc-jukebox .mc-btn-play:hover {
+  background: linear-gradient(180deg, #dbff96, #a8e257);
+  border-color: #f4ffd6 #486e1c #3a5a15 #e5ffad;
+}
+
+.mc-jukebox[data-playing="true"] .mc-btn-play {
+  box-shadow: inset 1px 1px 0 #f4ffd688, 0 2px 0 #0c1811, 0 0 16px #c7f7766b;
+}
+
+.mc-btn-wood {
+  background:
+    repeating-linear-gradient(180deg, #ffffff0a 0 1px, transparent 1px 4px),
+    linear-gradient(180deg, #875436, #5c3522);
+  color: #fff2da;
+  border-color: #eab985 #3a1f14 #311a10 #d6a26d;
+  box-shadow: inset 1px 1px 0 #ffdcb530, 0 2px 0 #1a0e09;
+  text-shadow: 1px 1px 0 #2b160e;
+}
+
+.mc-btn-wood:hover {
+  background: linear-gradient(180deg, #9b6240, #6d4029);
+  border-color: #ffd3a1 #462619 #3a1f14 #ecc08e;
+}
+
+/* ---------- Expanded Full Jukebox Panel ---------- */
+.mc-jukebox-panel {
+  position: relative;
+  width: min(432px, 100%);
+  background: var(--jb-slate-base);
+  border: 3px solid;
+  border-color: var(--jb-edge-hi) var(--jb-edge-lo) #091317 #6d9499;
+  border-radius: 2px;
+  box-shadow:
+    inset 0 0 0 2px #2c4c57,
+    0 6px 0 #0c181e,
+    0 18px 40px #040d11bd;
+  overflow: hidden;
+}
+
+/* Oak & Copper Top Header */
+.mc-panel-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  background:
+    repeating-linear-gradient(180deg, #f8be7d14 0 2px, transparent 2px 5px, #1f0e092e 5px 7px),
+    linear-gradient(180deg, var(--jb-wood-hi), var(--jb-wood-mid) 58%, var(--jb-wood-lo));
+  border-bottom: 3px solid #351d13;
+  box-shadow: inset 0 2px 0 var(--jb-copper-hi), inset 0 -1px 0 #9f6c4559;
+}
+
+.mc-header-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.mc-header-brand .mc-jukebox-box-icon {
+  width: 30px;
+  height: 30px;
+}
+
+.mc-header-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: .03em;
+  color: #fff2dc;
+  text-shadow: 1px 2px 0 #2a150d;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Body Container */
+.mc-panel-body {
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+  background:
+    radial-gradient(ellipse at 20% 0%, #8dd7c112, transparent 62%),
+    linear-gradient(180deg, #213c46, #182e36);
+}
+
+/* Now Playing Card */
+.mc-now-playing {
+  display: grid;
+  grid-template-columns: 68px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  background: #172c34;
+  border: 2px solid;
+  border-color: #0d1a20 #51767d #587f86 #0d1a20;
+  box-shadow: inset 2px 2px 0 #0e1c22;
+}
+
+.mc-disc-slot {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  display: grid;
+  place-items: center;
+  background: var(--jb-slate-slot);
+  border: 3px solid;
+  border-color: #091317 #4b6e75 #547980 #091317;
+  box-shadow: inset 3px 3px 0 #071014;
+}
+
+.mc-disc-svg {
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 3px 2px #050c0f);
+}
+
+.mc-mini-disc .mc-disc-svg {
+  width: 22px;
+  height: 22px;
+}
+
+.mc-jukebox[data-playing="true"] .mc-disc-spin {
+  animation: mc-disc-rotate 3.6s steps(24) infinite;
+}
+
+@keyframes mc-disc-rotate {
+  to { transform: rotate(360deg); }
+}
+
+/* Floating Pixel Musical Notes */
+.mc-notes {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  pointer-events: none;
+  font: 700 13px/1 Consolas, monospace;
+  color: var(--jb-emerald);
+  text-shadow: 1px 1px 0 #071317;
+  opacity: .35;
+}
+
+.mc-notes i {
+  font-style: normal;
+  display: inline-block;
+}
+
+.mc-jukebox[data-playing="true"] .mc-notes {
+  opacity: 1;
+}
+
+.mc-jukebox[data-playing="true"] .mc-notes i:first-child {
+  animation: mc-note-float 1.8s steps(6) infinite;
+}
+
+.mc-jukebox[data-playing="true"] .mc-notes i:last-child {
+  color: var(--jb-lime);
+  animation: mc-note-float 1.8s .75s steps(6) infinite;
+}
+
+@keyframes mc-note-float {
+  0% { transform: translate(0, 3px); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translate(3px, -8px); opacity: 0; }
+}
+
+.mc-track-meta {
+  min-width: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.mc-now-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.25;
+  color: #f6fbf8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 1px 2px 0 #09151a;
+}
+
+.mc-now-subrow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--jb-muted);
+}
+
+.mc-now-artist {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mc-now-time {
+  flex: none;
+  font: 600 12px/1 Consolas, "IBM Plex Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  color: #d5e6e8;
+}
+
+/* Minecraft XP Experience Bar Progress */
+.mc-xp-wrap {
+  display: grid;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.mc-xp-bar {
+  position: relative;
+  height: 14px;
+  padding: 2px;
+  background: #091418;
+  border: 2px solid;
+  border-color: #050c0f #4a6d74 #4a6d74 #050c0f;
+  box-shadow: inset 1px 1px 0 #020709;
+  cursor: url("cursors/hand.svg") 7 2, pointer;
+}
+
+.mc-xp-fill {
+  height: 100%;
+  width: calc(var(--mc-progress, 0) * 100%);
+  background:
+    linear-gradient(180deg, #ecffb5 0 2px, #a9e655 2px 6px, #58a64b 6px 100%);
+  mask-image: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 10px);
+  -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 10px);
+  box-shadow: 0 0 8px #b5f56266;
+  pointer-events: none;
+}
+
+.mc-xp-range {
+  position: absolute;
+  inset: -4px 0;
+  width: 100%;
+  height: calc(100% + 8px);
+  margin: 0;
+  opacity: 0;
+  cursor: url("cursors/hand.svg") 7 2, pointer;
+}
+
+.mc-xp-bar:has(.mc-xp-range:focus-visible) {
+  outline: 2px solid var(--jb-lime);
+  outline-offset: 2px;
+}
+
+.mc-xp-status {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 600 11px/1 Consolas, monospace;
+  color: var(--jb-muted);
+}
+
+.mc-xp-percent {
+  color: var(--jb-emerald);
+}
+
+/* Main Transport & Volume Row */
+.mc-transport-row {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 1fr auto;
+  gap: 7px;
+  align-items: stretch;
+}
+
+.mc-transport-row > .mc-btn {
+  min-height: 38px;
+  font-size: 13px;
+}
+
+/* Volume Box */
+.mc-volume-box {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 7px;
+  background: linear-gradient(180deg, #27444e, #1d343c);
+  border: 2px solid;
+  border-color: #6b9196 #102026 #102026 #62868b;
+  box-shadow: 0 2px 0 #0a161b;
+}
+
+.mc-mute-btn {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--jb-text);
+}
+
+.mc-mute-btn:hover {
+  color: var(--jb-lime);
+}
+
+.mc-vol-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 18px;
+  padding: 2px 1px;
+}
+
+.mc-vol-step {
+  width: 6px;
+  padding: 0;
+  border: 1px solid #0b171c;
+  background: #13252c;
+  transition: background-color .12s, box-shadow .12s;
+}
+.mc-vol-step[data-step="1"] { height: 7px; }
+.mc-vol-step[data-step="2"] { height: 10px; }
+.mc-vol-step[data-step="3"] { height: 13px; }
+.mc-vol-step[data-step="4"] { height: 16px; }
+
+.mc-vol-step[data-lit="true"] {
+  background: var(--jb-emerald);
+  border-color: #c5f7e6;
+  box-shadow: 0 0 5px #8dd7c159;
+}
+
+/* Three Play Mode Buttons Row */
+.mc-mode-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.mc-mode-btn {
+  min-height: 36px;
+  padding: 0 6px;
+  font-size: 12px;
+  background: linear-gradient(180deg, #27434d, #1c333b);
+  color: #d4e4e6;
+  border-color: #658a8f #102026 #0d1b20 #5a7e83;
+}
+
+.mc-mode-btn[aria-checked="true"] {
+  background: linear-gradient(180deg, #224d4b, #173838);
+  color: #effff9;
+  border-color: var(--jb-emerald);
+  box-shadow:
+    inset 0 0 0 1px #c6ffee52,
+    0 2px 0 #0a161b,
+    0 0 12px #8dd7c147;
+}
+
+.mc-mode-dot {
+  width: 5px;
+  height: 5px;
+  background: var(--jb-emerald);
+  box-shadow: 0 0 6px var(--jb-emerald);
+  display: none;
+}
+
+.mc-mode-btn[aria-checked="true"] .mc-mode-dot {
+  display: inline-block;
+}
+
+/* Inventory Slot Playlist */
+.mc-playlist-box {
+  background: #122229;
+  border: 2px solid;
+  border-color: #091317 #50757c #587f86 #091317;
+  box-shadow: inset 2px 2px 0 #0a151a;
+  padding: 5px;
+  max-height: 196px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #6f9297 #0f1d23;
+  display: grid;
+  gap: 4px;
+}
+
+.mc-playlist-box::-webkit-scrollbar {
+  width: 10px;
+}
+
+.mc-playlist-box::-webkit-scrollbar-track {
+  background: #0f1d23;
+  border-left: 1px solid #081115;
+}
+
+.mc-playlist-box::-webkit-scrollbar-thumb {
+  background: #5b8086;
+  border: 2px solid;
+  border-color: #93b8bd #1c333b #1c333b #93b8bd;
+}
+
+.mc-track-slot {
+  display: grid;
+  grid-template-columns: 22px 22px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 38px;
+  padding: 5px 9px;
+  background: #182d36;
+  border: 2px solid;
+  border-color: #2f505a #0d1b21 #0d1b21 #2a4952;
+  text-align: left;
+  transition: background-color .14s, border-color .14s, box-shadow .14s;
+}
+
+.mc-track-slot:hover {
+  background: #223e49;
+  border-color: #6f989e #13252d #13252d #61898f;
+}
+
+.mc-track-slot[data-active="true"] {
+  background: linear-gradient(90deg, #1b4342, #1a3a40);
+  border-color: var(--jb-emerald);
+  box-shadow: inset 0 0 0 1px #bfffe836, 0 0 10px #8dd7c12b;
+}
+
+.mc-slot-index {
+  font: 700 12px/1 Consolas, "IBM Plex Mono", monospace;
+  color: #94b2b6;
+}
+
+.mc-track-slot[data-active="true"] .mc-slot-index {
+  color: var(--jb-emerald);
+}
+
+.mc-slot-disc {
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+}
+
+.mc-slot-disc .mc-disc-svg {
+  width: 18px;
+  height: 18px;
+}
+
+.mc-slot-name {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mc-slot-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--jb-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+  max-width: 72%;
+}
+
+.mc-slot-artist {
+  font-size: 11px;
+  color: var(--jb-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 1;
+}
+
+.mc-slot-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+}
+
+.mc-slot-eq {
+  display: none;
+  align-items: flex-end;
+  gap: 2px;
+  height: 12px;
+}
+
+.mc-track-slot[data-active="true"] .mc-slot-eq {
+  display: inline-flex;
+}
+
+.mc-slot-eq i {
+  width: 3px;
+  height: 4px;
+  background: var(--jb-lime);
+}
+
+.mc-slot-eq i:nth-child(2) { height: 9px; }
+.mc-slot-eq i:nth-child(3) { height: 6px; }
+
+.mc-jukebox[data-playing="true"] .mc-track-slot[data-active="true"] .mc-slot-eq i:nth-child(1) {
+  animation: mc-eq-bounce .65s steps(3) infinite;
+}
+.mc-jukebox[data-playing="true"] .mc-track-slot[data-active="true"] .mc-slot-eq i:nth-child(2) {
+  animation: mc-eq-bounce .55s .15s steps(3) infinite;
+}
+.mc-jukebox[data-playing="true"] .mc-track-slot[data-active="true"] .mc-slot-eq i:nth-child(3) {
+  animation: mc-eq-bounce .72s .28s steps(3) infinite;
+}
+
+@keyframes mc-eq-bounce {
+  0%, 100% { height: 3px; }
+  50% { height: 12px; }
+}
+
+.mc-slot-duration {
+  font: 600 12px/1 Consolas, "IBM Plex Mono", monospace;
+  font-variant-numeric: tabular-nums;
+  color: var(--jb-muted);
+}
+
+.mc-slot-badge {
+  display: none;
+  padding: 2px 5px;
+  background: #143230;
+  border: 1px solid #8dd7c180;
+  color: var(--jb-emerald);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.mc-track-slot[data-active="true"] .mc-slot-badge {
+  display: inline-block;
+}
+
+/* Pixel SVG Icons inside buttons */
+.mc-pixel-svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  fill: currentColor;
+}
+
+/* Responsive mobile adaptation & coexistence with #back-to-top */
+@media (max-width: 700px) {
+  .mc-jukebox {
+    left: calc(12px + env(safe-area-inset-left));
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+
+  /* Lift #back-to-top above the mini bar on narrow screens so they never collide */
+  html:not(.world-mode) #back-to-top {
+    bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+
+  .mc-jukebox-mini {
+    width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    padding: 5px 7px;
+  }
+
+  .mc-mini-deck {
+    padding: 5px 6px 7px;
+    gap: 5px;
+  }
+
+  .mc-jukebox-box-icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  .mc-mini-artist {
+    display: none;
+  }
+
+  .mc-jukebox-panel {
+    width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    max-height: calc(100dvh - var(--header, 70px) - 24px);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mc-panel-body {
+    padding: 10px;
+    gap: 8px;
+    overflow-y: auto;
+  }
+
+  .mc-playlist-box {
+    max-height: 156px;
+  }
+
+  .mc-transport-row > .mc-btn {
+    padding: 0 5px;
+    font-size: 12px;
+  }
+
+  .mc-slot-badge {
+    display: none !important;
+  }
+}
+
+@media (max-width: 375px) {
+  .mc-mini-disc {
+    display: none;
+  }
+
+  .mc-btn-expand-label {
+    display: none;
+  }
+
+  .mc-transport-row .mc-btn-label {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mc-jukebox *,
+  .mc-jukebox *::before,
+  .mc-jukebox *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

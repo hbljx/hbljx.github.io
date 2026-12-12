@@ -1,0 +1,266 @@
+import * as THREE from 'three';
+
+const tau=Math.PI*2;
+const light=0xffce80, stone=0xce8460, shadow=0x804b50, iron=0x38253c;
+const gold=[0xad371a,0xea6819,0xffb421,0xffdf63];
+const ruby=[0x711532,0xb4232f,0xed3f27,0xff7b30];
+const ochre=[0x9b271f,0xc64715,0xf78b1d,0xffc03e];
+const rock=[0x5c445c,0x735063,0x875964,0xa26a54,0x524164];
+
+function creek(scene,p,fx) {
+  const time={value:0};
+  // Animated broken ribbons of reflected sky and gold on the shaded creek.
+  const ground=new THREE.PlaneGeometry(12,12);
+  const stream=new THREE.Mesh(ground,new THREE.ShaderMaterial({
+    uniforms:{time},
+    vertexShader:`
+      varying vec2 pos;
+      void main(){
+        pos=vec2(position.x,-position.y);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 pos;
+      uniform float time;
+      void main(){
+        vec2 p=pos;
+        float drift=p.x-p.y+time*.81;
+        float flow=sin(drift*7.+sin(p.y*19.-time*2.)*1.5+sin(4.*p.y-time));
+        float rings=length((p-vec2(4.43,-.73))*vec2(.94,1.));
+        float wav=sin(p.y*49.+sin(drift*5.)+flow+time*1.94);
+        vec3 col=mix(vec3(.07,.23,.32),vec3(.14,.59,.61),.49+.23*flow+.099*wav);
+        float spark=smoothstep(.85,.96,wav)*smoothstep(-.13,.89,flow);
+        float sun=smoothstep(0.,1.,1.-abs(p.x-.52*p.y+.3+.31*flow)*.55);
+        col=mix(col,vec3(.97,.55,.28),sun*.65);
+        col+=mix(vec3(.45,.77,.89),vec3(1.,.73,.23),sun)*spark*.77;
+        col+=vec3(.59,.82,.81)*(1.-smoothstep(.3,1.6,rings))*smoothstep(.73,1.,sin(rings*20.-time*5.));
+        col*=.52+.48*smoothstep(.3,1.65,abs(p.x+.54));
+        gl_FragColor=vec4(col,1.);
+      }`,
+  }));
+  stream.rotation.x=-Math.PI/2;
+  stream.position.y=.02;
+  scene.add(stream);
+
+  // A strip follows the upper pool, over the lip, then down an accelerating drop.
+  const positions=[],uv=[],indices=[];
+  const path=[[-2.5,1.91],[-1.57,1.91],[-1.45,1.887],[-1.32,1.82],[-1.17,1.644],[-1.03,1.32],[-.895,.81],[-.77,.034]];
+  for(let n=0;n<path.length;n++){
+    const [z,y]=path[n];
+    for(const side of [-1,1]){
+      positions.push(4.43+side*.55,y,z);
+      uv.push((side+1)/2,(z+2.5)+(1.91-y)*.47);
+    }
+    const i=n*2;
+    if(n) indices.push(i-2,i-1,i,i,i-1,i+1);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.setIndex(indices);
+  const fall=new THREE.Mesh(geo,new THREE.ShaderMaterial({
+    uniforms:{time}, side:THREE.DoubleSide,
+    vertexShader:`
+      varying vec2 v;
+      void main(){
+        v=uv;
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec2 v;
+      uniform float time;
+      void main(){
+        float streak=v.y*9.-time*13.;
+        float x=v.x+.009*sin(streak);
+        float f=sin(x*52.+sin(x*82.)+sin(streak)*.33);
+        float g=sin(streak*.73+10.*sin(x*12.));
+        vec3 color=mix(vec3(.13,.52,.63),vec3(.62,.99,.95),.56+.28*f+.18*g);
+        if(f>.75 && g>.1 || v.x<.049 || v.x>.954 || abs(v.y-1.)<.075) color=vec3(.92,1.,1.);
+        gl_FragColor=vec4(color,1.);
+      }`,
+  }));
+  scene.add(fall);
+  for(let n=0;n<45;n++){
+    const x=4.43+(p.random()-.5)*1.45, z=-.70+(p.random()-.5)*.51;
+    const r=.05+.126*p.random();
+    p.ball(x,.025,z,r,.04+.11*p.random(),r,n%2?0xe1ffef:0x68d1d2);
+  }
+  fx.smoke(4.45,.08,-.69,.82,1.41,0xc3e7ea,.41);
+  fx.smoke(3.88,.12,1.18,.75,1.99,0xffecca,.15);
+  // Tiny maple leaves floating downstream, all in a single instance batch.
+  const count=22;
+  const leaves=new THREE.InstancedMesh(new THREE.CircleGeometry(1,5),new THREE.MeshBasicMaterial(),count);
+  const matrix=new THREE.Matrix4(), color=new THREE.Color();
+  for(let n=0;n<count;n++) leaves.setColorAt(n,color.setHex((n%2?gold:ruby)[2]));
+  leaves.frustumCulled=false;
+  scene.add(leaves);
+  return phase=>{
+    time.value=phase.time;
+    for(let n=0;n<count;n++){
+      const t=phase.time;
+      const x=4.88-((n*4.278+t*(.36+n%3*.039))%10.63);
+      const z=3.39+.53*Math.sin(n*8.2)+.102*Math.cos(x*3+t);
+      matrix.makeRotationZ(n*.81+t*.42).premultiply(tilt);
+      matrix.multiply(leafSize).setPosition(x,.039,z);
+      leaves.setMatrixAt(n,matrix);
+    }
+    leaves.instanceMatrix.needsUpdate=true;
+  };
+}
+const tilt=new THREE.Matrix4().makeRotationX(-Math.PI/2);
+const leafSize=new THREE.Matrix4().makeScale(.088,.049,1);
+
+function lantern({box,rod,cone,glow},x,y,z,k=1){
+  const post=y+.877*k;
+  rod([x,y,z],[x,post,z],.037*k,iron);
+  cone(x,y,z,.095*k,.067*k,.161*k,iron,6);
+  cone(x,post,z,.091*k,.139*k,.273*k,0xffe389,6);
+  cone(x,post+.266*k,z,.193*k,.033*k,.147*k,iron,6);
+  for(const q of [-1,1]) for(const s of [-1,1])
+    rod([x+s*.062*k,post,z+q*.062*k],[x+s*.091*k,post+.273*k,z+q*.091*k],.014*k,iron,4);
+  box(x,post-.031*k,z,.206*k,.037*k,.199*k,iron);
+  glow(x,post+.132*k,z,1.54*k,0xff9e26,.87);
+}
+
+function bridge(p) {
+  const {box,slab,face}=p;
+  const cx=-.42, z=3.35;
+  box(cx,1.018,z,1.652,.15,3.092,stone);
+  for(let i=0;i<14;i++) for(let j=-1;j<=1;j++)
+    box(cx+j*.42,1.167,1.93+i*.218,.413,.018,.213,[0xe8a56d,0xeab974,0xc88358][(i+j+1)%3]);
+  for(const side of [-1,1]){
+    const x=cx+.781*side;
+    for(let i=0;i<14;i++){
+      const a=Math.PI*i/14, b=Math.PI*(i+1)/14;
+      const za=z+1.32*Math.cos(a),zb=z+1.32*Math.cos(b);
+      const ya=.036+.814*Math.sin(a),yb=.036+.814*Math.sin(b);
+      face([[x,ya,za],[x,yb,zb],[x,1.141,zb],[x,1.141,za]],shadow);
+      face([[x,ya,za],[x,yb,zb],[cx,yb,zb],[cx,ya,za]],0x493349);
+      slab(x+.037*side,(ya+yb)/2+.091,(za+zb)/2,.146,.192,Math.hypot(za-zb,yb-ya)+.014,
+        i%2?light:stone,-Math.atan((ya-yb)/(za-zb)));
+      box(x,1.155,1.954+i*.215,.119,.21,.207,stone);
+    }
+    for(const dz of [1.35,-1.35]){
+      box(x,-.018,z+dz,.295,1.48,.317,shadow);
+      box(x,1.452,z+dz,.341,.077,.359,light);
+      lantern(p,x,1.53,z+dz,.66);
+    }
+    box(x,1.368,z,.16,.065,3.05,light);
+  }
+  // Wide staircase connects the raised bridge deck and the lower forecourt.
+  for(let i=0;i<7;i++){
+    const y=.441+(.731-i*.113),d=4.934+i*.163;
+    box(cx,.39,d,1.59,y-.39,.174,shadow);
+    box(cx,y,d,1.61,.045,.177,stone);
+  }
+}
+
+function carriage(p,x,z) {
+  const {box,rod,ball,shadow:contact}=p;
+  contact(x,.439,z,2.52,1.28,.78);
+  box(x,.782,z,1.51,.091,.684,iron);
+  box(x-.213,.864,z,.965,.46,.671,0x931f34,0,true);
+  box(x-.213,1.276,z,1.07,.097,.779,iron);
+  box(x-.213,1.369,z,.881,.079,.657,0x6b1931);
+  for(const side of [-1,1]){
+    const j=z+.35*side;
+    box(x-.211,.998,j,.788,.238,.035,0xffa237);
+    box(x-.213,.861,j,.057,.426,.046,iron);
+    box(x-.203,.88,j,.874,.048,.05,light);
+    for(const dx of [-.543,.515]){
+      const cx=x+dx,h=dx<0?.313:.243,cy=.442+h;
+      const point=i=>[cx+h*Math.cos(tau*i/12),cy+h*Math.sin(tau*i/12),z+.398*side];
+      for(let i=0;i<12;i++){
+        rod(point(i),point(i+1),.033,iron,6);
+        rod([cx,cy,z+.398*side],point(i),.014,stone,4);
+      }
+      ball(cx,cy,z+.421*side,.079,.079,.057,light);
+    }
+  }
+  box(x+.421,.864,z,.284,.119,.6,0xa6572d);
+  box(x+.661,.85,z,.066,.24,.621,iron);
+  for(const s of [-1,1]) rod([x+.59,.84,z+s*.245],[x+1.395,.599,z+s*.214],.032,0x79432b);
+}
+
+function landscape(p,fx){
+  const {box,ball,cone,rod,random}=p;
+  // Stream runs east to west below a terraced outcrop.
+  box(0,-.09,0,12,.097,12,0x21545c);
+  for(const [x,z,w,d,h] of [[-1.26,-1.875,9.48,8.25,1.17],[4.737,-3.815,2.526,4.37,1.02],
+    [5.812,.807,.376,4.925,.29],[0,5.195,12,1.61,.431]]){
+    box(x,-.026,z,w,h-.028,d,shadow);
+    box(x,h-.054,z,w,.055,d,0xb77431);
+  }
+  box(4.43,.53,-2.178,1.35,1.337,1.341,0x68495a);
+  for(let j=0;j<3;j++) for(let i=0;i<28;i++){
+    const x=-5.5+i*.338;
+    if(Math.abs(x+.4)<.77)continue;
+    ball(x,.14+j*.341,2.152,.321+random()*.229,.254+random()*.29,.246+random()*.18,rock[i%5]);
+    if(j===2) ball(x,1.068,2.133,.282,.139,.295,i%2?0x838234:0x966129);
+  }
+  for(let i=0;i<35;i++){
+    const x=-5.7+i*.334;
+    ball(x,.11,4.42,.309,.206+random()*.22,.31,rock[(i+3)%5]);
+  }
+  for(let i=0;i<17;i++) for(let j=0;j<3;j++){
+    const z=-2.71+i*.307;
+    ball(3.451,.23+.282*j,z,.296,.256+random()*.264,.29,rock[(i+j)%5]);
+    if(j===0) ball(5.776,.122,z,.215,.13+.283*random(),.38,rock[(i+j)%5]);
+  }
+  for(const x of [3.685,5.317]){
+    for(let i=0;i<6;i++){
+      ball(x,.22+i*.301,-1.58,.256+random()*.14,.506,.42+random()*.425,rock[i%5]);
+    }
+  }
+  for(let i=0;i<13;i++){
+    ball(3.895+(i%4)*.46,1.81+random()*.48,-2.762,.451,.376+random()*.48,.42,rock[i%5]);
+  }
+  for(let i=0;i<5;i++){
+    box(-.42,1.172,1.628+i*.117,1.429,.013,.112,stone);
+  }
+  // Maple groves frame the portal and leave the clock and bridge visible.
+  for(const [x,y,z,h,r,palette] of [
+    [-4.83,1.17,.94,3.03,1.08,ruby],[-5.09,1.17,-1.37,2.68,.91,gold],
+    [-4.57,1.17,-3.91,3.48,1.18,ochre],[-1.88,1.17,-5.04,2.72,.93,ruby],
+    [3.71,1.04,-4.47,3.72,1.31,gold],[4.88,1.02,-3.57,2.88,.97,ruby],
+    [2.69,1.17,1.578,2.09,.646,ochre],[-4.685,.44,5.005,2.12,.813,gold],
+    [4.685,.44,4.995,2.764,.947,ruby],[3.21,.44,5.179,1.67,.613,ochre],
+  ]){
+    fx.tree(x,y,z,h,r,palette);
+    fx.petals(x,y+h*.77,z,r*.915,palette[2],17);
+  }
+  for(const [x,z,height] of [[-5.35,-5.22,2.82],[5.38,-5.143,3.35],[-4.12,-1.16,1.86],
+    [1.99,-4.815,3.34],[-.12,-4.949,2.48],[-3.53,-4.924,1.94],[-3.515,1.59,1.45]]){
+    rod([x,1.02,z],[x,1.3+height*.51,z],.09,0x4f2d2c);
+    for(let j=0;j<4;j++)
+      cone(x,1.144+height*(.147+j*.151),z,.58-j*.074,.017,height*.441,[0x113831,0x11514c,0x186158,0x39805c][j],9);
+  }
+  for(let i=0;i<360;i++){
+    const south=i%2;
+    const y=south ? .449 : 1.185,x=(random()-.5)*(south?11.72:9.1)-(south?0:1.24),z=south?4.61+random()*1.285:1.53+random()*.532;
+    if(Math.abs(x+.42)<.813)continue;
+    p.slab(x,y,z,.039+random()*.085,.016,.058,[0xffb310,0xf26415,0xce2f18,0x922541][i%4],0,random()*tau);
+  }
+  for(const [x,y,z] of [[1.17,.44,5.46],[1.65,.44,5.36],[-5.51,.44,5.385],[-4.31,1.17,1.39],[1.74,1.17,1.734]]){
+    for(let j=0;j<3;j++){
+      const u=x+random()*.32,v=z+random()*.343,r=.076+random()*.093;
+      ball(u,y+r,v,r*1.19,r,r*1.16,j===2?0xffac21:0xf46a10,1);
+      rod([u,y+r*1.86,v],[u-.03,y+r*2.3,v],.021,0x57371c,5);
+    }
+  }
+  for(const [x,y,z] of [[-3.16,.44,5.06],[-3.72,.44,5.37],[-2.29,1.17,1.66],[1,1.17,1.74]]){
+    cone(x,y,z,.19,.198,.445,0x854122,10);
+    for(const h of [.056,.357])cone(x,y+h,z,.205,.205,.05,iron,10);
+    cone(x,y+.44,z,.184,.184,.022,stone,10);
+  }
+  carriage(p,1.956,4.913);
+  lantern(p,-2.04,.44,5.271,1.261);
+  lantern(p,4.114,.44,5.529,1.24);
+  lantern(p,-3.87,1.17,-3.821,1.22);
+}
+
+export function castleGround(scene,parts,fx){
+  landscape(parts,fx);
+  bridge(parts);
+  return creek(scene,parts,fx);
+}

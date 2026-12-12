@@ -79,6 +79,8 @@ if (worldMode) {
   mountFooterEffects();
   const { mountIslandMap } = await import('./island-map.js');
   mountIslandMap();
+  const { mountMusicPlayer } = await import('./music-player.js');
+  mountMusicPlayer(document.querySelector('#flat-home'));
 
   const hero = document.querySelector('.hero');
   const stage = document.querySelector('.hero-stage');

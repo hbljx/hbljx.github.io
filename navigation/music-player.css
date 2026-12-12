@@ -229,7 +229,7 @@
   padding: 0;
 }
 
-.mc-btn-play {
+.mc-jukebox .mc-btn-play {
   background: linear-gradient(180deg, #c9f878, #97d349);
   color: #13240d;
   border-color: var(--jb-lime-hi) #3f6118 #324f12 #d7ff91;
@@ -237,7 +237,7 @@
   text-shadow: 0 1px 0 #e6ffb280;
 }
 
-.mc-btn-play:hover {
+.mc-jukebox .mc-btn-play:hover {
   background: linear-gradient(180deg, #dbff96, #a8e257);
   border-color: #f4ffd6 #486e1c #3a5a15 #e5ffad;
 }
@@ -264,7 +264,7 @@
 /* ---------- Expanded Full Jukebox Panel ---------- */
 .mc-jukebox-panel {
   position: relative;
-  width: min(404px, 100%);
+  width: min(432px, 100%);
   background: var(--jb-slate-base);
   border: 3px solid;
   border-color: var(--jb-edge-hi) var(--jb-edge-lo) #091317 #6d9499;
@@ -698,6 +698,8 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  flex-shrink: 0;
+  max-width: 72%;
 }
 
 .mc-slot-artist {
@@ -790,7 +792,7 @@
 
   /* Lift #back-to-top above the mini bar on narrow screens so they never collide */
   html:not(.world-mode) #back-to-top {
-    bottom: calc(74px + env(safe-area-inset-bottom));
+    bottom: calc(84px + env(safe-area-inset-bottom));
   }
 
   .mc-jukebox-mini {

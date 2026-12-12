@@ -22,8 +22,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, minify: true, format: 'esm', charset: 'utf8',
   target: ['chrome89', 'firefox108', 'safari16.4'],
   // Keep 3D and the randomly selected search effect out of the initial payload.
-  external: ['../engine/*', './world-ui.js*', './search-effect-optics.js*',
-    './search-effect-index.js*', './search-effect-portal.js*', './search-effect-rain.js*'],
+  external: ['../engine/*', './world-ui.js*', './seasons/*', './search-effect-rain.js*'],
 });
 
 function update(path, content) {

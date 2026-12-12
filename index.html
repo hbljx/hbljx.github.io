@@ -96,8 +96,8 @@
 <noscript id="flat-styles">
   <link rel="stylesheet" blocking="render" href="navigation/home.base.bundle.css?v=d6151a8e57c4">
   <link rel="stylesheet" blocking="render" href="navigation/home.scenes.bundle.css?v=c0cb21984699">
-  <link rel="stylesheet" blocking="render" href="navigation/home.effects.bundle.css?v=cbd75bf5709e">
-  <link rel="stylesheet" blocking="render" href="navigation/home.theme.bundle.css?v=a131dd30b203">
+  <link rel="stylesheet" blocking="render" href="navigation/home.effects.bundle.css?v=9a777f9a6522">
+  <link rel="stylesheet" blocking="render" href="navigation/home.theme.bundle.css?v=dec94d55d75f">
 </noscript>
 <style>
   html.world-mode{background:#7fb2e8}
@@ -122,7 +122,7 @@
   }
   // Start downloads before CSS or the body can block discovery. Execute after parsing.
   const isWorld = document.documentElement.classList.contains('world-mode');
-  const homeEntry = isWorld ? './navigation/home.js?v=20261206-entry' : './navigation/home.bundle.js?v=9682a679db15';
+  const homeEntry = isWorld ? './navigation/home.js?v=20261206-entry' : './navigation/home.bundle.js?v=d95df1b26fe6';
   let worldStyles;
   if (location.protocol !== 'file:') {
     const modules = [homeEntry];

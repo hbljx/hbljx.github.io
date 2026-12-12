@@ -25,7 +25,7 @@ try {
   const resources=await page.evaluate(()=>performance.getEntriesByType('resource').map(r=>r.name));
   assert(!resources.some(url=>url.includes('/engine/main.js')));
   assert.equal(resources.some(url=>url.includes('/vendor/three/')),
-    await page.locator('.search-observatory[data-effect="d"][data-interactive]').count()===1);
+    await page.locator('.search-observatory[data-interactive]').count()===1);
   // The current header links directly to categories. Older headers use a dialog.
   if(await page.locator('[data-open-search]').count()){
     await page.locator('[data-open-search]').click();assert(await page.locator('#directory').isVisible());await page.keyboard.press('Escape');
