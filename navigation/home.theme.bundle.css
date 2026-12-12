@@ -1178,8 +1178,7 @@ html:not(.world-mode) .stage-copy :is(a,button):focus-visible {outline-color:#39
 }
 
 .mc-jukebox[data-lyrics-open="true"] .mc-panel-lyrics-bar {
-  border-color: var(--jb-emerald);
-  box-shadow: inset 0 0 0 1px #caffec2e, 0 0 10px #8dd7c130;
+  display: none !important;
 }
 
 .mc-lyrics-open-hint {

@@ -875,8 +875,14 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     const showWing = stage === 'panel' && lyricsWingOpen;
     root.dataset.lyricsOpen = String(showWing);
     wingEl.hidden = !showWing;
+    panelLyricsBtn.hidden = showWing;
     panelLyricsBtn.setAttribute('aria-expanded', String(showWing));
     panelLyricsHintEl.textContent = showWing ? '收起 ◂' : '词谱 ▸';
+    if (!showWing && stage === 'panel') {
+      requestAnimationFrame(() => {
+        updateLineOverflow(panelLyricsViewport, panelLyricsReel.children[activeLyricIndex]);
+      });
+    }
   }
 
   function setLyricsWing(open) {
