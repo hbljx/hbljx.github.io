@@ -1427,8 +1427,13 @@ html:not(.world-mode) .stage-copy :is(a,button):focus-visible {outline-color:#39
     height: 22px;
   }
 
+  .mc-mini-disc,
   .mc-mini-artist {
     display: none;
+  }
+
+  .mc-mini-controls .mc-btn-icon {
+    width: 29px;
   }
 
   .mc-jukebox-panel {

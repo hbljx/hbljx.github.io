@@ -810,8 +810,13 @@
     height: 22px;
   }
 
+  .mc-mini-disc,
   .mc-mini-artist {
     display: none;
+  }
+
+  .mc-mini-controls .mc-btn-icon {
+    width: 29px;
   }
 
   .mc-jukebox-panel {
