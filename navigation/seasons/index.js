@@ -2,10 +2,11 @@ import { createDiorama } from '../diorama.js';
 import { model } from '../rain-shop/model.js';
 import { atmosphere, fallingLeaves } from './air.js';
 import { plantTree, flyingFlag, flock } from './garden.js';
+import { waterReflection } from './water.js';
 
 const seasons = {
   beijing: {
-    view: { yaw: .39, pitch: .443, centre: 2.55, spanHeight: 6.18 },
+    view: { yaw: .31, pitch: .493, centre: 2.38, spanHeight: 6.18 },
     trim: [0x1d2946, 0x94b8da, 0x3b4e70, 0x708bb6], interval: [15, 25],
   },
   washington: {
@@ -34,7 +35,9 @@ function pedestal({ box }, [foot, trim, stone, rim]) {
 // The short search impulse can reinforce a breeze without resetting its path.
 function weather([min, max]) {
   const delay = () => min + Math.random() * (max - min);
-  let next = delay(), since = -Infinity, lastLaunch = null, lastFocus = 0, active = 0;
+  // Show one breeze while the search page is still in view, then let it settle.
+  const first = 1.6 + Math.random() * .6;
+  let next = first, since = -Infinity, lastLaunch = null, lastFocus = 0, active = 0;
   return phase => {
     const { time, launch, focus, signal, switchPulse, reduced } = phase;
     if (reduced) {
@@ -43,7 +46,7 @@ function weather([min, max]) {
       lastLaunch = null;
       return { ...phase, gust: 0, wind: 0 };
     }
-    if (next === null) next = time + delay();
+    if (next === null) next = time + first;
     if (focus > lastFocus || signal || switchPulse || launch !== null) active = time;
     lastFocus = focus;
     const submitted = launch !== null && (lastLaunch === null || launch < lastLaunch);
@@ -65,8 +68,10 @@ export function createSeason(canvas, gl, start, name, buildScene) {
   const variant = createDiorama(canvas, gl, start, scene => {
     const parts = model(scene), vents = [], sources = [], lights = [], animations = [];
     const advance = weather(interval);
+    let water;
     pedestal(parts, trim);
     const update = buildScene(scene, parts, {
+      reflect: surface => { water = surface; },
       smoke: (...args) => vents.push(args),
       sparkle: (x,y,z,size) => lights.push([x,y,z,3,size,0xffffff]),
       light: (x,y,z,size,color) => lights.push([x,y,z,4,size,color]),
@@ -77,20 +82,20 @@ export function createSeason(canvas, gl, start, name, buildScene) {
       birds: (count, route) => animations.push(flock(scene, parts, count, {route})),
     });
     parts.finish();
+    const reflect = water && waterReflection(scene, water, name, canvas);
     const air = atmosphere(scene, parts, name, vents, lights);
     const leaves = fallingLeaves(scene, parts, name, sources);
-    return (phase, renderer) => {
+    return (phase, renderer, camera) => {
       const local = advance(phase);
       update(local);
       for (const animate of animations) animate(local);
       air?.(local, renderer);
       leaves?.(local);
+      reflect?.(renderer, camera);
     };
   }, view);
-  if (name === 'beijing') return variant;
-
   // The search UI caps its easing step at 90 ms. Use actual visible seconds
-  // for spring and autumn so a slow frame cannot stretch the weather cycle.
+  // so a slow frame cannot stretch the weather cycle.
   let previous = null, elapsed = 0;
   return {
     ...variant,

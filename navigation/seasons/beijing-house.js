@@ -1,7 +1,7 @@
 // Northern courtyard houses share an axis and an inward-facing verandah.
 // Keep all their local details in the same mesh, including the turned wings.
 const slate = 0x304168, ink = 0x242439, grey = 0x66799b, tile = 0x425677;
-const snow = 0xd6ebff, pearl = 0xacc8eb, red = 0xb93131, wood = 0x72252a;
+const snow = 0xc2dbff, red = 0xb93131, wood = 0x72252a;
 const teal = 0x17797f, gold = 0xffb953, amber = 0xffbe58, lit = 0xffe999;
 
 function facing(parts, x, z, angle) {
@@ -33,10 +33,7 @@ function roof(local, width, depth, eave, rise, icicles) {
       return [x,eave+rise*level+h,side*distance*d];
     };
     for (let i=0;i<3;i++) {
-      // Two layers allow dark tile to show under the snow at the eave.
-      for(const [h,color] of [[-.012,slate],[.097,side>0?snow:pearl]]) {
-        face([P(-w,i,h),P(w,i,h),P(w,i+1,h),P(-w,i+1,h)],color);
-      }
+      face([P(-w,i,-.012),P(w,i,-.012),P(w,i+1,-.012),P(-w,i+1,-.012)],slate);
       for(const gable of [-1,1]){
         const x = (w-.087)*gable;
         face([[x,eave,0],P(x,i),P(x,i+1),[x,eave,side*d]],grey);
@@ -45,15 +42,51 @@ function roof(local, width, depth, eave, rise, icicles) {
         rod(P(x,i,-.045),P(x,i+1,-.045),.086,ink,6);
       }
     }
+    // Snow fills the troughs unevenly, softening the barrel tile ridges.
+    // Use connected facets instead of tubes intersecting a flat white panel.
+    const palette = side>0
+      ? [[0x98b5da,0xbad3f1,0x809ecc],[0xb3cef0,0xdceeff,0x9dbce5],[snow,0xebf6ff,0xa3bde0]]
+      : [[0x6986b7,0x95b3db,0x5574a4],[0x8aa9d4,0xacc9e9,0x6e8bb7],[0x9bbbe5,0xc6e1fc,0x849fca]];
+    const pitch=width/n;
+    const layer=(j,i)=>{
+      const x=(j-n*.5)*pitch;
+      const drift=.5+.28*Math.sin(x*3.2+i)+.21*Math.sin(1.4*x-i*2.5);
+      const trough=u=>.079+.024*Math.sin(u*3.2+i)+.017*Math.sin(1.4*u-i*2.5);
+      const half=pitch*(.12+drift*.34), left=x-pitch*.5, right=x+pitch*.5;
+      return [P(left,i,trough(left)),P(j?x-half:x,i,.142),P(j<n?x+half*.5:x,i,.15),P(right,i,trough(right))];
+    };
+    for(let j=0;j<=n;j++) {
+      let a=layer(j,0);
+      for(let i=0;i<3;i++){
+        const b=layer(j,i+1);
+        for(let k=0;k<3;k++){
+          if((j===0 && k<2)||(j===n && k>0))continue;
+          face([a[k],a[k+1],b[k+1],b[k]],palette[i][k]);
+        }
+        a=b;
+      }
+    }
+    // Soft banks below the ridge taper into separate tongues over the tiles.
+    const bank=x=>{
+      const drift=.15+.14*Math.sin(2.05*x+side)+.12*Math.cos(3.34*x)+.06*Math.sin(6.71*x);
+      const reach=Math.min(.408*d,.091+Math.max(0,drift)*Math.min(1,d*.66));
+      const p=(v,h)=>[x,top+h-.53*rise*v/(.42*d),side*v];
+      return [p(0,.2),p(reach*.74,.176),p(reach,.142),p(reach+.008,.08)];
+    };
+    let a=bank(-w+.121);
+    for(let j=1;j<=n*2;j++){
+      const b=bank((-w+.121)*(1-j/n));
+      for(let k=0;k<3;k++){
+        face([a[k],a[k+1],b[k+1],b[k]],palette[1][k===0?1:k===1?0:2]);
+      }
+      a=b;
+    }
     for(let j=1;j<n;j++) {
       const x = (j/n-.5)*width;
-      if (j%2===1) {
-        for(let i=0;i<3;i++) rod(P(x,i,.093),P(x,i+1,.093),.023,side>0?0xb9d6f4:0x98b6dc,5);
-      }
       const lip = .026+random()*.073;
       rod([x,eave+.02,side*(d-.32)],[x,eave-.04,side*(d+lip)],.101,tile,8);
       rod([x,eave-.04,side*(d+lip)],[x,eave-.04,side*(d+lip+.022)],.071,ink,7);
-      rod([x,eave+.16,side*(d-.28)],[x,eave+.091,side*(d+lip)],.072,snow,6);
+      rod([x,eave+.16,side*(d-.28)],[x,eave+.089,side*(d+lip)],.067+lip*.29,snow,7);
       if (side>0 && random()<.33) {
         const h = .075 + random()*.274;
         cone(x,eave-.065-h,d+lip,.007,.039,h,0x9ed5f6,5);
@@ -113,7 +146,24 @@ function beam({box,panel,rod},width,y,z,posts) {
 function lattice({box,glow,panel},u,y,z,width,height,closed) {
   if(closed) {
     box(u,y,z-.042,width,height,.03,amber);
-    box(u,y+.044,z-.024,width-.1,height*.8,.023,lit);
+    // A paper screen lit from within, frosted at the edges of the panes.
+    panel(u,y+height*.5,z-.01,width,height,128,144,(c,w,h)=>{
+      const light=c.createRadialGradient(61,66,5,65,72,93);
+      light.addColorStop(0,'#fffac2');
+      light.addColorStop(.58,'#ffca6d');
+      light.addColorStop(1,'#ca5535');
+      c.fillStyle=light;
+      c.fillRect(0,0,w,h);
+      c.strokeStyle='rgba(255,250,230,.64)';
+      c.lineWidth=1.6;
+      c.beginPath();
+      for(let i=1;i<30;i++){
+        const x=i*4.1, len=19+7*Math.sin(3.3*i)+11*Math.cos(1.35*i);
+        c.moveTo(x,h);c.lineTo(x+6,h-len);
+        c.moveTo(x+3,h-len*.5);c.lineTo(x-3,h-len*.79);
+      }
+      c.stroke();
+    });
     for(const side of [-1,1])panel(u+side*width*.125,y+height*.55,z-.007,width*.217,width*.217,76,76,c=>{
       c.translate(38,38); c.fillStyle='#d72824';
       for(let i=0;i<8;i++){
@@ -184,6 +234,22 @@ function hallInterior({box,rod,cone,glow,panel},parts) {
   cone(0,.945,0,.215,.31,.108,0x5b7993);
   for(let j=0;j<7;j++)parts.ball(.156*Math.cos(j*1.63),1.077+.011*j,-3.76+.167*Math.sin(j*1.63),.093,.09,.093,0xff7214);
   for(const x of [-.48,.48]) cone(x,.945,.205,.054,.064,.113,lit,10);
+  // Lacquered tea chest, blue and white pottery and a red woven carpet.
+  box(0,.277,.163,1.911,.012,1.624,0x8e2532);
+  for(const x of [-.878,.878])box(x,.289,.163,.033,.007,1.5,gold);
+  for(const z of [-.582,.91])box(0,.289,z,1.787,.007,.022,gold);
+  box(.426,.953,-.132,.35,.185,.219,0x9e2928,true);
+  box(.426,1.124,-.132,.364,.042,.227,red);
+  box(.426,1.065,-.013,.068,.069,.014,gold);
+  cone(-.484,.945,-.023,.083,.148,.215,0x296e91);
+  cone(-.484,1.16,-.023,.148,.078,.129,0xffecc3);
+  cone(-.484,1.289,-.023,.088,.092,.046,0x296e91);
+  for(let j=-1;j<=1;j++){
+    const u=-.484+j*.209, y=1.637+.1*Math.cos(j*3);
+    rod([-.484,1.32,-.023],[u,y,-.05],.015,wood,5);
+    parts.ball(u,y,-3.81,.074,.062,.065,0xf7463d);
+    parts.ball((u-.484)*.5,(y+1.389)*.5,-3.79,.045,.045,.042,0xff6253);
+  }
   for(const x of [-2.28,2.28]){
     box(x,.276,.36,.8,.68,.6,0xdb7334,true);
     cone(x,.956,.36,.098,.174,.25,0x38568a);
@@ -205,6 +271,7 @@ function northRoom(parts,lantern,icicles,fx) {
   for(let j=0;j<10;j++)box(0,.337+j*.24,-1.662,8.331,.018,.018,0x4c6180);
   for(const s of [-1,1]){
     box(4.16*s,.27,0,.236,2.76,3.12,grey,true);
+    for(let i=0;i<11;i++)box(4.281*s,.406+.234*i,0,.018,.017,3.105,slate);
     box(2.685*s,.27,1.274,2.99,.53,.147,wood,true);
     for(let i=0;i<6;i++) box((1.52+.457*i)*s,.326,1.357,.378,.391,.044,red);
     for(let i=0;i<2;i++)lattice(local,s*(1.916+i*1.397),.79,1.276,1.39,1.687,i===1);
@@ -244,7 +311,7 @@ function northRoom(parts,lantern,icicles,fx) {
     parts.box(x,4.895,z,.566,.099,.543,ink);
     parts.box(x,4.994,z,.569,.08,.545,snow);
     parts.box(x,5.074,z,.327,.014,.326,ink);
-    fx.smoke(x,5.089,z,1.85,.897,0xe2ecff,.28);
+    fx.smoke(x,5.089,z,2.07,.919,0xe2ecff,.32,true);
   }
 }
 
@@ -274,18 +341,19 @@ function wing(parts,side,lantern,icicles) {
     glow(u,1.15,-1.201,1.62,0xff8a33,.34);
     if(west)lantern(...at(s*(length*.5-.555),h-.16,1.271),.229);
   }
-  const end=-side*(length*.5+.024);
+  // Positive local u faces the street on the east wing only.
+  const end=side*(length*.5+.024);
   box(end,h*.52,0,.057,h*.65,1.462,slate,true);
   // Moon window on the street-facing gable.
   for(const [size,paint,offset] of [[.518,ink,.053],[.451,amber,.107],[.403,lit,.146]]){
-    rod([end,h*.55,0],[end-side*offset,h*.55,0],size,paint,20);
+    rod([end,h*.55,0],[end+side*offset,h*.55,0],size,paint,20);
   }
   for(let j=-2;j<=2;j++){
     const d=Math.sqrt(.45**2-(j*.159)**2);
-    box(end-side*.165,h*.55-d,j*.159,.037,2*d,.028,wood);
-    box(end-side*.165,h*.55+j*.159,.002,.037,.031,2*d,wood);
+    box(end+side*.165,h*.55-d,j*.159,.037,2*d,.028,wood);
+    box(end+side*.165,h*.55+j*.159,.002,.037,.031,2*d,wood);
   }
-  glow(end-side*.194,h*.55,0,1.975,0xff7534,.31);
+  glow(end+side*.194,h*.55,0,1.975,0xff7534,.31);
   box(0,.009,1.29,1.17,.092,.364,grey);
   beam(local,length+.084,h-.223,1.012,[-length/2+.105,-.893,.893,length/2-.105]);
   roof(local,length+.411,2.694,h+.128,west?.872:.663,icicles);
@@ -335,6 +403,5 @@ export function houses(parts,lantern,icicles,fx) {
   gate(parts,lantern,icicles);
   for(const side of [-1,1]) {
     fx.light(4.51*side,1.28,side<0?3.665:2.18,1.86,0xffb64f);
-    parts.glow(3.35+1.21*side,.145,4.886,1.47,0xff471c,.27);
   }
 }

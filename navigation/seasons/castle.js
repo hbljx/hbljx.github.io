@@ -3,8 +3,8 @@ import { model } from '../rain-shop/model.js';
 import { castleGround } from './castle-ground.js';
 
 const tau = Math.PI*2, east = Math.PI/2;
-const bone = 0xffe0af, stone = 0xd9aa89, shade = 0x765065;
-const roof = 0x344372, slate = 0x242748, copper = 0xc57240, gilding = 0xffbb49;
+const bone = 0xf5cfaa, stone = 0xc99486, shade = 0x674565;
+const roof = 0x2e365b, slate = 0x211e40, copper = 0xae603f, gilding = 0xffb84b;
 const umber = 0x573143, fire = 0xffbd43;
 const ground = 1.17;
 
@@ -66,9 +66,9 @@ function portal(c,w,h) {
 }
 
 function dormer(p,x,y,z,w,h,angle=0) {
-  const {panel,box}=p;
+  const {windowPanel,box}=p;
   const u=Math.sin(angle),v=Math.cos(angle);
-  panel(x,y+h/2,z,w,h,angle,48,86,lancet);
+  windowPanel(x,y+h/2,z,w,h,angle,48,86,lancet);
   box(x,y-.042,z,w*1.14,.048,.15,bone,angle);
   box(x+.022*u,y-.074,z+.022*v,w,.042,.092,shade,angle);
 }
@@ -101,7 +101,7 @@ function pinnacle(p,x,y,z,r,height,sides,flags,fx) {
 }
 
 function turret(p,fx,x,z,r,top,h,flag) {
-  const {cone,box,glow,random}=p;
+  const {cone,box,lamp,random}=p;
   const sides=16;
   cone(x,ground-.17,z,r,r,top-ground+.16,stone,sides);
   cone(x,ground-.12,z,r*1.17,r+.018,.57,shade,sides);
@@ -116,8 +116,7 @@ function turret(p,fx,x,z,r,top,h,flag) {
       win(top-1.095,Math.min(.36,r*.58),.64);
       if(top>3.52) win(top-2.02,Math.min(.29,r*.5),.57);
       if(i%4===0) {
-        glow(x+(r+.1)*s,top-.83,z+(r+.1)*c,1.27,fire,.21);
-        fx.light(x+(r+.086)*s,top-.83,z+(r+.086)*c,1.36,0xffbb35);
+        lamp(x+(r+.1)*s,top-.83,z+(r+.1)*c,1.36,fire,.32);
       }
     }
     for(let k=0;k<3;k++){
@@ -141,6 +140,16 @@ function saddle(p,x,y,z,w,d,h) {
     for(let n=0;n<=6;n++){
       const t=n/7;
       slab(x,y+h*t+.045,z+s*(run*(1-t)+.038),w+.36,.035,.062,n?slate:copper,s*slope);
+      // Fairly close tones keep these staggered slate courses in shadow.
+      const tile=(w+.28)/Math.ceil(w/.35);
+      const point=(u,f)=>[u,y+h*f+.056/Math.cos(slope),z+s*run*(1-f)];
+      for(let u=x-w*.5-.12+(n%2)*tile*.5;u+tile<x+w*.5+.16;u+=tile) {
+        const tone=Math.sin(11*u+1.19*n);
+        if(tone<-.36) continue;
+        const v=u+tile-.012;
+        face([point(u,t+.007),point(v,t+.007),point(v,t+.127),point(u,t+.127)],
+          tone>.54?0x364366:0x30375e);
+      }
     }
     for(const q of [-1,1]){
       const xx=x+q*(w*.5+.16);
@@ -168,7 +177,7 @@ function clockDial(c,w,h) {
 }
 
 function clockTower(scene,p,fx) {
-  const {box,panel,ball,rod,glow,random}=p;
+  const {box,panel,ball,rod,lamp,random}=p;
   const x=-1.33,z=-.34,w=1.86,edge=z+w*.5;
   box(x,ground,z,w,6.25-ground,w,0xf2b175);
   for(let i=0;i<4;i++){
@@ -184,7 +193,7 @@ function clockTower(scene,p,fx) {
       box(...front((random()-.5)*1.36,3.74+random()*2.25,.008),.18,.075,.025,stone,a);
     if(i===0) {
       panel(...front(0,5.39,.061),1.44,1.44,a,256,256,clockDial);
-      glow(...front(0,5.39,.085),2.85,fire,.3);
+      lamp(...front(0,5.39,.115),3.38,fire,.54);
     } else{
       for(const u of [-.32,.32]) dormer(p,...front(u,4.87,.032),.53,1.03,a);
     }
@@ -230,7 +239,7 @@ function clockTower(scene,p,fx) {
     scene.add(wheel);
     return wheel;
   });
-  const hands=[.349,.518].map(length=>{
+  const hands=[.394,.518].map(length=>{
     const shape=new THREE.Shape();
     shape.moveTo(-.033,-.08);shape.lineTo(-.034,length*.62);shape.lineTo(-.069,length*.72);
     shape.lineTo(0,length);shape.lineTo(.069,length*.72);shape.lineTo(.034,length*.62);
@@ -248,8 +257,8 @@ function clockTower(scene,p,fx) {
   return time=>{
     gears[0].rotation.z=time*.39;
     gears[1].rotation.z=-time*.585+Math.PI/8;
-    const minutes=8+time*.72;
-    hands[0].rotation.z=-(10+minutes/60)*tau/12;
+    const minutes=58+time*.96;
+    hands[0].rotation.z=-(4+minutes/60)*tau/12;
     hands[1].rotation.z=-minutes*tau/60;
   };
 }
@@ -303,7 +312,7 @@ function library(scene,p) {
     rod([1.77,2.92,.13],[u,2.98,v],.021,gilding,5);
     ball(u,3.05,v,.052,.098,.052,0xfff4a2);
   }
-  glow(1.77,3.05,.13,2.26,fire,.62);
+  glow(1.77,3.05,.13,2.26,fire,.43);
 
   for(const a of [0,east]){
     const co=Math.cos(a),si=Math.sin(a);
@@ -321,7 +330,7 @@ function library(scene,p) {
       }
       box(...pt(center,1.76),.03,1.81,.043,umber,a);
       box(...pt(center,2.86),.711,.041,.052,umber,a);
-      glow(...pt(center,2.54,.074),1.89,fire,.26);
+      p.lamp(...pt(center,2.54,.074),1.81,fire,.39);
     }
     for(let i=-8;i<=8;i++) box(...pt(i*.139,1.74,.112),.052,.354,.06,bone,a);
     box(...pt(0,2.075,.112),2.4,.079,.095,stone,a);
@@ -339,7 +348,7 @@ function library(scene,p) {
 }
 
 function greatHall(p,fx) {
-  const {box,rod,cone,ball,glow,random}=p;
+  const {box,rod,cone,ball,lamp,random}=p;
   const x=-.46,z=-2.28;
   box(x,ground,z,5.68,3.02,2.22,stone);
   saddle(p,x,4.29,z,5.86,2.32,1.37);
@@ -386,7 +395,7 @@ function greatHall(p,fx) {
     turret(p,fx,center+s*1.03,1.333,.341,3.6,1.24);
     rod([u,2.11,1.61],[u,2.53,1.79],.034,slate);
     ball(u,2.49,1.79,.097,.152,.097,0xffdf76,1);
-    glow(u,2.49,1.84,1.59,fire,.83);
+    lamp(u,2.49,1.84,1.83,fire,1.04);
   }
   box(center,3.252,1.01,2.44,.131,1.37,bone);
   for(let i=-3;i<=3;i++)box(center+i*.285,3.38,1.59,.166,.222,.23,stone);
@@ -417,8 +426,78 @@ function weatherVane(scene,p) {
   };
 }
 
-export function buildScene(scene,parts,fx) {
-  const water=castleGround(scene,parts,fx);
+// Bake the violet fill and the last low light from the west into the stone.
+// Only the masonry is graded, leaving the glass, candles and sky colours intact.
+function dusk(walls) {
+  const {position,color}=walls.geometry.attributes;
+  for(let i=0;i<position.count;i++){
+    const x=position.getX(i), y=position.getY(i), z=position.getZ(i);
+    const sunset=THREE.MathUtils.smoothstep(y-.51*x+.22*z,2.37,7.8);
+    const clock=Math.max(0,1-.5*Math.abs(x+1.33)-.34*Math.abs(y-5.39)-.77*Math.abs(z-.59));
+    const entry=Math.max(0,1-.35*Math.abs(x+.42)-.45*Math.abs(y-2.43)-.49*Math.abs(z-1.65));
+    const glow=.66*entry+.71*clock;
+    color.setXYZ(i,
+      color.getX(i)*(.39+.59*sunset+glow)+.018,
+      color.getY(i)*(.41+.28*sunset+glow*.82),
+      color.getZ(i)*(.68+.05*sunset+glow*.47)+.025);
+  }
+}
+
+// One atlas for all the stained glass. Candlelight moves between rooms in
+// the wings and passes up the walls from the bridge when the clock strikes.
+function eveningLights(rooms){
+  const glass=rooms.children.find(mesh=>mesh.material.map);
+  const {position}=glass.geometry.attributes;
+  const windowLight=new THREE.BufferAttribute(new Float32Array(position.count),1);
+  glass.geometry.setAttribute('candle',windowLight);
+  glass.material.onBeforeCompile=shader=>{
+    shader.vertexShader='attribute float candle; varying float lit;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      lit=candle;
+    `);
+    shader.fragmentShader='varying float lit;\n'+shader.fragmentShader.replace('#include <map_fragment>',`
+      #include <map_fragment>
+      vec3 twilight=vec3(.039,.069,.157)*(.5+diffuseColor.g);
+      diffuseColor.rgb=mix(twilight,diffuseColor.rgb,lit);
+    `);
+  };
+  const lights=rooms.children.find(mesh=>mesh.material.transparent);
+  const {position:centres,tint}=lights.geometry.attributes;
+  const alpha=new Float32Array(centres.count/4);
+  for(let i=0;i<centres.count;i+=4) alpha[i/4]=tint.getW(i);
+  const {smoothstep}=THREE.MathUtils;
+  return ({time,gust,signal})=>{
+    // A narrow sweep climbs the gatehouse, then a lingering response passes
+    // from room to room. Start and end on the same quiet lighting state.
+    for(let i=0;i<position.count;i+=4){
+      const x=position.getX(i), y=position.getY(i), phase=.073*(y-1.5)+.03*Math.abs(x);
+      const candle=.5+.5*Math.sin(.62*time+1.72*x+2.1*y+i*.37);
+      const light=smoothstep(candle,.23,.85);
+      const change=smoothstep(gust-phase,0,.105)*(1-smoothstep(gust,.72,.98));
+      const value=.045+.955*Math.max(light,change);
+      windowLight.array.fill(value,i,i+4);
+    }
+    windowLight.needsUpdate=true;
+    for(let i=0;i<centres.count;i+=4){
+      const x=centres.getX(i), y=centres.getY(i), z=centres.getZ(i);
+      const clock=y>5;
+      const delay=clock?0:.092+.067*(y-2)+.04*Math.abs(x)-.019*z;
+      const t=gust-delay;
+      const pulse=smoothstep(t,0,.065)*(1-smoothstep(t,.082,.265));
+      const base=clock?.31:z>1.72?.59:.27;
+      const level=base+.076*Math.sin(time*3.3+x)+pulse*(clock?.56:.78)+signal*.26;
+      for(let j=0;j<4;j++) tint.setW(i+j,alpha[i/4]*level);
+    }
+    tint.needsUpdate=true;
+  };
+}
+
+export function buildScene(scene,base,fx) {
+  const masonry=new THREE.Group(), rooms=new THREE.Group();
+  const parts=model(masonry), lights=model(rooms);
+  parts.windowPanel=lights.panel;
+  parts.lamp=lights.glow;
+  const water=castleGround(scene,base,fx,parts.lamp);
   greatHall(parts,fx);
   turret(parts,fx,-3.42,.579,.73,4.04,2.09,'blue');
   turret(parts,fx,-3.31,-3.24,.615,3.86,1.62);
@@ -427,6 +506,11 @@ export function buildScene(scene,parts,fx) {
   const clock=clockTower(scene,parts,fx);
   const firelight=library(scene,parts);
   const vane=weatherVane(scene,parts);
+  parts.finish();
+  lights.finish();
+  scene.add(masonry,rooms);
+  dusk(masonry.children.find(mesh=>mesh.material.vertexColors));
+  const illuminate=eveningLights(rooms);
   for(const x of [1.023,1.77,2.51])fx.light(x,2.597,1.124,1.71,0xff9f31);
   // A startled flock makes a single loop above the roofs, returning to
   // the same cornice. Stagger each take-off to avoid uniform movement.
@@ -437,13 +521,14 @@ export function buildScene(scene,parts,fx) {
       const y=7.1+(i-4)*.48+.58*Math.sin(a*2.);
       return [4.76*Math.cos(a),y,3.92*Math.sin(a),a,.76+.24*Math.cos(a*4.)];
     }
-    const u=THREE.MathUtils.clamp((gust-i*.036)/.88,0,1);
+    const u=THREE.MathUtils.clamp((gust-.055-i*.036)/.83,0,1);
     const a=tau*u+1.13+i*.19, fly=Math.min(1,Math.sin(Math.PI*u)*2.7);
     const x=THREE.MathUtils.lerp(-1.86+i*.344,4.16*Math.cos(a),fly);
     const z=THREE.MathUtils.lerp(.71,3.28*Math.sin(a),fly);
     return [x,6.374+fly*(1.06+.35*Math.sin(3*a)+i*.157),z,a,fly];
   });
   return phase=>{
+    illuminate(phase);
     vane(phase);
     clock(phase.time);
     water(phase);

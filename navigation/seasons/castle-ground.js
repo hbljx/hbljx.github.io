@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 
 const tau=Math.PI*2;
-const light=0xffce80, stone=0xce8460, shadow=0x804b50, iron=0x38253c;
-const gold=[0xad371a,0xea6819,0xffb421,0xffdf63];
-const ruby=[0x711532,0xb4232f,0xed3f27,0xff7b30];
-const ochre=[0x9b271f,0xc64715,0xf78b1d,0xffc03e];
-const rock=[0x5c445c,0x735063,0x875964,0xa26a54,0x524164];
+const light=0xfaba70, stone=0xb57454, shadow=0x62465b, iron=0x2a223d;
+const gold=[0x75273b,0xb8452e,0xe97c2f,0xffc262];
+const ruby=[0x4d1639,0x892035,0xd13227,0xff763d];
+const ochre=[0x702437,0xa53a26,0xde6124,0xff9f39];
+const rock=[0x3f3755,0x55425c,0x705062,0x855754,0x3b3149];
 
 function creek(scene,p,fx) {
   const time={value:0};
@@ -28,19 +28,20 @@ function creek(scene,p,fx) {
         float flow=sin(drift*7.+sin(p.y*19.-time*2.)*1.5+sin(4.*p.y-time));
         float rings=length((p-vec2(4.43,-.73))*vec2(.94,1.));
         float wav=sin(p.y*49.+sin(drift*5.)+flow+time*1.94);
-        vec3 col=mix(vec3(.07,.23,.32),vec3(.14,.59,.61),.49+.23*flow+.099*wav);
+        vec3 col=mix(vec3(.09,.13,.28),vec3(.24,.45,.52),.44+.23*flow+.099*wav);
         float spark=smoothstep(.85,.96,wav)*smoothstep(-.13,.89,flow);
         float sun=smoothstep(0.,1.,1.-abs(p.x-.52*p.y+.3+.31*flow)*.55);
-        col=mix(col,vec3(.97,.55,.28),sun*.65);
-        col+=mix(vec3(.45,.77,.89),vec3(1.,.73,.23),sun)*spark*.77;
-        col+=vec3(.59,.82,.81)*(1.-smoothstep(.36,1.81,rings))*smoothstep(.55,1.,sin(rings*16.-time*6.8));
-        col*=.52+.48*smoothstep(.3,1.65,abs(p.x+.54));
-        gl_FragColor=vec4(col,1.);
+        col=mix(col,vec3(.94,.41,.24),sun*.45);
+        col+=mix(vec3(.5,.56,.81),vec3(1.,.68,.21),sun)*spark*.63;
+        col+=vec3(.28,.43,.46)*(1.-smoothstep(.36,1.81,rings))*smoothstep(.55,1.,sin(rings*16.-time*6.8));
+        col*=.5+.5*smoothstep(.3,1.65,abs(p.x+.54));
+        gl_FragColor=vec4(waterLight(col,p,time),1.);
       }`,
   }));
   stream.rotation.x=-Math.PI/2;
   stream.position.y=.02;
   scene.add(stream);
+  fx.reflect(stream);
 
   // A strip follows the upper pool, over the lip, then down an accelerating drop.
   const positions=[],uv=[],indices=[];
@@ -78,8 +79,9 @@ function creek(scene,p,fx) {
         float foam=smoothstep(.26,.73,pulse+.38*lane);
         float crest=1.-smoothstep(.02,.12,abs(v.y-1.+.03*lane));
         float edge=1.-smoothstep(.41,.5,abs(v.x-.5));
-        vec3 color=mix(vec3(.08,.43,.59),vec3(.46,.91,.95),.51+.25*lane+.23*pulse);
-        color=mix(color,vec3(.94,1.,1.),max(crest,max(1.-edge,foam*(.58+.38*lane))));
+        vec3 color=mix(vec3(.10,.21,.38),vec3(.33,.65,.77),.51+.25*lane+.23*pulse);
+        vec3 shine=mix(vec3(.6,.77,.84),vec3(1.,.72,.47),smoothstep(.61,1.,v.x));
+        color=mix(color,shine,max(crest,max(1.-edge,foam*(.47+.37*lane))));
         gl_FragColor=vec4(color,1.);
       }`,
   }));
@@ -87,24 +89,19 @@ function creek(scene,p,fx) {
   for(let n=0;n<45;n++){
     const x=4.43+(p.random()-.5)*1.45, z=-.70+(p.random()-.5)*.51;
     const r=.05+.126*p.random();
-    p.ball(x,.025,z,r,.04+.11*p.random(),r,n%2?0xe1ffef:0x68d1d2);
+    p.ball(x,.025,z,r,.04+.11*p.random(),r,n%2?0xadcadd:0x608eb8);
   }
   // Small ballistic drops at the foot of the falls, in one draw.
   const splash=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),
-    new THREE.MeshBasicMaterial({color:0xdbfffb}),54);
+    new THREE.MeshBasicMaterial({color:0xb5d5e7}),54);
   splash.frustumCulled=false;
   scene.add(splash);
-  fx.smoke(4.45,.08,-.58,1.01,1.82,0xd0f8ff,.57);
+  fx.smoke(4.45,.08,-.58,.92,1.67,0xb4c6eb,.36);
   fx.smoke(-3.56,.21,3.31,.783,2.29,0xffbc89,.17);
   fx.smoke(-4.383,1.256,-1.117,.841,2.74,0xeac6e6,.16);
   fx.smoke(3.88,.12,1.18,.75,1.99,0xffecca,.15);
-  // Tiny maple leaves floating downstream, all in a single instance batch.
-  const count=22;
-  const leaves=new THREE.InstancedMesh(new THREE.CircleGeometry(1,5),new THREE.MeshBasicMaterial(),count);
-  const matrix=new THREE.Matrix4(), color=new THREE.Color();
-  for(let n=0;n<count;n++) leaves.setColorAt(n,color.setHex((n%2?gold:ruby)[2]));
-  leaves.frustumCulled=false;
-  scene.add(leaves);
+  const drift=maples(scene);
+  const matrix=new THREE.Matrix4();
   return phase=>{
     time.value=phase.time;
     for(let i=0;i<splash.count;i++) {
@@ -115,21 +112,67 @@ function creek(scene,p,fx) {
       splash.setMatrixAt(i,matrix);
     }
     splash.instanceMatrix.needsUpdate=true;
-    for(let n=0;n<count;n++){
-      const t=phase.time;
-      const x=4.88-((n*4.278+t*(.36+n%3*.039))%10.63);
-      const z=3.39+.53*Math.sin(n*8.2)+.102*Math.cos(x*3+t);
-      matrix.makeRotationZ(n*.81+t*.42).premultiply(tilt);
-      matrix.multiply(leafSize).setPosition(x,.039,z);
-      leaves.setMatrixAt(n,matrix);
-    }
-    leaves.instanceMatrix.needsUpdate=true;
+    drift(phase);
   };
 }
-const tilt=new THREE.Matrix4().makeRotationX(-Math.PI/2);
-const leafSize=new THREE.Matrix4().makeScale(.088,.049,1);
 
-function lantern({box,rod,cone,glow},x,y,z,k=1){
+// One current enters at the waterfall, then bends west under the bridge.
+// Leaves shaken loose from the near maple join it at their splash point.
+function maples(scene) {
+  const outline=new THREE.Shape();
+  outline.moveTo(0,-1.27);
+  for(const [x,y] of [[.12,-.53],[.77,-.58],[.58,-.31],[1,.16],
+    [.53,.11],[.66,.67],[.27,.48],[0,1.23],[-.27,.48],[-.66,.67],[-.53,.11],
+    [-1,.16],[-.58,-.31],[-.77,-.58],[-.12,-.53]]) outline.lineTo(x,y);
+  const count=19, shaken=7;
+  const leaves=new THREE.InstancedMesh(new THREE.ShapeGeometry(outline),
+    new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),count+shaken);
+  const rings=new THREE.InstancedMesh(new THREE.RingGeometry(.9,1,20),
+    new THREE.MeshBasicMaterial({color:0xffd596,transparent:true,opacity:.56,depthWrite:false}),shaken);
+  const matrix=new THREE.Matrix4(), spin=new THREE.Matrix4(), color=new THREE.Color();
+  const flat=new THREE.Matrix4().makeRotationX(-Math.PI/2), scale=new THREE.Vector3();
+  const palette=[0xffb12b,0xee4c1e,0xe83820,0xffda5b,0xf47a19];
+  for(let i=0;i<leaves.count;i++) leaves.setColorAt(i,color.setHex(palette[i%5]));
+  leaves.frustumCulled=rings.frustumCulled=false;
+  scene.add(leaves,rings);
+  let start=-Infinity, previous=1;
+  return ({time,gust,reduced})=>{
+    if(reduced) start=-Infinity;
+    else if(gust<previous && time-start>11.5) start=time-5*gust;
+    previous=gust;
+    for(let i=0;i<leaves.count;i++){
+      const seed=i*2.4;
+      let x,z, y=.043+.007*Math.sin(time*3+seed), pitch=0;
+      let size=.106+.021*Math.sin(3.91*i);
+      if(i<count) {
+        const s=(i*5.13+time*(.68+i%3*.048))%14.12;
+        x=4.49+.42*Math.sin(seed)-Math.max(0,s-3.03);
+        z=-.36+Math.min(s,3.73)+.49*Math.sin(seed)+.094*Math.cos(x*3+time);
+        size*=THREE.MathUtils.smoothstep(s,0,.7);
+      } else {
+        const n=i-count, age=Math.min(12,time-start-.11-n*.117), impact=age-1.21;
+        const u=THREE.MathUtils.clamp(age/1.21,0,1), fall=1-u, roll=Math.sin(Math.PI*u);
+        const hitX=4.61+.62*Math.cos(seed), hitZ=3.25+.55*Math.sin(seed);
+        const r=impact>0 && impact<.73?.31*Math.sin(impact*Math.PI/.73):0;
+        matrix.copy(flat).scale(scale.set(r,r,1)).setPosition(hitX,.035,hitZ);
+        rings.setMatrixAt(n,matrix);
+        x=hitX+(4.72-hitX)*fall+.41*roll*Math.sin(10*u+seed)-Math.max(0,impact)*1.16;
+        z=hitZ+(4.86-hitZ)*fall+.15*Math.sin(impact*2+seed)*Math.min(1,Math.abs(impact));
+        y+=(2.56+.43*Math.sin(seed))*(1-u*u)+.45*roll;
+        pitch=roll*(1.24*Math.cos(seed+u*7)+.47);
+        size*=1.36*THREE.MathUtils.smoothstep(u,0,.21);
+      }
+      size*=THREE.MathUtils.smoothstep(x,-5.91,-5.43);
+      matrix.makeRotationX(pitch-Math.PI/2).multiply(spin.makeRotationZ(seed+time*.67+pitch));
+      matrix.scale(scale.set(size,size,1)).setPosition(x,y,z);
+      leaves.setMatrixAt(i,matrix);
+    }
+    rings.visible=time-start<3.1;
+    leaves.instanceMatrix.needsUpdate=rings.instanceMatrix.needsUpdate=true;
+  };
+}
+
+function lantern({box,rod,cone,glow},x,y,z,k=1,lamp=glow){
   const post=y+.877*k;
   rod([x,y,z],[x,post,z],.037*k,iron);
   cone(x,y,z,.095*k,.067*k,.161*k,iron,6);
@@ -138,10 +181,10 @@ function lantern({box,rod,cone,glow},x,y,z,k=1){
   for(const q of [-1,1]) for(const s of [-1,1])
     rod([x+s*.062*k,post,z+q*.062*k],[x+s*.091*k,post+.273*k,z+q*.091*k],.014*k,iron,4);
   box(x,post-.031*k,z,.206*k,.037*k,.199*k,iron);
-  glow(x,post+.132*k,z,1.54*k,0xff9e26,.87);
+  lamp(x,post+.132*k,z,1.54*k,0xff9e26,.87);
 }
 
-function bridge(p) {
+function bridge(p,lamp) {
   const {box,slab,face}=p;
   const cx=-.42, z=3.35;
   box(cx,1.018,z,1.652,.15,3.092,stone);
@@ -162,7 +205,7 @@ function bridge(p) {
     for(const dz of [1.35,-1.35]){
       box(x,-.018,z+dz,.295,1.48,.317,shadow);
       box(x,1.452,z+dz,.341,.077,.359,light);
-      lantern(p,x,1.53,z+dz,.66);
+      lantern(p,x,1.53,z+dz,.66,lamp);
     }
     box(x,1.368,z,.16,.065,3.05,light);
   }
@@ -185,6 +228,14 @@ function carriage(p,x,z) {
     const j=z+.35*side;
     box(x-.211,.998,j,.788,.238,.035,0xffa237);
     box(x-.213,.861,j,.057,.426,.046,iron);
+    for(const sidepost of [-.363,.363]){
+      const u=x-.211+sidepost;
+      box(u,.97,j,.059,.292,.047,0x71213a);
+      box(u,.96,j,.077,.027,.052,light);
+      p.slab(u-Math.sign(sidepost)*.054,1.152,j+.023*side,.156,.029,.017,0x98283a,0,0,-.94*Math.sign(sidepost));
+    }
+    box(x-.211,1.228,j,.796,.029,.059,light);
+    ball(x-.14,.936,j+.018*side,.027,.027,.028,0xffcb5c);
     box(x-.203,.88,j,.874,.048,.05,light);
     for(const dx of [-.543,.515]){
       const cx=x+dx,h=dx<0?.313:.243,cy=.442+h;
@@ -198,6 +249,12 @@ function carriage(p,x,z) {
   }
   box(x+.421,.864,z,.284,.119,.6,0xa6572d);
   box(x+.661,.85,z,.066,.24,.621,iron);
+  for(const s of [-1,1]){
+    const u=x+.31,v=z+.293*s;
+    p.cone(u,.987,v,.055,.085,.133,0xffca60,6);
+    p.cone(u,1.12,v,.103,.026,.069,iron,6);
+    p.glow(u,1.052,v,.72,0xff8d27,.51);
+  }
   for(const s of [-1,1]) rod([x+.59,.84,z+s*.245],[x+1.395,.599,z+s*.214],.032,0x79432b);
 }
 
@@ -208,14 +265,14 @@ function landscape(p,fx){
   for(const [x,z,w,d,h] of [[-1.26,-1.875,9.48,8.25,1.17],[4.737,-3.815,2.526,4.37,1.02],
     [5.812,.807,.376,4.925,.29],[0,5.195,12,1.61,.431]]){
     box(x,-.026,z,w,h-.028,d,shadow);
-    box(x,h-.054,z,w,.055,d,0xb77431);
+    box(x,h-.054,z,w,.055,d,0x885030);
   }
   box(4.43,.53,-2.178,1.35,1.337,1.341,0x68495a);
   for(let j=0;j<3;j++) for(let i=0;i<28;i++){
     const x=-5.5+i*.338;
     if(Math.abs(x+.4)<.77)continue;
     ball(x,.14+j*.341,2.152,.321+random()*.229,.254+random()*.29,.246+random()*.18,rock[i%5]);
-    if(j===2) ball(x,1.068,2.133,.282,.139,.295,i%2?0x838234:0x966129);
+    if(j===2) ball(x,1.068,2.133,.282,.139,.295,i%2?0x5f683d:0x825334);
   }
   for(let i=0;i<35;i++){
     const x=-5.7+i*.334;
@@ -228,7 +285,15 @@ function landscape(p,fx){
   }
   for(const x of [3.685,5.317]){
     for(let i=0;i<6;i++){
-      ball(x,.22+i*.301,-1.58,.256+random()*.14,.506,.42+random()*.425,rock[i%5]);
+      const y=.22+i*.301, d=.42+random()*.425;
+      ball(x,y,-1.58,.256+random()*.14,.506,d,rock[i%5]);
+      // Damp lichen grows along the fractured lip, overhanging the rock.
+      const z=-1.58+d*.77;
+      ball(x,y+.29,z,.26,.11,.147,i%2?0x506054:0x7b7840);
+      for(let j=-1;j<=1;j++){
+        const h=.17+.107*Math.cos(i*7+j*5);
+        ball(x+j*.122,y+.31-h,z+.059,.078,h,.087,j?0x344943:0x65703c);
+      }
     }
   }
   for(let i=0;i<13;i++){
@@ -252,7 +317,7 @@ function landscape(p,fx){
     [1.99,-4.815,3.34],[-.12,-4.949,2.48],[-3.53,-4.924,1.94],[-3.515,1.59,1.45]]){
     rod([x,1.02,z],[x,1.3+height*.51,z],.09,0x4f2d2c);
     for(let j=0;j<4;j++)
-      cone(x,1.144+height*(.147+j*.151),z,.58-j*.074,.017,height*.441,[0x113831,0x11514c,0x186158,0x39805c][j],9);
+      cone(x,1.144+height*(.147+j*.151),z,.58-j*.074,.017,height*.441,[0x122437,0x193647,0x25444b,0x466450][j],9);
   }
   for(let i=0;i<360;i++){
     const south=i%2;
@@ -321,8 +386,8 @@ function landscape(p,fx){
   lantern(p,-3.87,1.17,-3.821,1.22);
 }
 
-export function castleGround(scene,parts,fx){
+export function castleGround(scene,parts,fx,lamp){
   landscape(parts,fx);
-  bridge(parts);
+  bridge(parts,lamp);
   return creek(scene,parts,fx);
 }

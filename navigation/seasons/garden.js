@@ -47,15 +47,26 @@ export function plantTree(scene, parts, x, y, z, height, radius, palette) {
       const size=.14+random()*.22;
       leaves.ball(px,py,pz,r*size,h*size,r*size,paint);
       if(n%2===0) {
-        leaves.ball(px+r*.13,py+h*.12,pz+r*.16,r*.102,h*.117,r*.13,lit>0?tip:sun);
+        // Split the edge into sprays of small leaves. Two folded planes use
+        // fewer triangles than another sphere and catch different colours.
+        const q=[px,py,pz];
+        for (const side of [-1,1]) {
+          const u=a+side*.47, dx=r*Math.cos(u), dz=r*Math.sin(u);
+          const l=.32+.15*Math.sin(a*5.);
+          const k=[px+dx*l,py+h*(.11+.25*side),pz+dz*l];
+          const mid=[px+dx*l*.55,py+h*.16,pz+dz*l*.55];
+          leaves.face([q,[mid[0]+dz*.127,mid[1],mid[2]-dx*.127],k,
+            [mid[0]-dz*.127,mid[1]-.05*h,mid[2]+dx*.127]],lit>.7?tip:lit>-.17?sun:shade);
+        }
       }
     }
   }
   leaves.finish();
   const offset=random()*TAU;
   return phase=>{
-    crown.rotation.z=(.012+.028*phase.wind)*Math.sin(phase.time*1.26+offset)-.044*phase.wind;
-    crown.rotation.x=.009*Math.sin(phase.time*1.5+offset);
+    const sway=phase.time*1.48+offset;
+    crown.rotation.z=(.016+.033*phase.wind)*Math.sin(sway)-.088*phase.wind;
+    crown.rotation.x=(.012+.026*phase.wind)*Math.sin(phase.time*1.79+offset);
   };
 }
 
@@ -164,13 +175,13 @@ export function flock(scene, parts, count, {route, x=0, y=0, z=0, radius=0}) {
         [cx,cy,cz,direction,air]=route(phase,i);
       } else {
         // Hover and briefly fold the wings over the beds between short flights.
-        air=Math.min(1,Math.max(switchPulse,wind,.68+.77*Math.cos(a*.77)));
-        const side=i%2?-1:1;
-        cx=THREE.MathUtils.lerp(side*(1.24+.53*(i%3)),cx,air);
-        cy=THREE.MathUtils.lerp(.45,cy,air)+.34*switchPulse;
-        cz=THREE.MathUtils.lerp(5.16-.44*(i%3),cz,air);
+        air=THREE.MathUtils.smoothstep(Math.max(switchPulse,wind,.58+.9*Math.cos(a*.77)),0,1);
+        const side=i%2?-1:1, bloom=.1+(3+i%3*4)*Math.PI/35;
+        cx=THREE.MathUtils.lerp(side*2.41*Math.sin(bloom),cx,air);
+        cy=THREE.MathUtils.lerp(.411,cy,air)+.34*switchPulse;
+        cz=THREE.MathUtils.lerp(3.12+2.39*Math.cos(bloom),cz,air);
       }
-      const flap=Math.sin((isBird?12:21)*time+offset)*air, size=isBird?.236:.18;
+      const flap=Math.sin((isBird?12:21)*time+offset)*air, size=isBird?.236:.206;
       for(let j=0;j<10;j++){
         const [reach,side]=wing[j%5];
         const dx=reach*(j<5?-1:1)*(.93-.26*flap*flap)*(.32+.68*air);

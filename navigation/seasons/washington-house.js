@@ -1,7 +1,7 @@
 // Repeated bays share a local facade coordinate system. Recessed painted
 // interiors sit behind real jambs, projecting sills and moulded lintels.
-const white = 0xfffdee, wall = 0xf2ecd9, shade = 0xbabac0, stone = 0xd9d5c9;
-const roof = 0x52617a, lead = 0x31435d, gold = 0xedb948;
+const white = 0xfbf9f1, wall = 0xe6e2d9, shade = 0x959bb0, stone = 0xceccc8;
+const roof = 0x455975, lead = 0x253957, gold = 0xedb948;
 const front = -.63, back = -4.17, middle = -2.4;
 const pi = Math.PI;
 
@@ -57,9 +57,10 @@ function room(index, door) {
         rect(.425+i*.08,.57,.046,.055,'#fbcb6a');
       }
     }
-    // Cool sky reflection across the panes.
-    c.fillStyle='rgba(130,210,252,.27)';c.beginPath();c.moveTo(0,h*.5);
-    c.lineTo(w*.69,0);c.lineTo(w,0);c.lineTo(0,h*.72);c.fill();
+    // The upper sash shades the interior, below the moving reflection.
+    const lintel=c.createLinearGradient(0,0,0,.44*h);
+    lintel.addColorStop(0,'#0d182ccd');lintel.addColorStop(1,'#0d182c00');
+    rect(0,0,1,.44,lintel);
     const trim='#e5f3ed';
     for (let i=1;i<4;i++) if(!door || i<3) rect(0,i*.25,1,.024,trim);
     rect(.475,0,.05,1,trim);
@@ -80,9 +81,11 @@ function stateRoom(p,x,index) {
   const put=facade(p,x,front,0), dark=0x483440, brass=0xf8bd5a;
   const curtain=[0x355275,0x7f4354,0x276a70,0x4b567d][index%4];
   put(0,1.135,-.39,.763,.021,.71,0x883d46);
-  put(0,1.175,-.75,.769,1.26,.031,0x253c58);
+  put(0,1.156,-.75,.769,1.26,.031,index%2?0x873c36:0x253c58);
+  put(0,1.161,-.127,.491,.026,.247,0xb5764e);
   for(const side of [-1,1]) {
     put(.305*side,1.297,-.034,.156,.921,.093,wall);
+    put(.373*side,1.156,-.395,.019,1.26,.674,0x413549);
     put(.23*side,1.3,.033,.033,.915,.077,lead);
     for(let j=0;j<4;j++) {
       const u=side*(.239-.023*j);
@@ -119,6 +122,7 @@ function stateRoom(p,x,index) {
       for(const u of [-.248,.248])put(u,1.319,-.49,.076,.119,.207,curtain);
     }
   }
+  p.glow(x,2.052,front-.375,.74,0xffad4f,.48);
   p.cone(x,1.164,front-.31,.058,.03,.227,dark);
   p.cone(x,1.391,front-.31,.153,.153,.025,0xb87846);
   p.cone(x,1.416,front-.31,.038,.052,.105,0x94d6ee);
@@ -137,6 +141,8 @@ function bay(p,x,z,yaw,i,level,door=false) {
     put(0,y,.043,w,h,.02,lead);
     p.panel(x+Math.sin(yaw)*.056,y+h*.5,z+Math.cos(yaw)*.056,w-.029,h-.015,yaw,54,88,room(i,door));
   }
+  const height=door?h*.55:h;
+  p.glass(x,z,yaw,y+h-height,w-.03,height);
   for(const d of [-1,1]) put(d*(w+.024)*.5,y,.065,.041,h,.055,white);
   put(0,y-.044,.074,w+.135,.057,.121,white);
   put(0,top,.057,w+.11,.061,.096,white);
@@ -186,6 +192,12 @@ function south(p) {
   disk(3.673,1.873,.06,white);
   disk(3.733,1.768,.038,roof);
   const pos=(a,r,y)=>[Math.sin(a)*r,y,center+Math.cos(a)*r];
+  // Radial joints on the lead roof, and a narrow concentric drip edge.
+  for(let i=-9;i<=9;i++){
+    const angle=i*.167;
+    p.rod(pos(angle,.1,3.771),pos(angle,1.754,3.771),.011,0x65768c,4);
+    if(i<9)p.rod(pos(angle,1.61,3.771),pos(angle+.167,1.61,3.771),.018,lead,4);
+  }
   for(let j=0;j<6;j++){
     const theta=(j-2.5)*.575;
     const [x,,cz]=pos(theta,1.624,0);
@@ -217,9 +229,11 @@ function south(p) {
       const [x,y]=at(n);
       p.box(x,0,.324,.143,y,.81,stone);
       p.box(x,y,.324,.152,.024,.828,white);
+      for(let j=1;j*.207<y;j++)p.box(x,j*.207,.73,.134,.011,.016,shade);
       if(n%2===0)p.rod(at(n),at(n,.286),.022,lead,6);
     }
     p.rod(at(0,.286),at(10,.286),.03,lead,8);
+    p.rod(at(0,-.129),at(10,-.129),.047,white,6);
     p.box(side*2.98,.015,.711,.18,.37,.17,white);
     p.ball(side*2.98,.45,.711,.102,.102,.102,stone,1);
   }
@@ -235,6 +249,7 @@ function north(p) {
   p.box(0,3.53,-4.76,3.87,.073,1.26,white);
   for(const side of [-1,1])p.slab(.974*side,3.89,-4.76,2.093,.113,1.26,white,0,0,-.301*side);
   p.face([[-1.879,3.60,-5.32],[1.879,3.60,-5.32],[0,4.18,-5.32]],wall);
+  p.face([[-1.879,3.60,-4.18],[1.879,3.60,-4.18],[0,4.18,-4.18]],shade);
   p.rod([0,3.8,-5.339],[0,3.8,-5.38],.129,gold,12);
 }
 

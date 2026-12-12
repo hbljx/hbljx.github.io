@@ -8,15 +8,27 @@ const tau = 2*Math.PI;
 
 // Warm pools of light fall into the colder blue shadow around the walls.
 function courtyard({box,rod,ball,panel,shadow,random}) {
-  box(0,-.078,0,12,.078,12,0xb4cbed);
+  box(0,-.078,0,12,.078,12,0x9eb6d9);
   for(const s of [-1,1]) {
     box(s*5.816,0,-.719,.21,1.33,9.937,brick);
     box(s*5.816,1.331,-.719,.326,.095,9.962,navy);
     box(s*5.816,1.426,-.719,.302,.104,9.962,snow);
-    for(let j=1;j<8;j++) box(s*5.817,.16*j,-.719,.222,.018,9.932,navy);
+    for(let j=0;j<8;j++) {
+      box(s*5.817,.16*j,-.719,.222,.018,9.932,navy);
+      for(let i=0;i<19;i++)box(s*5.924,.16*j,-5.511+.498*i+.249*(j%2),.014,.16,.015,0x39496a);
+    }
     shadow(s*3.37,0,.782,2.4,6,.47);
   }
   box(0,0,-5.688,11.65,1.36,.18,brick);
+  for(let i=0;i<8;i++) {
+    box(0,.17*i,-5.688,11.651,.018,.194,navy);
+    for(let j=0;j<22;j++)box(-5.47+.498*j+.249*(i%2),.17*i,-5.782,.016,.17,.014,0x39496a);
+  }
+  for(const x of [-5.744,-2.87,0,2.87,5.744]){
+    box(x,0,-5.696,.255,1.397,.288,0x39496a);
+    box(x,1.361,-5.696,.352,.077,.391,navy);
+    ball(x,1.474,-5.696,.236,.127,.222,snow,1);
+  }
   box(0,1.36,-5.688,11.79,.16,.24,snow);
   for(const [x,w,h] of [[-1.97,7.74,1.064],[5.236,1.26,1.29]]) {
     box(x,0,4.11,w,h,.28,brick,0,true);
@@ -58,7 +70,18 @@ function courtyard({box,rod,ball,panel,shadow,random}) {
   }
   for(let i=0;i<6;i++)for(let j=0;j<2;j++)box(.891+i*.537,.001,2.531+j*.483,.519,.036,.463,stone);
   for(let j=0;j<3;j++)box(3.339,.001,3.49+j*.655,1.257,.032,.632,stone);
-  for(let i=0;i<19;i++)for(let j=0;j<2;j++)box(-5.658+i*.628,.002,4.966+j*.545,.608,.025,.526,0x94a8c5);
+  for(let i=0;i<19;i++)for(let j=0;j<2;j++)box(-5.658+i*.628,.002,4.966+j*.545,.608,.025,.526,0x96add2);
+  // Footprints meander in from the hutong. Low icy rims catch the lamplight.
+  for(let i=0;i<17;i++) {
+    const t=i/16, side=i%2?1:-1;
+    const x=-4.23+7.59*t, z=5.26+side*.112+.148*Math.sin(3.52*t)-.462*t**11;
+    const a=.148*side-.917*t**9;
+    for(const [du,r] of [[-.103,.057],[.055,.097]]) {
+      const u=x+du*Math.cos(a), v=z+du*Math.sin(a);
+      ball(u,.03,v,r*1.17,.009,.085,snow);
+      ball(u,.039,v+.014,r,.009,.061,i<5?0x8299bb:0x7085ab);
+    }
+  }
   for(let j=0;j<54;j++){
     const s=j%2?1:-1;
     const pos=j<21?[s*(.757+random()*.11),random()*3.13-1.42]:
@@ -144,7 +167,12 @@ function garden(p,fx) {
   ball(x-.073,.841,z,.19,.134,.154,0x296677,1);
   cone(x-.073,.937,z,.118,.061,.062,gold,10);
   rod([x+.056,.822,z],[x+.24,.931,z],.04,0x246676);
-  fx.smoke(x+.226,.958,z,.739,.238,0xfff4dc,.58);
+  for(let i=0;i<10;i++){
+    const grip=t=>[x-.206-.174*Math.sin(t),.866+.113*Math.cos(t),z];
+    rod(grip(i*Math.PI/10),grip((i+1)*Math.PI/10),.027,0x215465,5);
+  }
+  fx.smoke(x+.226,.948,z,1.027,.394,0xfff4dc,.78);
+  fx.smoke(x+.26,.824,z+.13,.733,.247,0xfff4dc,.55);
   for(const dz of [-.139,.13])cone(x+.262,.723,z+dz,.036,.055,.101,0xffedcb,8);
   // Bamboo bird cage, hung from the veranda rather than planted on the snow.
   const hook=-2.91, front=-1.497;
@@ -228,15 +256,15 @@ function tree(scene,parts,fx,x,z,plum) {
     for(let i=0;i<36;i++)ball(x+(random()-.5)*1.95,.029,z+(random()-.5)*1.739,.049,.021,.042,0xe73550);
   }
   finish();
-  return { ends, sway({time,wind}) {
-    const flutter=Math.sin(7.1*time+x)*.008;
-    pivot.rotation.z=wind*(flutter-(plum?.042:.027));
-    pivot.rotation.x=.005*wind*Math.cos(9*time);
+  return { ends, pivot, sway({time,wind}) {
+    const flutter=Math.sin(6.7*time+x)*.019;
+    pivot.rotation.z=wind*(flutter-(plum?.078:.051))+.009*Math.sin(1.9*time+x);
+    pivot.rotation.x=.011*wind*Math.cos(7.1*time);
   }};
 }
 
 // Each lantern reuses the same painted globe, brass collars and silk fringe.
-function lanterns(scene,fx) {
+function lanterns(scene) {
   const template = new THREE.Group();
   const {cone,rod,ball,glow,finish} = model(template);
   rod([0,0,0],[0,-.799,0],.053,gold);
@@ -251,14 +279,15 @@ function lanterns(scene,fx) {
     for(let j=0;j<4;j++)rod(p(j*.522-1.044),p(j*.522-.522),.025,0xff8039,4);
   }
   // Halo diameters are in world units, independent of the scaled globe.
-  glow(0,-1.276,.42,2.06,0xff4e11,.49);
+  glow(0,-1.276,.42,2.06,0xff4e11,.53);
+  glow(0,-1.276,1.016,.713,0xffac29,.45);
   finish();
   const fringe = new THREE.Group(), silk = model(fringe);
   silk.cone(0,-.273,0,.099,.068,.297,gold,7);
   silk.cone(0,-.998,0,.146,.082,.781,red,8);
   silk.cone(0,-.374,0,.112,.112,.102,gold,8);
   silk.finish();
-  const lights=[];
+  const lights=[], pools=[];
   return {
     hang(x,y,z,size) {
       const globe=template.clone(), tassel=fringe.clone();
@@ -266,54 +295,139 @@ function lanterns(scene,fx) {
       globe.position.set(x,y,z);
       tassel.position.y=-2.094;
       globe.add(tassel); scene.add(globe);
-      fx.light(x,y-size*1.28,z+size,1.85,0xff7d32);
       lights.push({globe,tassel});
+      pools.push(new THREE.Vector3(x,y,z));
     },
+    pools,
     update({time,wind,focus,signal,switchPulse}) {
       for(let i=0;i<lights.length;i++){
         const {globe,tassel}=lights[i];
-        const sway=Math.sin(time*2.13+i*.78);
-        globe.rotation.z=.063*sway+wind*(.187+.119*sway);
-        tassel.rotation.z=Math.sin(time*2.614-i)*.135+wind*.257+switchPulse*.314;
+        const sway=Math.sin(time*2.74-i*.554);
+        globe.rotation.z=.179*sway+wind*(.321+.167*sway);
+        globe.rotation.x=.069*Math.cos(time*2.6+i);
+        tassel.rotation.z=Math.sin(time*2.74-i*.554-.73)*.233+wind*.303+switchPulse*.314;
+        // Offset on the pavement follows the projected swing of the lantern.
+        const pool=pools[i].copy(globe.position);
+        pool.x+=globe.scale.x*2.89*Math.sin(globe.rotation.z);
+        pool.z+=.262-globe.scale.x*2.89*Math.sin(globe.rotation.x);
       }
       template.children[0].material.color.setScalar(.953+.085*Math.sin(time*2.347)+focus*.23+signal*.195);
     },
   };
 }
 
-function falling(scene,positions,flakes) {
-  const particles=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),
-    new THREE.MeshBasicMaterial({color:flakes?0xf4fbff:0xbce9ff}),positions.length);
-  const transform=new THREE.Matrix4();
-  particles.frustumCulled=false;
-  scene.add(particles);
-  return ({time,wind,gust})=>{
-    // Loosen snow at the branch after the first tremor, then let it fall.
-    particles.visible=!flakes || (gust>.05 && gust<.82);
-    if(!particles.visible)return;
-    for(let i=0;i<positions.length;i++){
-      const [x,y,z]=positions[i];
-      const delay=(i*.363)%1;
-      const age=flakes?(gust-.07-delay*.41)/.312:(time*.146+delay)%1;
-      const t=flakes?THREE.MathUtils.clamp(age,0,1):Math.max(0,(age-.91)/.09);
-      const size=flakes?.083*Math.min(1,t*16)*(1-t):.036*age*(1-t);
-      transform.makeScale(size,size*(flakes?1:2.056),size);
-      transform.setPosition(x+(flakes?wind*t*.529:0),y-y*t*t,z);
-      particles.setMatrixAt(i,transform);
+function falling(scene,tree,icicles) {
+  // Snow breaks into a flurry at the swinging branch tip. A slower set
+  // of droplets swells on the icicles and splashes on the stones below.
+  const debris=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1,0),
+    new THREE.MeshBasicMaterial({color:0xe2f4ff}),tree.ends.length*6+icicles.length*5);
+  debris.frustumCulled=false;
+  scene.add(debris);
+  const transform=new THREE.Matrix4(), tip=new THREE.Vector3();
+  function flake(x,y,z,r,h=r) {
+    transform.makeScale(r,h,r);
+    transform.setPosition(x,y,z);
+    debris.setMatrixAt(debris.count++,transform);
+  }
+  return ({time,gust})=>{
+    debris.count=0;
+    for(let i=0;i<tree.ends.length;i++){
+      const age=(gust-.052-((i*.363)%1)*.404)/.294;
+      if(age<=0 || age>=1)continue;
+      tip.fromArray(tree.ends[i]).sub(tree.pivot.position)
+        .applyQuaternion(tree.pivot.quaternion).add(tree.pivot.position);
+      for(let j=0;j<6;j++){
+        const t=age*(1+j*.082);
+        if(t>=1)continue;
+        const spread=1.817*i+j*2.51;
+        const r=(j?.046:.106)*Math.min(1,t*18,(1-t)*3.3);
+        flake(tip.x+t*(.74+.62*Math.sin(spread)),tip.y*(1-t*t),
+          tip.z+t*.66*Math.cos(spread),r);
+      }
     }
-    particles.instanceMatrix.needsUpdate=true;
+    for(let i=0;i<icicles.length;i++){
+      const [x,y,z]=icicles[i];
+      const age=(time*(.182+.029*(i%3))+i*.367)%1;
+      const t=Math.max(0,(age-.814)/.116);
+      if(t<1){
+        const r=.038*Math.min(age*1.24,1);
+        flake(x,y-(y-.061)*t*t,z,r,r*(1.34+1.47*t));
+      } else {
+        const u=(age-.93)/.07;
+        for(let j=0;j<5;j++){
+          const a=j*tau/5;
+          flake(x+.224*u*Math.cos(a),.061+.483*u*(1-u),
+            z+.224*u*Math.sin(a),.039*(1-u));
+        }
+      }
+    }
+    debris.instanceMatrix.needsUpdate=true;
   };
 }
 
+// The lamp pools follow the actual snow and step surfaces. The houses are
+// baked in world coordinates, so this needs no extra passes or shadow maps.
+function winterLight(buildings,pools) {
+  const moon={value:0};
+  for(const mesh of buildings.children){
+    if(!mesh.material.vertexColors)continue;
+    mesh.material.onBeforeCompile=shader=>{
+      shader.uniforms.lamps={value:pools};
+      shader.uniforms.moon=moon;
+      shader.vertexShader='varying vec3 winterPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        winterPos=position;
+      `);
+      shader.fragmentShader=`
+        varying vec3 winterPos;
+        uniform float moon;
+        uniform vec3 lamps[${pools.length}];
+      `+shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec3 p=winterPos;
+        if(p.y>2.05 && diffuseColor.b>.33){
+          // A broken bank of cloud passes over the snowy tiles.
+          float sky=sin(.91*p.x+.82*p.z-moon)+.57*sin(1.37*p.z+.48*p.x+moon*.69);
+          float shade=smoothstep(-1.27,.42,sky);
+          diffuseColor.rgb*=mix(vec3(.61,.72,.9),vec3(1.),shade);
+        }
+        if(p.y<1.51){
+          float ground=1.-smoothstep(.15,1.51,p.y);
+          float lantern=0.;
+          for(int i=0;i<${pools.length};i++){
+            vec2 delta=p.xz-lamps[i].xz;
+            float d=max(0.,1.-dot(delta,delta)*.55);
+            lantern+=d*d;
+          }
+          // Soft pools in the lane, plus a long strip through the open hall.
+          vec2 post=p.xz-vec2(-4.57,4.88);
+          float glow=max(0.,1.-dot(post,post)*.44);
+          float room=(1.-smoothstep(.87,1.21,abs(p.x+.11*p.z)))*
+                     (1.-smoothstep(-1.87,.31,p.z))*smoothstep(-3.7,-2.37,p.z);
+          diffuseColor.rgb*=mix(vec3(1.),vec3(.63,.67,.83),ground);
+          float light=ground*clamp(lantern*.89+glow*glow+room*.83,0.,1.);
+          diffuseColor.rgb+=vec3(1.05,.318,.031)*light*(.21+diffuseColor.b);
+          diffuseColor.b*=1.-.58*light;
+        }
+      `);
+    };
+  }
+  return time=>{moon.value=time*.54;};
+}
+
 export function buildScene(scene,parts,fx) {
-  const lights=lanterns(scene,fx), icicles=[];
-  courtyard(parts);
-  houses(parts,lights.hang,icicles,fx);
-  hutong(parts);
-  garden(parts,fx);
+  const lights=lanterns(scene), icicles=[];
+  const buildings=new THREE.Group(), homes=model(buildings);
+  scene.add(buildings);
+  courtyard(homes);
+  houses(homes,lights.hang,icicles,fx);
+  hutong(homes);
+  garden(homes,fx);
+  homes.finish();
+  const clouds=winterLight(buildings,lights.pools);
   const plum=tree(scene,parts,fx,2.25,1.316,true);
   const locust=tree(scene,parts,fx,-2.379,2.347,false);
-  const drift=falling(scene,locust.ends,true);
+  const drift=falling(scene,locust,icicles);
   for(let i=0;i<54;i++) {
     const x=parts.random()*8.96-4.48;
     const t=parts.random();
@@ -323,12 +437,11 @@ export function buildScene(scene,parts,fx) {
       fx.sparkle(x,3.199+1.278*level,-3.76+2.044*t,.241);
     }
   }
-  const drip=falling(scene,icicles.slice(0,6),false);
   return phase=>{
+    clouds(phase.time);
     lights.update(phase);
     plum.sway(phase);
     locust.sway(phase);
     drift(phase);
-    drip(phase);
   };
 }

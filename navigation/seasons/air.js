@@ -22,9 +22,17 @@ export function atmosphere(scene, parts, season, vents, lights) {
     }
   }
   if(season==='beijing') {
-    for(let i=0;i<580;i++){
-      const x=random()*11.88-5.94, z=random()*11.88-5.94;
-      sprite(x,0,z,0,.024+.064*random(),7.8,.096+.135*random(),0xf5fcff,.6+.4*random());
+    // Fine powder keeps falling behind the eaves. Broader, slower flakes
+    // close to the courtyard catch the street light as they pass the gate.
+    for(const [count,back,front,min,spread,speed] of [
+      [280,-5.86,-1.75,.04,.049,.18],
+      [345,-1.75,3.7,.052,.072,.145],
+      [108,3.7,5.86,.09,.103,.11],
+    ]){
+      for(let i=0;i<count;i++){
+        const x=random()*11.78-5.89, z=back+random()*(front-back);
+        sprite(x,0,z,0,min+spread*random(),7.8,speed*(.79+.59*random()),0xf8fcff,.72+.28*random());
+      }
     }
   } else if(season==='castle') {
     // Pools of light around the bridge, red maples and shaded stream.
@@ -70,13 +78,17 @@ export function atmosphere(scene, parts, season, vents, lights) {
         color=tint;
         if(kind<.5){
           // Snow that reaches a window or a doorway has already hit the roof.
-          float stopY=p.z<-1.9?3.3:abs(p.x)>3.3 && p.z<2.7?2.2:0.;
           p.y=motion.z*(1.-t);
-          p.x+=.26*sin(time*1.6+seed.y*29.)+wind*t*1.54;
-          p.z+=.19*cos(time*.97+seed.x*25.);
+          float eddy=time*(1.4+seed.x)+seed.y*29.;
+          p.x+=.31*sin(eddy)+.22*t+wind*(.36+1.7*t+.31*sin(2.*eddy));
+          p.z+=.23*cos(time*.97+seed.x*25.)+.32*wind*sin(eddy);
+          float stopY=p.z<-1.9?3.3:abs(p.x)>3.3 && p.z<2.7?2.2:0.;
           color.a*=smoothstep(stopY,stopY+.15,p.y)*(1.-smoothstep(5.45,7.78,p.y));
           color.a*=1.-smoothstep(5.62,6.13,max(abs(p.x),abs(p.z)));
-          size*=1.+wind*.36;
+          float light=max(0.,1.-length(p.xz-vec2(-4.55,4.78))*.51);
+          light=max(light,1.-length(p.xz-vec2(3.3,4.66))*.37);
+          color.rgb=mix(color.rgb,vec3(1.,.78,.5),light*(1.-smoothstep(1.5,3.5,p.y)));
+          size*=.94+.13*sin(eddy*1.53)+.32*wind;
         }else if(kind<1.5){
           p.y+=t*motion.z;
           p.x+=motion.y*(.13*sin(seed.y*6.+time*1.8)+t*(.27+wind*1.1))*t;
@@ -119,7 +131,8 @@ export function atmosphere(scene, parts, season, vents, lights) {
         float intensity;
         vec3 rgb=color.rgb;
         if(kind<.5){
-          intensity=1.-smoothstep(.17,1.,d);
+          intensity=1.-smoothstep(.16,1.,d);
+          rgb*=mix(vec3(1.),vec3(.57,.68,.93),smoothstep(.27,.93,d));
         }else if(kind<1.5){
           intensity=pow(max(0.,1.-d),2.);
         }else if(kind<2.5){
@@ -150,6 +163,42 @@ export function atmosphere(scene, parts, season, vents, lights) {
       : .07+.04*Math.sin(t*1.6)+.36*phase.signal+.09*phase.focus;
     uniforms.width.value=renderer.domElement.width;
   };
+}
+
+// Each ring inherits the exact flight time, phase and radius of a landing
+// petal. A handful of visible impacts reads better than a solid sheet of foam.
+function petalRipples(scene, impacts, gust) {
+  const ring=new THREE.RingGeometry(.83,1,20);
+  const geometry=new THREE.InstancedBufferGeometry();
+  geometry.index=ring.index;
+  geometry.setAttribute('position',ring.attributes.position);
+  geometry.setAttribute('impact',new THREE.InstancedBufferAttribute(new Float32Array(impacts),3));
+  geometry.instanceCount=impacts.length/3;
+  const mesh=new THREE.Mesh(geometry,new THREE.ShaderMaterial({
+    uniforms:{gust},transparent:true,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true,
+    vertexShader:`
+      attribute vec3 impact;
+      uniform float gust;
+      varying float opacity;
+      varying vec2 p;
+      void main(){
+        float u=clamp((gust-impact.z)/.159,0.,1.);
+        p=impact.xy+position.xy*(.037+.38*sqrt(u));
+        opacity=.94*smoothstep(0.,.1,u)*(1.-u);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(p.x,.303,p.y+3.12,1.);
+      }`,
+    fragmentShader:`
+      varying float opacity;
+      varying vec2 p;
+      void main(){
+        if(length(p)>1.26) discard;
+        gl_FragColor=vec4(1.,.92,.95,opacity);
+      }`,
+  }));
+  mesh.frustumCulled=false;
+  mesh.renderOrder=6;
+  scene.add(mesh);
+  return mesh;
 }
 
 // A pink petal has a notched tip, a maple leaf has deep cuts between lobes.
@@ -187,11 +236,15 @@ export function fallingLeaves(scene,parts,season,sources) {
   const spring=season==='washington';
   const canopy=spring?sources.filter(([,y])=>y>2):[];
   const count=maple?39:canopy.length?64:0;
+  const impacts=[];
   for(let i=0;i<count;i++) {
     const angle=random()*tau, scatter=random();
+    const delay=random(), flight=(spring?.32:.47)+.26*random();
     if(spring) {
       const [x,y,z]=canopy[i%canopy.length];
-      origin.push(x+random()-.5,y+random()-.37,z+random()-.5,.5+scatter*.65);
+      const radius=.48+scatter*.65;
+      origin.push(x+random()-.5,y+random()-.37,z+random()-.5,radius);
+      if(i%3===0) impacts.push(radius*Math.cos(angle+flight),radius*Math.sin(angle+flight),delay*.21+flight);
       color.setHex(i%3 ? 0xffadc8 : 0xffe7ea);
     } else {
       const z=2.13+random()*3.59;
@@ -200,7 +253,7 @@ export function fallingLeaves(scene,parts,season,sources) {
     }
     color.convertLinearToSRGB();
     colors.push(color.r,color.g,color.b,2);
-    params.push(random(),angle,.47+.26*random(),(maple?.122:.103)*(.72+.55*random()));
+    params.push(delay,angle,flight,(maple?.122:.103)*(.72+.55*random()));
   }
   // Distribute the fall through three bands of the diorama. Stagger the
   // initial heights so the sky is already alive on the very first frame.
@@ -229,6 +282,7 @@ export function fallingLeaves(scene,parts,season,sources) {
     geometry.setAttribute(name,new THREE.InstancedBufferAttribute(new Float32Array(values),4));
   geometry.instanceCount=origin.length/4;
   const uniforms={time:{value:0}, wind:{value:0}, activity:{value:0}, gust:{value:1}};
+  const ripples=impacts.length && petalRipples(scene,impacts,uniforms.gust);
   const material=new THREE.ShaderMaterial({
     uniforms,side:THREE.DoubleSide,transparent:true,depthWrite:false,forceSinglePass:true,
     vertexShader:`
@@ -308,6 +362,7 @@ export function fallingLeaves(scene,parts,season,sources) {
     uniforms.time.value=phase.time;
     uniforms.wind.value=phase.wind;
     uniforms.gust.value=phase.gust;
+    if(ripples) ripples.visible=phase.gust>.31 && phase.gust<.96;
     uniforms.activity.value=Math.min(1,phase.wind+phase.signal*1.72);
   };
 }
