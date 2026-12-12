@@ -1,4 +1,4 @@
-import { drawOpticsGem } from './search-optics-gem.js?v=20261129-optics-switch';
+import { drawOpticsGem } from './search-optics-gem.js';
 
 // Lens, iris, and jewel positions are measured against the untrimmed concept artwork.
 const TAU = Math.PI * 2;

@@ -1,5 +1,5 @@
 import { mountDirectoryEffects } from './directory-effects.js';
-import { zones } from './zones.js?v=20261101-directory-merge';
+import { zones } from './zones.js';
 import { createRoomFrame } from './room-scenes.js';
 import { sceneDecoration, paintSceneMotion } from './scene-effects.js';
 import { categoryIcon } from './category-icons.js';
@@ -139,7 +139,7 @@ export function mountScenes() {
 
   async function loadDirectory() {
     try {
-      const response=await fetch('navigation/data.json?v=20261101-directory-merge');
+      const response=await fetch('navigation/data.json');
       if (!response.ok) throw new Error('Directory unavailable');
       const base=await response.json();
       let storage;

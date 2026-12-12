@@ -8,7 +8,7 @@ const EFFECTS = {
   a: { name: 'beijing', load: () => import('./seasons/beijing.js') },
   b: { name: 'washington', load: () => import('./seasons/washington.js') },
   c: { name: 'castle', load: () => import('./seasons/castle.js') },
-  d: { name: 'rain', load: () => import('./search-effect-rain.js?v=seasons') },
+  d: { name: 'rain', load: () => import('./search-effect-rain.js') },
 };
 const EFFECT_IDS = Object.keys(EFFECTS);
 const ENGINES = {

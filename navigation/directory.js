@@ -1,4 +1,4 @@
-import { zones } from './zones.js?v=20261101-directory-merge';
+import { zones } from './zones.js';
 import { NavigationStore } from './navigation-store.js';
 
 const $=s=>document.querySelector(s);
@@ -112,7 +112,7 @@ window.addEventListener('keydown',event=>{
   closeDirectory();
 });
 try{
-  const response=await fetch('navigation/data.json?v=20261101-directory-merge');if(!response.ok)throw new Error('网址数据未能加载，请刷新重试。');base=await response.json();
+  const response=await fetch('navigation/data.json');if(!response.ok)throw new Error('网址数据未能加载，请刷新重试。');base=await response.json();
   store=NavigationStore.create(base,storage);data=store.getData();
   $('#search-mode').innerHTML='<option value="local">本站网址</option>'+data.engines.map(e=>`<option value="${esc(e.id)}">${esc(e.id==='search_1'?'百度':e.name)}</option>`).join('');
   $('#search-mode').value=data.engines.some(e=>e.id==='search_1')?'search_1':'local';
