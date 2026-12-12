@@ -359,31 +359,58 @@ function wing(parts,side,lantern,icicles) {
   roof(local,length+.411,2.694,h+.128,west?.872:.663,icicles);
 }
 
-function gate(parts,lantern,icicles) {
+// Both faces are modelled so the inner timber braces are visible from the yard.
+// Local x starts at the hinge and runs towards the seam between the leaves.
+function vermilionDoor({box,rod,panel},side,half) {
+  const u=t=>-side*t;
+  box(u(half*.5),0,0,half-.012,1.752,.074,0xb02b24,0,true);
+  for(let i=0;i<5;i++) {
+    box(u(.085+i*.16),.018,.039,.148,1.715,.014,i%2?0xbc3028:0xd0402d);
+  }
+  for(const h of [.155,1.389]){
+    box(u(half*.5),h,.05,half-.017,.087,.038,red);
+    box(u(half*.5),h,-.052,half-.021,.112,.04,wood);
+    for(let j=0;j<4;j++){
+      const x=u(.13+j*.18);
+      rod([x,h+.043,.062],[x,h+.043,.099],.027,gold,8);
+    }
+  }
+  const x=u(half-.137);
+  rod([x,.799,.04],[x,.799,.104],.102,ink,12);
+  rod([x,.799,.103],[x,.799,.14],.045,gold,8);
+  const ring=t=>[x+.073*Math.cos(t),.739+.08*Math.sin(t),.134];
+  for(let i=0;i<12;i++)rod(ring(i*Math.PI/6),ring((i+1)*Math.PI/6),.019,gold,5);
+  panel(u(half*.46),1.14,.056,.444,.444,0,96,96,c=>{
+    c.translate(48,48); c.rotate(Math.PI/4); c.fillStyle='#fa4b38';
+    c.fillRect(-33,-33,66,66); c.strokeStyle='#ffd07c'; c.lineWidth=3; c.strokeRect(-31,-31,62,62);
+    c.rotate(-Math.PI/4); c.fillStyle='#301727'; c.font='bold 47px KaiTi,serif';
+    c.textAlign='center'; c.textBaseline='middle'; c.fillText('福',0,4);
+  });
+}
+
+function gate(parts,lantern,icicles,fx) {
   const local=facing(parts,3.35,4.076,0);
   const {box,panel,rod,at,glow,cone}=local;
   box(0,.009,0,2.75,.134,1.015,slate,true);
   box(0,.003,.616,2.35,.074,.295,grey,true);
   box(0,.075,.591,2.35,.032,.19,snow);
+  // A warm stone passage from the snowy lane to the paved path in the yard.
+  for(let i=0;i<3;i++) {
+    box(0,.042,-.63-i*.235,1.42,.082-.031*i,.229,i%2?0xbd8b69:0xe5b480);
+  }
+  box(0,.143,-.046,1.343,.008,.811,0x86352e);
+  for(const s of [-1,1]) box(s*.599,.151,-.046,.026,.006,.803,gold);
+  box(0,1.913,.153,1.708,.201,.379,wood);
+  fx.doors({
+    x:3.35,y:.16,z:4.245,width:1.63,height:1.752,paint:0xffc570,
+    surfaces:[[4.58,.143],[4.76,.107],[4.84,.074],[5.57,.038]],
+    build:vermilionDoor,
+  });
   for(const side of [-1,1]) {
     box(side*1.14,.14,0,.536,2.007,.704,grey,true);
     box(side*.922,.11,.297,.213,1.997,.192,wood,true);
-    box(side*.416,.14,.169,.816,1.84,.144,0xc1392f,true);
-    for(let i=0;i<5;i++)box(side*(.088+i*.157),.171,.244,.015,1.782,.013,wood);
-    for(const h of [.317,1.556]){
-      box(side*.438,h,.252,.752,.082,.044,red);
-      for(let j=0;j<4;j++)rod([side*(.16+.173*j),h+.041,.266],[side*(.16+.173*j),h+.041,.317],.027,gold,6);
-    }
-    rod([side*.139,.954,.232],[side*.139,.954,.293],.103,ink,10);
-    const ring=t=>[side*.139+.073*Math.cos(t),.894+.08*Math.sin(t),.322];
-    for(let i=0;i<12;i++)rod(ring(i*Math.PI/6),ring((i+1)*Math.PI/6),.019,gold,5);
+    for(const h of [.26,1.49]) cone(side*.816,h,.205,.037,.037,.181,gold,8);
     panel(side*.926,1.037,.414,.168,1.766,43,374,calligraphy(side===1?'春归大地家家喜':'福到人间户户欢'));
-    panel(side*.444,1.298,.269,.444,.444,96,96,c=>{
-      c.translate(48,48); c.rotate(Math.PI/4); c.fillStyle='#fa4b38';
-      c.fillRect(-33,-33,66,66); c.strokeStyle='#ffd07c'; c.lineWidth=3; c.strokeRect(-31,-31,62,62);
-      c.rotate(-Math.PI/4); c.fillStyle='#301727'; c.font='bold 47px KaiTi,serif';
-      c.textAlign='center'; c.textBaseline='middle'; c.fillText('福',0,4);
-    });
     box(1.17*side,.024,.634,.324,.29,.332,grey,true);
     rod([side*1.17,.419,.516],[side*1.17,.419,.755],.205,slate,12);
     rod([side*1.17,.419,.755],[side*1.17,.419,.777],.148,grey,12);
@@ -400,7 +427,7 @@ function gate(parts,lantern,icicles) {
 export function houses(parts,lantern,icicles,fx) {
   northRoom(parts,lantern,icicles,fx);
   for(const side of [-1,1]) wing(parts,side,lantern,icicles);
-  gate(parts,lantern,icicles);
+  gate(parts,lantern,icicles,fx);
   for(const side of [-1,1]) {
     fx.light(4.51*side,1.28,side<0?3.665:2.18,1.86,0xffb64f);
   }

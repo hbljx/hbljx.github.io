@@ -3,6 +3,7 @@ import { model } from '../rain-shop/model.js';
 import { atmosphere, fallingLeaves } from './air.js';
 import { plantTree, flyingFlag, flock } from './garden.js';
 import { waterReflection } from './water.js';
+import { entrance } from './doors.js';
 
 const seasons = {
   beijing: {
@@ -68,10 +69,11 @@ export function createSeason(canvas, gl, start, name, buildScene) {
   const variant = createDiorama(canvas, gl, start, scene => {
     const parts = model(scene), vents = [], sources = [], lights = [], animations = [];
     const advance = weather(interval);
-    let water;
+    let water, door;
     pedestal(parts, trim);
     const update = buildScene(scene, parts, {
       reflect: surface => { water = surface; },
+      doors: config => { door = config; },
       smoke: (...args) => vents.push(args),
       sparkle: (x,y,z,size) => lights.push([x,y,z,3,size,0xffffff]),
       light: (x,y,z,size,color) => lights.push([x,y,z,4,size,color]),
@@ -83,6 +85,8 @@ export function createSeason(canvas, gl, start, name, buildScene) {
     });
     parts.finish();
     const reflect = water && waterReflection(scene, water, name, canvas);
+    // Moving door leaves don't belong in the cached static reflection.
+    if (door) animations.push(entrance(scene, door));
     const air = atmosphere(scene, parts, name, vents, lights);
     const leaves = fallingLeaves(scene, parts, name, sources);
     return (phase, renderer, camera) => {

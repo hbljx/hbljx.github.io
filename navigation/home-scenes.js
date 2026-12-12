@@ -172,7 +172,7 @@ export function mountScenes() {
       if (frame.progress < 0) frame.paint(.1);
       preload.unobserve(entry.target);
     }
-  },{rootMargin:'560px'});
+  },{rootMargin:'280px'});
   for (const scene of panels) {
     preload.observe(scene.firstElementChild);
   }

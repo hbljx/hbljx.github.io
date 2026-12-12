@@ -38,31 +38,68 @@ function lancet(c,w,h) {
   c.fillStyle='#ec7831';c.fillRect(29,35,6,6);
 }
 
-function portal(c,w,h) {
-  c.scale(w/200,h/280);
-  c.beginPath(); c.moveTo(0,280); c.lineTo(0,100);c.arc(100,100,100,Math.PI,tau);
-  c.lineTo(200,280); c.clip();
-  c.fillStyle='#25172e';c.fillRect(0,0,200,280);
-  c.strokeStyle='#fabd51'; c.lineWidth=4;
-  c.beginPath(); c.arc(100,100,83,Math.PI,tau);c.stroke();
-  c.beginPath(); c.arc(100,104,76,Math.PI,tau);c.lineTo(176,280);c.lineTo(24,280);c.clip();
-  for(let n=0;n<10;n++){
-    c.fillStyle=n%2?'#98412b':'#74302a';
-    c.fillRect(24+n*15.2,23,14,255);
+// The arched fanlight stays in the masonry as the oak leaves turn below it.
+function fanlight(c,w,h) {
+  c.translate(w/2,h);
+  c.scale(w/200,h/100);
+  c.beginPath();c.arc(0,0,100,Math.PI,tau);c.clip();
+  c.fillStyle='#381f38';c.fillRect(-100,-100,200,100);
+  for(let i=0;i<9;i++){
+    const a=Math.PI+i*Math.PI/9;
+    c.beginPath();c.moveTo(0,0);c.arc(0,0,82,a+.036,a+.315);
+    c.fillStyle=i%2?'#bb562d':'#eb9441';c.fill();
   }
-  c.fillStyle='#391f33';c.fillRect(97,24,6,256);
-  for(const x of [23,105]){
-    for(const y of [98,201,249]){
-      c.fillStyle='#342038';c.fillRect(x,y,73,12);
-      c.fillStyle='#fdb644';
-      for(let i=0;i<4;i++){c.beginPath();c.arc(x+8+18*i,y+6,2.5,0,tau);c.fill();}
-    }
+  for(const r of [91,57,35]){
+    c.beginPath();c.arc(0,0,r,Math.PI,tau);
+    c.lineWidth=4;c.strokeStyle='#ffcc68';c.stroke();
   }
-  for(const x of [78,122]){
-    c.beginPath();c.arc(x,161,12,0,tau);c.stroke();
+  c.beginPath();c.arc(0,0,27,Math.PI,tau);
+  c.fillStyle='#ffeb94';c.fill();
+}
+
+function gatehouse(p,fx,center) {
+  const {box,rod,ball,panel}=p;
+  const y=1.202, z=1.54, h=1.237, lintel=y+h+.005;
+  // The tower behind the arch ends at z=.59. Leave the whole sweep of
+  // both doors clear, with a firelit gallery recessed beyond the hinges.
+  box(center,lintel,.86,2.29,3.35-lintel,1.36,stone);
+  box(center,ground,.409,1.38,lintel-ground,.458,0xf69742);
+  box(center,ground,1.21,1.4,.017,1.202,0xffd28b);
+  box(center,1.187,1.126,.78,.008,.954,0xb42736);
+  panel(center-.09,1.727,.646,.56,.993,0,64,114,lancet);
+  for(const s of [-1,1]){
+    box(center+s*.915,ground,.86,.46,lintel-ground,1.36,stone);
+    box(center+s*.337,1.195,1.126,.023,.004,.954,gilding);
+    const x=center+s*.494;
+    box(x,ground,.673,.162,1.266,.058,0xffd87a);
+    rod([x,1.483,.752],[x,1.799,.752],.029,copper);
+    ball(x,1.85,.752,.059,.124,.059,0xfffac3);
+    p.glow(x,1.85,.757,.62,fire,.75);
   }
-  c.beginPath();c.arc(100,62,17,0,tau);c.stroke();
-  c.beginPath();c.moveTo(86,62);c.lineTo(114,62);c.moveTo(100,48);c.lineTo(100,76);c.stroke();
+  panel(center,lintel+.325,z+.016,1.3,.65,0,200,100,fanlight);
+  box(center,lintel,z+.06,1.329,.041,.119,umber);
+  fx.doors({
+    x:center,y,z,width:1.3,height:h,paint:0xffbe54,
+    surfaces:[[1.81,1.195],[3.18,1.185]],
+    build(leaf,side,half) {
+      const mid=-side*half*.5;
+      leaf.box(mid,0,0,half-.004,h,.048,0x301b2b);
+      for(let i=0;i<5;i++){
+        const x=-side*half*(i+.5)/5;
+        leaf.box(x,.023,.026,half/5-.011,h-.046,.012,i%2?0x783729:0x5f2727);
+      }
+      for(const level of [.11,.35,1.042]){
+        leaf.box(mid,level,.034,half-.021,.076,.02,0x241933);
+        for(let j=0;j<4;j++)
+          leaf.ball(-side*(.076+j*.161),level+.038,.045,.023,.023,.013,gilding);
+      }
+      const u=-side*(half-.159);
+      leaf.rod([u,.712,.032],[u,.712,.062],.084,0x281833,8);
+      leaf.ball(u,.712,.068,.041,.041,.032,gilding);
+      const ring=a=>[u+.083*Math.cos(a),.634+.088*Math.sin(a),.082];
+      for(let j=0;j<12;j++)leaf.rod(ring(j*tau/12),ring((j+1)*tau/12),.018,0xffcf6c,5);
+    },
+  });
 }
 
 function dormer(p,x,y,z,w,h,angle=0) {
@@ -383,15 +420,14 @@ function greatHall(p,fx) {
   }
   saddle(p,-2.43,3.54,-.2,1.99,2.46,.92);
   const center=-.42;
-  box(center,ground,.86,2.29,2.18,1.36,stone);
-  p.panel(center,2.096,1.554,1.31,1.864,0,200,280,portal);
+  gatehouse(p,fx,center);
   for(let i=0;i<13;i++){
     const a=(i+.5)*Math.PI/13;
-    p.slab(center+.73*Math.cos(a),2.366+.73*Math.sin(a),1.574,.191,.152,.19,i===6?gilding:bone,0,0,a);
+    p.slab(center+.73*Math.cos(a),2.444+.73*Math.sin(a),1.574,.191,.152,.19,i===6?gilding:bone,0,0,a);
   }
   for(const s of [-1,1]){
     const u=center+.733*s;
-    for(let i=0;i<7;i++) box(u,ground+.17*i,1.572,.16,.161,.18,i%2?bone:0xffc579);
+    for(let i=0;i<7;i++) box(u,ground+.182*i,1.572,.16,.173,.18,i%2?bone:0xffc579);
     turret(p,fx,center+s*1.03,1.333,.341,3.6,1.24);
     rod([u,2.11,1.61],[u,2.53,1.79],.034,slate);
     ball(u,2.49,1.79,.097,.152,.097,0xffdf76,1);

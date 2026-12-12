@@ -27,6 +27,7 @@
     "check:metadata": "node tools/check-metadata.mjs",
     "check:mailbox": "node --experimental-vm-modules tools/check-mailbox.cjs && node tools/check-mailbox-ui.cjs",
     "build": "node tools/sync-protocol.mjs --check && node tools/build.mjs",
+    "check:dist": "node tools/check-dist.mjs",
     "directory": "node tools/directory.mjs check",
     "check:directory": "node tools/check-directory.cjs",
     "build:home": "node tools/bundle-home.mjs",

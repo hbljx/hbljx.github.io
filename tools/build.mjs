@@ -1,5 +1,6 @@
 // Build a standalone Pages artifact. Only runtime files belong in dist/.
 import { build, transform } from 'esbuild-wasm';
+import sharp from 'sharp';
 import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, relative, sep } from 'node:path';
@@ -27,6 +28,17 @@ function emit(path, content) {
   writeFileSync('dist/' + path, content);
   return path + '?v=' + hash(content);
 }
+
+// Keep the full-size social logo and generate smaller assets for the browser.
+// The 3D loader never needs the full homepage illustration.
+const cover = sharp('assets/scenes/hero.webp');
+const preview = emit('assets/scenes/loading.webp', await cover.clone()
+  .resize(136).webp({ quality: 58 }).toBuffer());
+const hero = emit('assets/scenes/hero.webp', await cover.clone()
+  .resize({ width: 1152, withoutEnlargement: true }).webp({ quality: 74, effort: 5 }).toBuffer());
+const favicon = emit('assets/favicon.png', await sharp('assets/li.png')
+  .resize(32, 32, { fit: 'contain', background: '#0000' }).png({ palette: true, colours: 128 }).toBuffer());
+
 const data = new Map();
 for (const name of ['data', 'portal-worlds', 'music-playlist']) {
   const path = 'navigation/' + name + '.json';
@@ -90,6 +102,10 @@ for (const path of [
   'navigation/activities.css', 'navigation/directory.css', 'navigation/scenes.css',
 ]) {
   let source = read(path);
+  if (path === 'engine/ui/loading.css') {
+    source = source.replace('assets/scenes/hero.webp', preview)
+      + '\n#loading { image-rendering: pixelated } #loading .loading-preview { image-rendering: auto }';
+  }
   if (path === 'engine/style.css') {
     source = source.replace('./ui/loading.css', styles.get('engine/ui/loading.css').slice('engine/'.length));
   }
@@ -97,6 +113,8 @@ for (const path of [
   styles.set(path, emit(path, code));
 }
 function page(path, html) {
+  html = html.replace('rel="icon" href="assets/li.png"', 'rel="icon" href="' + favicon + '"')
+    .replaceAll('assets/scenes/hero.webp', hero);
   const result = html.replace(/(?:engine|navigation)\/[\w./-]+\.css(?:\?v=[\w-]+)?/g, match => {
     const key = match.split('?')[0];
     if (!styles.has(key)) throw new Error('Unbuilt stylesheet ' + key);

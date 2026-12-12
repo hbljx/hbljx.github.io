@@ -169,15 +169,90 @@ function column(p,x,z,y,top,r) {
   for(const d of [-1,1]) p.rod([x+d*r,top-.152,z-r*.89],[x+d*r,top-.152,z+r*.89],r*.32,white,8);
 }
 
-function south(p) {
+function vestibule(p,fx) {
+  const x=0,y=1.114,z=.52,width=1.38,height=1.30;
+  const navy=0x142f49,brass=0xffc461;
+  // The doors turn into a recessed hall, with the runner below their sweep.
+  p.box(0,y,-.06,width,.009,1.15,0xf5c187);
+  p.box(0,y+.009,-.01,.82,.008,1.048,0xb23141);
+  for(const side of [-1,1]){
+    p.box(side*.371,y+.017,-.01,.026,.004,1.048,brass);
+    p.box(side*.767,y,-.047,.126,height,1.124,wall);
+    p.box(side*.752,y,z,.119,height,.137,white);
+    p.box(side*.767,y,z+.043,.17,.138,.127,stone);
+    p.box(side*.767,y,z+.043,.17,.057,.143,white);
+    p.box(side*.752,2.322,z,.159,.088,.167,stone);
+    p.box(side*.767,y,-.498,.584,height,.259,wall);
+  }
+  p.box(0,y+height,z,1.683,.056,.254,white);
+  // A luminous gallery beyond the colonnade. Put the pilasters and
+  // chandelier in front of the backdrop to preserve parallax on orbit.
+  p.panel(0,y+.65,-.528,1.451,1.31,0,192,176,(c,w,h)=>{
+    const gradient=c.createLinearGradient(0,0,0,h);
+    gradient.addColorStop(0,'#bc5c32');
+    gradient.addColorStop(.43,'#ffdb89');
+    gradient.addColorStop(1,'#ffb25c');
+    c.fillStyle=gradient;c.fillRect(0,0,w,h);
+    c.fillStyle='#a65433';c.fillRect(0,h-24,w,24);
+    c.fillStyle='#ffe8a3';c.fillRect(0,h-30,w,6);
+    c.fillStyle='#ffe0a2';c.fillRect(0,18,w,7);
+    for(const u of [4,143]){
+      c.strokeStyle='#d38147';c.lineWidth=3;
+      c.strokeRect(u,33,45,103);
+      c.fillStyle='#fffbc2';c.fillRect(u+16,69,13,24);
+      c.fillStyle='#a75724';c.fillRect(u+13,93,19,4);
+    }
+    for(const [r,color] of [[41,'#bb7340'],[37,'#fff4b7'],[30,'#ffad4a'],[27,'#fffacc']]){
+      c.fillStyle=color;c.beginPath();c.arc(w/2,80,r,pi,2*pi);
+      c.lineTo(w/2+r,h);c.lineTo(w/2-r,h);c.fill();
+    }
+    c.fillStyle='#c2702d';
+    for(const u of [86,102]) c.fillRect(u,52,4,124);
+    for(const v of [83,115]) c.fillRect(68,v,56,4);
+  });
+  for(const side of [-1,1]){
+    p.cone(side*.427,y,-.369,.065,.055,1.246,0xffd582,10);
+    p.box(side*.427,y,-.369,.159,.152,.155,0xffaa53);
+    p.box(side*.427,y+.152,-.369,.178,.048,.166,brass);
+  }
+  p.rod([0,2.45,-.122],[0,1.934,-.122],.017,gold,6);
+  for(const i of [-1,0,1]){
+    p.rod([0,1.93,-.122],[i*.179,1.977,-.122],.017,gold,6);
+    p.ball(i*.179,1.993,-.122,.044,.069,.047,0xfff1a7);
+  }
+  p.glow(0,1.928,-.121,1.43,0xffb556,.69);
+  fx.doors({x,y,z,width,height,paint:0xffcf7e,surfaces:[[1.21,y]],build(leaf,side,half){
+    const u=-side*half*.5;
+    leaf.box(u,.026,0,half-.012,height-.033,.066,navy);
+    for(const [base,h] of [[.107,.384],[.56,.627]]){
+      leaf.box(u,base,.036,half-.163,h,.02,0xb88750);
+      leaf.box(u,base+.025,.048,half-.207,h-.05,.011,base>.5?0x35566c:0x23425b);
+      leaf.box(u,base,-.035,half-.166,h,.012,0x37546d);
+    }
+    for(const h of [.775,.971])leaf.box(u,h,.056,half-.206,.026,.014,navy);
+    leaf.box(u,.58,.056,.023,.584,.014,navy);
+    leaf.box(u,.053,.037,half-.07,.035,.02,brass);
+    const handle=-side*(half-.075);
+    for(const h of [.531,.735])leaf.rod([handle,h,.033],[handle,h,.098],.029,gold,8);
+    leaf.rod([handle,.515,.096],[handle,.755,.096],.023,brass,8);
+  }});
+}
+
+function south(p,fx) {
   // Curved bay behind the double-height south colonnade.
   const z=-.69;
-  p.cone(0,.035,z,1.07,1.07,3.52,stone,32);
+  p.cone(0,.035,z,1.07,1.07,1.076,stone,32);
+  p.cone(0,2.45,z,1.07,1.07,1.105,stone,32);
+  vestibule(p,fx);
   for(let j=-2;j<=2;j++) {
     const yaw=j*.529, x=Math.sin(yaw)*1.077, depth=z+Math.cos(yaw)*1.077;
     const put=facade(p,x,depth,yaw);
-    put(0,.16,-.025,.581,3.32,.057,wall);
-    bay(p,x,depth,yaw,j+4,1,j===0);
+    if(Math.abs(j)===2){
+      put(0,.16,-.025,.581,3.32,.057,wall);
+      bay(p,x,depth,yaw,j+4,1);
+    }else{
+      put(0,2.45,-.025,.581,1.03,.057,wall);
+    }
     bay(p,x,depth,yaw,j+5,2);
   }
   const center=-.59;
@@ -198,12 +273,15 @@ function south(p) {
     p.rod(pos(angle,.1,3.771),pos(angle,1.754,3.771),.011,0x65768c,4);
     if(i<9)p.rod(pos(angle,1.61,3.771),pos(angle+.167,1.61,3.771),.018,lead,4);
   }
-  for(let j=0;j<6;j++){
+  const columnAngles=[-1.44,-1.035,-.633,.633,1.035,1.44];
+  for(let j=0;j<columnAngles.length;j++){
     const theta=(j-2.5)*.575;
     const [x,,cz]=pos(theta,1.624,0);
     p.box(x,.159,cz,.317,.788,.319,white,theta);
     p.box(x,.15,cz,.381,.128,.375,stone,theta);
-    column(p,x,cz,1.114,3.54,.113);
+    // Leave the centre aisle open between the two front columns.
+    const [cx,,columnZ]=pos(columnAngles[j],1.624,0);
+    column(p,cx,columnZ,1.114,3.54,.113);
     if(j===5)continue;
     // Lower arch soffits in the open arcade.
     for(let n=0;n<8;n++){
@@ -334,7 +412,7 @@ export function house(p,fx) {
       }
     }
   }
-  south(p);
+  south(p,fx);
   north(p);
   roofDetails(p,fx);
 }
