@@ -54,4 +54,4 @@ For Caddy, add the following inside the site block:
 header @homecraftMetadata Access-Control-Allow-Origin "*"
 ```
 
-For Nginx, add the corresponding headers in `location = /homecraft.json`. Cloudflare Pages and Netlify can use the bundled `_headers` file. Adjust the matching path for subdirectory deployments. After deploying, verify access with a browser `fetch` from a page on another origin.
+For Nginx, add the corresponding headers in `location = /homecraft.json`. For Cloudflare Pages or Netlify, copy [the headers template](hosting/_headers) to the root of the build output as `_headers`. GitHub Pages controls its own response headers and the build leaves this template out of the Pages artifact. Adjust the matching path for subdirectory deployments. After deploying, verify access with a browser `fetch` from a page on another origin.

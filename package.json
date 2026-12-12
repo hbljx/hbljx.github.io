@@ -34,6 +34,7 @@
   },
   "devDependencies": {
     "esbuild-wasm": "0.25.10",
-    "playwright": "^1.48.0"
+    "playwright": "^1.48.0",
+    "sharp": "0.34.5"
   }
 }

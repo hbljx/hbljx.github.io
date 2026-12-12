@@ -13,7 +13,6 @@
 <meta property="og:image" content="assets/li.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/li.png">
-<link rel="preload" as="image" href="assets/scenes/hero.webp" fetchpriority="high">
 <script type="importmap">{
   "imports": {
     "three": "./vendor/three/three.module.min.js",
@@ -90,6 +89,9 @@
       worldStyles.catch(() => {});
     }
   } else {
+    const hero = document.createElement('link');
+    hero.rel = 'preload'; hero.as = 'image'; hero.href = 'assets/scenes/hero.webp';
+    hero.fetchPriority = 'high'; document.head.append(hero);
     // With scripting enabled, the stylesheet markup in <noscript> is inert text.
     document.head.insertAdjacentHTML('beforeend', document.querySelector('#flat-styles').textContent);
   }
@@ -97,29 +99,29 @@
 </head>
 <body>
 <header class="site-header">
-  <a class="brand craft-brand" href="./" aria-label="Li+ 像素导航首页"><span class="brand-item"><img src="assets/scenes/brand.webp" width="38" height="38" alt=""></span><b><span class="brand-letters" data-letters="Li">Li</span><span class="brand-plus">+</span></b></a>
-  <nav aria-label="主导航"><a href="#home">首页</a></nav><nav id="scene-links" aria-label="分类直达"><a href="#category-common-sites"><img src="assets/bookmark-icons/compass.webp" alt="" width="24" height="24">常用网址</a><a href="#category-software-news"><img src="assets/bookmark-icons/paper.webp" alt="" width="24" height="24">软件资讯</a></nav><a class="about-nav" href="#scene-about-us"><img src="assets/bookmark-icons/heart.webp" alt="" width="20" height="20">关于我们</a>
+  <a class="brand craft-brand" href="./" aria-label="Li+ 像素导航首页"><span class="brand-item"><img loading="lazy" src="assets/scenes/brand.webp" width="38" height="38" alt=""></span><b><span class="brand-letters" data-letters="Li">Li</span><span class="brand-plus">+</span></b></a>
+  <nav aria-label="主导航"><a href="#home">首页</a></nav><nav id="scene-links" aria-label="分类直达"><a href="#category-common-sites"><img loading="lazy" src="assets/bookmark-icons/compass.webp" alt="" width="24" height="24">常用网址</a><a href="#category-software-news"><img loading="lazy" src="assets/bookmark-icons/paper.webp" alt="" width="24" height="24">软件资讯</a></nav><a class="about-nav" href="#scene-about-us"><img loading="lazy" src="assets/bookmark-icons/heart.webp" alt="" width="20" height="20">关于我们</a>
   <a class="world-link" href="?view=3d"><span class="cube-mark" aria-hidden="true"></span><span>进入3D世界</span><span aria-hidden="true">↗</span></a>
 </header>
 <main id="flat-home">
   <section id="home" class="hero" aria-labelledby="home-title">
     <div class="hero-stage">
       <div class="stage-art">
-        <img id="hero-image" alt="" src="assets/scenes/hero.webp" width="1280" height="853" fetchpriority="high">
+        <img loading="lazy" id="hero-image" alt="" src="assets/scenes/hero.webp" width="1280" height="853" fetchpriority="high">
       </div>
       <div class="hero-copy">
         <h1 id="home-title">方寸之间，<span>连接世界</span></h1>
         <p class="intro">从一座像素小岛，遇见更多可能......</p>
         <form class="site-search" action="https://www.baidu.com/s" method="get" target="_blank" rel="noopener noreferrer" role="search" aria-label="网页搜索">
           <fieldset class="search-engines"><legend class="visually-hidden">选择搜索引擎</legend>
-            <label><input type="radio" name="engine" value="baidu" checked><span><img class="search-gem search-gem-baidu" src="assets/ui/search-gem.png" width="26" height="34" alt="">百度</span></label>
-            <label><input type="radio" name="engine" value="bing"><span><img class="search-gem search-gem-bing" src="assets/ui/search-gem.png" width="26" height="34" alt="">必应</span></label>
-            <label><input type="radio" name="engine" value="google"><span><img class="search-gem search-gem-google" src="assets/ui/search-gem.png" width="26" height="34" alt="">谷歌</span></label>
-            <label><input type="radio" name="engine" value="yuanbao"><span><img class="search-gem search-gem-yuanbao" src="assets/ui/search-gem.png" width="26" height="34" alt="">元宝</span></label>
+            <label><input type="radio" name="engine" value="baidu" checked><span><img loading="lazy" class="search-gem search-gem-baidu" src="assets/ui/search-gem.png" width="26" height="34" alt="">百度</span></label>
+            <label><input type="radio" name="engine" value="bing"><span><img loading="lazy" class="search-gem search-gem-bing" src="assets/ui/search-gem.png" width="26" height="34" alt="">必应</span></label>
+            <label><input type="radio" name="engine" value="google"><span><img loading="lazy" class="search-gem search-gem-google" src="assets/ui/search-gem.png" width="26" height="34" alt="">谷歌</span></label>
+            <label><input type="radio" name="engine" value="yuanbao"><span><img loading="lazy" class="search-gem search-gem-yuanbao" src="assets/ui/search-gem.png" width="26" height="34" alt="">元宝</span></label>
           </fieldset>
           <div class="web-search-row"><label class="visually-hidden" for="home-query">搜索互联网</label>
             <input type="search" name="wd" id="home-query" placeholder="百度一下，你就知道" required autocomplete="off" maxlength="2000">
-            <button type="submit" aria-label="使用百度搜索"><img src="assets/ui/search.svg" width="28" height="28" alt=""></button>
+            <button type="submit" aria-label="使用百度搜索"><img loading="lazy" src="assets/ui/search.svg" width="28" height="28" alt=""></button>
           </div>
         </form>
       </div>
@@ -130,7 +132,7 @@
         <p class="kicker"><span></span> EXPLORE THE ISLAND</p>
         <h2>每个场景，<br>一组常用网址<span>.</span></h2>
         <p>从 AI 工作台到音乐咖啡吧，按场景找到想去的地方。</p>
-        <a class="solid-link copper-button" href="#zones" data-tone="entry" data-direction="down"><span class="copper-icon"><img src="assets/bookmark-icons/compass.webp" width="22" height="22" alt=""></span><span class="copper-label">查看场景</span><span class="copper-arrow" aria-hidden="true">↓</span></a>
+        <a class="solid-link copper-button" href="#zones" data-tone="entry" data-direction="down"><span class="copper-icon"><img loading="lazy" src="assets/bookmark-icons/compass.webp" width="22" height="22" alt=""></span><span class="copper-label">查看场景</span><span class="copper-arrow" aria-hidden="true">↓</span></a>
       </div>
     </div>
   </section>
