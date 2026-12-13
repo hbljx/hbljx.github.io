@@ -17,6 +17,10 @@ for (const t of tracks) {
     assert.equal(lines[0].intro, true);
     assert.equal(indexAt(lines, 19.43), 0);
     assert.equal(indexAt(lines, 19.44), 1);
+  } else if (t.id === 'daitouniao-dj') {
+    assert.ok(credits.some(s => s.startsWith('缩混')));
+    assert.equal(lines[0].intro, true);
+    assert.equal(lines[1].time, 2.21);
   }
 }
 

@@ -37,6 +37,15 @@
       "lrc": "music/黄梅戏.lrc",
       "duration": 221,
       "disc": "amethyst"
+    },
+    {
+      "id": "daitouniao-dj",
+      "title": "呆头鸟 (DJ版)",
+      "artist": "礼越",
+      "src": "music/呆头鸟 (DJ版).mp3",
+      "lrc": "music/呆头鸟 (DJ版).lrc",
+      "duration": 169,
+      "disc": "coral"
     }
   ]
 }

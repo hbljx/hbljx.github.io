@@ -53,8 +53,9 @@ export function prepareLyrics(entries, title, duration) {
   for (const entry of entries) {
     const { text, time } = entry;
     const isTitle = time === 0 && heading && normalized(text).startsWith(heading);
-    const isCredit = /^(演唱|作词|词|作曲|曲|编曲|和声|吉他|混音|母带|制作|录音|监制|出品|宣推|原唱|翻唱|策划|发行|歌手|词曲)[^:：]{0,32}[:：]/.test(text);
-    if (isTitle || isCredit || /未经著作权人许可/.test(text)) {
+    const isSource = time === 0 && /^欢迎来访.*(?:www\.|https?:\/\/)/i.test(text);
+    const isCredit = /^(演唱|作词|词|作曲|曲|编曲|和声|吉他|混音|缩混|母带|制作|录音|监制|出品|宣推|原唱|翻唱|策划|发行|歌手|词曲)[^:：]{0,32}[:：]/.test(text);
+    if (isTitle || isSource || isCredit || /未经著作权人许可/.test(text)) {
       if (text !== title) credits.push(text);
     } else {
       lines.push(entry);
