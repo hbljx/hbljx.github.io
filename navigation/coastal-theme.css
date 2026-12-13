@@ -176,7 +176,8 @@ html:not(.world-mode) .stage-copy :is(a,button):focus-visible {outline-color:#39
 .pixel-directory :is(.primary:hover,[aria-current=true]:hover,[aria-pressed=true]:hover) {background:#b0e5d3;color:#213b46}
 .pixel-directory .search-panel form {background:var(--coast-base)}
 @media(max-width:700px) {
-  .stage-art::after {background:linear-gradient(0deg,#233d49f5,#233d4999 45%,#233d4914 80%)}
+  /* Shield the title and intro from bright water and snow without dimming the model. */
+  .stage-art::after {background:linear-gradient(0deg,#233d49f5,#193346b5 43%,#193346a8 53%,#233d4914 80%)}
   .scene[data-room] .scene-art::after {background:linear-gradient(0deg,#233d49f5 9%,#233d49ce 36%,#233d4933 65%,transparent 85%)}
 }
 @media(max-height:640px) and (min-width:701px) {

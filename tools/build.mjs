@@ -2,7 +2,7 @@
 import { build, transform } from 'esbuild-wasm';
 import sharp from 'sharp';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -34,8 +34,14 @@ function emit(path, content) {
 const cover = sharp('assets/scenes/hero.webp');
 const preview = emit('assets/scenes/loading.webp', await cover.clone()
   .resize(136).webp({ quality: 58 }).toBuffer());
-const hero = emit('assets/scenes/hero.webp', await cover.clone()
-  .resize({ width: 1152, withoutEnlargement: true }).webp({ quality: 74, effort: 5 }).toBuffer());
+const backgrounds = new Map();
+for (const file of readdirSync('assets/scenes')) {
+  if (!/^hero(?:-[\w-]+)?\.webp$/.test(file)) continue;
+  const path = 'assets/scenes/' + file;
+  const image = await sharp(path).resize({ width: 1152, withoutEnlargement: true })
+    .webp({ quality: 74, effort: 5 }).toBuffer();
+  backgrounds.set(path, emit(path, image));
+}
 const favicon = emit('assets/favicon.png', await sharp('assets/li.png')
   .resize(32, 32, { fit: 'contain', background: '#0000' }).png({ palette: true, colours: 128 }).toBuffer());
 
@@ -113,8 +119,8 @@ for (const path of [
   styles.set(path, emit(path, code));
 }
 function page(path, html) {
-  html = html.replace('rel="icon" href="assets/li.png"', 'rel="icon" href="' + favicon + '"')
-    .replaceAll('assets/scenes/hero.webp', hero);
+  html = html.replace('rel="icon" href="assets/li.png"', 'rel="icon" href="' + favicon + '"');
+  for (const [path, version] of backgrounds) html = html.replaceAll(path, version);
   const result = html.replace(/(?:engine|navigation)\/[\w./-]+\.css(?:\?v=[\w-]+)?/g, match => {
     const key = match.split('?')[0];
     if (!styles.has(key)) throw new Error('Unbuilt stylesheet ' + key);
@@ -126,6 +132,10 @@ index = index.replace(map, '')
   .replace('navigation/world-entry.js', url(world))
   .replace(/navigation\/home\.bundle\.js\?v=\w+/, url(entry('navigation/home.js')))
   .replace(/const worldPreloads = \[[\s\S]*?\];/, 'const worldPreloads = ' + JSON.stringify([...preloads].map(url)) + ';');
+// Both entry points pay for the inline startup code. Preserve top-level names used by later scripts.
+const startup = index.match(/<script>([\s\S]*?)<\/script>/)[1];
+const compact = await transform(startup, { loader: 'js', minify: true, charset: 'utf8', target });
+index = index.replace(startup, () => compact.code);
 page('index.html', index);
 page('directory.html', read('directory.html').replace('navigation/directory.js', url(entry('navigation/directory.js'))));
 
