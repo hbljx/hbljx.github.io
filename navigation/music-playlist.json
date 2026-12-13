@@ -15,7 +15,7 @@
       "id": "chuanshuo-xiqiang",
       "title": "传说 (戏腔版)",
       "artist": "平生不晚",
-      "src": "music/传说(戏腔版).flac",
+      "src": "music/传说(戏腔版).mp3",
       "lrc": "music/传说 (戏腔版).lrc",
       "duration": 192,
       "disc": "gold"
@@ -24,9 +24,9 @@
       "id": "nanque",
       "title": "难却",
       "artist": "平生不晚",
-      "src": "music/难却.flac",
+      "src": "music/难却.mp3",
       "lrc": "music/难却.lrc",
-      "duration": 204,
+      "duration": 200,
       "disc": "diamond"
     },
     {
