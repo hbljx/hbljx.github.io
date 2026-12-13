@@ -1,134 +1,13 @@
 import defaultPlaylist from './music-playlist.json';
 import { BUNDLED_LYRICS } from './music-lyrics-fallback.js';
 
-const STORAGE_KEY = 'li-mc-jukebox-v1';
+import { parseLrc, prepareLyrics, indexAt } from './music-lyrics.js';
+import { DISC_PALETTES, ICONS, MODES, discSvg, gramophoneVinylSvg, playerMarkup, singleNote } from './music-player-view.js';
+import { createMeter } from './music-spectrum.js';
 
-const DISC_PALETTES = {
-  emerald: ['#98f58c', '#3db853'],
-  gold: ['#ffd863', '#d48d22'],
-  diamond: ['#72eefc', '#28a3c4'],
-  amethyst: ['#d2a8ff', '#8652cc'],
-  coral: ['#ff9482', '#cc4c40'],
-};
+export { parseLrc };
 const DISC_KEYS = Object.keys(DISC_PALETTES);
-
-const MODES = [
-  { id: 'sequence', label: '顺序播放' },
-  { id: 'single', label: '单曲循环' },
-  { id: 'shuffle', label: '随机播放' },
-];
-
-const ICONS = {
-  prev: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3h2v10H2zm3 4h2V5h2V3h3v10H9v-2H7V9H5z"/></svg>',
-  play: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2h3v2h2v2h2v1h2v2h-2v1H9v2H7v2H4z"/></svg>',
-  pause: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2h4v12H3zm6 0h4v12H9z"/></svg>',
-  next: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M12 3h2v10h-2zM4 3h3v2h2v2h2v2H9v2H7v2H4z"/></svg>',
-  sequence: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h8V1l3 3-3 3V5H4v3H2V4h1zm10 10H5v2l-3-3 3-3v2h7V8h2v4h-1z"/></svg>',
-  single: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3h8V1l3 3-3 3V5H4v3H2V4h1zm10 10H5v2l-3-3 3-3v2h7V8h2v4h-1zM7 6h2v5H7V8H6V7h1z"/></svg>',
-  shuffle: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h3l2 2-1 2-2-2H2zm9-2 3 3-3 3V6h-1L6 12H2v-2h3l4-6h2zm0 8v2h-1L9 11l1-2 1 1zm0 0 3 3-3 3v-6z"/></svg>',
-  volOn: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10L5 10H2zm9-2h2v2h-2zm2 2h1v4h-1zm-2 4h2v2h-2z"/></svg>',
-  volMute: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h3l4-3v10L5 10H2zm9-1h2v2h2V5h1v2h-1v2h1v2h-1V9h-2v2h-2V9h1V7h-1z"/></svg>',
-  up: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M7 4h2v2h2v2h2v3H3V8h2V6h2z"/></svg>',
-  down: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5h10v3h-2v2H9v2H7v-2H5V8H3z"/></svg>',
-  left: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M9 3h2v10H9V11H7V9H5V7h2V5h2z"/></svg>',
-  vinylMini: '<svg class="mc-pixel-svg" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 1h6v1h2v2h2v6h-2v2h-2v2H5v-2H3v-2H1V4h2V2h2zm1 4v1H5v4h1v1h4v-1h1V6h-1V5zm1 2h2v2H7z"/></svg>',
-};
-
-function jukeboxBoxSvg() {
-  return `<svg class="mc-jukebox-box-icon" viewBox="0 0 24 24" aria-hidden="true">
-    <path fill="#23120b" d="M12 1 22 6v12l-10 5L2 18V6z"/>
-    <path fill="#b87d4f" d="M12 2.5 20.5 6.8 12 11 3.5 6.8z"/>
-    <path fill="#24130c" d="m9 6.2 5.2 2.5 1.3-.8-5.2-2.5z"/>
-    <path fill="#7c4b2d" d="M3.2 8.1 11.3 12v9.3l-8.1-4z"/>
-    <path fill="#351d12" d="M4.6 10.2 10 12.8v6.4l-5.4-2.6z"/>
-    <path fill="#9d6641" d="M5.6 11.7h1.4v1.4H5.6zm2.4 1.2h1.4v1.4H8zm-2.4 2.2h1.4v1.4H5.6zm2.4 1.2h1.4v1.4H8z"/>
-    <path fill="#5b3520" d="M12.7 12 20.8 8.1v9.2l-8.1 4z"/>
-    <path fill="#452717" d="m13.6 14.3 6.3-3v1.3l-6.3 3zm0 3.1 6.3-3v1.3l-6.3 3z"/>
-  </svg>`;
-}
-
-function lyricTomeSvg() {
-  return `<svg class="mc-wing-book-icon" viewBox="0 0 24 24" aria-hidden="true">
-    <path fill="#22120a" d="M4 2h15v2h2v16h-2v2H4v-2H2V4h2z"/>
-    <path fill="#7c482b" d="M4 4h14v16H4z"/>
-    <path fill="#5a321d" d="M4 4h3v16H4z"/>
-    <path fill="#f2e3c2" d="M18 5h2v14h-2zM7 4h10v1H7z"/>
-    <path fill="#e5b467" d="M7 6h1v12H7zm10 0h1v12h-1zM8 6h9v1H8zm0 11h9v1H8z"/>
-    <path fill="#98f58c" d="M12 8h4v2h-3v4h-3v-2h2V8z"/>
-    <path fill="#c7f776" d="M10 13h2v2h-2z"/>
-  </svg>`;
-}
-
-function discSvg(discKey = 'emerald', spin = false) {
-  const [hi, lo] = DISC_PALETTES[discKey] || DISC_PALETTES.emerald;
-  return `<svg class="mc-disc-svg${spin ? ' mc-disc-spin' : ''}" viewBox="0 0 16 16" aria-hidden="true">
-    <path fill="#141a1f" d="M5 1h6v1h2v1h1v2h1v6h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1V5h1V3h1V2h2z"/>
-    <path fill="#27323b" d="M5 2h6v1h2v2h1v6h-1v2h-2v1H5v-1H3v-2H2V5h1V3h2z"/>
-    <path fill="#41525f" d="M5 3h3v1H5zM3 5h1v3H3zm9 3h1v3h-1zm-4 4h3v1H8z"/>
-    <path fill="${lo}" d="M6 5h4v1h1v4h-1v1H6v-1H5V6h1z"/>
-    <path fill="${hi}" d="M6 5h3v1H6zm-1 1h1v3H5zm2 0h3v3H7z"/>
-    <path fill="#11161b" d="M7 7h2v2H7z"/>
-  </svg>`;
-}
-
-function gramophoneVinylSvg(discKey = 'emerald') {
-  const [hi, lo] = DISC_PALETTES[discKey] || DISC_PALETTES.emerald;
-  return `<svg viewBox="0 0 24 24" aria-hidden="true">
-    <path fill="#0c1115" d="M8 1h8v1h3v1h2v2h1v3h1v8h-1v3h-1v2h-2v1h-3v1H8v-1H5v-1H3v-2H2v-3H1V8h1V5h1V3h2V2h3z"/>
-    <path fill="#1b232b" d="M8 2h8v1h3v2h2v3h1v8h-1v3h-2v2h-3v1H8v-1H5v-2H3v-3H2V8h1V5h2V3h3z"/>
-    <path fill="#27333e" d="M8 4h8v1h2v2h1v2h1v6h-1v2h-1v2h-2v1H8v-1H6v-2H5v-2H4V9h1V7h1V5h2z"/>
-    <path fill="#151c23" d="M9 6h6v1h2v2h1v6h-1v2h-2v1H9v-1H7v-2H6V9h1V7h2z"/>
-    <path fill="#5a7184" d="M8 3h3v1H8zM5 5h2v1H5zM3 8h1v3H3zm17 5h1v3h-1zm-3 5h2v1h-2zm-4 2h3v1h-3z"/>
-    <path fill="#7c96ab" d="M6 6h2v1H6zM4 9h1v2H4zm15 4h1v2h-1zm-3 4h2v1h-2z"/>
-    <path fill="${lo}" d="M9 8h6v1h1v6h-1v1H9v-1H8V9h1z"/>
-    <path fill="${hi}" d="M9 8h5v1H9zM8 9h2v4H8zm2 0h4v4h-4z"/>
-    <path fill="#effff5" d="M9 9h2v1H9z"/>
-    <path fill="#0b1014" d="M11 11h2v2h-2z"/>
-  </svg>`;
-}
-
-function gramophoneTonearmSvg() {
-  return `<svg class="mc-tonearm" viewBox="0 0 28 34" aria-hidden="true">
-    <path fill="#2a160c" d="M17 1h9v9h-9z"/>
-    <path fill="#c78a52" d="M18 2h7v7h-7z"/>
-    <path fill="#ffe2b5" d="M19 3h3v2h-3z"/>
-    <path fill="#4f2c19" d="M20 4h3v3h-3z"/>
-    <path fill="#24130a" d="M19 9h4v4h-2v4h-2v4h-2v4h-2v3H9v-5h3v-3h2v-4h2v-4h2V9z"/>
-    <path fill="#e5b178" d="M20 9h2v4h-2v4h-2v4h-2v3h-2V21h2v-4h2v-4h2z"/>
-    <path fill="#8c542f" d="M10 23h5v4h-5z"/>
-    <path fill="#c7f776" d="M9 26h3v3H9z"/>
-  </svg>`;
-}
-
-function rivetsHtml() {
-  return '<i class="mc-rivet mc-rivet-tl" aria-hidden="true"></i><i class="mc-rivet mc-rivet-tr" aria-hidden="true"></i><i class="mc-rivet mc-rivet-bl" aria-hidden="true"></i><i class="mc-rivet mc-rivet-br" aria-hidden="true"></i>';
-}
-
-function noteFountainHtml() {
-  const singleNote = `<svg viewBox="0 0 16 16" aria-hidden="true">
-    <path fill="#071216" d="M7 1h5v2h2v4h-3V5H9v7H8v2H4v-1H3v-3h1V9h3V1z"/>
-    <path fill="currentColor" d="M8 2h3v1h2v2h-2V4H9v8H5v-2h3V2z"/>
-    <path fill="#ffffffb8" d="M8 2h2v1H8zM5 10h1v1H5z"/>
-  </svg>`;
-  const doubleNote = `<svg viewBox="0 0 16 16" aria-hidden="true">
-    <path fill="#071216" d="M5 2h10v9h-1v2h-3v-1h-1v-2h1V9h2V5H7v8H6v2H2v-1H1v-2h1v-1h3V2z"/>
-    <path fill="currentColor" d="M6 3h8v2H7v8H3v-2h3V3zm8 2v6h-3V9h2V5h1z"/>
-    <path fill="#ffffffb8" d="M6 3h5v1H6zM3 11h1v1H3z"/>
-  </svg>`;
-  const sparkleNote = `<svg viewBox="0 0 16 16" aria-hidden="true">
-    <path fill="#071216" d="M6 2h8v2h1v6h-1v2h-3v-2h2V6H8v7H7v2H3v-2H2v-1h1v-1h3V2z"/>
-    <path fill="currentColor" d="M7 3h6v2H8v8H4v-2h3V3zm6 2v5h-2V9h1V5h1zM2 3h1V2h1v1h1v1H4v1H3V4H2V3z"/>
-    <path fill="#ffffffcc" d="M3 3h1v1H3zm4 0h4v1H7z"/>
-  </svg>`;
-  return [
-    singleNote,
-    doubleNote,
-    sparkleNote,
-    doubleNote,
-    singleNote,
-    sparkleNote,
-  ].map(svg => `<i class="mc-note-particle">${svg}</i>`).join('');
-}
+const STORAGE_KEY = 'li-mc-jukebox-v1';
 
 function formatTime(seconds) {
   if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
@@ -136,55 +15,6 @@ function formatTime(seconds) {
   const mins = Math.floor(total / 60);
   const secs = total % 60;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-}
-
-export function parseLrc(rawText, fallbackDuration = 180) {
-  if (typeof rawText !== 'string' || !rawText.trim()) return [];
-  const clean = rawText.replace(/^\uFEFF/, '');
-  const rawLines = clean.split(/\r?\n/);
-  let offsetSec = 0;
-  const entries = [];
-  const plainLines = [];
-  const timeRe = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
-
-  for (const rawLine of rawLines) {
-    const line = rawLine.trim();
-    if (!line) continue;
-    const offsetMatch = /^\[offset:\s*([+-]?\d+)\s*\]$/i.exec(line);
-    if (offsetMatch) {
-      offsetSec = Number(offsetMatch[1]) / 1000;
-      continue;
-    }
-    if (/^\[(ti|ar|al|by|au|length|re|ve):.*\]$/i.test(line)) continue;
-
-    const stamps = [...line.matchAll(timeRe)];
-    if (stamps.length) {
-      const text = line.replace(timeRe, '').trim();
-      if (!text || /未经著作权人许可/.test(text)) continue;
-      for (const m of stamps) {
-        const mins = Number(m[1]);
-        const secs = Number(m[2]);
-        const frac = m[3] ? Number(m[3].padEnd(3, '0')) / 1000 : 0;
-        const time = Math.max(0, mins * 60 + secs + frac - offsetSec);
-        entries.push({ time, text });
-      }
-    } else if (!/^\[.*\]$/.test(line) && !/未经著作权人许可/.test(line)) {
-      plainLines.push(line);
-    }
-  }
-
-  if (entries.length) {
-    entries.sort((a, b) => a.time - b.time);
-    return entries;
-  }
-
-  if (plainLines.length) {
-    const dur = fallbackDuration > 0 ? fallbackDuration : 180;
-    const step = dur / Math.max(1, plainLines.length);
-    return plainLines.map((text, idx) => ({ time: +(idx * step).toFixed(2), text }));
-  }
-
-  return [];
 }
 
 function normalizeTracks(rawTracks) {
@@ -237,529 +67,110 @@ function isValidAnchor(anchor) {
   );
 }
 
+
+const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+
 export function mountMusicPlayer(host = document.querySelector('#flat-home') || document.body) {
   if (!host || document.querySelector('.mc-jukebox')) return null;
-
   let tracks = normalizeTracks(defaultPlaylist.tracks);
   if (!tracks.length) return null;
 
   const saved = loadSavedState();
-  let currentIndex = Number.isInteger(saved.index) && saved.index >= 0 && saved.index < tracks.length ? saved.index : 0;
+  let currentIndex = tracks.findIndex(t => t.id === saved.track);
+  if (currentIndex < 0) currentIndex = tracks[saved.index]?.src ? Number(saved.index) : 0;
+  const currentTrack = () => tracks[currentIndex];
   let mode = MODES.some(m => m.id === saved.mode) ? saved.mode : 'sequence';
-  let volume = typeof saved.volume === 'number' ? Math.min(1, Math.max(0.25, saved.volume)) : 0.75;
+  let volume = Number.isFinite(saved.volume) ? clamp(saved.volume, 0, 1) : 0.75;
   let muted = Boolean(saved.muted);
   let anchor = isValidAnchor(saved.anchor) ? saved.anchor : null;
-  // Stage 1 ('disc') -> Stage 2 ('mini') -> Stage 3 ('panel'). Always default to 'disc' on startup.
-  let stage = 'disc';
-  let lyricsWingOpen = false;
-  let playing = false;
-  let scrubbing = false;
-  let pendingSeekRatio = null;
+  let size = clamp(Number(saved.size) || 18, 14, 26);
+  let byWord = saved.byWord !== false;
+  const offsets = { ...saved.offsets };
+  const favorites = new Set(Array.isArray(saved.favorites) ? saved.favorites : []);
   const shuffleHistory = [];
   let shuffleBag = [];
-
-  // Lyrics state
-  const lyricsCache = new Map();
-  let activeLyrics = [];
-  let activeLyricIndex = -1;
-  let lyricRaf = 0;
-  let lyricLoadToken = 0;
-  let userWingScrollUntil = 0;
+  let favoritesOnly = false;
+  let stage = 'disc';
+  let lyricsWingOpen = false;
+  let immersive = false;
+  let playing = false;
+  let scrubbing = false;
+  let pending = Number.isFinite(saved.position) && saved.track === currentTrack().id
+    ? clamp(saved.position, 0, currentTrack().duration || Infinity) : 0;
+  let loadedTrackSrc = '';
+  let playToken = 0;
+  let failed = false;
+  let timer = 0;
+  let timerId = 0;
+  let frame = 0;
+  let lastSave = 0;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-
+  const mobile = matchMedia('(max-width: 790px)');
   const audio = new Audio();
   audio.preload = 'none';
-  audio.volume = volume;
-  audio.muted = muted;
-  let loadedTrackSrc = '';
-
   const root = document.createElement('aside');
   root.className = 'mc-jukebox';
   root.setAttribute('aria-label', '我的世界风格音乐歌单播放器');
-  root.dataset.playing = 'false';
-  root.dataset.mode = mode;
-  root.dataset.stage = stage;
-  root.dataset.lyricsOpen = 'false';
-  root.dataset.hSide = anchor?.h || 'left';
-  root.dataset.vSide = anchor?.v || 'bottom';
-  if (anchor) root.dataset.customPos = 'true';
-
-  root.innerHTML = `
-    <button type="button" class="mc-jukebox-turntable" data-action="to-mini" aria-label="展开迷你唱片条（按住可拖动位置）">
-      ${rivetsHtml()}
-      <span class="mc-turntable-notes" aria-hidden="true">${noteFountainHtml()}</span>
-      <span class="mc-turntable-well">
-        <span class="mc-vinyl-platter"></span>
-      </span>
-      ${gramophoneTonearmSvg()}
-      <span class="mc-turntable-hint"><span class="mc-turntable-hint-song"></span><span class="mc-turntable-hint-act"> · 点击展开</span></span>
-    </button>
-
-    <div class="mc-jukebox-mini" hidden>
-      ${rivetsHtml()}
-      <div class="mc-mini-deck">
-        <button type="button" class="mc-mini-lead" data-action="to-panel" aria-label="展开完整音乐歌单面板">
-          ${jukeboxBoxSvg()}
-          <span class="mc-mini-disc"></span>
-          <span class="mc-mini-title-wrap">
-            <strong class="mc-mini-title"></strong>
-            <small class="mc-mini-artist"></small>
-          </span>
-        </button>
-        <div class="mc-mini-controls">
-          <button type="button" class="mc-btn mc-btn-icon" data-action="prev" aria-label="上一首" title="上一首">${ICONS.prev}</button>
-          <button type="button" class="mc-btn mc-btn-icon mc-btn-play" data-action="toggle" aria-label="播放音乐" title="播放">${ICONS.play}</button>
-          <button type="button" class="mc-btn mc-btn-icon" data-action="next" aria-label="下一首" title="下一首">${ICONS.next}</button>
-          <button type="button" class="mc-btn mc-btn-icon" data-action="cycle-mode" aria-label="切换播放模式" title="播放模式"></button>
-          <button type="button" class="mc-btn mc-btn-wood" data-action="to-panel" aria-controls="mc-jukebox-workspace" title="展开完整歌单面板">
-            ${ICONS.up}<span class="mc-btn-expand-label">歌单</span>
-          </button>
-          <button type="button" class="mc-btn mc-btn-icon" data-action="to-disc" aria-label="收起为留声机黑胶碟片" title="收起为黑胶碟片">
-            ${ICONS.vinylMini}
-          </button>
-        </div>
-        <div class="mc-mini-progress" aria-hidden="true"><i></i></div>
-      </div>
-      <button type="button" class="mc-mini-lyrics-bar" data-action="open-lyrics-panel" aria-label="点击展开完整面板与右侧歌词面板" title="点击展开完整面板与右侧歌词面板">
-        <span class="mc-lyrics-tag" aria-hidden="true">♪ 词</span>
-        <span class="mc-lyrics-viewport">
-          <span class="mc-lyrics-reel" aria-live="off"></span>
-        </span>
-        <span class="mc-lyrics-open-hint" aria-hidden="true">词谱 ▸</span>
-      </button>
-    </div>
-
-    <div class="mc-jukebox-workspace" id="mc-jukebox-workspace" hidden>
-      <div class="mc-jukebox-panel" id="mc-jukebox-panel">
-        <header class="mc-panel-header">
-          ${rivetsHtml()}
-          <div class="mc-header-brand">
-            <span class="mc-drag-grip" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>
-            ${jukeboxBoxSvg()}
-            <h2 class="mc-header-title">${defaultPlaylist.title || '唱片机歌单 · JUKEBOX'}</h2>
-          </div>
-          <div class="mc-header-actions">
-            <button type="button" class="mc-btn mc-btn-wood" data-action="to-mini" title="收起为迷你唱片条">
-              ${ICONS.down}<span>迷你</span>
-            </button>
-            <button type="button" class="mc-btn mc-btn-icon mc-btn-wood" data-action="to-disc" aria-label="收起为留声机黑胶碟片" title="收起为黑胶碟片">
-              ${ICONS.vinylMini}
-            </button>
-          </div>
-        </header>
-
-        <div class="mc-panel-body">
-          <div class="mc-now-playing">
-            <div class="mc-disc-slot">
-              <span class="mc-now-disc"></span>
-              <span class="mc-notes" aria-hidden="true"><i>♪</i><i>♫</i><i>♬</i></span>
-            </div>
-            <div class="mc-track-meta">
-              <p class="mc-now-title"></p>
-              <div class="mc-now-subrow">
-                <span class="mc-now-artist"></span>
-                <span class="mc-now-time">00:00 / 00:00</span>
-              </div>
-              <div class="mc-xp-wrap">
-                <div class="mc-xp-bar">
-                  <div class="mc-xp-fill"></div>
-                  <input type="range" class="mc-xp-range" min="0" max="1000" value="0" aria-label="播放进度">
-                </div>
-                <div class="mc-xp-status">
-                  <span class="mc-xp-mode-hint"></span>
-                  <span class="mc-xp-percent">0%</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <button type="button" class="mc-panel-lyrics-bar" data-action="toggle-lyrics-wing" aria-expanded="false" aria-controls="mc-lyrics-wing" title="点击展开或收起右侧歌词播放面板">
-            <span class="mc-lyrics-tag" aria-hidden="true">♪ 词</span>
-            <span class="mc-lyrics-viewport">
-              <span class="mc-lyrics-reel" aria-live="off"></span>
-            </span>
-            <span class="mc-lyrics-open-hint" data-role="panel-lyrics-hint" aria-hidden="true">词谱 ▸</span>
-          </button>
-
-          <div class="mc-transport-row">
-            <button type="button" class="mc-btn" data-action="prev" aria-label="上一首">
-              ${ICONS.prev}<span class="mc-btn-label">上一首</span>
-            </button>
-            <button type="button" class="mc-btn mc-btn-play" data-action="toggle" aria-label="播放音乐">
-              <span class="mc-main-play-icon">${ICONS.play}</span><span class="mc-main-play-label">播放</span>
-            </button>
-            <button type="button" class="mc-btn" data-action="next" aria-label="下一首">
-              ${ICONS.next}<span class="mc-btn-label">下一首</span>
-            </button>
-            <div class="mc-volume-box" role="group" aria-label="音量控制">
-              <button type="button" class="mc-mute-btn" data-action="mute" aria-label="静音切换" title="静音切换">${ICONS.volOn}</button>
-              <div class="mc-vol-bars">
-                <button type="button" class="mc-vol-step" data-step="1" aria-label="音量 25%"></button>
-                <button type="button" class="mc-vol-step" data-step="2" aria-label="音量 50%"></button>
-                <button type="button" class="mc-vol-step" data-step="3" aria-label="音量 75%"></button>
-                <button type="button" class="mc-vol-step" data-step="4" aria-label="音量 100%"></button>
-              </div>
-            </div>
-          </div>
-
-          <div class="mc-mode-row" role="radiogroup" aria-label="播放模式">
-            ${MODES.map(m => `
-              <button type="button" class="mc-btn mc-mode-btn" role="radio" data-mode="${m.id}" aria-checked="${m.id === mode}">
-                <span class="mc-mode-dot" aria-hidden="true"></span>
-                ${ICONS[m.id]}
-                <span>${m.label}</span>
-              </button>
-            `).join('')}
-          </div>
-
-          <div class="mc-playlist-box" role="listbox" aria-label="音乐歌单列表"></div>
-        </div>
-      </div>
-
-      <section class="mc-lyrics-wing" id="mc-lyrics-wing" aria-label="我的世界风格歌词播放面板" hidden>
-        <header class="mc-panel-header mc-wing-header">
-          ${rivetsHtml()}
-          <div class="mc-header-brand">
-            ${lyricTomeSvg()}
-            <h3 class="mc-header-title">像素词谱 · LYRICS</h3>
-          </div>
-          <div class="mc-header-actions">
-            <button type="button" class="mc-btn mc-btn-wood" data-action="close-lyrics" aria-label="收起右侧歌词面板" title="收起右侧歌词面板">
-              ${ICONS.left}<span>收起</span>
-            </button>
-          </div>
-        </header>
-        <div class="mc-wing-body">
-          <div class="mc-wing-banner">
-            <div class="mc-wing-track">
-              <span class="mc-wing-track-disc"></span>
-              <strong class="mc-wing-track-name"></strong>
-            </div>
-            <span class="mc-wing-clock">00:00</span>
-          </div>
-          <div class="mc-wing-scroll" role="listbox" aria-label="完整滚动歌词列表"></div>
-          <div class="mc-wing-footer">
-            <span>♪ 点击任意歌词句可跳转播放</span>
-            <span class="mc-wing-count">00 / 00</span>
-          </div>
-        </div>
-      </section>
-    </div>
-  `;
-
+  root.innerHTML = playerMarkup();
   host.append(root);
-
-  const turntableEl = root.querySelector('.mc-jukebox-turntable');
-  const vinylPlatterEl = turntableEl.querySelector('.mc-vinyl-platter');
-  const turntableHintSongEl = turntableEl.querySelector('.mc-turntable-hint-song');
-  const miniEl = root.querySelector('.mc-jukebox-mini');
-  const workspaceEl = root.querySelector('.mc-jukebox-workspace');
-  const panelEl = root.querySelector('.mc-jukebox-panel');
-  const wingEl = root.querySelector('.mc-lyrics-wing');
-  const miniDiscEl = root.querySelector('.mc-mini-disc');
-  const miniTitleEl = root.querySelector('.mc-mini-title');
-  const miniArtistEl = root.querySelector('.mc-mini-artist');
-  const miniPlayBtn = miniEl.querySelector('[data-action="toggle"]');
-  const miniModeBtn = miniEl.querySelector('[data-action="cycle-mode"]');
-  const miniToPanelBtn = miniEl.querySelector('.mc-mini-controls [data-action="to-panel"]');
-  const panelToMiniBtn = panelEl.querySelector('[data-action="to-mini"]');
-  const panelLyricsBtn = panelEl.querySelector('.mc-panel-lyrics-bar');
-  const panelLyricsHintEl = panelEl.querySelector('[data-role="panel-lyrics-hint"]');
-  const miniLyricsViewport = miniEl.querySelector('.mc-lyrics-viewport');
-  const miniLyricsReel = miniEl.querySelector('.mc-lyrics-reel');
-  const panelLyricsViewport = panelEl.querySelector('.mc-lyrics-viewport');
-  const panelLyricsReel = panelEl.querySelector('.mc-lyrics-reel');
-  const wingTrackDiscEl = wingEl.querySelector('.mc-wing-track-disc');
-  const wingTrackNameEl = wingEl.querySelector('.mc-wing-track-name');
-  const wingClockEl = wingEl.querySelector('.mc-wing-clock');
-  const wingScrollEl = wingEl.querySelector('.mc-wing-scroll');
-  const wingCountEl = wingEl.querySelector('.mc-wing-count');
-  const nowDiscEl = panelEl.querySelector('.mc-now-disc');
-  const nowTitleEl = panelEl.querySelector('.mc-now-title');
-  const nowArtistEl = panelEl.querySelector('.mc-now-artist');
-  const nowTimeEl = panelEl.querySelector('.mc-now-time');
-  const xpRangeEl = panelEl.querySelector('.mc-xp-range');
-  const xpPercentEl = panelEl.querySelector('.mc-xp-percent');
-  const xpModeHintEl = panelEl.querySelector('.mc-xp-mode-hint');
-  const mainPlayBtn = panelEl.querySelector('.mc-transport-row [data-action="toggle"]');
-  const mainPlayIcon = panelEl.querySelector('.mc-main-play-icon');
-  const mainPlayLabel = panelEl.querySelector('.mc-main-play-label');
-  const muteBtn = panelEl.querySelector('[data-action="mute"]');
-  const volStepBtns = [...panelEl.querySelectorAll('.mc-vol-step')];
-  const modeBtns = [...panelEl.querySelectorAll('.mc-mode-btn')];
-  const playlistEl = panelEl.querySelector('.mc-playlist-box');
+  const $ = s => root.querySelector(s);
+  const $$ = s => [...root.querySelectorAll(s)];
+  const control = action => $(`[data-action="${action}"]`);
+  const turntableEl = $('.mc-jukebox-turntable');
+  const miniEl = $('.mc-jukebox-mini');
+  const workspaceEl = $('.mc-jukebox-workspace');
+  const panelEl = $('.mc-jukebox-panel');
+  const library = $('.mc-library');
+  const playlistEl = $('.mc-playlist-box');
+  const wingEl = $('.mc-lyrics-wing');
+  const wingScrollEl = $('.mc-wing-scroll');
+  const followBtn = control('follow');
+  const xpRangeEl = $('.mc-xp-range');
+  const seekTip = $('.mc-seek-tip');
+  const volumeRange = $('.mc-volume-range');
+  const sheet = $('.mc-sheet');
+  const meter = createMeter(audio, root);
+  const duration = () => loadedTrackSrc === currentTrack().src && Number.isFinite(audio.duration)
+    ? audio.duration : currentTrack().duration;
+  const position = () => pending ?? (loadedTrackSrc === currentTrack().src ? audio.currentTime : 0);
+  const offset = () => clamp(Number(offsets[currentTrack().id]) || 0, -100, 100) / 10;
+  const header = $('#mc-player-title');
+  const [label, subtitle] = defaultPlaylist.title.split(' · ');
+  header.textContent = label;
+  const small = document.createElement('small');
+  small.textContent = subtitle || '';
+  header.append(small);
 
   function persist() {
-    saveState({ index: currentIndex, mode, volume, muted, anchor });
+    lastSave = Date.now();
+    saveState({ track: currentTrack().id, index: currentIndex, mode, volume, muted, anchor,
+      position: audio.ended && pending === null ? 0 : position(), size, byWord, offsets, favorites: [...favorites] });
   }
 
-  function edgePad() {
-    return window.innerWidth <= 700 ? 8 : 12;
-  }
-
-  function applyAnchoredPosition() {
-    const vw = document.documentElement.clientWidth || window.innerWidth;
-    const vh = document.documentElement.clientHeight || window.innerHeight;
-    const pad = edgePad();
-    const rect = root.getBoundingClientRect();
-    const w = rect.width || root.offsetWidth || 36;
-    const h = rect.height || root.offsetHeight || 36;
-
-    if (!anchor) {
-      root.dataset.hSide = 'left';
-      root.dataset.vSide = 'bottom';
-      // Keep default bottom-left CSS placement unless widget exceeds viewport edge
-      if (rect.right > vw - pad || rect.top < pad) {
-        const clampedLeft = Math.min(Math.max(pad, rect.left), Math.max(pad, vw - w - pad));
-        const clampedTop = Math.min(Math.max(pad, rect.top), Math.max(pad, vh - h - pad));
-        root.style.left = `${Math.round(clampedLeft)}px`;
-        root.style.top = `${Math.round(clampedTop)}px`;
-        root.style.right = 'auto';
-        root.style.bottom = 'auto';
-      }
-      return;
-    }
-
-    const desiredLeft = anchor.h === 'left' ? anchor.x : (vw - w - anchor.x);
-    const desiredTop = anchor.v === 'top' ? anchor.y : (vh - h - anchor.y);
-    const clampedLeft = Math.min(Math.max(pad, desiredLeft), Math.max(pad, vw - w - pad));
-    const clampedTop = Math.min(Math.max(pad, desiredTop), Math.max(pad, vh - h - pad));
-
-    root.style.left = `${Math.round(clampedLeft)}px`;
-    root.style.top = `${Math.round(clampedTop)}px`;
-    root.style.right = 'auto';
-    root.style.bottom = 'auto';
-    root.dataset.customPos = 'true';
-    root.dataset.hSide = anchor.h;
-    root.dataset.vSide = anchor.v;
-  }
-
-  function currentTrack() {
-    return tracks[currentIndex] || tracks[0];
-  }
-
-  function effectiveDuration(track = currentTrack()) {
-    if (loadedTrackSrc === track.src && Number.isFinite(audio.duration) && audio.duration > 0) {
-      return audio.duration;
-    }
-    return track.duration || 0;
-  }
-
-  function ensureAudioSource() {
-    const track = currentTrack();
-    if (loadedTrackSrc !== track.src) {
-      loadedTrackSrc = track.src;
-      audio.src = encodeAudioSrc(track.src);
-    }
-  }
-
-  function buildReelDom(reelEl, lines) {
-    reelEl.replaceChildren();
-    const list = lines.length
-      ? lines
-      : [{ time: 0, text: `${currentTrack().title} - ${currentTrack().artist}` }];
-    for (const item of list) {
-      const row = document.createElement('span');
-      row.className = 'mc-lyric-line';
-      const span = document.createElement('span');
-      span.textContent = item.text;
-      row.append(span);
-      reelEl.append(row);
-    }
-  }
-
-  function buildWingDom(lines) {
-    wingScrollEl.replaceChildren();
-    const list = lines.length
-      ? lines
-      : [{ time: 0, text: `${currentTrack().title} - ${currentTrack().artist}` }];
-    list.forEach((item, idx) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'mc-wing-line';
-      btn.setAttribute('role', 'option');
-      btn.dataset.lineIndex = String(idx);
-      btn.innerHTML = `
-        <span class="mc-wing-line-mark" aria-hidden="true">♪</span>
-        <span class="mc-wing-line-text"></span>
-        <span class="mc-wing-line-time">${formatTime(item.time)}</span>
-      `;
-      btn.querySelector('.mc-wing-line-text').textContent = item.text;
-      wingScrollEl.append(btn);
+  function displayVolume() {
+    const value = Math.round(volume * 100);
+    audio.volume = volume;
+    audio.muted = muted;
+    const silent = muted || !value;
+    const button = control('mute');
+    button.innerHTML = silent ? ICONS.volMute : ICONS.volOn;
+    button.setAttribute('aria-label', silent ? '取消静音' : '静音');
+    button.title = button.getAttribute('aria-label') + ' (M)';
+    volumeRange.value = silent ? 0 : value;
+    volumeRange.title = `音量 ${volumeRange.value}%`;
+    volumeRange.setAttribute('aria-valuetext', volumeRange.value + '%');
+    $$('.mc-vol-bars i').forEach((bar, i) => {
+      bar.style.height = `${6 + i * 1.5}px`;
+      bar.classList.toggle('lit', !silent && i * 10 < value);
     });
   }
 
-  function scrollWingToActiveLine(smooth = true) {
-    if (stage !== 'panel' || !lyricsWingOpen) return;
-    if (performance.now() < userWingScrollUntil) return;
-    const lineEl = wingScrollEl.children[activeLyricIndex];
-    if (!lineEl) return;
-    const viewH = wingScrollEl.clientHeight;
-    if (viewH <= 0) return;
-    const targetTop = Math.max(0, lineEl.offsetTop - (viewH / 2) + (lineEl.offsetHeight / 2));
-    wingScrollEl.scrollTo({
-      top: targetTop,
-      behavior: (smooth && !reducedMotion.matches) ? 'smooth' : 'instant',
-    });
-  }
-
-  function updateLineOverflow(viewportEl, lineEl) {
-    if (!lineEl) return;
-    const span = lineEl.firstElementChild;
-    if (!span) return;
-    const vw = viewportEl.clientWidth;
-    const sw = span.scrollWidth;
-    if (vw > 0 && sw > vw + 6) {
-      const shift = vw - sw - 8;
-      const dur = Math.max(4.5, Math.min(14, Math.abs(shift) / 18 + 3));
-      lineEl.dataset.overflow = 'true';
-      lineEl.style.setProperty('--marquee-shift', `${shift}px`);
-      lineEl.style.setProperty('--marquee-dur', `${dur.toFixed(1)}s`);
-    } else {
-      delete lineEl.dataset.overflow;
-      lineEl.style.removeProperty('--marquee-shift');
-      lineEl.style.removeProperty('--marquee-dur');
-    }
-  }
-
-  function findLyricIndexAt(timeSec) {
-    if (!activeLyrics.length) return 0;
-    const target = timeSec + 0.08;
-    let lo = 0;
-    let hi = activeLyrics.length - 1;
-    let ans = 0;
-    while (lo <= hi) {
-      const mid = (lo + hi) >> 1;
-      if (activeLyrics[mid].time <= target) {
-        ans = mid;
-        lo = mid + 1;
-      } else {
-        hi = mid - 1;
-      }
-    }
-    return ans;
-  }
-
-  function applyActiveLyricIndex(nextIdx, force = false) {
-    if (!force && nextIdx === activeLyricIndex) return;
-    const prevIdx = activeLyricIndex;
-    activeLyricIndex = nextIdx;
-
-    for (const [viewportEl, reelEl] of [
-      [miniLyricsViewport, miniLyricsReel],
-      [panelLyricsViewport, panelLyricsReel],
-    ]) {
-      reelEl.style.setProperty('--lyric-index', String(nextIdx));
-      const children = reelEl.children;
-      if (prevIdx >= 0 && prevIdx < children.length) {
-        delete children[prevIdx].dataset.current;
-        delete children[prevIdx].dataset.overflow;
-      }
-      const curLine = children[nextIdx];
-      if (curLine) {
-        curLine.dataset.current = 'true';
-        updateLineOverflow(viewportEl, curLine);
-      }
-    }
-
-    const wingLines = wingScrollEl.children;
-    const total = wingLines.length;
-    for (let i = 0; i < total; i++) {
-      const el = wingLines[i];
-      const isCur = i === nextIdx;
-      if (isCur) {
-        el.dataset.current = 'true';
-        el.setAttribute('aria-selected', 'true');
-        delete el.dataset.past;
-      } else {
-        delete el.dataset.current;
-        el.setAttribute('aria-selected', 'false');
-        if (i < nextIdx) el.dataset.past = 'true';
-        else delete el.dataset.past;
-      }
-    }
-    wingCountEl.textContent = total
-      ? `${String(Math.min(total, nextIdx + 1)).padStart(2, '0')} / ${String(total).padStart(2, '0')}`
-      : '00 / 00';
-    scrollWingToActiveLine(!force);
-  }
-
-  function syncLyricsToCurrentTime(overrideSec = null) {
-    const track = currentTrack();
-    const sec = overrideSec !== null
-      ? overrideSec
-      : (loadedTrackSrc === track.src && Number.isFinite(audio.currentTime)
-          ? audio.currentTime
-          : (pendingSeekRatio !== null ? pendingSeekRatio * effectiveDuration(track) : 0));
-    wingClockEl.textContent = formatTime(sec);
-    applyActiveLyricIndex(findLyricIndexAt(sec));
-  }
-
-  function stopLyricLoop() {
-    if (lyricRaf) {
-      cancelAnimationFrame(lyricRaf);
-      lyricRaf = 0;
-    }
-  }
-
-  function tickLyricLoop() {
-    lyricRaf = 0;
-    if (!playing || audio.paused || document.hidden) return;
-    if (!scrubbing) syncLyricsToCurrentTime();
-    lyricRaf = requestAnimationFrame(tickLyricLoop);
-  }
-
-  function startLyricLoop() {
-    if (!lyricRaf && playing && !document.hidden) {
-      lyricRaf = requestAnimationFrame(tickLyricLoop);
-    }
-  }
-
-  function mountParsedLyrics(lines) {
-    activeLyrics = lines;
-    activeLyricIndex = -1;
-    userWingScrollUntil = 0;
-    buildReelDom(miniLyricsReel, lines);
-    buildReelDom(panelLyricsReel, lines);
-    buildWingDom(lines);
-    const track = currentTrack();
-    const cur = loadedTrackSrc === track.src && Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
-    applyActiveLyricIndex(findLyricIndexAt(cur), true);
-  }
-
-  async function loadLyricsForCurrentTrack() {
-    const track = currentTrack();
-    const lrcKey = track.lrc;
-    const token = ++lyricLoadToken;
-
-    if (lyricsCache.has(lrcKey)) {
-      mountParsedLyrics(lyricsCache.get(lrcKey));
-      return;
-    }
-
-    const bundledRaw = BUNDLED_LYRICS[lrcKey];
-    if (bundledRaw) {
-      const parsed = parseLrc(bundledRaw, effectiveDuration(track));
-      lyricsCache.set(lrcKey, parsed);
-      mountParsedLyrics(parsed);
-    } else {
-      mountParsedLyrics([]);
-    }
-
-    if (location.protocol !== 'file:' && lrcKey) {
-      try {
-        const res = await fetch(encodeAudioSrc(lrcKey));
-        if (res.ok) {
-          const text = await res.text();
-          const parsed = parseLrc(text, effectiveDuration(track));
-          if (parsed.length) {
-            lyricsCache.set(lrcKey, parsed);
-            if (token === lyricLoadToken && currentTrack().lrc === lrcKey) {
-              mountParsedLyrics(parsed);
-            }
-          }
-        }
-      } catch {}
+  function displayMode() {
+    const option = MODES.find(m => m.id === mode);
+    for (const button of $$('[data-action="cycle-mode"]')) {
+      button.innerHTML = ICONS[mode] + (button.classList.contains('mc-mode') ? `<span>${option.label}</span>` : '');
+      button.title = `播放模式：${option.label}，点击切换`;
+      button.setAttribute('aria-label', button.title);
     }
   }
 
@@ -770,218 +181,428 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
       slot.type = 'button';
       slot.className = 'mc-track-slot';
       slot.setAttribute('role', 'option');
-      const active = idx === currentIndex;
-      slot.dataset.active = String(active);
-      slot.dataset.index = String(idx);
-      slot.setAttribute('aria-selected', String(active));
-      const durText = track.duration > 0 ? formatTime(track.duration) : '--:--';
+      slot.dataset.index = idx;
       slot.innerHTML = `
         <span class="mc-slot-index">${String(idx + 1).padStart(2, '0')}</span>
-        <span class="mc-slot-disc">${discSvg(track.disc, false)}</span>
-        <span class="mc-slot-name">
-          <span class="mc-slot-title">${track.title}</span>
-          <span class="mc-slot-artist">- ${track.artist}</span>
-        </span>
-        <span class="mc-slot-right">
-          <span class="mc-slot-eq" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="mc-slot-duration">${durText}</span>
-          <span class="mc-slot-badge">正在播放</span>
-        </span>
-      `;
+        ${discSvg(track.disc)}
+        <span class="mc-slot-name"><strong></strong><small></small></span>
+        <span class="mc-slot-badge"></span><span class="mc-slot-duration"></span>`;
+      slot.querySelector('strong').textContent = track.title;
+      slot.querySelector('small').textContent = track.artist;
       playlistEl.append(slot);
     });
   }
 
-  function updateProgressUI(overrideRatio = null) {
-    const track = currentTrack();
-    const dur = effectiveDuration(track);
-    const cur = loadedTrackSrc === track.src && Number.isFinite(audio.currentTime) ? audio.currentTime : 0;
-    const ratio = overrideRatio !== null
-      ? Math.min(1, Math.max(0, overrideRatio))
-      : (dur > 0 ? Math.min(1, Math.max(0, cur / dur)) : (pendingSeekRatio ?? 0));
-    const displayCur = overrideRatio !== null && dur > 0 ? overrideRatio * dur : cur;
-
-    root.style.setProperty('--mc-progress', ratio.toFixed(4));
-    if (!scrubbing) {
-      xpRangeEl.value = String(Math.round(ratio * 1000));
+  function refreshSelection() {
+    const liked = favorites.has(currentTrack().id);
+    const like = control('like');
+    like.setAttribute('aria-pressed', String(liked));
+    like.title = liked ? '取消收藏' : '收藏当前歌曲';
+    let count = 0;
+    const slots = playlistEl.children;
+    for (let i = 0; i < tracks.length; i++) {
+      const track = tracks[i];
+      const favorite = favorites.has(track.id);
+      if (favorite) count++;
+      const slot = slots[i];
+      const active = i === currentIndex;
+      slot.hidden = favoritesOnly && !favorite;
+      slot.setAttribute('aria-selected', String(active));
+      slot.tabIndex = active ? 0 : -1;
+      const badge = slot.querySelector('.mc-slot-badge');
+      badge.textContent = active ? (failed ? '播放失败' : playing ? '正在播放' : position() > 0 ? '已暂停' : '已选中') : '';
+      slot.querySelector('.mc-slot-duration').textContent = track.duration ? formatTime(track.duration) : '--:--';
     }
-    xpPercentEl.textContent = `${Math.round(ratio * 100)}%`;
-    nowTimeEl.textContent = `${formatTime(displayCur)} / ${dur > 0 ? formatTime(dur) : '--:--'}`;
-    syncLyricsToCurrentTime(displayCur);
+    if (slots[currentIndex].hidden) {
+      const first = playlistEl.querySelector('button:not([hidden])');
+      if (first) first.tabIndex = 0;
+    }
+    $('.mc-empty').hidden = !favoritesOnly || count > 0;
+    control('all').querySelector('small').textContent = tracks.length;
+    control('favorites').querySelector('small').textContent = count;
   }
 
-  function updateTrackHeaderUI() {
+  function displayTrack() {
     const track = currentTrack();
-    vinylPlatterEl.innerHTML = gramophoneVinylSvg(track.disc);
-    turntableHintSongEl.textContent = track.title;
-    turntableEl.setAttribute('aria-label', `${track.title}，点击展开播放器`);
-    miniDiscEl.innerHTML = discSvg(track.disc, true);
-    nowDiscEl.innerHTML = discSvg(track.disc, true);
-    wingTrackDiscEl.innerHTML = discSvg(track.disc, true);
-    miniTitleEl.textContent = track.title;
-    miniArtistEl.textContent = track.artist;
-    nowTitleEl.textContent = track.title;
-    nowArtistEl.textContent = track.artist;
-    wingTrackNameEl.textContent = `${track.title} · ${track.artist}`;
-
-    for (const [idx, slot] of [...playlistEl.children].entries()) {
-      const active = idx === currentIndex;
-      slot.dataset.active = String(active);
-      slot.setAttribute('aria-selected', String(active));
-      const durEl = slot.querySelector('.mc-slot-duration');
-      if (durEl && tracks[idx].duration > 0) {
-        durEl.textContent = formatTime(tracks[idx].duration);
-      }
-    }
+    const [hi, lo] = DISC_PALETTES[track.disc];
+    root.style.setProperty('--mc-accent', hi);
+    root.style.setProperty('--mc-accent-low', lo);
+    const vinyl = gramophoneVinylSvg(track.disc);
+    for (const disc of $$('.mc-vinyl-platter,.mc-mini-disc,.mc-now-disc')) disc.innerHTML = vinyl;
+    for (const el of $$('.mc-mini-title,.mc-now-title,.mc-turntable-hint-song')) el.textContent = track.title;
+    for (const el of $$('.mc-mini-artist,.mc-now-artist')) el.textContent = track.artist;
+    turntableEl.setAttribute('aria-label', `${track.title}，点击展开播放器（按住拖动）`);
+    $('.mc-wing-banner strong').textContent = `${track.title} · ${track.artist}`;
+    refreshSelection();
     updateProgressUI();
   }
 
   function updatePlaybackButtonsUI() {
     root.dataset.playing = String(playing);
-    miniPlayBtn.innerHTML = playing ? ICONS.pause : ICONS.play;
-    miniPlayBtn.setAttribute('aria-label', playing ? '暂停音乐' : '播放音乐');
-    miniPlayBtn.title = playing ? '暂停' : '播放';
-    mainPlayIcon.innerHTML = playing ? ICONS.pause : ICONS.play;
-    mainPlayLabel.textContent = playing ? '暂停' : '播放';
-    mainPlayBtn.setAttribute('aria-label', playing ? '暂停音乐' : '播放音乐');
-    if (playing) startLyricLoop();
-    else stopLyricLoop();
+    const label = playing ? '暂停' : '播放';
+    for (const button of $$('[data-action="toggle"]')) {
+      button.setAttribute('aria-label', label + '音乐');
+      button.querySelector('.mc-play-icon').innerHTML = playing ? ICONS.pause : ICONS.play;
+    }
+    $('.mc-play-label').textContent = label;
+    refreshSelection();
+    updateLoop();
   }
 
-  function updateModeUI() {
-    root.dataset.mode = mode;
-    const modeObj = MODES.find(m => m.id === mode) || MODES[0];
-    miniModeBtn.innerHTML = ICONS[modeObj.id];
-    miniModeBtn.title = `当前：${modeObj.label}（点击切换）`;
-    miniModeBtn.setAttribute('aria-label', `播放模式：${modeObj.label}，点击切换`);
-    xpModeHintEl.textContent = `${modeObj.label} · 共 ${tracks.length} 首`;
-    for (const btn of modeBtns) {
-      btn.setAttribute('aria-checked', String(btn.dataset.mode === mode));
+  const lyricsCache = new Map();
+  let lines = [];
+  let credits = [];
+  let activeLine = -1;
+  let colored = 0;
+  let manual = false;
+  const reels = $$('.mc-reel');
+  const wingClock = $('.mc-wing-clock');
+  const countEl = $('.mc-wing-count');
+  const playhead = $('.mc-elapsed');
+  const totalEl = $('.mc-duration');
+
+  function follow(enabled) {
+    manual = !enabled;
+    followBtn.hidden = enabled;
+    if (enabled) centerLine();
+  }
+
+  function centerLine(smooth = true) {
+    if (manual || !lyricsWingOpen || stage !== 'panel') return;
+    const el = wingScrollEl.children[activeLine];
+    if (!el) return;
+    const h = wingScrollEl.clientHeight;
+    const top = el.offsetTop - (h - el.offsetHeight) / 2;
+    wingScrollEl.scrollTo({ top, behavior: smooth && !reducedMotion.matches ? 'smooth' : 'instant' });
+  }
+
+  function measureLyrics() {
+    if (lyricsWingOpen) {
+      wingScrollEl.style.setProperty('--scroll-pad', `${Math.max(0, wingScrollEl.parentElement.clientHeight / 2 - 18)}px`);
+      centerLine(false);
+    } else {
+      const line = (stage === 'mini' ? reels[0] : reels[1]).children[activeLine];
+      if (!line || !line.clientWidth) return;
+      const shift = line.clientWidth - line.firstChild.scrollWidth;
+      line.classList.toggle('marquee', shift < -4);
+      line.style.setProperty('--shift', shift + 'px');
     }
   }
 
-  function updateVolumeUI() {
-    const activeSteps = muted ? 0 : Math.max(1, Math.round(volume * 4));
-    muteBtn.innerHTML = muted ? ICONS.volMute : ICONS.volOn;
-    muteBtn.setAttribute('aria-label', muted ? '取消静音' : '静音');
-    muteBtn.title = muted ? '取消静音' : '静音';
-    for (const btn of volStepBtns) {
-      const step = Number(btn.dataset.step);
-      btn.dataset.lit = String(step <= activeSteps);
+  function mountLyrics(entries) {
+    ({ lines, credits } = prepareLyrics(entries, currentTrack().title, duration()));
+    activeLine = -1;
+    manual = false;
+    followBtn.hidden = true;
+    const list = lines.length ? lines : [{ text: '暂无歌词', time: 0 }];
+    for (const reel of reels) {
+      reel.replaceChildren(...list.map(item => {
+        const row = document.createElement('span');
+        const text = document.createElement('span');
+        text.textContent = item.intro ? `前奏 · ${currentTrack().title}` : item.text;
+        if (item.intro) text.insertAdjacentHTML('afterbegin', singleNote);
+        row.append(text);
+        return row;
+      }));
     }
+    wingScrollEl.replaceChildren(...list.map((item, i) => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'mc-wing-line';
+      row.dataset.line = i;
+      row.setAttribute('role', 'option');
+      row.disabled = !lines.length;
+      row.innerHTML = `${item.intro ? singleNote : ICONS.play}<span class="mc-line-text"></span><time>${formatTime(item.time)}</time>`;
+      row.querySelector('span').textContent = item.intro ? `前奏 · ${currentTrack().title}` : item.text;
+      row.setAttribute('aria-label', `${item.text} ${formatTime(item.time)}`);
+      if (item.intro) row.classList.add('mc-intro');
+      return row;
+    }));
+    if (sheet.open) fillSheet();
+    syncLyrics(position());
+    measureLyrics();
   }
 
-  function syncLyricsWingUI() {
-    const showWing = stage === 'panel' && lyricsWingOpen;
-    root.dataset.lyricsOpen = String(showWing);
-    wingEl.hidden = !showWing;
-    panelLyricsBtn.hidden = showWing;
-    panelLyricsBtn.setAttribute('aria-expanded', String(showWing));
-    panelLyricsHintEl.textContent = showWing ? '收起 ◂' : '词谱 ▸';
-    if (!showWing && stage === 'panel') {
-      requestAnimationFrame(() => {
-        updateLineOverflow(panelLyricsViewport, panelLyricsReel.children[activeLyricIndex]);
-      });
+  async function loadLyricsForCurrentTrack() {
+    const track = currentTrack();
+    const key = track.lrc;
+    const raw = lyricsCache.get(key) || BUNDLED_LYRICS[key] || '';
+    mountLyrics(parseLrc(raw, track.duration));
+    if (lyricsCache.has(key) || !key || location.protocol === 'file:') return;
+    try {
+      const response = await fetch(encodeAudioSrc(key));
+      if (!response.ok) return;
+      const fresh = await response.text();
+      if (fresh.trim() === raw.trim()) {
+        lyricsCache.set(key, raw);
+      } else {
+        const entries = parseLrc(fresh, track.duration);
+        if (!entries.length) return;
+        lyricsCache.set(key, fresh);
+        if (currentTrack() === track) mountLyrics(entries);
+      }
+    } catch { /* The bundled lyrics remain available offline. */ }
+  }
+
+  function setActiveLine(idx) {
+    const prev = wingScrollEl.children[activeLine];
+    if (prev && lines[activeLine] && !lines[activeLine].intro) prev.querySelector('span').textContent = lines[activeLine].text;
+    activeLine = idx;
+    colored = 0;
+    for (const reel of reels) {
+      reel.style.setProperty('--row', idx);
+      reel.querySelector('.current')?.classList.remove('current', 'marquee');
+      reel.children[idx]?.classList.add('current');
+    }
+    const focusInside = wingScrollEl.contains(document.activeElement);
+    for (const el of wingScrollEl.children) {
+      const n = Number(el.dataset.line);
+      el.setAttribute('aria-selected', String(n === idx));
+      el.classList.toggle('past', n < idx);
+      el.tabIndex = (focusInside && manual ? el === document.activeElement : n === idx) ? 0 : -1;
+    }
+    const item = lines[idx];
+    if (item && byWord && !item.intro) {
+      const text = wingScrollEl.children[idx].querySelector('span');
+      text.replaceChildren(...[...item.text].map(char => {
+        const glyph = document.createElement('span');
+        glyph.textContent = char;
+        return glyph;
+      }));
+    }
+    countEl.textContent = lines.length ? `${idx + 1} / ${lines.length}` : '';
+    if (lyricsWingOpen) centerLine();
+    else if (stage !== 'disc') measureLyrics();
+  }
+
+  function syncLyrics(time) {
+    const shifted = time - offset();
+    const idx = indexAt(lines, shifted);
+    if (idx !== activeLine) setActiveLine(idx);
+    const line = lines[idx];
+    if (!lyricsWingOpen || !line || line.intro || !byWord) return;
+    const glyphs = wingScrollEl.children[idx].querySelector('.mc-line-text').children;
+    while (colored && line.times[colored - 1] > shifted) glyphs[--colored].classList.remove('sung');
+    while (colored < glyphs.length && line.times[colored] <= shifted) glyphs[colored++].classList.add('sung');
+  }
+
+  function updateProgressUI(ratio = null) {
+    const dur = duration();
+    const progress = ratio ?? (dur > 0 ? clamp(position() / dur, 0, 1) : 0);
+    const time = ratio === null ? position() : dur * ratio;
+    const stamp = formatTime(time);
+    root.style.setProperty('--mc-progress', progress);
+    if (!scrubbing) xpRangeEl.value = Math.round(progress * 1000);
+    playhead.textContent = wingClock.textContent = stamp;
+    totalEl.textContent = dur ? formatTime(dur) : '--:--';
+    xpRangeEl.setAttribute('aria-valuetext', `${stamp} / ${totalEl.textContent}`);
+    syncLyrics(time);
+  }
+
+  function tick(now) {
+    frame = 0;
+    if (document.hidden || !playing || stage === 'disc') return;
+    if (!scrubbing) syncLyrics(position());
+    if (!reducedMotion.matches) meter.draw(now, stage === 'mini');
+    frame = requestAnimationFrame(tick);
+  }
+
+  function updateLoop() {
+    cancelAnimationFrame(frame);
+    if (playing && !document.hidden && stage !== 'disc') frame = requestAnimationFrame(tick);
+  }
+
+  function layout() {
+    const single = mobile.matches || immersive;
+    root.dataset.stage = stage;
+    $('.mc-backdrop').hidden = !immersive;
+    root.dataset.single = String(single);
+    root.dataset.lyricsOpen = String(lyricsWingOpen);
+    root.dataset.immersive = String(immersive);
+    turntableEl.hidden = stage !== 'disc';
+    miniEl.hidden = stage !== 'mini';
+    workspaceEl.hidden = stage !== 'panel';
+    const parent = single ? library : workspaceEl;
+    if (wingEl.parentElement !== parent) parent.append(wingEl);
+    wingEl.hidden = !lyricsWingOpen;
+    panelEl.querySelector('.mc-lyrics-bar').hidden = lyricsWingOpen || single;
+    control('focus').textContent = immersive ? '还原' : '放大';
+    const lyricTab = single && lyricsWingOpen;
+    for (const tab of $$('.mc-library-tabs button')) {
+      const selected = lyricTab ? 'lyrics' : favoritesOnly ? 'favorites' : 'all';
+      tab.setAttribute('aria-pressed', String(tab.dataset.action === selected));
+    }
+    for (const btn of $$('[data-action="lyrics"]')) btn.setAttribute('aria-expanded', String(lyricsWingOpen));
+    applyAnchoredPosition();
+    syncLyrics(position());
+    measureLyrics();
+    revealSelection();
+    updateLoop();
+  }
+
+  function revealSelection() {
+    if (stage !== 'panel' || !playlistEl.clientHeight) return;
+    const slot = playlistEl.children[currentIndex];
+    if (slot?.offsetHeight) {
+      const bottom = slot.offsetTop + slot.offsetHeight;
+      if (slot.offsetTop < playlistEl.scrollTop) playlistEl.scrollTop = slot.offsetTop;
+      else if (bottom > playlistEl.scrollTop + playlistEl.clientHeight) playlistEl.scrollTop = bottom - playlistEl.clientHeight;
     }
   }
 
   function setLyricsWing(open) {
     lyricsWingOpen = Boolean(open);
-    syncLyricsWingUI();
-    applyAnchoredPosition();
-    if (stage === 'panel' && lyricsWingOpen) {
-      userWingScrollUntil = 0;
-      requestAnimationFrame(() => scrollWingToActiveLine(false));
+    if (!open) immersive = false;
+    layout();
+    follow(true);
+  }
+
+  function setStage(nextStage, { restoreFocus = false, withLyrics = false } = {}) {
+    if (!['disc', 'mini', 'panel'].includes(nextStage)) return;
+    stage = nextStage;
+    immersive = false;
+    setLyricsWing(stage === 'panel' && withLyrics);
+    if (restoreFocus) {
+      const target = stage === 'disc' ? turntableEl : stage === 'mini' ? control('toggle')
+        : panelEl.querySelector('[data-action="to-mini"]');
+      target.focus({ preventScroll: true });
     }
   }
 
-  function setStage(nextStage, { restoreFocus = false, withLyrics = null } = {}) {
-    if (!['disc', 'mini', 'panel'].includes(nextStage)) return;
-    stage = nextStage;
-    if (withLyrics !== null) {
-      lyricsWingOpen = Boolean(withLyrics);
-    } else if (stage !== 'panel') {
-      lyricsWingOpen = false;
+  function edgePad() {
+    return mobile.matches ? 8 : 12;
+  }
+
+  function applyAnchoredPosition() {
+    if (root.classList.contains('is-dragging')) return;
+    const vw = document.documentElement.clientWidth;
+    const vh = document.documentElement.clientHeight;
+    const pad = edgePad();
+    root.style.setProperty('--available-w', `${vw - 2 * pad}px`);
+    root.style.setProperty('--available-h', `${vh - 2 * pad - 5}px`);
+    const { width, height } = root.getBoundingClientRect();
+    const h = anchor?.h || 'left';
+    const v = anchor?.v || 'bottom';
+    root.dataset.hSide = h;
+    root.dataset.vSide = v;
+    root.dataset.customPos = String(Boolean(anchor));
+    if (!anchor && !immersive) {
+      root.style.removeProperty('inset');
+      for (const prop of ['left', 'right', 'top', 'bottom']) root.style.removeProperty(prop);
+      return;
     }
+    const x = immersive ? (vw - width) / 2 : h === 'left' ? anchor.x : vw - width - anchor.x;
+    const y = immersive ? (vh - height) / 2 : v === 'top' ? anchor.y : vh - height - anchor.y;
+    root.style.left = Math.round(clamp(x, pad, Math.max(pad, vw - width - pad))) + 'px';
+    root.style.top = Math.round(clamp(y, pad, Math.max(pad, vh - height - pad))) + 'px';
+    root.style.bottom = root.style.right = 'auto';
+  }
 
-    root.dataset.stage = stage;
-    turntableEl.hidden = stage !== 'disc';
-    miniEl.hidden = stage !== 'mini';
-    workspaceEl.hidden = stage !== 'panel';
-    syncLyricsWingUI();
+  function notify(message, retry = false) {
+    const notice = $('.mc-notice');
+    notice.hidden = !message;
+    notice.querySelector('span').textContent = message;
+    control('retry').hidden = !retry;
+  }
 
-    applyAnchoredPosition();
+  function markFailure() {
+    if (loadedTrackSrc !== currentTrack().src) return;
+    pending = position();
+    failed = true;
+    playing = false;
+    updatePlaybackButtonsUI();
+    notify('这首歌暂时无法播放', true);
+  }
 
-    requestAnimationFrame(() => {
-      if (stage === 'mini') {
-        updateLineOverflow(miniLyricsViewport, miniLyricsReel.children[activeLyricIndex]);
-      } else if (stage === 'panel') {
-        updateLineOverflow(panelLyricsViewport, panelLyricsReel.children[activeLyricIndex]);
-        const activeSlot = playlistEl.querySelector('[data-active="true"]');
-        activeSlot?.scrollIntoView({ block: 'nearest' });
-        if (lyricsWingOpen) {
-          userWingScrollUntil = 0;
-          scrollWingToActiveLine(false);
-        }
-      }
-      if (restoreFocus) {
-        if (stage === 'disc') turntableEl.focus({ preventScroll: true });
-        else if (stage === 'mini') miniToPanelBtn.focus({ preventScroll: true });
-        else if (stage === 'panel') panelToMiniBtn.focus({ preventScroll: true });
-      }
-    });
+  function ensureAudioSource() {
+    const track = currentTrack();
+    if (loadedTrackSrc === track.src && !failed) return;
+    failed = false;
+    loadedTrackSrc = track.src;
+    audio.src = encodeAudioSrc(track.src);
   }
 
   async function playCurrent() {
+    const token = ++playToken;
+    notify('');
     ensureAudioSource();
-    if (pendingSeekRatio !== null && Number.isFinite(audio.duration) && audio.duration > 0) {
-      audio.currentTime = pendingSeekRatio * audio.duration;
-      pendingSeekRatio = null;
-    }
     try {
+      if (tracks.every(t => new URL(t.src, location.href).origin === location.origin)) meter.enable();
       await audio.play();
-      playing = true;
-    } catch {
-      playing = false;
+    } catch (error) {
+      if (token === playToken && error.name !== 'AbortError') markFailure();
     }
-    updatePlaybackButtonsUI();
   }
 
   function pauseCurrent() {
+    playToken++;
     audio.pause();
     playing = false;
     updatePlaybackButtonsUI();
+    persist();
   }
 
   function togglePlay() {
-    if (playing && !audio.paused) {
-      pauseCurrent();
-    } else {
-      void playCurrent();
-    }
+    if (playing || !audio.paused) pauseCurrent();
+    else void playCurrent();
   }
 
-  function seekToSeconds(targetSec, autoPlay = true) {
-    const track = currentTrack();
-    const dur = effectiveDuration(track);
-    const clampedSec = Math.max(0, dur > 0 ? Math.min(dur, targetSec) : targetSec);
-    ensureAudioSource();
-    if (Number.isFinite(audio.duration) && audio.duration > 0) {
-      audio.currentTime = clampedSec;
-      pendingSeekRatio = null;
-    } else if (dur > 0) {
-      pendingSeekRatio = clampedSec / dur;
+  function seekToSeconds(sec, autoPlay = false) {
+    // Seeking exactly to the end of a FLAC stream can trigger a decoder error.
+    // Dispatch the normal end action, or leave a paused track ready to replay.
+    const end = duration();
+    if (end && sec >= end && playing) {
+      handleEnd();
+      return;
     }
-    userWingScrollUntil = 0;
-    updateProgressUI(dur > 0 ? clampedSec / dur : 0);
+    const next = clamp(sec, 0, end ? Math.max(0, end - 0.25) : Infinity);
+    if (loadedTrackSrc === currentTrack().src && audio.readyState >= 1 && !failed) {
+      audio.currentTime = next;
+      pending = null;
+    } else pending = next;
+    updateProgressUI();
+    follow(true);
+    refreshSelection();
+    persist();
     if (autoPlay) void playCurrent();
   }
 
+  function selectTrack(nextIndex, { autoPlay = true, recordHistory = true } = {}) {
+    const normalized = ((nextIndex % tracks.length) + tracks.length) % tracks.length;
+    if (recordHistory && normalized !== currentIndex) {
+      shuffleHistory.push(currentIndex);
+      if (shuffleHistory.length > 32) shuffleHistory.shift();
+    }
+    playToken++;
+    audio.pause();
+    playing = false;
+    scrubbing = false;
+    failed = false;
+    pending = 0;
+    loadedTrackSrc = '';
+    currentIndex = normalized;
+    if (timer === -1) setTimer(0);
+    notify('');
+    void loadLyricsForCurrentTrack();
+    displayTrack();
+    updatePlaybackButtonsUI();
+    revealSelection();
+    persist();
+    if (autoPlay) void playCurrent();
+  }
+  function queue() {
+    const indices = tracks.map((_, i) => i);
+    if (!favoritesOnly) return indices;
+    const liked = indices.filter(i => favorites.has(tracks[i].id));
+    return liked.length ? liked : indices;
+  }
+
   function nextShuffleIndex() {
-    if (tracks.length <= 1) return 0;
-    shuffleBag = shuffleBag.filter(idx => idx >= 0 && idx < tracks.length && idx !== currentIndex);
+    const list = queue();
+    if (list.length === 1) return list[0];
+    shuffleBag = shuffleBag.filter(idx => list.includes(idx) && idx !== currentIndex);
     if (!shuffleBag.length) {
-      shuffleBag = tracks.map((_, idx) => idx).filter(idx => idx !== currentIndex);
+      shuffleBag = list.filter(idx => idx !== currentIndex);
       for (let i = shuffleBag.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         [shuffleBag[i], shuffleBag[j]] = [shuffleBag[j], shuffleBag[i]];
@@ -990,37 +611,12 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     return shuffleBag.pop();
   }
 
-  function selectTrack(nextIndex, { autoPlay = true, recordHistory = true } = {}) {
-    if (!tracks.length) return;
-    const normalized = ((nextIndex % tracks.length) + tracks.length) % tracks.length;
-    if (recordHistory && normalized !== currentIndex) {
-      shuffleHistory.push(currentIndex);
-      if (shuffleHistory.length > 32) shuffleHistory.shift();
-    }
-    currentIndex = normalized;
-    pendingSeekRatio = null;
-    audio.pause();
-    loadedTrackSrc = '';
-    ensureAudioSource();
-    audio.currentTime = 0;
-    persist();
-    void loadLyricsForCurrentTrack();
-    updateTrackHeaderUI();
-    const activeSlot = playlistEl.querySelector('[data-active="true"]');
-    if (stage === 'panel') activeSlot?.scrollIntoView({ block: 'nearest' });
-    if (autoPlay) {
-      void playCurrent();
-    } else {
-      playing = false;
-      updatePlaybackButtonsUI();
-    }
-  }
-
   function stepNext(autoPlay = true) {
     if (mode === 'shuffle') {
       selectTrack(nextShuffleIndex(), { autoPlay, recordHistory: true });
     } else {
-      selectTrack(currentIndex + 1, { autoPlay, recordHistory: false });
+      const list = queue();
+      selectTrack(list[(list.indexOf(currentIndex) + 1) % list.length], { autoPlay, recordHistory: false });
     }
   }
 
@@ -1031,7 +627,9 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     } else if (mode === 'shuffle') {
       selectTrack(nextShuffleIndex(), { autoPlay, recordHistory: false });
     } else {
-      selectTrack(currentIndex - 1, { autoPlay, recordHistory: false });
+      const list = queue();
+      const i = Math.max(0, list.indexOf(currentIndex));
+      selectTrack(list[(i + list.length - 1) % list.length], { autoPlay, recordHistory: false });
     }
   }
 
@@ -1040,7 +638,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     mode = nextMode;
     shuffleBag = [];
     persist();
-    updateModeUI();
+    displayMode();
   }
 
   function cycleMode() {
@@ -1048,23 +646,241 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     setMode(MODES[(idx + 1) % MODES.length].id);
   }
 
-  // Pause auto-center briefly when user manually scrolls the right lyrics list
-  const markManualWingScroll = () => {
-    userWingScrollUntil = performance.now() + 2400;
-  };
-  wingScrollEl.addEventListener('wheel', markManualWingScroll, { passive: true });
-  wingScrollEl.addEventListener('touchmove', markManualWingScroll, { passive: true });
+  function updateTimer() {
+    const seconds = timer > 0 ? Math.ceil((timer - Date.now()) / 1000) : 0;
+    if (timer > 0 && seconds <= 0) {
+      finishTimer();
+      return;
+    }
+    control('timer').textContent = timer === -1 ? '本曲' : timer ? formatTime(seconds) : '定时';
+    control('timer').classList.toggle('armed', !!timer);
+    $('.mc-sleep-status').textContent = timer === -1 ? '这首歌结束后暂停'
+      : timer ? `将在 ${formatTime(seconds)} 后暂停` : '选择自动暂停的时间';
+  }
 
+  function setTimer(minutes) {
+    clearInterval(timerId);
+    timer = minutes > 0 ? Date.now() + minutes * 60000 : minutes;
+    if (timer > 0) timerId = setInterval(updateTimer, 1000);
+    updateTimer();
+  }
+
+  function finishTimer() {
+    setTimer(0);
+    pauseCurrent();
+    notify('定时已结束，音乐已暂停');
+  }
+
+  function setLyricStyle() {
+    root.style.setProperty('--lyric-size', size + 'px');
+    root.dataset.words = String(byWord);
+    control('words').setAttribute('aria-pressed', String(byWord));
+    control('words').title = byWord ? '切换为逐句高亮' : '开启逐字高亮';
+    if (lines.length) {
+      setActiveLine(activeLine);
+      syncLyrics(position());
+    }
+    measureLyrics();
+  }
+
+  function fillSheet() {
+    const track = currentTrack();
+    $('.mc-credit-title').textContent = `${track.title} · ${track.artist}`;
+    $('.mc-credits').textContent = credits.join('\n');
+    $('#mc-type-size').value = size;
+    $('.mc-size-label').textContent = size + ' px';
+    $('.mc-size-sample').textContent = lines.find(item => !item.intro)?.text || track.title;
+    $('[data-shift="0"]').textContent = (offset() > 0 ? '+' : '') + offset().toFixed(1) + ' 秒';
+    $('[data-shift="-1"]').disabled = offset() <= -10;
+    $('[data-shift="1"]').disabled = offset() >= 10;
+    $('.mc-timing-note').textContent = lines.some(line => line.words)
+      ? '优先使用歌词文件中的逐字时间。' : '此曲为逐句时间轴，逐字高亮按句长估算。';
+    updateTimer();
+  }
+
+  function openSheet(kind) {
+    $('#mc-dialog-title').textContent = { timer: '睡眠定时', info: '歌曲详情', tune: '歌词设置' }[kind];
+    for (const section of $$('[data-sheet]')) section.hidden = section.dataset.sheet !== kind;
+    fillSheet();
+    sheet.showModal();
+  }
+
+  function chooseView(view) {
+    if (view === 'lyrics') setLyricsWing(true);
+    else {
+      if (favoritesOnly !== (view === 'favorites')) shuffleHistory.length = shuffleBag.length = 0;
+      favoritesOnly = view === 'favorites';
+      refreshSelection();
+      if (mobile.matches || immersive) setLyricsWing(false);
+      else layout();
+    }
+  }
+
+  function toggleMute() {
+    if (!volume) {
+      volume = 0.75;
+      muted = false;
+    } else muted = !muted;
+    displayVolume();
+    persist();
+  }
+
+  function toggleFocus() {
+    immersive = !immersive;
+    layout();
+    control('focus').focus({ preventScroll: true });
+  }
+
+  root.addEventListener('click', event => {
+    const btn = event.target.closest('button');
+    if (!btn) return;
+    const { action, minutes, shift, index, line } = btn.dataset;
+    const restoreFocus = event.detail === 0;
+    if (minutes !== undefined) {
+      setTimer(Number(minutes));
+      sheet.close();
+    } else if (shift !== undefined) {
+      offsets[currentTrack().id] = shift === '0' ? 0 : clamp(Math.round(offset() * 10) + Number(shift), -100, 100);
+      fillSheet();
+      syncLyrics(position());
+      follow(true);
+      persist();
+    } else if (index !== undefined) {
+      if (Number(index) !== currentIndex) selectTrack(Number(index));
+      else if (!playing) void playCurrent();
+    } else if (line !== undefined && lines[line]) {
+      const item = lines[line];
+      seekToSeconds(item.intro ? 0 : item.time + offset(), true);
+    } else if (action === 'to-mini') setStage('mini', { restoreFocus });
+    else if (action === 'to-disc') setStage('disc', { restoreFocus });
+    else if (action === 'to-panel') setStage('panel', { restoreFocus });
+    else if (action === 'lyrics') {
+      if (stage === 'mini') setStage('panel', { withLyrics: true });
+      else chooseView('lyrics');
+      if (restoreFocus) control('words').focus({ preventScroll: true });
+    } else if (action === 'all' || action === 'favorites') chooseView(action);
+    else if (action === 'close-lyrics') {
+      setLyricsWing(false);
+      if (restoreFocus) panelEl.querySelector('.mc-lyrics-bar').focus({ preventScroll: true });
+    } else if (action === 'toggle') togglePlay();
+    else if (action === 'prev') stepPrev();
+    else if (action === 'next') stepNext();
+    else if (action === 'cycle-mode') cycleMode();
+    else if (action === 'mute') toggleMute();
+    else if (action === 'follow') follow(true);
+    else if (action === 'retry') void playCurrent();
+    else if (action === 'dismiss') notify('');
+    else if (action === 'focus' || action === 'exit-focus') toggleFocus();
+    else if (action === 'words') {
+      byWord = !byWord;
+      setLyricStyle();
+      persist();
+    } else if (action === 'like') {
+      const id = currentTrack().id;
+      if (favorites.has(id)) favorites.delete(id);
+      else favorites.add(id);
+      if (favoritesOnly) shuffleHistory.length = shuffleBag.length = 0;
+      refreshSelection();
+      persist();
+    } else if (action === 'info' || action === 'tune' || action === 'timer') openSheet(action);
+    else if (action === 'done') sheet.close();
+  });
+
+  $('#mc-type-size').addEventListener('input', event => {
+    size = Number(event.target.value);
+    setLyricStyle();
+    fillSheet();
+    persist();
+  });
+  volumeRange.addEventListener('input', () => {
+    muted = false;
+    volume = Number(volumeRange.value) / 100;
+    displayVolume();
+    persist();
+  });
+
+  root.addEventListener('keydown', event => {
+    if (sheet.open || event.ctrlKey || event.altKey || event.metaKey) return;
+    const { key, target } = event;
+    const box = target.closest('[role="listbox"]');
+    if (key === 'Escape') {
+      if (immersive) toggleFocus();
+      else if (lyricsWingOpen) {
+        setLyricsWing(false);
+        (mobile.matches ? control(favoritesOnly ? 'favorites' : 'all') : panelEl.querySelector('.mc-lyrics-bar')).focus({ preventScroll: true });
+      } else if (stage !== 'disc') setStage(stage === 'panel' ? 'mini' : 'disc', { restoreFocus: true });
+      else return;
+    } else if (target.matches('input')) return;
+    else if (box && ['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(key)) {
+      const items = [...box.querySelectorAll('[role="option"]:not([hidden])')];
+      const next = key === 'Home' ? 0 : key === 'End' ? items.length - 1
+        : clamp(items.indexOf(target) + (key === 'ArrowDown' ? 1 : -1), 0, items.length - 1);
+      if (box === wingScrollEl) follow(false);
+      for (const item of items) item.tabIndex = item === items[next] ? 0 : -1;
+      items[next]?.focus();
+    } else if (key.toLowerCase() === 'k') togglePlay();
+    else if (key.toLowerCase() === 'p') stepPrev();
+    else if (key.toLowerCase() === 'n') stepNext();
+    else if (key.toLowerCase() === 'm') toggleMute();
+    else if (key.toLowerCase() === 'j') seekToSeconds(position() - 5);
+    else if (key.toLowerCase() === 'l') seekToSeconds(position() + 5);
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  });
+
+  // Keep browsing independent of the live playhead until the user returns.
+  for (const type of ['wheel', 'touchmove']) {
+    wingScrollEl.addEventListener(type, () => {
+      if (wingScrollEl.scrollHeight > wingScrollEl.clientHeight) follow(false);
+    }, { passive: true });
+  }
+  wingScrollEl.addEventListener('pointerdown', e => {
+    if (e.target === wingScrollEl && e.offsetX >= wingScrollEl.clientWidth) follow(false);
+  });
+  let swipe = null;
+  library.addEventListener('touchstart', e => {
+    swipe = mobile.matches && !immersive && e.touches.length === 1 ? e.touches[0] : null;
+  }, { passive: true });
+  library.addEventListener('touchend', e => {
+    if (!swipe) return;
+    const dx = e.changedTouches[0].clientX - swipe.clientX;
+    const dy = e.changedTouches[0].clientY - swipe.clientY;
+    swipe = null;
+    if (Math.abs(dx) < 48 || Math.abs(dx) <= Math.abs(dy) * 1.5) return;
+    suppressClickUntil = performance.now() + 300;
+    chooseView(dx < 0 ? 'lyrics' : favoritesOnly ? 'favorites' : 'all');
+  }, { passive: true });
+  library.addEventListener('touchcancel', () => { swipe = null; });
+
+  function showPreview(ratio) {
+    seekTip.style.left = `${clamp(ratio, 0.09, 0.91) * 100}%`;
+    seekTip.textContent = formatTime(ratio * duration());
+    seekTip.hidden = false;
+  }
+  xpRangeEl.addEventListener('pointermove', event => {
+    if (!scrubbing) showPreview(clamp(event.offsetX / xpRangeEl.clientWidth, 0, 1));
+  });
+  xpRangeEl.addEventListener('pointerleave', () => { if (!scrubbing) seekTip.hidden = true; });
+  xpRangeEl.addEventListener('pointercancel', () => {
+    scrubbing = false;
+    seekTip.hidden = true;
+    updateProgressUI();
+  });
+  xpRangeEl.addEventListener('input', () => {
+    scrubbing = true;
+    const ratio = Number(xpRangeEl.value) / 1000;
+    showPreview(ratio);
+    updateProgressUI(ratio);
+  });
+  xpRangeEl.addEventListener('change', () => {
+    scrubbing = false;
+    seekTip.hidden = true;
+    seekToSeconds(Number(xpRangeEl.value) / 1000 * duration());
+  });
   // ---------- Unified Pointer Drag-Anywhere Controller ----------
   let dragState = null;
   let suppressClickUntil = 0;
-
-  root.addEventListener('mousedown', event => {
-    const target = event.target instanceof Element ? event.target : null;
-    if (target && !target.closest('.mc-xp-range')) {
-      event.preventDefault();
-    }
-  });
 
   window.addEventListener('dragstart', event => {
     if (dragState) event.preventDefault();
@@ -1073,8 +889,8 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   root.addEventListener('pointerdown', event => {
     if (event.button !== 0 && event.pointerType === 'mouse') return;
     const target = event.target instanceof Element ? event.target : null;
-    if (!target) return;
-    if (target.closest('.mc-xp-range, .mc-playlist-box, .mc-wing-scroll')) return;
+    if (!target || immersive || !event.isPrimary || sheet.open) return;
+    if (target.closest('input, label, .mc-library, .mc-wing-scroll, .mc-notice, button:not(.mc-jukebox-turntable):not(.mc-mini-lead)')) return;
 
     const rect = root.getBoundingClientRect();
     dragState = {
@@ -1116,8 +932,8 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     root.style.right = 'auto';
     root.style.bottom = 'auto';
     root.dataset.customPos = 'true';
-    root.dataset.hSide = anchor.h;
-    root.dataset.vSide = anchor.v;
+    root.dataset.hSide = nextLeft + dragState.width / 2 <= vw / 2 ? 'left' : 'right';
+    root.dataset.vSide = nextTop + dragState.height / 2 <= vh / 2 ? 'top' : 'bottom';
   }, { passive: false });
 
   function finishDrag(event) {
@@ -1147,7 +963,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   window.addEventListener('pointerup', finishDrag);
   window.addEventListener('pointercancel', finishDrag);
 
-  window.addEventListener('click', event => {
+  root.addEventListener('click', event => {
     if (performance.now() < suppressClickUntil) {
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -1155,192 +971,92 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     }
   }, true);
 
-  window.addEventListener('resize', () => {
-    applyAnchoredPosition();
-  }, { passive: true });
 
-  // ---------- Action & Control Clicks ----------
-  root.addEventListener('click', event => {
-    const target = event.target instanceof Element ? event.target : null;
-    if (!target) return;
-
-    const actionBtn = target.closest('[data-action]');
-    if (actionBtn) {
-      const action = actionBtn.dataset.action;
-      const fromKeyboard = event.detail === 0;
-      if (action === 'to-mini') setStage('mini', { restoreFocus: fromKeyboard, withLyrics: false });
-      else if (action === 'to-panel') setStage('panel', { restoreFocus: fromKeyboard, withLyrics: false });
-      else if (action === 'open-lyrics-panel') setStage('panel', { restoreFocus: fromKeyboard, withLyrics: true });
-      else if (action === 'toggle-lyrics-wing') setLyricsWing(!lyricsWingOpen);
-      else if (action === 'close-lyrics') setLyricsWing(false);
-      else if (action === 'to-disc') setStage('disc', { restoreFocus: fromKeyboard, withLyrics: false });
-      else if (action === 'toggle') togglePlay();
-      else if (action === 'prev') stepPrev(true);
-      else if (action === 'next') stepNext(true);
-      else if (action === 'cycle-mode') cycleMode();
-      else if (action === 'mute') {
-        muted = !muted;
-        audio.muted = muted;
-        persist();
-        updateVolumeUI();
-      }
-      return;
+  window.addEventListener('resize', layout, { passive: true });
+  window.addEventListener('pagehide', persist);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) persist();
+    else {
+      updateTimer();
+      updateProgressUI();
+      measureLyrics();
     }
-
-    const wingLineBtn = target.closest('.mc-wing-line');
-    if (wingLineBtn) {
-      const lineIdx = Number(wingLineBtn.dataset.lineIndex);
-      if (Number.isInteger(lineIdx) && activeLyrics[lineIdx]) {
-        seekToSeconds(activeLyrics[lineIdx].time, true);
-      }
-      return;
-    }
-
-    const volBtn = target.closest('.mc-vol-step');
-    if (volBtn) {
-      const step = Number(volBtn.dataset.step);
-      if (step >= 1 && step <= 4) {
-        volume = step / 4;
-        muted = false;
-        audio.volume = volume;
-        audio.muted = false;
-        persist();
-        updateVolumeUI();
-      }
-      return;
-    }
-
-    const modeBtn = target.closest('.mc-mode-btn');
-    if (modeBtn) {
-      setMode(modeBtn.dataset.mode);
-      return;
-    }
-
-    const slotBtn = target.closest('.mc-track-slot');
-    if (slotBtn) {
-      const idx = Number(slotBtn.dataset.index);
-      if (Number.isInteger(idx)) {
-        if (idx === currentIndex) {
-          if (!playing || audio.paused) void playCurrent();
-        } else {
-          selectTrack(idx, { autoPlay: true });
-        }
-      }
-    }
-  });
-
-  root.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && stage !== 'disc') {
-      event.stopPropagation();
-      if (stage === 'panel' && lyricsWingOpen) {
-        setLyricsWing(false);
-      } else {
-        setStage(stage === 'panel' ? 'mini' : 'disc', { restoreFocus: true });
-      }
-    }
-  });
-
-  xpRangeEl.addEventListener('input', () => {
-    scrubbing = true;
-    const ratio = Number(xpRangeEl.value) / 1000;
-    updateProgressUI(ratio);
-  });
-
-  xpRangeEl.addEventListener('change', () => {
-    const ratio = Number(xpRangeEl.value) / 1000;
-    scrubbing = false;
-    const track = currentTrack();
-    if (loadedTrackSrc === track.src && Number.isFinite(audio.duration) && audio.duration > 0) {
-      audio.currentTime = ratio * audio.duration;
-      pendingSeekRatio = null;
-    } else {
-      pendingSeekRatio = ratio;
-    }
-    updateProgressUI();
+    updateLoop();
   });
 
   audio.addEventListener('loadedmetadata', () => {
-    const track = currentTrack();
-    if (loadedTrackSrc === track.src && Number.isFinite(audio.duration) && audio.duration > 0) {
-      track.duration = Math.round(audio.duration);
-      if (pendingSeekRatio !== null) {
-        audio.currentTime = pendingSeekRatio * audio.duration;
-        pendingSeekRatio = null;
-      }
-      updateTrackHeaderUI();
+    if (loadedTrackSrc !== currentTrack().src || !Number.isFinite(audio.duration)) return;
+    currentTrack().duration = audio.duration;
+    if (pending !== null) {
+      if (pending > 0) audio.currentTime = Math.min(pending, Math.max(0, audio.duration - 0.25));
+      pending = null;
     }
+    refreshSelection();
+    updateProgressUI();
   });
-
   audio.addEventListener('timeupdate', () => {
     if (!scrubbing) updateProgressUI();
+    if (playing && Date.now() - lastSave >= 5000) persist();
+    if (timer > 0 && Date.now() >= timer) finishTimer();
   });
-
-  audio.addEventListener('play', () => {
+  audio.addEventListener('playing', () => {
+    if (audio.paused) return;
     playing = true;
+    failed = false;
     updatePlaybackButtonsUI();
   });
-
   audio.addEventListener('pause', () => {
-    if (!audio.ended) {
-      playing = false;
-      updatePlaybackButtonsUI();
-    }
+    if (audio.ended || !audio.paused) return;
+    playing = false;
+    updatePlaybackButtonsUI();
+    persist();
   });
-
-  audio.addEventListener('ended', () => {
-    if (mode === 'single') {
+  audio.addEventListener('error', () => { if (audio.error) markFailure(); });
+  audio.addEventListener('ended', handleEnd);
+  function handleEnd() {
+    follow(true);
+    if (timer === -1 || (timer > 0 && Date.now() >= timer)) {
       audio.currentTime = 0;
-      applyActiveLyricIndex(0, true);
+      finishTimer();
+    } else if (mode === 'single') {
+      audio.currentTime = 0;
       void playCurrent();
-    } else {
-      stepNext(true);
-    }
-  });
+    } else stepNext();
+  }
 
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) stopLyricLoop();
-    else if (playing && !audio.paused) startLyricLoop();
-  });
-
-  // Initial render: always start at Stage 1 ('disc')
   renderPlaylist();
+  setLyricStyle();
   void loadLyricsForCurrentTrack();
-  updateTrackHeaderUI();
+  displayTrack();
+  displayMode();
+  displayVolume();
   updatePlaybackButtonsUI();
-  updateModeUI();
-  updateVolumeUI();
   setStage('disc');
 
   if (location.protocol !== 'file:') {
     fetch('navigation/music-playlist.json')
-      .then(res => (res.ok ? res.json() : null))
+      .then(res => res.ok ? res.json() : null)
       .then(data => {
         const fresh = normalizeTracks(data?.tracks);
-        if (!fresh.length) return;
-        const same = fresh.length === tracks.length
-          && fresh.every((t, i) => t.src === tracks[i].src && t.title === tracks[i].title && t.lrc === tracks[i].lrc);
-        if (same) return;
-        const activeSrc = currentTrack().src;
+        if (!fresh.length || JSON.stringify(data.tracks) === JSON.stringify(defaultPlaylist.tracks)) return;
+        const active = currentTrack();
+        const idx = fresh.findIndex(t => t.src === active.src);
         tracks = fresh;
-        const matchIdx = tracks.findIndex(t => t.src === activeSrc);
-        currentIndex = matchIdx >= 0 ? matchIdx : 0;
+        shuffleHistory.length = shuffleBag.length = 0;
+        currentIndex = Math.max(idx, 0);
         renderPlaylist();
-        void loadLyricsForCurrentTrack();
-        updateTrackHeaderUI();
-        updateModeUI();
+        if (idx < 0) selectTrack(0, { autoPlay: playing, recordHistory: false });
+        else {
+          if (Number.isFinite(audio.duration)) currentTrack().duration = audio.duration;
+          void loadLyricsForCurrentTrack();
+          displayTrack();
+        }
       })
       .catch(() => {});
   }
 
   return {
-    element: root,
-    audio,
-    play: playCurrent,
-    pause: pauseCurrent,
-    next: () => stepNext(true),
-    prev: () => stepPrev(true),
-    setMode,
-    setStage,
-    setLyricsWing,
+    element: root, audio, play: playCurrent, pause: pauseCurrent, next: () => stepNext(true),
+    prev: () => stepPrev(true), setMode, setStage, setLyricsWing,
   };
 }
