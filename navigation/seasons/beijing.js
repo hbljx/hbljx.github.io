@@ -1,35 +1,21 @@
 import * as THREE from 'three';
 import { model } from '../rain-shop/model.js';
 import { houses } from './beijing-house.js';
+import { gardenWalls, newYearPlaque } from './beijing-walls.js';
+import { rooftopMagpie } from './beijing-magpie.js';
 
 const navy = 0x243051, brick = 0x586b8d, stone = 0x879bb6, snow = 0xdcefff;
 const red = 0xce2625, gold = 0xf8ae42, bark = 0x48313a, copper = 0x9f4930;
 const tau = 2*Math.PI;
 
 // Warm pools of light fall into the colder blue shadow around the walls.
-function courtyard({box,rod,ball,panel,shadow,random}) {
+function courtyard(parts) {
+  const {box,rod,ball,panel,shadow,random}=parts;
   box(0,-.078,0,12,.078,12,0x9eb6d9);
+  gardenWalls(parts);
   for(const s of [-1,1]) {
-    box(s*5.816,0,-.719,.21,1.33,9.937,brick);
-    box(s*5.816,1.331,-.719,.326,.095,9.962,navy);
-    box(s*5.816,1.426,-.719,.302,.104,9.962,snow);
-    for(let j=0;j<8;j++) {
-      box(s*5.817,.16*j,-.719,.222,.018,9.932,navy);
-      for(let i=0;i<19;i++)box(s*5.924,.16*j,-5.511+.498*i+.249*(j%2),.014,.16,.015,0x39496a);
-    }
     shadow(s*3.37,0,.782,2.4,6,.47);
   }
-  box(0,0,-5.688,11.65,1.36,.18,brick);
-  for(let i=0;i<8;i++) {
-    box(0,.17*i,-5.688,11.651,.018,.194,navy);
-    for(let j=0;j<22;j++)box(-5.47+.498*j+.249*(i%2),.17*i,-5.782,.016,.17,.014,0x39496a);
-  }
-  for(const x of [-5.744,-2.87,0,2.87,5.744]){
-    box(x,0,-5.696,.255,1.397,.288,0x39496a);
-    box(x,1.361,-5.696,.352,.077,.391,navy);
-    ball(x,1.474,-5.696,.236,.127,.222,snow,1);
-  }
-  box(0,1.36,-5.688,11.79,.16,.24,snow);
   for(const [x,w,h] of [[-1.97,7.74,1.064],[5.236,1.26,1.29]]) {
     box(x,0,4.11,w,h,.28,brick,0,true);
     for(let row=0;row<7;row++){
@@ -47,14 +33,7 @@ function courtyard({box,rod,ball,panel,shadow,random}) {
       ball(u,h+.274,4.12,.176,.087,.238,snow);
     }
   }
-  // Recessed relief in the front wall and a cobalt hutong nameplate.
-  box(.1,.124,4.259,1.377,.845,.082,navy,0,true);
-  box(.1,.208,4.31,1.23,.683,.048,stone);
-  panel(.1,.543,4.34,.647,.647,0,120,120,c=>{
-    c.fillStyle='#294363'; c.strokeStyle=c.fillStyle; c.lineWidth=6;
-    c.beginPath();c.arc(60,60,54,0,tau);c.stroke();
-    c.font='bold 84px KaiTi, serif'; c.fillText('春',18,89);
-  });
+  newYearPlaque(parts);
   panel(5.253,.866,4.27,.942,.442,0,204,96,(c,w,h)=>{
     c.fillStyle='#126895'; c.fillRect(0,0,w,h);
     c.strokeStyle=c.fillStyle='#eff6ff'; c.lineWidth=5; c.strokeRect(4,4,w-8,h-8);
@@ -420,7 +399,7 @@ export function buildScene(scene,parts,fx) {
   const buildings=new THREE.Group(), homes=model(buildings);
   scene.add(buildings);
   courtyard(homes);
-  houses(homes,lights.hang,icicles,fx);
+  const perches=houses(homes,lights.hang,icicles,fx);
   hutong(homes);
   garden(homes,fx);
   homes.finish();
@@ -428,6 +407,7 @@ export function buildScene(scene,parts,fx) {
   const plum=tree(scene,parts,fx,2.25,1.316,true);
   const locust=tree(scene,parts,fx,-2.379,2.347,false);
   const drift=falling(scene,locust,icicles);
+  const bird=rooftopMagpie(scene,perches);
   for(let i=0;i<54;i++) {
     const x=parts.random()*8.96-4.48;
     const t=parts.random();
@@ -443,5 +423,6 @@ export function buildScene(scene,parts,fx) {
     plum.sway(phase);
     locust.sway(phase);
     drift(phase);
+    bird(phase);
   };
 }
