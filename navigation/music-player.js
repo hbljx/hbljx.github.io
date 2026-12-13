@@ -225,6 +225,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   function displayTrack() {
     const track = currentTrack();
     const [hi, lo] = DISC_PALETTES[track.disc];
+    meter.setTrack(track.id, hi, lo);
     root.style.setProperty('--mc-accent', hi);
     root.style.setProperty('--mc-accent-low', lo);
     const vinyl = gramophoneVinylSvg(track.disc);
@@ -295,6 +296,9 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     manual = false;
     followBtn.hidden = true;
     const list = lines.length ? lines : [{ text: '暂无歌词', time: 0 }];
+    // Reserve space once per song so the spectrum stays put as the lyrics roll.
+    const longest = list.reduce((n, line) => Math.max(n, line.text.length), 0);
+    miniEl.style.setProperty('--line-width', `${longest + .25}em`);
     for (const reel of reels) {
       reel.replaceChildren(...list.map(item => {
         const row = document.createElement('span');

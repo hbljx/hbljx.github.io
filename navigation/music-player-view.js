@@ -133,8 +133,9 @@ const collapse = `<button type="button" class="mc-btn mc-square" data-action="to
 
 function preview(mini) {
   return `<button type="button" class="mc-lyrics-bar" data-action="lyrics" aria-label="展开歌词面板" aria-controls="mc-lyrics-wing">
-    ${mini ? spectrum : lyricTomeSvg()}
+    ${mini ? '' : lyricTomeSvg()}
     <span class="mc-preview-viewport" aria-hidden="true"><span class="mc-reel"></span></span>
+    ${mini ? '<canvas class="mc-mini-spectrum" aria-hidden="true"></canvas>' : ''}
     <span class="mc-open-hint">词谱 ${ICONS.up}</span>
   </button>`;
 }

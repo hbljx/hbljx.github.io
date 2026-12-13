@@ -1,7 +1,10 @@
+import { createMiniSpectrum } from './music-mini-spectrum.js';
+
 // Keep native media playback until the user interacts. The meter taps the
 // same signal as the speakers, without changing playback gain or timing.
 export function createMeter(audio, root) {
-  const bars = [...root.querySelectorAll('.mc-spectrum')].map(el => [...el.children]);
+  const bars = [...root.querySelectorAll('.mc-track-meta .mc-spectrum i')];
+  const miniSpectrum = createMiniSpectrum(root.querySelector('.mc-mini-spectrum'));
   let context, analyser, samples, unavailable = false;
   let lastFrame = 0;
   function connect() {
@@ -30,17 +33,20 @@ export function createMeter(audio, root) {
     }
   }
   function draw(now, mini) {
-    if (!analyser || now - lastFrame < 60) return;
+    if (!analyser || now - lastFrame < (mini ? 32 : 60)) return;
     lastFrame = now;
     analyser.getByteFrequencyData(samples);
-    const row = bars[mini ? 0 : 1];
+    if (mini) {
+      miniSpectrum.draw(samples, audio.currentTime);
+      return;
+    }
     let from = 1;
-    for (let i = 0; i < row.length; i++) {
+    for (let i = 0; i < bars.length; i++) {
       const to = Math.round(Math.pow(1.62, i + 1));
       let peak = 0;
       for (; from < to; from++) peak = Math.max(peak, samples[from]);
-      row[i].style.height = `${Math.max(1, Math.round(peak / 32)) * 3}px`;
+      bars[i].style.height = `${Math.max(1, Math.round(peak / 32)) * 3}px`;
     }
   }
-  return { enable, draw };
+  return { enable, draw, setTrack: miniSpectrum.setTrack };
 }

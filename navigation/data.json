@@ -782,8 +782,8 @@
         },
         {
           "id": "site-1dx2srv",
-          "name": "秒搜网盘",
-          "url": "https://miaosou.fun/",
+          "name": "Gemini",
+          "url": "https://gemini.google.com/app",
           "description": "免费强大的网盘的搜索引擎。",
           "icon": "uploads/ms.ico",
           "collections": [
@@ -822,8 +822,8 @@
         },
         {
           "id": "site-1iulbtu",
-          "name": "稿定",
-          "url": "https://www.gaoding.com/",
+          "name": "Gmail",
+          "url": "https://mail.google.com/",
           "description": "让更多人和企业轻松掌控设计，创造价值。",
           "icon": "uploads/gd.png",
           "collections": [
@@ -862,8 +862,8 @@
         },
         {
           "id": "site-38puz2",
-          "name": "微信表情开放平台",
-          "url": "https://sticker.weixin.qq.com/cgi-bin/mmemoticonwebnode-bin/pages/home",
+          "name": "GitHub",
+          "url": "https://github.com/",
           "description": "微信表情，亿万人都在看。",
           "icon": "uploads/wxgz.jpg",
           "collections": [
