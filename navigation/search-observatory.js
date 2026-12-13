@@ -61,12 +61,14 @@ export function mountSearchObservatory(environment) {
   environment.append(canvas);
 
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const cover = stage?.querySelector('#hero-image');
+  let selecting = false;
   const phase = {
     time: 0, focus: 0, signal: 0, charge: 0, switchPulse: 0, launch: null,
     reduced: reducedMotion.matches, compact: false,
   };
   const effects = new Map();
-  let viewer, current, requestedId, visible = true, focused = false;
+  let viewer, current, requestedId, visible = false, focused = false;
   let frameId = 0, idleTimer = 0, lastFrame = 0;
   let shownAt = null, elapsed = 0;
   let launchAt = -Infinity, launchCharge = 0, targetCharge = 0, signalTarget = 0;
@@ -186,6 +188,7 @@ export function mountSearchObservatory(environment) {
   }
   function resume() {
     environment.toggleAttribute('data-effect-visible', canDraw());
+    startInitialEffect();
     start();
   }
   reducedMotion.addEventListener('change', () => {
@@ -258,8 +261,18 @@ export function mountSearchObservatory(environment) {
   function selectEffect() {
     if (!current && !requestedId) requestEffect(initialEffect());
   }
-  if (navigator.locks) navigator.locks.request(ROTATION_KEY, selectEffect).catch(selectEffect);
-  else selectEffect();
+  // Give the cover priority over Three.js. Direct engine choices still load
+  // immediately, and a deep link can skip the viewer until the hero is visible.
+  function startInitialEffect() {
+    if (selecting || current || requestedId || !canDraw() || (cover && !cover.complete)) return;
+    selecting = true;
+    if (navigator.locks) navigator.locks.request(ROTATION_KEY, selectEffect).catch(selectEffect);
+    else selectEffect();
+  }
+  if (cover && !cover.complete) {
+    cover.addEventListener('load', startInitialEffect, { once: true });
+    cover.addEventListener('error', startInitialEffect, { once: true });
+  }
 
   return {
     focus(value) { if (focused !== value) { focused = value; start(); } },

@@ -1,5 +1,3 @@
-import { mountInstallations } from './directory-installations.js';
-
 // Event-driven card effects, with visibility-gated procedural installations.
 export function mountSpectacle(root) {
  const reduce=matchMedia('(prefers-reduced-motion: reduce)'), fine=matchMedia('(pointer:fine)');
@@ -10,16 +8,26 @@ export function mountSpectacle(root) {
   if(isIntersecting){active.add(target); if(!target.dataset.booted){target.dataset.booted='true';target.classList.add('spectacle-boot');}}
   else active.delete(target);
  }),{threshold:0});
+ // Load the drawing code once, then allocate each canvas only near its own room.
+ let installations;
+ const nearby=new IntersectionObserver(entries=>{
+  for(const {target,isIntersecting} of entries) {
+   if(!isIntersecting)continue;
+   nearby.unobserve(target);
+   installations ??= import('./directory-installations.js').then(module=>module.createInstallations());
+   installations.then(mount=>mount(target)).catch(()=>{}); // Links still work without decoration.
+  }
+ },{rootMargin:'640px'});
  rooms.forEach(room=>{
+  room.classList.add('has-installation');
   const stage=document.createElement('div');stage.className='spectacle-stage';stage.setAttribute('aria-hidden','true');
-  room.prepend(stage);observer.observe(room);
+  room.prepend(stage);observer.observe(room);nearby.observe(room);
   // Wires sit between the background artwork and the link cards.
   const wires=document.createElementNS('http://www.w3.org/2000/svg','svg');
   wires.classList.add('energy-wires');wires.setAttribute('aria-hidden','true');
   wires.setAttribute('width','100%');wires.setAttribute('height','100%');
   room.append(wires);
  });
- mountInstallations(root);
  let lastCard=null,lastWave=0;
  function clearWires(svg){
   svg.querySelectorAll('path').forEach(path=>path.getAnimations().forEach(animation=>animation.cancel()));

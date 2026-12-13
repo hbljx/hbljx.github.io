@@ -15,11 +15,8 @@ export function mountDirectoryEffects(root) {
     const decor = document.createElement('div');
     decor.className = 'directory-atmosphere';
     decor.setAttribute('aria-hidden','true');
-    decor.innerHTML = '<div class="fx-grid"></div><div class="fx-orbit"></div><div class="fx-spectrum">'+Array.from({length:24},(_,i)=>`<i style="--i:${i};--level:${20+(i*37)%80}%"></i>`).join('')+'</div>'+Array.from({length:22},(_,i)=>`<b class="fx-mote" style="--i:${i};left:${(i*47)%100}%;top:${(i*31)%100}%;--duration:${7+i%7}s"></b>`).join('');
-    const bridge = document.createElement('div');
-    bridge.className='fx-bridge'; bridge.setAttribute('aria-hidden','true');
-    bridge.innerHTML=Array.from({length:32},(_,i)=>`<i style="--i:${i};left:${i*3.2}%;--drop:${25+(i*43)%110}px"></i>`).join('');
-    room.prepend(decor,bridge);
+    decor.innerHTML = '<div class="fx-grid"></div>';
+    room.prepend(decor);
     observer.observe(room);
   }
   mountSpectacle(root);

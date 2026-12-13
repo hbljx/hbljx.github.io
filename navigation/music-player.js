@@ -98,6 +98,8 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   let pending = Number.isFinite(saved.position) && saved.track === currentTrack().id
     ? clamp(saved.position, 0, currentTrack().duration || Infinity) : 0;
   let loadedTrackSrc = '';
+  let warming = false;
+  let libraryReady = false;
   let playToken = 0;
   let failed = false;
   let timer = 0;
@@ -380,6 +382,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   }
 
   function syncLyrics(time) {
+    if (!lines.length) return;
     const shifted = time - offset();
     const idx = indexAt(lines, shifted);
     if (idx !== activeLine) setActiveLine(idx);
@@ -463,6 +466,17 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
 
   function setStage(nextStage, { restoreFocus = false, withLyrics = false } = {}) {
     if (!['disc', 'mini', 'panel'].includes(nextStage)) return;
+    if (nextStage !== 'disc') {
+      // Reuse this element and its buffered start on Play. Never warm the whole queue.
+      const network = navigator.connection;
+      if (!loadedTrackSrc && !network?.saveData && !['slow-2g', '2g'].includes(network?.effectiveType)
+          && new URL(currentTrack().src, location.href).origin === location.origin) {
+        warming = true;
+        audio.preload = 'metadata';
+        ensureAudioSource();
+      }
+      prepareLibrary();
+    }
     stage = nextStage;
     immersive = false;
     setLyricsWing(stage === 'panel' && withLyrics);
@@ -484,7 +498,6 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     const pad = edgePad();
     root.style.setProperty('--available-w', `${vw - 2 * pad}px`);
     root.style.setProperty('--available-h', `${vh - 2 * pad - 5}px`);
-    const { width, height } = root.getBoundingClientRect();
     const h = anchor?.h || 'left';
     const v = anchor?.v || 'bottom';
     root.dataset.hSide = h;
@@ -495,6 +508,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
       for (const prop of ['left', 'right', 'top', 'bottom']) root.style.removeProperty(prop);
       return;
     }
+    const { width, height } = root.getBoundingClientRect();
     const x = immersive ? (vw - width) / 2 : h === 'left' ? anchor.x : vw - width - anchor.x;
     const y = immersive ? (vh - height) / 2 : v === 'top' ? anchor.y : vh - height - anchor.y;
     root.style.left = Math.round(clamp(x, pad, Math.max(pad, vw - width - pad))) + 'px';
@@ -529,10 +543,12 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   async function playCurrent() {
     const token = ++playToken;
     notify('');
+    warming = false;
     ensureAudioSource();
     try {
+      const playback = audio.play();
       if (tracks.every(t => new URL(t.src, location.href).origin === location.origin)) meter.enable();
-      await audio.play();
+      await playback;
     } catch (error) {
       if (token === playToken && error.name !== 'AbortError') markFailure();
     }
@@ -587,12 +603,12 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     currentIndex = normalized;
     if (timer === -1) setTimer(0);
     notify('');
-    void loadLyricsForCurrentTrack();
+    if (autoPlay) void playCurrent();
+    if (libraryReady) void loadLyricsForCurrentTrack();
     displayTrack();
     updatePlaybackButtonsUI();
     revealSelection();
     persist();
-    if (autoPlay) void playCurrent();
   }
   function queue() {
     const indices = tracks.map((_, i) => i);
@@ -1015,7 +1031,12 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     updatePlaybackButtonsUI();
     persist();
   });
-  audio.addEventListener('error', () => { if (audio.error) markFailure(); });
+  audio.addEventListener('error', () => {
+    if (!audio.error) return;
+    // A speculative load can fail offline. Retry on the user's first Play.
+    if (warming) { warming = false; loadedTrackSrc = ''; return; }
+    markFailure();
+  });
   audio.addEventListener('ended', handleEnd);
   function handleEnd() {
     follow(true);
@@ -1030,14 +1051,19 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
 
   renderPlaylist();
   setLyricStyle();
-  void loadLyricsForCurrentTrack();
   displayTrack();
   displayMode();
   displayVolume();
   updatePlaybackButtonsUI();
   setStage('disc');
 
-  if (location.protocol !== 'file:') {
+  // A closed record needs only the saved song title and artwork. Keep live
+  // playlist and lyric overrides, but fetch them only when the player opens.
+  function prepareLibrary() {
+    if (libraryReady) return;
+    libraryReady = true;
+    void loadLyricsForCurrentTrack();
+    if (location.protocol === 'file:') return;
     fetch('navigation/music-playlist.json')
       .then(res => res.ok ? res.json() : null)
       .then(data => {
@@ -1049,7 +1075,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
         shuffleHistory.length = shuffleBag.length = 0;
         currentIndex = Math.max(idx, 0);
         renderPlaylist();
-        if (idx < 0) selectTrack(0, { autoPlay: playing, recordHistory: false });
+        if (idx < 0) selectTrack(0, { autoPlay: !audio.paused, recordHistory: false });
         else {
           if (Number.isFinite(audio.duration)) currentTrack().duration = audio.duration;
           void loadLyricsForCurrentTrack();

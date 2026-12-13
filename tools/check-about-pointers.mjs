@@ -20,7 +20,9 @@ const pixels = page => page.locator('.scene-pointer-canvas').evaluate(canvas => 
 async function ready(page) {
   page.on('pageerror', error => errors.push(error.message));
   await page.goto(base, { waitUntil: 'networkidle' });
-  await page.waitForSelector('.scene-pointer-canvas', { state: 'attached' });
+  if (await page.evaluate(() => matchMedia('(hover:hover) and (pointer:fine)').matches)) {
+    await page.waitForSelector('.scene-pointer-canvas', { state: 'attached' });
+  }
   await page.waitForSelector('.room-card', { state: 'attached' });
 }
 async function place(page, selector, top = 150) {
@@ -116,11 +118,10 @@ try {
   for (const selector of ['.about-profile', '.about-projects', '.about-countdown']) {
     await place(phone, selector, 150);
     await phone.touchscreen.tap(200, 260);
-    assert.equal((await mode(phone)) || '', '');
-    assert.equal(await pixels(phone), 0);
+    assert.equal(await phone.locator('.scene-pointer-canvas').count(), 0);
   }
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth), 390);
-  assert.equal(await phone.locator('.scene-pointer-canvas').evaluate(el => getComputedStyle(el).pointerEvents), 'none');
+  assert.equal(await phone.evaluate(() => document.documentElement.hasAttribute('data-about-pointer')), false);
   assert.equal(await phone.locator('.about-projects').evaluate(el => getComputedStyle(el).borderTopWidth), '0px');
   await capture(phone, 'phone');
   await phone.close();

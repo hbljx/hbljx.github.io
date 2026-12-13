@@ -25,7 +25,6 @@ class Installation {
     this.pitch = .3;
     this.zoom = 1;
     this.point = new Float32Array(3);
-    // ResizeObserver sizes and paints all canvases together after insertion.
     // Only the neural sphere uses this mesh.
     if (type !== 'works') return;
     this.nodes = new Float32Array(180 * 3);
@@ -525,7 +524,7 @@ for(const polygon of CONTOURS)for(let lat=-55;lat<=72;lat+=4)for(let lon=-170;lo
   if(inside){const p=lat*Math.PI/180,l=lon*Math.PI/180;LAND.push([Math.cos(p)*Math.sin(l)*107,Math.sin(p)*107,-Math.cos(p)*Math.cos(l)*107]);}
 }
 
-export function mountInstallations(root) {
+export function createInstallations() {
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const items=[];
   let raf=0,previous=0;
@@ -548,14 +547,13 @@ export function mountInstallations(root) {
   const resize=new ResizeObserver(entries=>{
     for(const entry of entries)items.find(item=>item.canvas===entry.target)?.resize();
   });
-  for(const room of root.querySelectorAll('.room-directory')) {
+  reduced.addEventListener('change',()=>{for(const item of items){if(reduced.matches)item.time=0;item.draw();}sync();});
+  document.addEventListener('visibilitychange',sync);
+  return function mount(room) {
     const type=room.closest('.scene').dataset.room;
-    if(!TYPES.has(type))continue;
-    room.classList.add('has-installation');
+    if(!TYPES.has(type))return;
     const canvas=document.createElement('canvas');canvas.className=`directory-installation installation-${type}`;
     canvas.setAttribute('aria-hidden','true');room.querySelector('.spectacle-stage').prepend(canvas);
     const item=new Installation(canvas,type);items.push(item);observer.observe(canvas);resize.observe(canvas);
-  }
-  reduced.addEventListener('change',()=>{for(const item of items){if(reduced.matches)item.time=0;item.draw();}sync();});
-  document.addEventListener('visibilitychange',sync);
+  };
 }

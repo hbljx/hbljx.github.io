@@ -6,6 +6,7 @@ import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } f
 import { dirname, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
+import { withoutCover } from './music-stream.mjs';
 import './bundle-home.mjs';
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
@@ -29,6 +30,15 @@ function emit(path, content) {
   return path + '?v=' + hash(content);
 }
 
+// Preserve all original recordings and tags in the repository.
+for (const file of readdirSync('music')) {
+  if (!/\.mp3$/i.test(file)) continue;
+  const path = 'music/' + file;
+  const original = readFileSync(path);
+  const stream = withoutCover(original);
+  if (stream !== original) emit(path, stream);
+}
+
 // Keep the full-size social logo and generate smaller assets for the browser.
 // The 3D loader never needs the full homepage illustration.
 const cover = sharp('assets/scenes/hero.webp');
@@ -36,11 +46,21 @@ const preview = emit('assets/scenes/loading.webp', await cover.clone()
   .resize(136).webp({ quality: 58 }).toBuffer());
 const backgrounds = new Map();
 for (const file of readdirSync('assets/scenes')) {
-  if (!/^hero(?:-[\w-]+)?\.webp$/.test(file)) continue;
+  if (!file.endsWith('.webp') || file === 'brand.webp') continue;
+  const hero = /^hero(?:-[\w-]+)?\.webp$/.test(file);
+  const width = file.startsWith('search-') ? 768 : 1152;
   const path = 'assets/scenes/' + file;
-  const image = await sharp(path).resize({ width: 1152, withoutEnlargement: true })
-    .webp({ quality: 74, effort: 5 }).toBuffer();
-  backgrounds.set(path, emit(path, image));
+  const image = await sharp(path).resize({ width, withoutEnlargement: true })
+    .webp({ quality: hero ? 74 : 80, effort: 5 }).toBuffer();
+  const version = emit(path, image);
+  if (hero) backgrounds.set(path, version);
+}
+// Icons are drawn at 20–32 CSS pixels. Keep enough detail for high-DPI screens.
+for (const file of readdirSync('assets/bookmark-icons')) {
+  if (!file.endsWith('.webp')) continue;
+  const path = 'assets/bookmark-icons/' + file;
+  emit(path, await sharp(path).resize({ width: 80, withoutEnlargement: true })
+    .webp({ quality: 86, effort: 5 }).toBuffer());
 }
 const favicon = emit('assets/favicon.png', await sharp('assets/li.png')
   .resize(32, 32, { fit: 'contain', background: '#0000' }).png({ palette: true, colours: 128 }).toBuffer());
@@ -87,16 +107,23 @@ function entry(source) {
 }
 const url = path => path.slice('dist/'.length);
 const world = entry('navigation/world-entry.js');
-const preloads = new Set();
-function preload(path) {
-  if (preloads.has(path)) return;
-  preloads.add(path);
-  for (const item of outputs[path].imports) {
-    if (path === world || item.kind === 'import-statement') preload(item.path);
+const home = entry('navigation/home.js');
+function dependencies(root) {
+  const files = new Set();
+  function visit(path) {
+    if (files.has(path)) return;
+    files.add(path);
+    for (const item of outputs[path].imports) {
+      // The world entry starts its loader and engine via dynamic import.
+      // Home decorations, on the other hand, should stay on demand.
+      if (path === world || item.kind === 'import-statement') visit(item.path);
+    }
   }
+  visit(root);
+  files.delete(root);
+  return [...files];
 }
-preload(world);
-preloads.delete(world);
+const preloads = dependencies(world);
 
 const styles = new Map();
 for (const group of Object.keys(JSON.parse(read('navigation/home-styles.json')))) {
@@ -130,8 +157,10 @@ function page(path, html) {
 }
 index = index.replace(map, '')
   .replace('navigation/world-entry.js', url(world))
-  .replace(/navigation\/home\.bundle\.js\?v=\w+/, url(entry('navigation/home.js')))
-  .replace(/const worldPreloads = \[[\s\S]*?\];/, 'const worldPreloads = ' + JSON.stringify([...preloads].map(url)) + ';');
+  .replace(/navigation\/home\.bundle\.js\?v=\w+/, url(home))
+  .replace(/const worldPreloads = \[[\s\S]*?\];/, 'const worldPreloads = ' + JSON.stringify(preloads.map(url)) + ';')
+  .replace('if (isWorld) modules.push(...worldPreloads);',
+    'modules.push(...(isWorld ? worldPreloads : ' + JSON.stringify(dependencies(home).map(url)) + '));');
 // Both entry points pay for the inline startup code. Preserve top-level names used by later scripts.
 const startup = index.match(/<script>([\s\S]*?)<\/script>/)[1];
 const compact = await transform(startup, { loader: 'js', minify: true, charset: 'utf8', target });

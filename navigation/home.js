@@ -6,7 +6,6 @@ import { mountCopperButtons } from './copper-buttons.js';
 import { mountPixelImages } from './pixel-images.js';
 import { mountAboutEffects } from './about-effects.js';
 import { mountGardenArrival } from './garden-arrival.js';
-import { mountScenePointers } from './scene-pointers.js';
 import { mountHeaderEffects } from './header-effects.js';
 import { mountCraftDetails } from './craft-details.js';
 import { mountFooterEffects } from './footer-effects.js';
@@ -42,7 +41,14 @@ mountCopperButtons(document.querySelector('#flat-home'));
 mountPixelImages();
 mountAboutEffects();
 mountGardenArrival();
-mountScenePointers();
+// Touch-only browsers do not need the full-screen pointer effects canvas.
+const mouse = matchMedia('(hover:hover) and (pointer:fine)');
+function loadPointers() {
+  import('./scene-pointers.js').then(module => module.mountScenePointers())
+    .catch(() => {}); // A failed decoration must not interrupt navigation.
+}
+if (mouse.matches) loadPointers();
+else mouse.addEventListener('change', loadPointers, { once: true });
 mountHeaderEffects();
 mountCraftDetails();
 mountFooterEffects();
