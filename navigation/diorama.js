@@ -69,24 +69,27 @@ function controls(canvas,view,redraw,initial) {
 }
 
 
-export function createDiorama(canvas,gl,start,build,{yaw=.49,pitch=.34,centre=2.59,spanHeight=7.4}={}){
-  const initial={yaw,pitch,zoom:1,x:0,y:0};
+export function createDiorama(build,{yaw=.49,pitch=.34,centre=2.59,spanHeight=7.4}={}){
+  const scene=new THREE.Scene();
+  return {scene,animate:build(scene),initial:{yaw,pitch,zoom:1,x:0,y:0},centre,spanHeight};
+}
+
+// All four dioramas share one WebGL context, camera and set of pointer controls.
+export function createViewer(canvas,gl,start){
   // Three also writes data-engine; keep the search provider on the shared canvas.
   const provider=canvas.dataset.engine;
   const renderer=new THREE.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true});
   if(provider) canvas.dataset.engine=provider;
   renderer.setClearColor(0,0);
-  const scene=new THREE.Scene();
   const camera=new THREE.OrthographicCamera(-1,1,1,-1,.1,68);
 
-  const animate=build(scene);
-  const view={...initial};
-  let changed=true,width=0,height=0,reduced=false;
+  const initial={},view={};
+  let active,changed=true,width=0,height=0,reduced=false;
   function redraw(){ changed=true;start(); }
   const release=controls(canvas,view,redraw,initial);
   canvas.addEventListener('webglcontextrestored',redraw);
 
-  function compose(){
+  function compose({centre,spanHeight}){
     width=canvas.width; height=canvas.height;
     renderer.setViewport(0,0,width,height);
     const {yaw,pitch,zoom,x,y}=view;
@@ -104,17 +107,21 @@ export function createDiorama(canvas,gl,start,build,{yaw=.49,pitch=.34,centre=2.
 
   return {
     density:1.35,release,
-    render(phase){
+    prepare(model){ return renderer.compileAsync(model.scene,camera); },
+    clear(){ renderer.clear(); },
+    render(model,phase){
       if(gl.isContextLost()) return;
-      if(phase.reduced && !reduced){
+      if(active!==model || (phase.reduced && !reduced)){
+        active=model;
+        Object.assign(initial,model.initial);
         Object.assign(view,initial);
         changed=true;
       }
       reduced=phase.reduced;
       const update=changed || width!==canvas.width || height!==canvas.height;
-      if(update) compose();
-      animate(phase,renderer,camera,update);
-      renderer.render(scene,camera);
+      if(update) compose(model);
+      model.animate(phase,renderer,camera,update);
+      renderer.render(model.scene,camera);
       changed=false;
     },
   };

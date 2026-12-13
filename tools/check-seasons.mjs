@@ -16,6 +16,11 @@ try {
   page.on('pageerror',e=>errors.push(e.message));
   page.on('console',e=>{if(e.type()==='error' && /shader|webgl/i.test(e.text())) errors.push(e.text());});
   const model=page.locator('.search-observatory');
+  async function selectEngine(engine,id) {
+    await page.locator(`.search-engines label:has(input[value="${engine}"])`).click();
+    await page.waitForSelector(`.search-observatory[data-engine="${engine}"][data-effect="${id}"][data-interactive]`);
+    assert.equal(await page.locator('#home-query').inputValue(),'四季');
+  }
   const round=[];
   for(let i=0;i<8;i++) {
     // Four normal loads, then a second shuffled round at phone width with
@@ -58,8 +63,7 @@ try {
       await model.dblclick();assert(before.equals(await model.screenshot()),'reset');
     } else {
       await page.locator('#home-query').fill('四季');
-      await page.locator('.search-engines label:has(input[value="bing"])').click();
-      assert.equal(await model.getAttribute('data-engine'),'bing');
+      await selectEngine('bing','b');
       // Exercise the submit animation without leaving the local site.
       await page.evaluate(()=>document.querySelector('.site-search').addEventListener('submit',e=>e.preventDefault(),{once:true}));
       await page.locator('#home-query').press('Enter');
@@ -68,6 +72,38 @@ try {
     console.log('OK',name,i<4?'desktop':'phone');
   }
   console.log('Rotation',round.join(''));
+  // Install the simulated clock only after checking native resource timings.
+  await page.clock.install();
+  await page.goto(base,{waitUntil:'domcontentloaded'});
+  await page.waitForSelector('.search-environment[data-effect-ready] .search-observatory');
+  const order=Object.keys(names);
+  await page.locator('#home-query').fill('四季');
+  await selectEngine('baidu','a');
+  await selectEngine('google','c');
+  await selectEngine('yuanbao','d');
+  await page.clock.fastForward(11000);
+  assert.equal(await model.getAttribute('data-effect'),'d');
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  const nextFrame=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await nextFrame();
+  await page.clock.fastForward(6000);
+  await selectEngine('bing','b');
+  await nextFrame();
+  await page.clock.fastForward(5000);
+  assert.equal(await model.getAttribute('data-effect'),'b','click resets the timer');
+  for(let i=1;i<=order.length;i++) {
+    const id=order[(order.indexOf('b')+i)%order.length];
+    await page.clock.fastForward(i===1 ? 5000 : 10000);
+    await page.waitForSelector(`.search-observatory[data-effect="${id}"][data-interactive]`);
+    assert.equal(await model.count(),1);
+    assert.equal(await model.getAttribute('data-engine'),'bing');
+    assert.equal(await page.locator('#home-query').inputValue(),'四季');
+  }
+  await page.clock.fastForward(10000);
+  await page.waitForSelector('.search-observatory[data-effect="c"]');
+  await selectEngine('bing','b'); // Already checked, but the timer has moved on.
+  console.log('OK: engine scenes, timed cycle, reduced motion and preserved search');
+  await page.emulateMedia({reducedMotion:'reduce'});
   await page.addInitScript(()=>{
     const get=HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext=function(type,...args){

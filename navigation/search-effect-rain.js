@@ -6,8 +6,8 @@ import { buildProps } from './rain-shop/props.js';
 import { pavement } from './rain-shop/pavement.js';
 import { rain } from './rain-shop/rain.js';
 
-export function createRainShop(canvas,gl,start){
-  return createDiorama(canvas,gl,start,buildScene);
+export function createRainShop(){
+  return createDiorama(buildScene);
 }
 
 function buildScene(scene){

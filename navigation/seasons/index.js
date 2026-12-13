@@ -41,11 +41,13 @@ function weather([min, max]) {
   let next = first, since = -Infinity, lastLaunch = null, lastFocus = 0, active = 0;
   return phase => {
     const { time, launch, focus, signal, switchPulse, reduced } = phase;
-    if (reduced) {
+    // Restart the first breeze when a cached scene is shown again.
+    if (reduced || time === 0) {
       since = -Infinity;
       next = null;
       lastLaunch = null;
-      return { ...phase, gust: 0, wind: 0 };
+      lastFocus = active = 0;
+      if (reduced) return { ...phase, gust: 0, wind: 0 };
     }
     if (next === null) next = time + first;
     if (focus > lastFocus || signal || switchPulse || launch !== null) active = time;
@@ -64,9 +66,9 @@ function weather([min, max]) {
   };
 }
 
-export function createSeason(canvas, gl, start, name, buildScene) {
+export function createSeason(canvas, name, buildScene) {
   const { view, trim, interval } = seasons[name];
-  const variant = createDiorama(canvas, gl, start, scene => {
+  return createDiorama(scene => {
     const parts = model(scene), vents = [], sources = [], lights = [], animations = [];
     const advance = weather(interval);
     let water, door;
@@ -98,20 +100,4 @@ export function createSeason(canvas, gl, start, name, buildScene) {
       reflect?.(renderer, camera);
     };
   }, view);
-  // The search UI caps its easing step at 90 ms. Use actual visible seconds
-  // so a slow frame cannot stretch the weather cycle.
-  let previous = null, elapsed = 0;
-  return {
-    ...variant,
-    release() {
-      previous = null;
-      variant.release();
-    },
-    render(phase) {
-      const now = phase.reduced ? null : performance.now();
-      if (now !== null && previous !== null) elapsed += (now - previous) / 1000;
-      previous = now;
-      variant.render({ ...phase, time: phase.reduced ? 0 : elapsed });
-    },
-  };
 }

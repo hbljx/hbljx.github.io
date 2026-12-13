@@ -1,9 +1,10 @@
 const ROTATION_KEY = 'li-search-effect-rotation.v1';
+const EFFECT_DURATION = 10;
+const PRELOAD_AT = EFFECT_DURATION / 2;
 const THEME_DURATION = .64;
 const LAUNCH_DURATION = 1.35;
 
-// Only the selected miniature is fetched. Fallback images are renders of
-// those same models, for browsers that cannot create a WebGL2 context.
+// Load one miniature at a time, with a matching poster for browsers without WebGL2.
 const EFFECTS = {
   a: { name: 'beijing', load: () => import('./seasons/beijing.js') },
   b: { name: 'washington', load: () => import('./seasons/washington.js') },
@@ -12,15 +13,15 @@ const EFFECTS = {
 };
 const EFFECT_IDS = Object.keys(EFFECTS);
 const ENGINES = {
-  baidu: [70, 240, 166],
-  bing: [77, 166, 255],
-  google: [187, 130, 255],
-  yuanbao: [255, 162, 76],
+  baidu: { color: [70, 240, 166], effect: 'a' },
+  bing: { color: [77, 166, 255], effect: 'b' },
+  google: { color: [187, 130, 255], effect: 'c' },
+  yuanbao: { color: [255, 162, 76], effect: 'd' },
 };
 const lerp = (from, to, t) => from + (to - from) * t;
 const settle = (from, to, amount) => Math.abs(from - to) < .003 ? to : lerp(from, to, amount);
 
-function nextEffect() {
+function initialEffect() {
   let last;
   let remaining = [];
   try {
@@ -64,10 +65,12 @@ export function mountSearchObservatory(environment) {
     time: 0, focus: 0, signal: 0, charge: 0, switchPulse: 0, launch: null,
     reduced: reducedMotion.matches, compact: false,
   };
-  let variant, visible = true, focused = false;
-  let frameId = 0, idleTimer = 0, lastFrame = 0, time = 0;
+  const effects = new Map();
+  let viewer, current, requestedId, visible = true, focused = false;
+  let frameId = 0, idleTimer = 0, lastFrame = 0;
+  let shownAt = null, elapsed = 0;
   let launchAt = -Infinity, launchCharge = 0, targetCharge = 0, signalTarget = 0;
-  let engine = 'baidu', colorFrom = ENGINES.baidu, color = ENGINES.baidu;
+  let engine = 'baidu', colorFrom = ENGINES.baidu.color, color = colorFrom;
   let themeAge = THEME_DURATION;
 
   // Reduced motion gives the model a separate spot outside the island map.
@@ -79,19 +82,41 @@ export function mountSearchObservatory(environment) {
   }
   function updateTheme(t) {
     const progress = t * t * (3 - 2 * t);
-    color = ENGINES[engine].map((c, i) => lerp(colorFrom[i], c, progress));
+    color = ENGINES[engine].color.map((c, i) => lerp(colorFrom[i], c, progress));
     phase.switchPulse = t < 1 ? Math.sin(Math.PI * t) : 0;
     stage?.style.setProperty('--search-energy', `rgb(${color.map(Math.round).join(',')})`);
   }
-  function draw() {
-    if (!variant || !canDraw() || !canvas.width || !canvas.height) return;
-    phase.time = phase.reduced ? 0 : time;
-    variant.render(phase);
+  // Count only visible time. The UI easing below caps long frames, but the
+  // weather and rotation need the same real clock even on slower phones.
+  function sceneTime() {
+    return elapsed + (shownAt === null ? 0 : (performance.now() - shownAt) / 1000);
+  }
+  function draw(time = sceneTime()) {
+    if (!current || !canDraw() || !canvas.width || !canvas.height) return;
+    if (current.model) {
+      phase.time = phase.reduced ? 0 : time;
+      viewer.render(current.model, phase);
+    }
+    // First-frame shader compilation should not shorten the scene's turn.
+    if (shownAt === null && !phase.reduced) shownAt = performance.now();
   }
   function stop() {
+    elapsed = sceneTime();
+    shownAt = null;
     cancelAnimationFrame(frameId);
     clearTimeout(idleTimer);
     frameId = idleTimer = lastFrame = 0;
+  }
+
+  function advanceScene() {
+    const age = sceneTime();
+    if (!current || requestedId || age < PRELOAD_AT) return age;
+    const id = EFFECT_IDS[(EFFECT_IDS.indexOf(current.id) + 1) % EFFECT_IDS.length];
+    if (!effects.has(id)) loadEffect(id);
+    const next = effects.get(id);
+    if (!next || age < EFFECT_DURATION || canvas.hasAttribute('data-dragging')) return age;
+    showEffect(next);
+    return 0;
   }
 
   function frame(now) {
@@ -99,7 +124,7 @@ export function mountSearchObservatory(environment) {
     if (!canDraw() || phase.reduced) { lastFrame = 0; return; }
     const delta = lastFrame ? Math.max(0, Math.min((now - lastFrame) / 1000, .09)) : 0;
     lastFrame = now;
-    time += delta;
+    const time = advanceScene();
     const ease = 1 - Math.exp(-delta * 7);
     phase.focus = settle(phase.focus, Number(focused), ease);
     phase.signal = settle(phase.signal, signalTarget, 1 - Math.exp(-delta * (signalTarget > phase.signal ? 13 : 7)));
@@ -112,13 +137,17 @@ export function mountSearchObservatory(environment) {
       themeAge = Math.min(THEME_DURATION, themeAge + delta);
       updateTheme(themeAge / THEME_DURATION);
     }
-    draw();
-    if (themeAge < THEME_DURATION || (variant && (phase.signal > 0 || signalTarget > 0 ||
+    draw(time);
+    if (themeAge < THEME_DURATION || (current?.model && (phase.signal > 0 || signalTarget > 0 ||
         phase.launch !== null || phase.charge !== charge || phase.focus !== Number(focused)))) {
       frameId = requestAnimationFrame(frame);
-    } else if (variant) {
+    } else if (current?.model) {
       // Idle weather runs at a lower rate. A camera gesture wakes the next frame.
       idleTimer = setTimeout(() => { idleTimer = 0; frame(performance.now()); }, 1000 / (phase.compact ? 16 : 24));
+    } else if (current && time < EFFECT_DURATION) {
+      // Static posters only wake up to prepare and display the next scene.
+      const wakeAt = time < PRELOAD_AT ? PRELOAD_AT : EFFECT_DURATION;
+      idleTimer = setTimeout(start, (wakeAt - time) * 1000);
     } else lastFrame = 0;
   }
 
@@ -142,7 +171,7 @@ export function mountSearchObservatory(environment) {
 
   function resize() {
     const { width, height } = canvas.getBoundingClientRect();
-    const density = Math.min(Math.max(devicePixelRatio || 1, variant?.density ?? 1), 2);
+    const density = Math.min(Math.max(devicePixelRatio || 1, viewer?.density ?? 1), 2);
     canvas.width = Math.round(width * density);
     canvas.height = Math.round(height * density);
     phase.compact = width < 400;
@@ -152,7 +181,7 @@ export function mountSearchObservatory(environment) {
 
   function suspend() {
     environment.removeAttribute('data-effect-visible');
-    variant?.release?.();
+    viewer?.release();
     stop();
   }
   function resume() {
@@ -161,7 +190,7 @@ export function mountSearchObservatory(environment) {
   }
   reducedMotion.addEventListener('change', () => {
     stop();
-    variant?.release?.();
+    viewer?.release();
     phase.reduced = reducedMotion.matches;
     placeModel();
     resume();
@@ -173,35 +202,62 @@ export function mountSearchObservatory(environment) {
   placeModel();
   resume();
 
-  async function loadEffect(effect) {
+  async function loadEffect(id) {
+    const effect = EFFECTS[id];
+    effects.set(id, null); // A slow import must not start again on every frame.
+    let model, poster;
     try {
       const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'low-power' });
       if (!gl) throw new Error('WebGL2 unavailable');
-      if (effect.name === 'rain') {
-        const { createRainShop } = await effect.load();
-        variant = createRainShop(canvas, gl, start);
-      } else {
-        const [{ createSeason }, { buildScene }] = await Promise.all([import('./seasons/index.js'), effect.load()]);
-        variant = createSeason(canvas, gl, start, effect.name, buildScene);
-      }
-      resize();
-      canvas.setAttribute('data-interactive', '');
+      const [{ createViewer }, scene, seasons] = await Promise.all([
+        import('./diorama.js'), effect.load(), effect.name === 'rain' ? null : import('./seasons/index.js'),
+      ]);
+      viewer ??= createViewer(canvas, gl, start);
+      model = seasons ? seasons.createSeason(canvas, effect.name, scene.buildScene) : scene.createRainShop();
+      if (current) await viewer.prepare(model);
     } catch {
-      variant = null;
-      const poster = new URL(`../assets/scenes/search-${effect.name}.webp`, import.meta.url);
-      canvas.style.background = `url("${poster.href}") center/contain no-repeat`;
+      model = null;
+      poster = new Image();
+      poster.src = new URL(`../assets/scenes/search-${effect.name}.webp`, import.meta.url).href;
+      await poster.decode().catch(() => {});
     }
-    environment.setAttribute('data-effect-ready', '');
-    resume();
+    const entry = { id, model, poster };
+    effects.set(id, entry);
+    // A preload or a slow earlier click can finish after the latest selection.
+    if (requestedId === id) showEffect(entry);
+    start();
   }
 
-  function selectEffect() {
-    const id = nextEffect();
-    canvas.dataset.effect = environment.dataset.effect = id;
-    loadEffect(EFFECTS[id]);
+  function requestEffect(id) {
+    requestedId = id;
+    if (!effects.has(id)) loadEffect(id);
+    else if (effects.get(id)) {
+      showEffect(effects.get(id));
+      start();
+    }
+  }
+
+  function showEffect(entry) {
+    const first = !current;
+    requestedId = null;
+    viewer?.release();
+    current = entry;
+    elapsed = 0;
+    shownAt = null;
+    canvas.dataset.effect = environment.dataset.effect = entry.id;
+    canvas.toggleAttribute('data-interactive', !!entry.model);
+    canvas.style.background = entry.poster ? `url("${entry.poster.src}") center/contain no-repeat` : '';
+    if (entry.poster) viewer?.clear();
+    if (first) {
+      resize();
+      environment.setAttribute('data-effect-ready', '');
+    }
   }
 
   // Serialize just the shuffle, not network requests, when tabs open together.
+  function selectEffect() {
+    if (!current && !requestedId) requestEffect(initialEffect());
+  }
   if (navigator.locks) navigator.locks.request(ROTATION_KEY, selectEffect).catch(selectEffect);
   else selectEffect();
 
@@ -213,11 +269,12 @@ export function mountSearchObservatory(environment) {
       if (burst && count) signalTarget = Math.max(signalTarget, .82);
       start();
     },
-    engine(id, animate = true) {
+    engine(id, fromUser = true) {
       if (!Object.hasOwn(ENGINES, id)) return;
       canvas.dataset.engine = engine = id;
+      if (fromUser) requestEffect(ENGINES[id].effect);
       colorFrom = color;
-      themeAge = animate && !phase.reduced ? 0 : THEME_DURATION;
+      themeAge = fromUser && !phase.reduced ? 0 : THEME_DURATION;
       if (themeAge === THEME_DURATION) { updateTheme(1); draw(); }
       else { updateTheme(0); signalTarget = Math.max(signalTarget, .62); start(); }
     },

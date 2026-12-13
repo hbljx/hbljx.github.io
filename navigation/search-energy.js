@@ -100,7 +100,7 @@ export function mountSearchEnergy(form, query) {
         {transform:'translateY(-2px) scale(1.06)',offset:.45}, {transform:'translateY(0)'}], 455);
       sweep(.5);
     }
-    observatory.engine(next, flash && next !== engine);
+    observatory.engine(next, flash);
     observatory.input(query.value, false);
     engine = next;
     charge();
@@ -117,6 +117,10 @@ export function mountSearchEnergy(form, query) {
   form.addEventListener('focusin', () => { stage.classList.add('search-focused'); observatory.focus(true); });
   form.addEventListener('focusout', event => { if (!form.contains(event.relatedTarget)) { stage.classList.remove('search-focused'); observatory.focus(false); } });
   form.addEventListener('change', event => { if (event.target.name === 'engine') selectEngine(); });
+  // Clicking the checked radio after an automatic rotation fires no change event.
+  form.addEventListener('click', event => {
+    if (event.target.name === 'engine' && event.target.value === engine) selectEngine();
+  });
   form.addEventListener('submit', event => {
     if (composing) { event.preventDefault(); return; }
     if (event.defaultPrevented || !query.value.trim()) return;

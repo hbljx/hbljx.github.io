@@ -21,8 +21,8 @@ const { outputFiles } = await build({
   outfile: 'navigation/home.bundle.js',
   bundle: true, write: false, minify: true, format: 'esm', charset: 'utf8',
   target: ['chrome89', 'firefox108', 'safari16.4'],
-  // Keep the randomly selected search effect out of the initial payload.
-  external: ['./seasons/*', './search-effect-rain.js'],
+  // Load the viewer and its scenes on demand, outside the initial payload.
+  external: ['./diorama.js', './seasons/*', './search-effect-rain.js'],
 });
 
 function update(path, content) {
