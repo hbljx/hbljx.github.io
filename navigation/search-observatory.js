@@ -1,5 +1,5 @@
 const ROTATION_KEY = 'li-search-effect-rotation.v1';
-const EFFECT_DURATION = 10;
+const EFFECT_DURATION = 30;
 const PRELOAD_AT = EFFECT_DURATION / 2;
 const THEME_DURATION = .64;
 const LAUNCH_DURATION = 1.35;

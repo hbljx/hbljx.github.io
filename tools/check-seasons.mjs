@@ -77,29 +77,30 @@ try {
   await page.goto(base,{waitUntil:'domcontentloaded'});
   await page.waitForSelector('.search-environment[data-effect-ready] .search-observatory');
   const order=Object.keys(names);
+  const displayMs=30000;
   await page.locator('#home-query').fill('四季');
   await selectEngine('baidu','a');
   await selectEngine('google','c');
   await selectEngine('yuanbao','d');
-  await page.clock.fastForward(11000);
+  await page.clock.fastForward(displayMs+1000);
   assert.equal(await model.getAttribute('data-effect'),'d');
   await page.emulateMedia({reducedMotion:'no-preference'});
   const nextFrame=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await nextFrame();
-  await page.clock.fastForward(6000);
+  await page.clock.fastForward(displayMs/2+1000);
   await selectEngine('bing','b');
   await nextFrame();
-  await page.clock.fastForward(5000);
+  await page.clock.fastForward(displayMs/2);
   assert.equal(await model.getAttribute('data-effect'),'b','click resets the timer');
   for(let i=1;i<=order.length;i++) {
     const id=order[(order.indexOf('b')+i)%order.length];
-    await page.clock.fastForward(i===1 ? 5000 : 10000);
+    await page.clock.fastForward(i===1 ? displayMs/2 : displayMs);
     await page.waitForSelector(`.search-observatory[data-effect="${id}"][data-interactive]`);
     assert.equal(await model.count(),1);
     assert.equal(await model.getAttribute('data-engine'),'bing');
     assert.equal(await page.locator('#home-query').inputValue(),'四季');
   }
-  await page.clock.fastForward(10000);
+  await page.clock.fastForward(displayMs);
   await page.waitForSelector('.search-observatory[data-effect="c"]');
   await selectEngine('bing','b'); // Already checked, but the timer has moved on.
   console.log('OK: engine scenes, timed cycle, reduced motion and preserved search');
