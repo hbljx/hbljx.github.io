@@ -869,6 +869,26 @@
           "collections": [
             "original"
           ]
+        },
+        {
+          "id": "site-1dzut9d",
+          "name": "Google Flow",
+          "url": "https://flow.google.com/",
+          "description": "Google AI 影视与视频创作工具。",
+          "icon": "uploads/google-flow.png",
+          "collections": [
+            "original"
+          ]
+        },
+        {
+          "id": "site-lnv6jj",
+          "name": "NotebookLM",
+          "url": "https://notebooklm.google.com/",
+          "description": "Google 旗下 AI 笔记与研究助手。",
+          "icon": "uploads/notebooklm.png",
+          "collections": [
+            "original"
+          ]
         }
       ],
       "origin": "original",
