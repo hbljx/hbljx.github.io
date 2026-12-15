@@ -9,10 +9,10 @@ const META = {
     toast: '已切换至 我的世界 · 像素风格',
   },
   business: {
-    title: 'Li+ 商务导航 · Executive Portal',
-    themeLight: '#f4f6fa',
-    themeDark: '#090d16',
-    toast: '已切换至 Li+ · 商务高效风格',
+    title: 'Li+ 商务书案 · Atelier & Executive Index',
+    themeLight: '#F3EFE6',
+    themeDark: '#0D0C0B',
+    toast: '已切换至 Li+ · 商务书案模式',
   },
 };
 
@@ -60,7 +60,7 @@ export function setBizTheme(nextTheme, { silent = false } = {}) {
   syncDocumentMeta(getSiteStyle(), theme);
   window.dispatchEvent(new CustomEvent('li-biz-theme-change', { detail: { theme } }));
   if (!silent) {
-    showStyleToast(theme === 'dark' ? '商务主题：深邃黑金模式' : '商务主题：皓白铂金模式');
+    showStyleToast(theme === 'dark' ? '商务外观：黑曜流金 · Nocturne' : '商务外观：洞石宣纸 · Daylight');
   }
 }
 
