@@ -11,6 +11,8 @@ import { mountCraftDetails } from './craft-details.js';
 import { mountFooterEffects } from './footer-effects.js';
 import { mountIslandMap } from './island-map.js';
 import { mountMusicPlayer } from './music-player.js';
+import { mountStyleSwitcher } from './style-switcher.js';
+import { mountBusinessPortal } from './business-portal.js';
 
 const backToTop = document.querySelector('#back-to-top');
 const footerTop = document.querySelector('.home-footer .footer-top');
@@ -54,6 +56,8 @@ mountCraftDetails();
 mountFooterEffects();
 mountIslandMap();
 mountMusicPlayer(document.querySelector('#flat-home'));
+mountStyleSwitcher();
+mountBusinessPortal();
 
 const hero = document.querySelector('.hero');
 const stage = document.querySelector('.hero-stage');
@@ -84,7 +88,7 @@ function updateScene() {
 }
 function render() {
   frame = 0;
-  if (!visible || document.hidden) return;
+  if (!visible || document.hidden || document.documentElement.dataset.siteStyle === 'business') return;
   const next = reduced.matches ? 1 : clamp(scrollY / scrollRange);
   if (next !== progress) {
     progress = next;
@@ -96,6 +100,7 @@ function start() {
   if (!frame && visible && !document.hidden) frame = requestAnimationFrame(render);
 }
 const resize = () => {
+  if (!hero.offsetHeight) return;
   scrollRange = Math.max(1,hero.offsetHeight - stage.offsetHeight);
   progress = -1;
   start();
@@ -108,4 +113,5 @@ new IntersectionObserver(([entry]) => {
 document.addEventListener('visibilitychange',start);
 window.addEventListener('scroll',start,{passive:true});
 reduced.addEventListener('change',resize);
+window.addEventListener('li-style-change',resize);
 resize();

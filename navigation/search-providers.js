@@ -22,6 +22,11 @@ export function bindSearch(form) {
     if(event.target.name!=='engine')return;
     select(event.target.value);
     try{localStorage.setItem('li-search-engine',event.target.value);}catch{}
+    window.dispatchEvent(new CustomEvent('li-engine-change',{detail:{engine:event.target.value,source:form}}));
+  });
+  window.addEventListener('li-engine-change',event=>{
+    if(event.detail?.source===form||!Object.hasOwn(providers,event.detail?.engine))return;
+    select(event.detail.engine);
   });
   form.addEventListener('submit',event=>{
     query.value=query.value.trim();

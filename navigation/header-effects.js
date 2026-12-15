@@ -4,11 +4,11 @@ export function mountHeaderEffects() {
   if (!header || header.classList.contains('header-enhanced')) return;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const fine = matchMedia('(hover:hover) and (pointer:fine)');
-  const links = [...header.querySelectorAll('nav a,.about-nav,.world-link')];
+  const links = [...header.querySelectorAll('nav a,.about-nav,.world-link,.style-switch-craft')];
   const sections = links.map(link => {
-    const href = link.getAttribute('href');
+    const href = link.getAttribute('href') || '';
     const section = href.startsWith('#') ? document.getElementById(href.slice(1)) : null;
-    const color = getComputedStyle(link).getPropertyValue('--item-accent').trim() || section?.style.getPropertyValue('--accent-room') || (link.classList.contains('world-link') ? '#c39aff' : '#c7f776');
+    const color = getComputedStyle(link).getPropertyValue('--item-accent').trim() || section?.style.getPropertyValue('--accent-room') || (link.classList.contains('style-switch-craft') ? '#eab58a' : link.classList.contains('world-link') ? '#c39aff' : '#c7f776');
     link.style.setProperty('--item-accent',color);
     return {link,section,color,top:0};
   });
@@ -23,16 +23,17 @@ export function mountHeaderEffects() {
   let frame = 0, measure = true, hovered = null, focused = null, selected = null;
   let pointer = null, lastBurst = -Infinity, lastAccent = null, lastRailX = -1, lastRailWidth = -1;
   const bursts = new Map();
-  const targetLink = node => node instanceof Element ? node.closest('nav a,.about-nav,.world-link') : null;
+  const targetLink = node => node instanceof Element ? node.closest('nav a,.about-nav,.world-link,.style-switch-craft') : null;
 
   function render() {
     frame = 0;
-    if (document.hidden) return;
+    if (document.hidden || document.documentElement.dataset.siteStyle === 'business') return;
     header.classList.toggle('is-scrolled', scrollY > 40);
     const bounds = header.getBoundingClientRect();
+    if (!bounds.width) return;
     if (measure) {
       for (const item of sections) {
-        const href = item.link.getAttribute('href');
+        const href = item.link.getAttribute('href') || '';
         item.section = href.startsWith('#') ? document.getElementById(href.slice(1)) : null;
       }
       destinations = sections.filter(item => item.section);
@@ -129,5 +130,6 @@ export function mountHeaderEffects() {
   });
   window.addEventListener('pagehide',() => {cancelAnimationFrame(frame);frame=0;clearBursts();});
   window.addEventListener('pageshow',remeasure);
+  window.addEventListener('li-style-change',remeasure);
   schedule();
 }

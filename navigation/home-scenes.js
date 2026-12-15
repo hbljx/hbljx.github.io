@@ -149,6 +149,7 @@ export function mountScenes() {
         const priority=new Map(['common-sites','software-news'].map((id,index)=>[id,index]));
         snapshot={groups:[{id:'quickLinks',title:'快捷入口',items:data.quickLinks},...data.groups]
           .sort((a,b)=>(priority.get(a.id)??priority.size)-(priority.get(b.id)??priority.size))};
+        window.__liDirectorySnapshot=snapshot;
         renderRooms();
         document.dispatchEvent(new CustomEvent('li-directory-update',{detail:snapshot}));
       };
@@ -184,7 +185,7 @@ export function mountScenes() {
   let frame = 0, lastTime = 0, needsMeasure = true;
   function updateScenes(time) {
     frame = 0;
-    if (document.hidden) return;
+    if (document.hidden || document.documentElement.dataset.siteStyle === 'business') return;
     const height = window.innerHeight;
     const staticView = reduced.matches || compact.matches;
     // Measure as a batch before writing styles, including after a directory filter changes height.
@@ -249,6 +250,7 @@ export function mountScenes() {
   reduced.addEventListener('change',measureScenes);
   compact.addEventListener('change',measureScenes);
   document.addEventListener('visibilitychange',measureScenes);
+  window.addEventListener('li-style-change',measureScenes);
   const linkedScene = panels.find(scene => '#' + scene.id === location.hash);
   if (linkedScene) linkedScene.scrollIntoView({behavior:'instant'});
   else if (location.hash.startsWith('#scene-')) document.getElementById(location.hash.slice(1))?.scrollIntoView({behavior:'instant'});

@@ -25,7 +25,7 @@
   <link rel="stylesheet" blocking="render" href="navigation/home.base.bundle.css?v=038424c7bb5b">
   <link rel="stylesheet" blocking="render" href="navigation/home.scenes.bundle.css?v=e4fdacf56d02">
   <link rel="stylesheet" blocking="render" href="navigation/home.effects.bundle.css?v=e85d1f308453">
-  <link rel="stylesheet" blocking="render" href="navigation/home.theme.bundle.css?v=3245dffa1380">
+  <link rel="stylesheet" blocking="render" href="navigation/home.theme.bundle.css?v=c1697e0af361">
 </noscript>
 <style>
   html.world-mode{background:#7fb2e8}
@@ -50,7 +50,7 @@
   }
   // Start downloads before CSS or the body can block discovery. Execute after parsing.
   const isWorld = document.documentElement.classList.contains('world-mode');
-  const homeEntry = isWorld ? './navigation/world-entry.js' : './navigation/home.bundle.js?v=22d9c992a283';
+  const homeEntry = isWorld ? './navigation/world-entry.js' : './navigation/home.bundle.js?v=1e6d7effe7bb';
   let worldStyles, heroImage;
   if (location.protocol !== 'file:') {
     const modules = [homeEntry];
@@ -100,6 +100,10 @@
         try { history.replaceState({ ...history.state, [key]: value }, ''); } catch {}
       }
     }
+    let s = params.get('style'), t;
+    try { s = s === 'business' || s === 'craft' ? s : localStorage.getItem('li-site-style'); t = localStorage.getItem('li-biz-theme'); } catch {}
+    document.documentElement.dataset.siteStyle = s === 'business' ? 'business' : 'craft';
+    document.documentElement.dataset.bizTheme = t === 'dark' ? 'dark' : 'light';
     // Choose before first paint. Each tab starts randomly, then alternates on homepage loads.
     const headerKey = 'li-home-header';
     const previous = readChoice(headerKey);
@@ -176,7 +180,10 @@
 <header class="site-header">
   <a class="brand craft-brand" href="./" aria-label="Li+ 像素导航首页"><span class="brand-item"><img loading="lazy" src="assets/scenes/brand.webp" width="38" height="38" alt=""></span><b><span class="brand-letters" data-letters="Li">Li</span><span class="brand-plus">+</span></b></a>
   <nav aria-label="主导航"><a href="#home">首页</a></nav><nav id="scene-links" aria-label="分类直达"><a href="#category-common-sites"><img loading="lazy" src="assets/bookmark-icons/compass.webp" alt="" width="24" height="24">常用网址</a><a href="#category-software-news"><img loading="lazy" src="assets/bookmark-icons/paper.webp" alt="" width="24" height="24">软件资讯</a></nav><a class="about-nav" href="#scene-about-us"><img loading="lazy" src="assets/bookmark-icons/heart.webp" alt="" width="20" height="20">关于我们</a>
-  <a class="world-link" href="?view=3d"><span class="cube-mark" aria-hidden="true"></span><span>进入3D世界</span><span aria-hidden="true">↗</span></a>
+  <div class="header-end">
+    <a class="world-link" href="?view=3d"><span class="cube-mark" aria-hidden="true"></span><span>进入3D世界</span><span aria-hidden="true">↗</span></a>
+    <button type="button" class="style-switch-craft" data-switch-style="business" aria-label="切换为商务风格"><span class="biz-mark-icon" aria-hidden="true"></span><span>商务风格</span></button>
+  </div>
 </header>
 <main id="flat-home">
   <section id="home" class="hero" aria-labelledby="home-title">
@@ -381,7 +388,6 @@
 <a id="li-brand" href="./" aria-label="LI+ 像素导航首页" hidden><b>LI+</b><span>像素导航</span></a>
 </template>
 <noscript><style>.world-mode :is(.site-header,#flat-home){display:revert}</style></noscript>
-<!-- Mount the loading screen before starting the world. -->
 <script>
 if (document.documentElement.classList.contains('world-mode')) {
   document.body.append(document.querySelector('#world-page').content.cloneNode(true));
