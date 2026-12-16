@@ -7,6 +7,7 @@ const base = (process.argv[2] || readFileSync(new URL('.serve-url', import.meta.
 const data = JSON.parse(readFileSync(new URL('../navigation/data.json', import.meta.url)));
 const sites = [...data.quickLinks, ...data.groups.flatMap(group => group.items)];
 const expected = sites.map(site => new URL(site.url).href).sort();
+const landscapes = ['beijing', 'taiwan', 'shenzhen', 'xinjiang', 'tibet'];
 const engines = [
   ['baidu', 'https://www.baidu.com/s', 'wd'],
   ['bing', 'https://www.bing.com/search', 'q'],
@@ -28,10 +29,18 @@ async function openPage(mobile) {
   });
   await context.route(url => url.origin !== origin, route => route.fulfill({ body: 'Mock destination', contentType: 'text/html' }));
   const page = await context.newPage();
+  if (mobile) {
+    // Exercise autoplay without waiting through several eight-second intervals.
+    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+    await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
+  }
   page.on('pageerror', error => errors.push(error.message));
   const pixelResources = [];
+  const banners = new Set();
   page.on('request', request => {
     if (/\/assets\/scenes\/hero[^/]*\.webp|\/vendor\/three\//.test(request.url())) pixelResources.push(request.url());
+    const image = new URL(request.url()).pathname.match(/\/assets\/ui\/business\/(\w+)\.webp$/)?.[1];
+    if (landscapes.includes(image)) banners.add(image);
   });
   // Detect obsolete reads as well as writes, even if the app catches exceptions.
   page.on('console', message => {
@@ -48,10 +57,22 @@ async function openPage(mobile) {
   });
   await page.goto(base + '/?style=business');
   await page.locator('.biz-card').first().waitFor();
+  await selectedBanner(page, 'beijing');
+  assert.deepEqual([...banners], ['beijing'], 'Only the opening banner should load at startup');
+  assert.deepEqual(await page.locator('.biz-hero [data-landscape]').evaluateAll(nodes => nodes.map(n => n.dataset.landscape)), landscapes);
+  assert.equal(await page.locator('#business-shell a[href*="directory.html"]').count(), 0);
+  assert.equal(await page.locator('#business-shell :is(a,button)').filter({ hasText: /目录(与备份)?管理/ }).count(), 0);
+  assert(await page.locator('.biz-header a[href*="view=3d"]').count());
   assert.deepEqual(pixelResources, [], 'Opening the business layout should not start the pixel scene');
   assert.equal(await page.locator('.biz-search :checked').inputValue(), 'baidu');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), page.viewportSize().width);
   return page;
+}
+
+async function selectedBanner(page, name) {
+  const active = page.locator('.biz-hero [data-landscape][aria-pressed="true"]');
+  await page.locator('.biz-hero [data-landscape="' + name + '"][aria-pressed="true"]').waitFor({ timeout: 5000 });
+  assert.equal(await active.count(), 1);
 }
 
 async function openLink(page, locator) {
@@ -83,6 +104,10 @@ try {
   const page = await openPage(false);
   const urls = selector => page.locator(selector).evaluateAll(links => links.map(a => a.href).sort());
   for (const selector of ['.biz-card a', '.room-card a']) assert.deepEqual(await urls(selector), expected);
+  for (const name of landscapes.slice(1)) {
+    await page.locator('.biz-hero [data-landscape="' + name + '"]').click();
+    await selectedBanner(page, name);
+  }
   assert.equal(await page.locator('.biz-search [name=engine]').count(), engines.length);
   const keyword = '商务导航 C++ & 资源?';
   for (const [id, action, key] of engines) {
@@ -107,6 +132,9 @@ try {
   const target = await pins.first().getAttribute('href');
   assert.equal((await openLink(page, pins.first())).href, target);
   await page.keyboard.press('Control+k');
+  await page.fill('#biz-cmdk input', '目录管理');
+  assert.equal(await page.locator('#biz-cmdk :is(a,button)').filter({ hasText: '目录管理' }).count(), 0);
+  assert.equal(await page.locator('#biz-cmdk a[href*="directory.html"]').count(), 0);
   await page.fill('#biz-cmdk input', new URL(target).hostname);
   assert((await urls('#biz-cmdk a')).includes(target));
   await page.keyboard.press('Escape');
@@ -123,6 +151,12 @@ try {
   await page.locator('.biz-categories [data-category=finance]').click();
   assert.equal(await page.inputValue('#biz-filter'), '');
   assert.equal(await page.locator('.biz-card').count(), data.groups.find(g => g.id === 'bookmarks-f2').items.length);
+  const subcategories = page.locator('.biz-categories .biz-subcategories [data-category]');
+  assert(await subcategories.count() > await page.locator('.biz-categories .biz-category-main').count());
+  const subId = await subcategories.first().getAttribute('data-category');
+  await subcategories.first().click();
+  const subUrls = await urls('.biz-card a');
+  assert(subUrls.length > 0 && subUrls.length < expected.length);
   for (const layout of ['compact', 'ledger', 'standard']) {
     await page.locator('button[data-density="' + layout + '"]').click();
     assert.equal(await page.getAttribute('#biz-groups', 'data-layout'), layout);
@@ -146,11 +180,24 @@ try {
   await page.context().close();
 
   const phone = await openPage(true);
+  await phone.clock.runFor(8300);
+  await selectedBanner(phone, 'taiwan');
+  await phone.locator('.biz-hero [data-playback]').click();
+  await phone.clock.runFor(8300);
+  await selectedBanner(phone, 'taiwan');
+  await phone.locator('.biz-hero [data-playback]').click();
+  await phone.clock.runFor(8300);
+  await selectedBanner(phone, 'shenzhen');
+  await phone.clock.resume();
+  await phone.locator('.biz-categories [data-catalog]').click();
+  await phone.locator('#biz-catalog [data-category="' + subId + '"]').click();
+  await phone.locator('#biz-catalog').waitFor({ state: 'hidden' });
+  assert.deepEqual(await phone.locator('.biz-card a').evaluateAll(links => links.map(a => a.href).sort()), subUrls);
   await switchStyle(phone, 'craft');
   await switchStyle(phone, 'business');
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth), phone.viewportSize().width);
   assert.deepEqual(errors, []);
-  console.log('PASS business navigation:', expected.length, 'links, four engines, privacy, favorites, layouts and mobile switching');
+  console.log('PASS business navigation:', expected.length, 'links, carousel, categories, four engines, privacy, favorites, layouts and mobile switching');
 } finally {
   await browser.close();
 }

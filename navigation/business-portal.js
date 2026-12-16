@@ -1,6 +1,8 @@
 import { bindSearch, providers } from './search-providers.js';
 import { getCountdownPeriods } from './about-countdown.js';
 import { getBizTheme, getSiteStyle, setBizTheme, showStyleToast } from './style-switcher.js';
+import { mountBusinessCarousel } from './business-carousel.js';
+import { buildCategories } from './business-categories.js';
 
 const STARRED_KEY = 'li-biz-starred-v2';
 const DENSITY_KEY = 'li-biz-density';
@@ -9,17 +11,6 @@ const DEFAULT_STARS = [
   'site-9ruonp', 'site-1jzpuzc', 'site-k2h6x8', 'site-u5x50i',
 ];
 
-const categories = [
-  { id: 'all', title: '全部网址', icon: 'layout-grid' },
-  { id: 'core', title: '日常办公', icon: 'briefcase-business', groups: ['common-sites', 'office', 'bookmarks-f1', 'quickLinks'] },
-  { id: 'ai', title: 'AI 工具', icon: 'brain-circuit', groups: ['bookmarks-f5', 'bookmarks-f6', 'ai'] },
-  { id: 'finance', title: '金融行情', icon: 'chart-no-axes-combined', groups: ['bookmarks-f2'] },
-  { id: 'creative', title: '设计与阅读', icon: 'palette', groups: ['design', 'books', 'bookmarks-f4'] },
-  { id: 'software', title: '软件与网络', icon: 'monitor', groups: ['software-news', 'software', 'network', 'activation'] },
-  { id: 'music', title: '音乐', icon: 'music', groups: ['bookmarks-f3'] },
-  { id: 'community', title: '社区与公益', icon: 'users', groups: ['bookmarks-f7', 'charity', 'bookmarks-f8'] },
-];
-const groupOrder = categories.flatMap(cat => cat.groups ?? []);
 const layouts = [
   ['standard', 'layout-grid', '卡片视图'],
   ['compact', 'grid-3x3', '紧凑视图'],
@@ -91,7 +82,6 @@ function mark(site) {
     : ''}<b>${fallback}</b></span>`;
 }
 
-const manager = 'directory.html?zone=blog&amp;home=1';
 function header() {
   return `<header class="biz-header">
     <div class="biz-wrap">
@@ -99,7 +89,6 @@ function header() {
       <nav aria-label="主导航">
         <button data-home aria-current="page">首页</button>
         <button data-category="starred">我的收藏</button>
-        <a href="${manager}">目录管理</a>
         <a href="?view=3d">3D 家园 ${icon('arrow-up-right')}</a>
       </nav>
       <div class="biz-tools">
@@ -110,7 +99,6 @@ function header() {
       </div>
       <div id="biz-mobile" hidden>
         <button data-category="starred">${icon('star')}我的收藏</button>
-        <a href="${manager}">${icon('folder-cog')}目录管理</a>
         <a href="?view=3d">${icon('box')}3D 家园</a>
         <button data-theme></button>
       </div>
@@ -120,6 +108,7 @@ function header() {
 
 function hero() {
   return `<section class="biz-hero" aria-label="时间与搜索">
+    <div class="biz-landscape" aria-hidden="true"></div>
     <div class="biz-wrap">
       <div class="biz-now">
         <time></time>
@@ -143,6 +132,7 @@ function hero() {
           <button type="submit">搜索</button>
         </div>
       </form>
+      <div class="biz-carousel" role="group" aria-label="风景轮播"></div>
     </div>
   </section>`;
 }
@@ -159,8 +149,13 @@ function directory() {
   </section>
   <div id="biz-workspace" class="biz-wrap">
     <nav class="biz-categories" aria-label="网址分类">
-      <h2>网址分类</h2>
-      <div>${categories.map(cat => `<button data-category="${cat.id}">${icon(cat.icon)}${cat.title}</button>`).join('')}</div>
+      <div class="biz-category-head">
+        <h2>网址分类</h2>
+        <button data-catalog aria-haspopup="dialog" aria-controls="biz-catalog" title="查看全部分类">
+          ${icon('panels-top-left')}<span>总览</span><b>分类</b>
+        </button>
+      </div>
+      <div class="biz-category-list"></div>
     </nav>
     <section class="biz-content" aria-labelledby="biz-title">
       <div class="biz-list-head">
@@ -184,11 +179,18 @@ function extras() {
         <p>这里收集了我在软件开发、设计排版和影像制作中用到的网站。我也在公众号「践行」分享软件教程、电脑硬件与活动直播的实操经验。</p>
       </details>
       <span>鲁ICP备18009664号</span>
-      <a href="${manager}">目录与备份管理</a><a href="?view=3d">3D 家园</a>
+      <a href="?view=3d">3D 家园</a>
       <button data-top>回到顶部 ${icon('arrow-up')}</button>
     </div>
   </footer>
   <button class="biz-top" data-top hidden aria-label="返回顶部">${icon('arrow-up')}</button>
+  <dialog id="biz-catalog" aria-labelledby="biz-catalog-title">
+    <div class="biz-catalog-head">
+      <h2 id="biz-catalog-title">全部分类</h2>
+      <button data-close-catalog aria-label="关闭分类总览">${icon('x')}</button>
+    </div>
+    <div class="biz-catalog-grid"></div>
+  </dialog>
   <dialog id="biz-cmdk" aria-label="站内查找">
     <div class="biz-find-row">${icon('search')}
       <input type="search" placeholder="查找网址、分类或操作" aria-label="查找网址、分类或操作" autofocus autocomplete="off">
@@ -218,15 +220,18 @@ function createPortal() {
   const $ = selector => shell.querySelector(selector);
   const $$ = selector => shell.querySelectorAll(selector);
   const query = bindSearch($('.biz-search'));
+  mountBusinessCarousel($('.biz-hero'), icon);
   const filter = $('#biz-filter');
   const dialog = $('#biz-cmdk');
-  const findInput = $('dialog input');
+  const findInput = $('#biz-cmdk input');
+  const catalog = $('#biz-catalog');
+  const categoryList = $('.biz-category-list');
   const pins = $('#biz-pins');
   const list = $('#biz-groups');
   const menu = $('#biz-mobile');
   const periods = $('#biz-periods');
   const byId = new Map();
-  let groups = [];
+  const choices = new Map();
   let stars = readStars();
   let category = 'all';
   let status = 'loading';
@@ -290,21 +295,58 @@ function createPortal() {
     </article>`;
   }
 
+  function renderCategories(groups) {
+    const topics = buildCategories(groups);
+    // Common sites are also in their subject area. Show each URL once in the full list.
+    const seen = new Set();
+    const overview = topics.map(topic => ({
+      title: topic.title,
+      items: topic.sections.flatMap(section => section.items).filter(site => {
+        if (seen.has(site.id)) return false;
+        seen.add(site.id);
+        return true;
+      }),
+    }));
+    const all = { id: 'all', title: '全部网址', icon: 'layout-grid', sections: overview };
+    choices.clear();
+    const markup = [all, ...topics].map(topic => {
+      choices.set(topic.id, topic);
+      const count = topic.sections.reduce((sum, group) => sum + group.items.length, 0);
+      const children = topic === all || topic.id === 'common' ? [] : topic.sections;
+      const links = children.map(section => {
+        choices.set(section.id, { ...section, parent: topic.id, icon: topic.icon, sections: [section] });
+        for (const site of section.items) site.text += ` ${topic.title} ${section.title}`.toLowerCase();
+        return `<button data-category="${escape(section.id)}">${escape(section.title)}</button>`;
+      }).join('');
+      return `<div class="biz-topic" data-topic="${topic.id}">
+        <button class="biz-category-main" data-category="${topic.id}">
+          ${icon(topic.icon)}${escape(topic.title)}<small>${count}</small>
+        </button>
+        ${links ? `<div class="biz-subcategories">${links}</div>` : ''}
+      </div>`;
+    }).join('');
+    categoryList.innerHTML = markup;
+    $('.biz-catalog-grid').innerHTML = markup;
+    if (category !== 'starred' && !choices.has(category)) category = 'all';
+  }
+
   function renderGroups() {
     const saved = category === 'starred';
-    const active = categories.find(cat => cat.id === category);
+    const active = choices.get(category);
     const keyword = filter.value.trim().toLowerCase();
     const source = saved ? [{ title: '我的收藏', items: favorites() }]
-      : groups.filter(group => !active.groups || active.groups.includes(group.id));
+      : active.sections;
     const sections = source.map(group => ({
       title: group.title,
       items: keyword ? group.items.filter(site => site.text.includes(keyword)) : group.items,
     })).filter(group => group.items.length);
-    const heading = keyword ? '筛选结果' : sections[0]?.title || (saved ? '我的收藏' : active.title);
-    const count = keyword ? sections.reduce((sum, section) => sum + section.items.length, 0) : sections[0]?.items.length;
+    const grouped = category !== 'all' && !saved && source.length > 1;
+    list.classList.toggle('is-grouped', grouped);
+    const heading = keyword ? '筛选结果' : grouped ? active.title : sections[0]?.title || (saved ? '我的收藏' : active.title);
+    const count = keyword || grouped ? sections.reduce((sum, section) => sum + section.items.length, 0) : sections[0]?.items.length;
     $('#biz-title').innerHTML = escape(heading) + (count ? `<small>${count}</small>` : '');
     list.innerHTML = sections.map(({ title, items }, i) => `<section>
-      ${i || keyword ? `<h3>${escape(title)}<small>${items.length}</small></h3>` : ''}
+      ${i || keyword || grouped ? `<h3>${escape(title)}<small>${items.length}</small></h3>` : ''}
       <div class="biz-grid">${items.map(card).join('')}</div>
     </section>`).join('');
     if (!sections.length) {
@@ -315,8 +357,9 @@ function createPortal() {
         : '这个分类还没有网址。<button data-category="all">浏览全部网址</button>';
       list.innerHTML = `<p class="biz-empty" role="status">${message}</p>`;
     }
-    for (const button of $$('.biz-categories button')) {
+    for (const button of $$('.biz-topic button')) {
       button.setAttribute('aria-pressed', String(button.dataset.category === category));
+      button.classList.toggle('biz-parent-active', button.dataset.category === active?.parent);
     }
     for (const button of $$('.biz-header nav button')) {
       if (button.hasAttribute('data-home') ? !saved : saved) button.setAttribute('aria-current', 'page');
@@ -327,12 +370,12 @@ function createPortal() {
   function refresh({ groups: data, error } = {}) {
     status = error ? 'error' : data ? 'ready' : 'loading';
     byId.clear();
-    const order = id => groupOrder.includes(id) ? groupOrder.indexOf(id) : groupOrder.length;
-    groups = (data ?? []).map(group => {
+    const groups = (data ?? []).map(group => {
       const items = group.items.map(item => siteInfo(item, group)).filter(Boolean);
       for (const site of items) byId.set(site.id, site);
       return { id: group.id, title: group.title, items };
-    }).sort((a, b) => order(a.id) - order(b.id));
+    });
+    renderCategories(groups);
     renderPins();
     renderGroups();
     if (dialog.open) showMatches();
@@ -365,10 +408,15 @@ function createPortal() {
     } else {
       $('#biz-workspace').scrollIntoView({ block: 'start' });
     }
-    const row = $('.biz-categories > div');
-    const selected = $('button[aria-pressed="true"][data-category]');
-    if (row.scrollWidth > row.clientWidth) {
-      row.scrollLeft = selected ? selected.offsetLeft - row.clientWidth / 2 + selected.offsetWidth / 2 : 0;
+    const selected = categoryList.querySelector('[aria-pressed="true"]');
+    if (categoryList.scrollWidth > categoryList.clientWidth) {
+      const main = selected?.closest('.biz-topic');
+      categoryList.scrollLeft = main ? main.offsetLeft - (categoryList.clientWidth - main.offsetWidth) / 2 : 0;
+    } else if (selected) {
+      const top = selected.getBoundingClientRect().top - categoryList.getBoundingClientRect().top;
+      if (top < 0 || top + selected.offsetHeight > categoryList.clientHeight) {
+        categoryList.scrollTop += top - (categoryList.clientHeight - selected.offsetHeight) / 2;
+      }
     }
   }
 
@@ -377,19 +425,19 @@ function createPortal() {
     const keyword = findInput.value.toLowerCase().trim();
     const matches = keyword ? [...byId.values()].filter(site => site.text.includes(keyword)) : favorites();
     const actions = [
-      ...categories.map(cat => [cat.title, cat.icon, `data-category="${cat.id}"`]),
+      ...Array.from(choices.values(), cat => [cat.title, cat.icon, `data-category="${escape(cat.id)}"`]),
       ['我的收藏', 'star', 'data-category="starred"'],
       [getBizTheme() === 'dark' ? '浅色模式' : '深色模式', 'moon', 'data-theme-toggle'],
       ['切换到像素风格', 'box', 'data-switch-style="craft"'],
-      ['目录管理', 'folder-cog', `href="${manager}"`],
       ['3D 家园', 'box', 'href="?view=3d"'],
       ...layouts.map(([id, symbol, label]) => [label, symbol, `data-layout="${id}"`]),
     ].filter(([label]) => label.toLowerCase().includes(keyword));
-    const links = matches.map(site => `<a ${linkAttrs(site)}>${mark(site)}<span>${escape(site.name)}</span><small>${escape(site.host)}</small></a>`);
-    for (const [label, symbol, attrs] of actions) {
+    const websites = matches.map(site => `<a ${linkAttrs(site)}>${mark(site)}<span>${escape(site.name)}</span><small>${escape(site.host)}</small></a>`);
+    const commands = actions.map(([label, symbol, attrs]) => {
       const tag = attrs.startsWith('href') ? 'a' : 'button';
-      links.push(`<${tag} ${attrs}>${icon(symbol)}${label}</${tag}>`);
-    }
+      return `<${tag} ${attrs}>${icon(symbol)}${escape(label)}${attrs.startsWith('data-category') ? '<small>分类</small>' : ''}</${tag}>`;
+    });
+    const links = keyword ? commands.concat(websites) : websites.concat(commands);
     $('.biz-options').innerHTML = links.join('') || '<p>没有找到匹配的网址或操作</p>';
     $('.biz-options').scrollTop = 0;
   }
@@ -436,11 +484,16 @@ function createPortal() {
     if (!button?.hasAttribute('data-menu')) popup('[data-menu]', menu, false);
     if (!button?.hasAttribute('data-calendar')) popup('[data-calendar]', periods, false);
     if (event.target === dialog || event.target.closest('.biz-options a, .biz-options button, [data-close]')) dialog.close();
+    if (event.target === catalog || event.target.closest('[data-close-catalog], #biz-catalog [data-category]')) catalog.close();
     if (!button || !shell.contains(button)) return;
     const data = button.dataset;
     if ('menu' in data) popup('[data-menu]', menu, menu.hidden);
     if ('calendar' in data) popup('[data-calendar]', periods, periods.hidden);
     if ('find' in data) openFind();
+    if ('catalog' in data) {
+      catalog.showModal();
+      $('.biz-catalog-grid').scrollTop = 0;
+    }
     if ('theme' in data || 'themeToggle' in data) setBizTheme(getBizTheme() === 'dark' ? 'light' : 'dark');
     if ('top' in data) window.scrollTo({ top: 0 });
     if ('home' in data) selectCategory('all', true);
@@ -460,7 +513,7 @@ function createPortal() {
   });
 
   document.addEventListener('keydown', event => {
-    if (getSiteStyle() !== 'business' || event.isComposing || event.defaultPrevented) return;
+    if (getSiteStyle() !== 'business' || catalog.open || event.isComposing || event.defaultPrevented) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
       if (dialog.open) dialog.close();
@@ -489,6 +542,7 @@ function createPortal() {
   }
   function styleChanged() {
     if (dialog.open) dialog.close();
+    if (catalog.open) catalog.close();
     closePopups();
     clock();
     updateTop();
