@@ -3,6 +3,7 @@ import { model } from '../rain-shop/model.js';
 import { houses } from './beijing-house.js';
 import { gardenWalls, newYearPlaque } from './beijing-walls.js';
 import { rooftopMagpie } from './beijing-magpie.js';
+import { snowDepth, snowLayer } from './beijing-snow.js';
 
 const navy = 0x243051, brick = 0x586b8d, stone = 0x879bb6, snow = 0xdcefff;
 const red = 0xce2625, gold = 0xf8ae42, bark = 0x48313a, copper = 0x9f4930;
@@ -10,8 +11,8 @@ const tau = 2*Math.PI;
 
 // Warm pools of light fall into the colder blue shadow around the walls.
 function courtyard(parts) {
-  const {box,rod,ball,panel,shadow,random}=parts;
-  box(0,-.078,0,12,.078,12,0x9eb6d9);
+  const {box,rod,snow:cap,panel,shadow,random}=parts;
+  cap.paving(0,-.078,0,12,.078,12,0xc9e1fa);
   gardenWalls(parts);
   for(const s of [-1,1]) {
     shadow(s*3.37,0,.782,2.4,6,.47);
@@ -24,13 +25,13 @@ function courtyard(parts) {
       for(let j=.17+row%2*.232;j<w;j+=.486)box(x+j-w*.5,y,4.25,.016,h/8,.014,0x3d4d6c);
     }
     box(x,h,4.11,w,.109,.402,navy);
-    box(x,h+.113,4.11,w,.105,.409,snow);
+    cap.box(x,h+.113,4.11,w,.105,.409,snow);
     for(let j=.16;j<w;j+=.234)rod([x-w*.5+j,h+.082,3.887],[x-w*.5+j,h+.082,4.356],.076,brick,6);
     for(let j=0;j<=w;j+=1.874) {
       const u=x+j-w*.5;
       box(u,0,4.109,.23,h+.216,.383,navy);
       box(u,h+.216,4.109,.289,.053,.424,stone);
-      ball(u,h+.274,4.12,.176,.087,.238,snow);
+      cap.ball(u,h+.274,4.12,.176,.087,.238,snow);
     }
   }
   newYearPlaque(parts);
@@ -44,12 +45,12 @@ function courtyard(parts) {
   shadow(-.22,0,-1.566,9.48,2.3,.58);
   shadow(-.51,0,4.13,11.7,1.814,.57);
   for(let i=0;i<9;i++) for(let j=-1;j<=1;j++){
-    const color = [0x7e92af,0x8291ac,0x9ba7bd][(i+j+3)%3];
-    box(j*.443,.001,-1.406+.554*i,.427,.034,.534,color);
+    const color = [0x98b0cd,0xa3b9d3,0xb3c6df][(i+j+3)%3];
+    cap.paving(j*.443,.001,-1.406+.554*i,.427,.034,.534,color);
   }
-  for(let i=0;i<6;i++)for(let j=0;j<2;j++)box(.891+i*.537,.001,2.531+j*.483,.519,.036,.463,stone);
-  for(let j=0;j<3;j++)box(3.339,.001,3.49+j*.655,1.257,.032,.632,stone);
-  for(let i=0;i<19;i++)for(let j=0;j<2;j++)box(-5.658+i*.628,.002,4.966+j*.545,.608,.025,.526,0x96add2);
+  for(let i=0;i<6;i++)for(let j=0;j<2;j++)cap.paving(.891+i*.537,.001,2.531+j*.483,.519,.036,.463,0xa3b9d3);
+  for(let j=0;j<3;j++)cap.paving(3.339,.001,3.49+j*.655,1.257,.032,.632,0xa3b9d3);
+  for(let i=0;i<19;i++)for(let j=0;j<2;j++)cap.paving(-5.658+i*.628,.002,4.966+j*.545,.608,.025,.526,0xbad0ea);
   // Footprints meander in from the hutong. Low icy rims catch the lamplight.
   for(let i=0;i<17;i++) {
     const t=i/16, side=i%2?1:-1;
@@ -57,23 +58,24 @@ function courtyard(parts) {
     const a=.148*side-.917*t**9;
     for(const [du,r] of [[-.103,.057],[.055,.097]]) {
       const u=x+du*Math.cos(a), v=z+du*Math.sin(a);
-      ball(u,.03,v,r*1.17,.009,.085,snow);
-      ball(u,.039,v+.014,r,.009,.061,i<5?0x8299bb:0x7085ab);
+      const start=.59+.21*t;
+      cap.ball(u,.03,v,r*1.17,.009,.085,snow,0,start);
+      cap.ball(u,.039,v+.014,r,.009,.061,i<5?0x8299bb:0x7085ab,0,start);
     }
   }
   for(let j=0;j<54;j++){
     const s=j%2?1:-1;
     const pos=j<21?[s*(.757+random()*.11),random()*3.13-1.42]:
       j<35?[random()*5.6-2.8,-1.6]:[random()*6.93-5.195,4.499];
-    ball(pos[0],.019,pos[1],.171+random()*.179,.046+random()*.107,.187+random()*.171,snow);
+    cap.ball(pos[0],.019,pos[1],.171+random()*.179,.046+random()*.107,.187+random()*.171,snow);
   }
   for(let i=0;i<11;i++) {
     const x=-5.433+i*1.087;
-    ball(x,.017,5.789,.527,.106,.175,snow,1);
+    cap.ball(x,.017,5.789,.527,.106,.175,snow,1);
   }
 }
 
-function hutong({rod,box,ball,cone,glow,shadow,random}) {
+function hutong({rod,box,ball,cone,glow,shadow,random,snow:cap}) {
   // Roadside lamp with an enamel shade and a frosted bulb.
   const x=-5.228,z=4.76;
   cone(x,.033,z,.172,.078,3.081,navy);
@@ -81,7 +83,7 @@ function hutong({rod,box,ball,cone,glow,shadow,random}) {
   rod([x,2.71,z],[x+.389,3.167,z],.036,navy);
   rod([x,3.071,z],[x+.689,3.176,z],.053,navy);
   cone(x+.677,3.01,z,.346,.101,.147,navy,16);
-  cone(x+.677,3.062,z,.337,.083,.149,snow,16);
+  cap.cone(x+.677,3.062,z,.337,.083,.149,snow,16);
   ball(x+.677,2.91,z,.149,.171,.151,0xfff1a2,1);
   glow(x+.677,2.856,z+.026,2.588,0xffb041,.85);
   glow(x+.655,.096,z+.082,2.747,0xff9a40,.258);
@@ -92,7 +94,7 @@ function hutong({rod,box,ball,cone,glow,shadow,random}) {
     box(u,h-.21,4.49,.1,.086,.85,navy);
     for(const v of [4.17,4.81]) {
       cone(u,h-.126,v,.058,.038,.107,stone,8);
-      cone(u,h-.019,v,.059,.057,.049,snow,8);
+      cap.cone(u,h-.019,v,.059,.057,.049,snow,8);
     }
   }
   for(const v of [4.17,4.81]) {
@@ -114,7 +116,7 @@ function hutong({rod,box,ball,cone,glow,shadow,random}) {
   strut(fork,[.347,1.064]); strut([.347,1.064],[.163,1.016]);
   ball(...at(-.242,.809),.179,.061,.093,bark);
   box(-1.599,.759,4.495,.29,.199,.261,0x9a7855,0,true);
-  box(-1.599,.955,4.495,.304,.048,.267,snow);
+  cap.box(-1.599,.955,4.495,.304,.048,.267,snow);
   shadow(-2.24,0,4.483,2.25,.642);
   // Split logs and bundled bamboo broom.
   for(let i=0;i<9;i++){
@@ -122,7 +124,7 @@ function hutong({rod,box,ball,cone,glow,shadow,random}) {
     rod([u,y,4.265],[u,y,4.674],.09,bark);
     rod([u,y,4.669],[u,y,4.69],.078,0xbc8051);
   }
-  ball(-3.944,.545,4.413,.321,.118,.265,snow,1);
+  cap.ball(-3.944,.545,4.413,.321,.118,.265,snow,1);
   rod([-1.074,.364,4.519],[-.851,1.535,4.242],.031,copper);
   for(let j=0;j<9;j++)rod([-1.29+random()*.347,.037,4.557],[-1.05,.458,4.519],.021,0xc58f55,5);
 }
@@ -134,15 +136,15 @@ function garden(p,fx) {
   shadow(x,0,z,2.509,2.431,.49);
   cone(x,.01,z,.308,.189,.535,brick);
   cone(x,.53,z,.581,.59,.11,stone,20);
-  cone(x,.641,z,.589,.547,.045,snow,20);
+  p.snow.cone(x,.641,z,.589,.547,.045,snow,20);
   for(let i=0;i<3;i++){
     const u=x+.915*Math.cos(2.07*i+.744),v=z+.915*Math.sin(2.07*i+.744);
     shadow(u,0,v,.855,.884);
     cone(u,0,v,.209,.176,.322,brick);
     cone(u,.315,v,.242,.242,.086,stone);
-    ball(u,.415,v,.255,.086,.267,snow,1);
+    p.snow.ball(u,.415,v,.255,.086,.267,snow,1);
   }
-  box(x,.682,z,.729,.037,.428,copper);
+  box(x,.64,z,.729,.079,.428,copper);
   ball(x-.073,.841,z,.19,.134,.154,0x296677,1);
   cone(x-.073,.937,z,.118,.061,.062,gold,10);
   rod([x+.056,.822,z],[x+.24,.931,z],.04,0x246676);
@@ -165,7 +167,8 @@ function garden(p,fx) {
   }
   // Water crock and a glowing coal stove at the corner of the verandah.
   cone(-2.643,0,-1.044,.247,.364,.578,0x325171);
-  cone(-2.643,.578,-1.044,.376,.376,.062,snow);
+  cone(-2.643,.578,-1.044,.368,.368,.062,0x325171);
+  p.snow.cone(-2.643,.578,-1.044,.376,.376,.062,snow);
   cone(-2.643,.638,-1.044,.306,.302,.019,0x93c9ee);
   shadow(-2.616,0,-1.065,1.431,1.304);
   cone(1.503,0,-.964,.226,.236,.41,copper,10);
@@ -176,7 +179,7 @@ function garden(p,fx) {
   fx.smoke(1.503,.528,-.967,1.008,.444,0xffe8cf,.25);
 }
 
-function tree(scene,parts,fx,x,z,plum) {
+function tree(scene,parts,fx,x,z,plum,depth) {
   const {shadow,random}=parts;
   const pivot=new THREE.Group(), branches=new THREE.Group();
   branches.position.set(-x,0,-z);
@@ -184,19 +187,20 @@ function tree(scene,parts,fx,x,z,plum) {
   pivot.add(branches);
   scene.add(pivot);
   const {rod,ball,finish}=model(branches);
+  const cap=snowLayer(branches,depth);
   const size = plum?.757:1;
   const point=(u,y,v)=>[x+u*size,y*size,z+v*size];
   const limb=(a,b,r)=>{
     rod(point(...a),point(...b),r*size,bark,7);
     if(Math.abs(a[0]-b[0])+Math.abs(a[2]-b[2])>.29) {
       const top = ([u,y,v])=>point(u,y+r*.936,v);
-      rod(top(a),top(b),r*.605*size,snow,6);
+      cap.rod(top(a),top(b),r*.605*size,snow,6);
     }
   };
   const first=[-.13,1.17,.074], fork=[.035,1.855,-.094];
   limb([0,0,0],first,.186); limb(first,fork,.134);
   shadow(x,0,z,1.836,1.532);
-  ball(x,.095,z,.46,.22,.343,snow,1);
+  cap.ball(x,.095,z,.46,.22,.343,snow,1);
   const ends=[];
   for(let i=0;i<6;i++) {
     const angle=i*2.4, dx=Math.cos(angle), dz=Math.sin(angle)*.761;
@@ -210,7 +214,7 @@ function tree(scene,parts,fx,x,z,plum) {
       const tip=[u,y,v];
       limb(split,tip,.043);
       ends.push(point(...tip));
-      ball(...point((split[0]+u)*.5,(split[1]+y)*.5+.051,(split[2]+v)*.5),.223,.073,.161,snow);
+      cap.ball(...point((split[0]+u)*.5,(split[1]+y)*.5+.051,(split[2]+v)*.5),.223,.073,.161,snow);
       for(let j=0;j<3;j++){
         const bud=[u+.392*(j-1),y+.186+random()*.594,v+.492*(random()-.5)];
         limb(tip,bud,.023);
@@ -225,7 +229,7 @@ function tree(scene,parts,fx,x,z,plum) {
             if(k%3===0)ball(...point(a,b,d+.091),.035,.032,.025,gold);
           }
         } else {
-          ball(...point(...bud),.129,.057,.107,snow);
+          cap.ball(...point(...bud),.129,.057,.107,snow);
         }
       }
     }
@@ -235,6 +239,7 @@ function tree(scene,parts,fx,x,z,plum) {
     for(let i=0;i<36;i++)ball(x+(random()-.5)*1.95,.029,z+(random()-.5)*1.739,.049,.021,.042,0xe73550);
   }
   finish();
+  cap.finish();
   return { ends, pivot, sway({time,wind}) {
     const flutter=Math.sin(6.7*time+x)*.019;
     pivot.rotation.z=wind*(flutter-(plum?.078:.051))+.009*Math.sin(1.9*time+x);
@@ -308,8 +313,10 @@ function falling(scene,tree,icicles) {
     transform.setPosition(x,y,z);
     debris.setMatrixAt(debris.count++,transform);
   }
-  return ({time,gust})=>{
+  return ({time,gust,snow:depth})=>{
     debris.count=0;
+    debris.visible=depth>.32;
+    if(!debris.visible) return;
     for(let i=0;i<tree.ends.length;i++){
       const age=(gust-.052-((i*.363)%1)*.404)/.294;
       if(age<=0 || age>=1)continue;
@@ -319,12 +326,12 @@ function falling(scene,tree,icicles) {
         const t=age*(1+j*.082);
         if(t>=1)continue;
         const spread=1.817*i+j*2.51;
-        const r=(j?.046:.106)*Math.min(1,t*18,(1-t)*3.3);
+        const r=(j?.046:.106)*Math.min(1,t*18,(1-t)*3.3)*depth;
         flake(tip.x+t*(.74+.62*Math.sin(spread)),tip.y*(1-t*t),
           tip.z+t*.66*Math.cos(spread),r);
       }
     }
-    for(let i=0;i<icicles.length;i++){
+    for(let i=0;depth>=1 && i<icicles.length;i++){
       const [x,y,z]=icicles[i];
       const age=(time*(.182+.029*(i%3))+i*.367)%1;
       const t=Math.max(0,(age-.814)/.116);
@@ -350,12 +357,15 @@ function winterLight(buildings,pools) {
   const moon={value:0};
   for(const mesh of buildings.children){
     if(!mesh.material.vertexColors)continue;
+    const surface=mesh.material.onBeforeCompile;
+    const key=mesh.material.customProgramCacheKey();
+    mesh.material.customProgramCacheKey=()=>key+'-winter-light';
     mesh.material.onBeforeCompile=shader=>{
       shader.uniforms.lamps={value:pools};
       shader.uniforms.moon=moon;
       shader.vertexShader='varying vec3 winterPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
         #include <begin_vertex>
-        winterPos=position;
+        winterPos=transformed;
       `);
       shader.fragmentShader=`
         varying vec3 winterPos;
@@ -364,11 +374,12 @@ function winterLight(buildings,pools) {
       `+shader.fragmentShader.replace('#include <color_fragment>',`
         #include <color_fragment>
         vec3 p=winterPos;
-        if(p.y>2.05 && diffuseColor.b>.33){
+        if(p.y>2.05 && diffuseColor.b>.24){
           // A broken bank of cloud passes over the snowy tiles.
           float sky=sin(.91*p.x+.82*p.z-moon)+.57*sin(1.37*p.z+.48*p.x+moon*.69);
           float shade=smoothstep(-1.27,.42,sky);
-          diffuseColor.rgb*=mix(vec3(.61,.72,.9),vec3(1.),shade);
+          float cloud=(1.-shade)*smoothstep(.24,.48,diffuseColor.b);
+          diffuseColor.rgb*=mix(vec3(1.),vec3(.61,.72,.9),cloud);
         }
         if(p.y<1.51){
           float ground=1.-smoothstep(.15,1.51,p.y);
@@ -389,6 +400,7 @@ function winterLight(buildings,pools) {
           diffuseColor.b*=1.-.58*light;
         }
       `);
+      surface(shader);
     };
   }
   return time=>{moon.value=time*.54;};
@@ -397,15 +409,18 @@ function winterLight(buildings,pools) {
 export function buildScene(scene,parts,fx) {
   const lights=lanterns(scene), icicles=[];
   const buildings=new THREE.Group(), homes=model(buildings);
+  const depth={value:0};
+  homes.snow=snowLayer(buildings,depth);
   scene.add(buildings);
   courtyard(homes);
   const perches=houses(homes,lights.hang,icicles,fx);
   hutong(homes);
   garden(homes,fx);
   homes.finish();
+  homes.snow.finish();
   const clouds=winterLight(buildings,lights.pools);
-  const plum=tree(scene,parts,fx,2.25,1.316,true);
-  const locust=tree(scene,parts,fx,-2.379,2.347,false);
+  const plum=tree(scene,parts,fx,2.25,1.316,true,depth);
+  const locust=tree(scene,parts,fx,-2.379,2.347,false,depth);
   const drift=falling(scene,locust,icicles);
   const bird=rooftopMagpie(scene,perches);
   for(let i=0;i<54;i++) {
@@ -418,6 +433,7 @@ export function buildScene(scene,parts,fx) {
     }
   }
   return phase=>{
+    phase.snow=depth.value=snowDepth(phase);
     clouds(phase.time);
     lights.update(phase);
     plum.sway(phase);

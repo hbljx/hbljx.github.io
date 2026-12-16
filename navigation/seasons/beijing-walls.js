@@ -4,11 +4,13 @@ export function facing(parts, x, z, angle) {
   const at = (u, y, v) => [x+u*c+v*s, y, z-u*s+v*c];
   return {
     at,
+    snow: parts.snow && facing(parts.snow,x,z,angle),
     box: (u,y,v,w,h,d,color,outline=false) => parts.box(...at(u,y,v),w,h,d,color,angle,outline),
     panel: (u,y,v,w,h,W,H,paint) => parts.panel(...at(u,y,v),w,h,angle,W,H,paint),
     rod: (a,b,...args) => parts.rod(at(...a),at(...b),...args),
     cone: (u,y,v,...args) => parts.cone(...at(u,y,v),...args),
-    face: (points,color) => parts.face(points.map(p=>at(...p)),color),
+    icicle: (u,y,v,...args) => parts.icicle(...at(u,y,v),...args),
+    face: (points,...args) => parts.face(points.map(p=>at(...p)),...args),
     glow: (u,y,v,...args) => parts.glow(...at(u,y,v),...args),
     random: parts.random,
   };
@@ -152,10 +154,10 @@ function mountains(c) {
   }
 }
 
-function relief({box,panel},x,paint) {
+function relief({box,panel,snow:cap},x,paint) {
   box(x,.307,.116,2.045,.865,.089,slate,true);
   box(x,.36,.168,1.945,.76,.049,stone);
-  box(x,1.161,.144,2.066,.044,.114,snow);
+  cap.box(x,1.161,.144,2.066,.044,.114,snow);
   panel(x,.74,.199,1.844,.692,210,80,c=>{
     c.fillStyle='#bacce1'; c.fillRect(0,0,210,80);
     paint(c);
@@ -179,7 +181,7 @@ function wall(local,length,bays) {
     for(let x=start+.25*(1+row%2);x<length/2;x+=.5)box(x,.163*row,.107,.015,.163,.014,slate);
   }
   box(0,1.313,0,length,.114,.326,ink);
-  box(0,1.424,0,length,.101,.34,snow);
+  local.snow.box(0,1.424,0,length,.101,.34,snow);
   for(let x=start+.12;x<length/2;x+=.232)rod([x,1.38,-.18],[x,1.38,.197],.078,brick,7);
   for(let i=0;i<=bays.length;i++){
     const x=start+step*i;
@@ -187,7 +189,7 @@ function wall(local,length,bays) {
       box(x,0,0,.256,1.403,.329,slate);
       box(x,0,0,.344,.257,.366,brick);
       box(x,1.351,0,.366,.118,.408,brick);
-      box(x,1.469,0,.391,.106,.424,snow);
+      local.snow.box(x,1.469,0,.391,.106,.424,snow);
       if(bays.length===3 || i===2)knot(local,x,1.348,.208,.857);
     }
     if(i<bays.length){
@@ -203,7 +205,7 @@ export function gardenWalls(parts) {
     for(const z of [-5.7,4.1]){
       parts.box(s*5.816,0,z,.329,1.414,.329,slate);
       parts.box(s*5.816,1.351,z,.364,.128,.369,brick);
-      parts.ball(s*5.816,1.496,z,.224,.137,.222,snow,1);
+      parts.snow.ball(s*5.816,1.496,z,.224,.137,.222,snow,1);
     }
   }
   wall(facing(parts,0,-5.7,Math.PI),11.632,[null,mountains,plum,null]);

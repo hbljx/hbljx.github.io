@@ -61,13 +61,13 @@ export function atmosphere(scene, parts, season, vents, lights) {
   geometry.setAttribute('motion',new THREE.Float32BufferAttribute(motion,4));
   geometry.setAttribute('seed',new THREE.Float32BufferAttribute(appearance,2));
   geometry.setAttribute('tint',new THREE.Float32BufferAttribute(tint,4));
-  const uniforms={time:{value:0}, wind:{value:0}, warmth:{value:0}, width:{value:1}};
+  const uniforms={time:{value:0}, wind:{value:0}, warmth:{value:0}, width:{value:1}, snow:{value:1}};
   const material=new THREE.ShaderMaterial({
     uniforms,transparent:true,depthWrite:false,
     vertexShader:`
       attribute vec4 motion, tint;
       attribute vec2 seed;
-      uniform float time, wind, warmth, width;
+      uniform float time, wind, warmth, width, snow;
       varying vec4 color;
       varying float kind;
       void main(){
@@ -77,6 +77,7 @@ export function atmosphere(scene, parts, season, vents, lights) {
         float size=motion.y;
         color=tint;
         if(kind<.5){
+          color.a*=max(snow,smoothstep(.55,2.8,time));
           // Snow that reaches a window or a doorway has already hit the roof.
           p.y=motion.z*(1.-t);
           float eddy=time*(1.4+seed.x)+seed.y*29.;
@@ -102,7 +103,7 @@ export function atmosphere(scene, parts, season, vents, lights) {
           color.a*=.08+.92*pow(.5+.5*sin(time*motion.w+seed.y*22.),2.);
         }else if(kind<3.5){
           // Only a few crystals catch the light at any one time.
-          color.a=pow(max(0.,cos(time*motion.w+seed.x*27.)),42.);
+          color.a=pow(max(0.,cos(time*motion.w+seed.x*27.)),42.)*smoothstep(.28,.85,snow);
           size*=.5+.5*color.a;
         }else if(kind<4.5){
           color.a=warmth*(.95+.05*sin(seed.y*11.+time*2.3));
@@ -156,6 +157,7 @@ export function atmosphere(scene, parts, season, vents, lights) {
   scene.add(dots);
   return (phase,renderer)=>{
     uniforms.time.value=phase.time;
+    uniforms.snow.value=phase.snow??1;
     uniforms.wind.value=phase.wind;
     const t=phase.time;
     uniforms.warmth.value=season==='castle'

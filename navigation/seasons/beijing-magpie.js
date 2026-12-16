@@ -88,7 +88,7 @@ export function rooftopMagpie(scene,[north,east,west]) {
     flight(west,north,1.6,1.71,-.51,-.14,1.67),
   ];
   const period=flights.reduce((sum,f)=>sum+f.wait+f.duration,0);
-  return ({time,reduced})=>{
+  return ({time,reduced,snow})=>{
     let age=reduced?0:time%period, i=0;
     while(i<flights.length-1 && age>=flights[i].wait+flights[i].duration){
       age-=flights[i].wait+flights[i].duration;
@@ -104,11 +104,14 @@ export function rooftopMagpie(scene,[north,east,west]) {
     const hop=.096*Math.sin(turn*Math.PI);
     const spread=smoothstep(t,0,.125)*(1-smoothstep(t,.87,1));
     const beat=Math.sin(tau*t*(i===1?8:6));
+    // Rest on the bare ridge first, then follow its rising snow cap.
+    const drop=.119*(1-smoothstep(snow,.1,1));
     root.position.set(lerp(a[0],b[0],q)+bendX*arc,
-      lerp(a[1],b[1],q)+lift*4*t*(1-t)+hop-.035*beat*spread,
+      lerp(a[1],b[1],q)-drop+lift*4*t*(1-t)+hop-.035*beat*spread,
       lerp(a[2],b[2],q)+bendZ*arc);
     const ridge=t<.5?a:b;
     contact.position.fromArray(ridge);
+    contact.position.y-=drop;
     contact.rotation.y=ridge===north?0:Math.PI/2;
     contact.visible=spread<1;
     contact.scale.setScalar(1-spread);

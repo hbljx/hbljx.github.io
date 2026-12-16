@@ -98,14 +98,16 @@ export function model(parent) {
   }
 
   function finish() {
+    let solid;
     if (positions.length) {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
       geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
       geometry.setIndex(indices);
-      parent.add(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+      solid = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
         vertexColors: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
-      })));
+      }));
+      parent.add(solid);
     }
     if (edges.length) {
       const geometry = new THREE.BufferGeometry();
@@ -121,10 +123,12 @@ export function model(parent) {
     outlineCube.dispose();
     for (const shape of cylinders.values()) shape.dispose();
     for (const shape of ellipsoids.values()) shape.dispose();
+    return solid;
   }
 
   let seed = 53813;
   return { box, rod, panel, finish, slab, ball, cone, face,
+    get vertexCount() { return positions.length / 3; },
     random: () => (seed = seed * 16807 % 2147483647) / 2147483647,
     glow: (x,y,z,d,paint,alpha) => halos.push([x,y,z,d,d,paint,alpha]),
     shadow: (x,y,z,w,d,alpha = .55) => contacts.push([x,y+.009,z,w,d,0x080e27,alpha]),

@@ -9,7 +9,7 @@ const teal = 0x17797f, gold = 0xffb953, amber = 0xffbe58, lit = 0xffe999;
 // A shallow curved profile under the snow mantle; exposed clay barrel ends,
 // raised gable coping and turned ridge caps remain visible from either side.
 function roof(local, width, depth, eave, rise, icicles, perch=0) {
-  const {box,rod,face,cone,random,at} = local;
+  const {box,rod,face,snow:cap,random,at} = local;
   const w = width/2, d = depth/2, top = eave+rise;
   const n = Math.round(width/.226);
   const profile = [[0,1],[.42,.47],[.77,.15],[1,0]];
@@ -25,7 +25,7 @@ function roof(local, width, depth, eave, rise, icicles, perch=0) {
         const x = (w-.087)*gable;
         face([[x,eave,0],P(x,i),P(x,i+1),[x,eave,side*d]],grey);
         rod(P(x,i,.076),P(x,i+1,.076),.119,tile,7);
-        rod(P(x,i,.161),P(x,i+1,.161),.073,snow,7);
+        cap.rod(P(x,i,.161),P(x,i+1,.161),.073,snow,7);
         rod(P(x,i,-.045),P(x,i+1,-.045),.086,ink,6);
       }
     }
@@ -48,7 +48,7 @@ function roof(local, width, depth, eave, rise, icicles, perch=0) {
         const b=layer(j,i+1);
         for(let k=0;k<3;k++){
           if((j===0 && k<2)||(j===n && k>0))continue;
-          face([a[k],a[k+1],b[k+1],b[k]],palette[i][k]);
+          cap.face([a[k],a[k+1],b[k+1],b[k]],palette[i][k]);
         }
         a=b;
       }
@@ -64,7 +64,7 @@ function roof(local, width, depth, eave, rise, icicles, perch=0) {
     for(let j=1;j<=n*2;j++){
       const b=bank((-w+.121)*(1-j/n));
       for(let k=0;k<3;k++){
-        face([a[k],a[k+1],b[k+1],b[k]],palette[1][k===0?1:k===1?0:2]);
+        cap.face([a[k],a[k+1],b[k+1],b[k]],palette[1][k===0?1:k===1?0:2],true);
       }
       a=b;
     }
@@ -73,24 +73,24 @@ function roof(local, width, depth, eave, rise, icicles, perch=0) {
       const lip = .026+random()*.073;
       rod([x,eave+.02,side*(d-.32)],[x,eave-.04,side*(d+lip)],.101,tile,8);
       rod([x,eave-.04,side*(d+lip)],[x,eave-.04,side*(d+lip+.022)],.071,ink,7);
-      rod([x,eave+.16,side*(d-.28)],[x,eave+.089,side*(d+lip)],.067+lip*.29,snow,7);
+      cap.rod([x,eave+.16,side*(d-.28)],[x,eave+.089,side*(d+lip)],.067+lip*.29,snow,7);
       if (side>0 && random()<.33) {
         const h = .075 + random()*.274;
-        cone(x,eave-.065-h,d+lip,.007,.039,h,0x9ed5f6,5);
+        cap.icicle(x,eave-.065-h,d+lip,.007,.039,h,0x9ed5f6,5);
         if(h>.258) icicles.push(at(x,eave-.07-h,d+lip));
       }
     }
-    box(0,eave+.025,side*(d-.04),width-.2,.106,.18,snow);
+    cap.box(0,eave+.025,side*(d-.04),width-.2,.106,.18,snow);
     const x = side*(w-.079);
     rod([x,eave, d-.059],[x+side*.035,eave+.2,d+.088],.114,ink,6);
-    rod([x,eave+.133,d-.059],[x+side*.035,eave+.273,d+.088],.091,snow,6);
+    cap.rod([x,eave+.133,d-.059],[x+side*.035,eave+.273,d+.088],.091,snow,6);
     box(x,top+.073,0,.155,.33,.26,slate,true);
     rod([x,top+.3,0],[x-side*.19,top+.45,0],.099,slate,6);
-    rod([x,top+.38,0],[x-side*.19,top+.5,0],.071,snow,6);
+    cap.rod([x,top+.38,0],[x-side*.19,top+.5,0],.071,snow,6);
   }
   box(0,top-.08,0,width,.264,.23,ink,true);
   box(0,top+.054,0,width+.04,.083,.25,grey);
-  rod([-w,top+.192,0],[w,top+.192,0],.111,snow,8);
+  cap.rod([-w,top+.192,0],[w,top+.192,0],.111,snow,8);
   return at(perch,top+.192+.111,0);
 }
 
@@ -258,7 +258,7 @@ function backWindow(local,u,top,width,height) {
   box(u,y-.068,.027,width+.18,height+.153,.047,slate,true);
   lattice(local,u,y,.102,width,height,true);
   box(u,y-.093,.089,width+.273,.083,.16,ink);
-  box(u,y-.024,.11,width+.237,.041,.122,snow);
+  local.snow.box(u,y-.024,.11,width+.237,.041,.122,snow);
   box(u,top+.012,.095,width+.151,.046,.115,teal);
 }
 
@@ -275,7 +275,7 @@ function gable(local,width,eave,rise,overhang) {
   }
   box(0,eave-.253,.067,width+.034,.082,.128,wood);
   box(0,y-r-.065,.086,r*1.6,.08,.183,slate);
-  box(0,y-r+.015,.106,r*1.53,.042,.161,snow);
+  local.snow.box(0,y-r+.015,.106,r*1.53,.042,.161,snow);
   // A recessed round vent and stepped brick courses in the triangular peak.
   const v=overhang-.087, h=eave+.411*rise;
   for(let i=1;i<=3;i++){
@@ -334,8 +334,8 @@ function northRoom(parts,lantern,icicles,fx) {
     parts.box(x,3.705,z,.439,1.206,.428,slate,0,true);
     for(let i=0;i<6;i++)parts.box(x,4.174+.124*i,z,.453,.019,.444,grey);
     parts.box(x,4.895,z,.566,.099,.543,ink);
-    parts.box(x,4.994,z,.569,.08,.545,snow);
-    parts.box(x,5.074,z,.327,.014,.326,ink);
+    parts.snow.box(x,4.994,z,.569,.08,.545,snow);
+    parts.box(x,4.994,z,.327,.094,.326,ink);
     fx.smoke(x,5.089,z,2.07,.919,0xe2ecff,.32,true);
   }
   return perch;
@@ -420,7 +420,7 @@ function gate(parts,lantern,icicles,fx) {
   const {box,panel,rod,at,glow,cone}=local;
   box(0,.009,0,2.75,.134,1.015,slate,true);
   box(0,.003,.616,2.35,.074,.295,grey,true);
-  box(0,.075,.591,2.35,.032,.19,snow);
+  local.snow.box(0,.075,.591,2.35,.032,.19,snow);
   // A warm stone passage from the snowy lane to the paved path in the yard.
   for(let i=0;i<3;i++) {
     box(0,.042,-.63-i*.235,1.42,.082-.031*i,.229,i%2?0xbd8b69:0xe5b480);
@@ -442,7 +442,7 @@ function gate(parts,lantern,icicles,fx) {
     box(1.17*side,.024,.634,.324,.29,.332,grey,true);
     rod([side*1.17,.419,.516],[side*1.17,.419,.755],.205,slate,12);
     rod([side*1.17,.419,.755],[side*1.17,.419,.777],.148,grey,12);
-    cone(1.17*side,.591,.634,.175,.094,.067,snow,8);
+    local.snow.cone(1.17*side,.591,.634,.175,.094,.067,snow,8);
     lantern(...at(1.206*side,1.996,.638),.291);
     glow(1.206*side,1.373,.857,2.166,0xff612a,.34);
   }
