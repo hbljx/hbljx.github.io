@@ -174,13 +174,22 @@ export function mountSearchObservatory(environment) {
 
   function resize() {
     const { width, height } = canvas.getBoundingClientRect();
-    const density = Math.min(Math.max(devicePixelRatio || 1, viewer?.density ?? 1), 2);
+    // Avoid rendering twice the native resolution of an already large canvas.
+    const density = Math.min(Math.max(devicePixelRatio || 1, viewer?.density ?? 1), 2, Math.max(1, 1600 / width));
     canvas.width = Math.round(width * density);
     canvas.height = Math.round(height * density);
     phase.compact = width < 400;
     draw();
   }
   new ResizeObserver(resize).observe(canvas);
+  const copy = stage?.querySelector('.hero-copy');
+  if (copy) {
+    const fitPortrait = new ResizeObserver(() => {
+      if (!phase.reduced && copy.offsetHeight) environment.style.setProperty('--copy-top', copy.offsetTop + 'px');
+    });
+    fitPortrait.observe(stage);
+    fitPortrait.observe(copy);
+  }
 
   function suspend() {
     environment.removeAttribute('data-effect-visible');

@@ -127,10 +127,10 @@ try {
   await page.locator('.biz-tools [data-theme]').click();
   assert.equal(await page.getAttribute('html', 'data-biz-theme'), 'dark');
 
-  const pins = page.locator('#biz-pins a');
-  assert(await pins.count() > 0);
-  const target = await pins.first().getAttribute('href');
-  assert.equal((await openLink(page, pins.first())).href, target);
+  assert.equal(await page.locator('.biz-shelf, #biz-pins').count(), 0);
+  const firstLink = page.locator('.biz-card a').first();
+  const target = await firstLink.getAttribute('href');
+  assert.equal((await openLink(page, firstLink)).href, target);
   await page.keyboard.press('Control+k');
   await page.fill('#biz-cmdk input', '目录管理');
   assert.equal(await page.locator('#biz-cmdk :is(a,button)').filter({ hasText: '目录管理' }).count(), 0);
@@ -140,11 +140,10 @@ try {
   await page.keyboard.press('Escape');
   await page.locator('#biz-cmdk').waitFor({ state: 'hidden' });
 
-  // A new favorite must appear even if the shortcut row is already full.
+  // Favorites stay available from the header after removing the homepage row.
   const add = page.locator('.biz-card:has([data-star][aria-pressed=false])').first();
   const addedUrl = await add.locator('a').getAttribute('href');
   await add.locator('[data-star]').click();
-  assert.equal(await pins.first().getAttribute('href'), addedUrl);
 
   await page.fill('#biz-filter', 'no-matching-website-12345');
   assert.equal(await page.locator('.biz-card').count(), 0);
@@ -164,19 +163,19 @@ try {
 
   await page.locator('.biz-header nav [data-category=starred]').click();
   const stars = page.locator('.biz-card [data-star][aria-pressed=true]');
-  assert((await urls('.biz-card a')).includes(addedUrl));
+  assert.equal(await firstLink.getAttribute('href'), addedUrl);
   for (let n = await stars.count(); n > 0; n--) await stars.first().click();
-  assert.equal(await pins.count(), 0);
+  assert.equal(await page.locator('.biz-card').count(), 0);
   await page.reload();
   await page.locator('.biz-card').first().waitFor();
-  assert.equal(await pins.count(), 0);
+  assert.equal(await stars.count(), 0);
   assert.equal(await page.getAttribute('html', 'data-biz-theme'), 'dark');
   await page.locator('.biz-tools [data-theme]').click();
   assert.equal(await page.getAttribute('html', 'data-biz-theme'), 'light');
   assert.equal(await page.locator('.biz-search :checked').inputValue(), 'baidu');
   const first = page.locator('.biz-card').first();
   await first.locator('[data-star]').click();
-  assert.equal(await pins.first().getAttribute('href'), await first.locator('a').getAttribute('href'));
+  assert.equal(await stars.count(), 1);
   await page.context().close();
 
   const phone = await openPage(true);

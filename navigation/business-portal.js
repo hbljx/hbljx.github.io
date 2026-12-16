@@ -138,16 +138,7 @@ function hero() {
 }
 
 function directory() {
-  return `<section class="biz-shelf" aria-label="我的收藏">
-    <div class="biz-wrap">
-      <div class="biz-shelf-title">
-        <h2>${icon('star')}我的收藏</h2>
-        <button data-category="starred">查看全部 ${icon('chevron-right')}</button>
-      </div>
-      <div id="biz-pins"></div>
-    </div>
-  </section>
-  <div id="biz-workspace" class="biz-wrap">
+  return `<div id="biz-workspace" class="biz-wrap">
     <nav class="biz-categories" aria-label="网址分类">
       <div class="biz-category-head">
         <h2>网址分类</h2>
@@ -226,7 +217,6 @@ function createPortal() {
   const findInput = $('#biz-cmdk input');
   const catalog = $('#biz-catalog');
   const categoryList = $('.biz-category-list');
-  const pins = $('#biz-pins');
   const list = $('#biz-groups');
   const menu = $('#biz-mobile');
   const periods = $('#biz-periods');
@@ -274,14 +264,7 @@ function createPortal() {
     return `href="${escape(site.url)}" target="_blank" rel="noopener noreferrer"`;
   }
   const favorites = () => stars.map(id => byId.get(id)).filter(Boolean);
-  function renderPins() {
-    const items = favorites();
-    pins.innerHTML = items.slice(0, 8).map((site, index) => `<a ${linkAttrs(site)} title="${escape(site.name)} (Alt+${index + 1})">
-      ${mark(site)}<span>${escape(site.id === 'site-1jzpuzc' ? 'QDII 限额' : site.name)}</span></a>`).join('');
-    if (!items.length && status === 'ready') {
-      pins.innerHTML = '<p>点击网址旁的星标，把常用网站放在这里。</p>';
-    }
-  }
+
   function starButton(site) {
     const saved = stars.includes(site.id);
     const label = (saved ? '取消收藏' : '收藏') + escape(site.name);
@@ -376,7 +359,6 @@ function createPortal() {
       return { id: group.id, title: group.title, items };
     });
     renderCategories(groups);
-    renderPins();
     renderGroups();
     if (dialog.open) showMatches();
   }
@@ -385,7 +367,6 @@ function createPortal() {
     const saved = stars.includes(id);
     stars = saved ? stars.filter(key => key !== id) : [id, ...stars];
     save(STARRED_KEY, JSON.stringify(stars));
-    renderPins();
     if (category === 'starred') {
       const index = [...list.querySelectorAll('[data-star]')].indexOf(button);
       renderGroups();
@@ -533,7 +514,8 @@ function createPortal() {
     }
     if (event.altKey && /^[1-8]$/.test(event.key)) {
       event.preventDefault();
-      pins.querySelectorAll('a')[Number(event.key) - 1]?.click();
+      const site = favorites()[Number(event.key) - 1];
+      if (site) window.open(site.url, '_blank', 'noopener,noreferrer');
     }
   });
   const topButton = $('.biz-top');
@@ -558,7 +540,6 @@ function createPortal() {
   window.addEventListener('storage', event => {
     if (event.key === STARRED_KEY || event.key === null) {
       stars = readStars();
-      renderPins();
       renderGroups();
     }
   });
