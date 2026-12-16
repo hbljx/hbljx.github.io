@@ -93,7 +93,9 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   let stage = 'disc';
   let lyricsWingOpen = false;
   let immersive = false;
-  let playing = false;
+  let playback = 'paused';
+  const isWaiting = () => playback === 'loading' || playback === 'buffering';
+  const playRequested = () => playback === 'playing' || isWaiting();
   let scrubbing = false;
   let pending = Number.isFinite(saved.position) && saved.track === currentTrack().id
     ? clamp(saved.position, 0, currentTrack().duration || Infinity) : 0;
@@ -101,7 +103,6 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   let warming = false;
   let libraryReady = false;
   let playToken = 0;
-  let failed = false;
   let timer = 0;
   let timerId = 0;
   let frame = 0;
@@ -122,6 +123,11 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   const miniEl = $('.mc-jukebox-mini');
   const workspaceEl = $('.mc-jukebox-workspace');
   const panelEl = $('.mc-jukebox-panel');
+  const miniReadout = miniEl.querySelector('.mc-readout');
+  const panelReadout = panelEl.querySelector('.mc-readout');
+  const panelPreview = panelReadout.querySelector('.mc-lyrics-bar');
+  const bufferEl = $('.mc-buffer');
+  const bufferTrack = $('.mc-buffer-track');
   const library = $('.mc-library');
   const playlistEl = $('.mc-playlist-box');
   const wingEl = $('.mc-lyrics-wing');
@@ -197,6 +203,10 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
 
   function refreshSelection() {
     const liked = favorites.has(currentTrack().id);
+    const status = {
+      failed: '播放失败', loading: '加载中', buffering: '缓冲中', playing: '正在播放',
+      paused: position() > 0 ? '已暂停' : '已选中',
+    }[playback];
     const like = control('like');
     like.setAttribute('aria-pressed', String(liked));
     like.title = liked ? '取消收藏' : '收藏当前歌曲';
@@ -212,7 +222,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
       slot.setAttribute('aria-selected', String(active));
       slot.tabIndex = active ? 0 : -1;
       const badge = slot.querySelector('.mc-slot-badge');
-      badge.textContent = active ? (failed ? '播放失败' : playing ? '正在播放' : position() > 0 ? '已暂停' : '已选中') : '';
+      badge.textContent = active ? status : '';
       slot.querySelector('.mc-slot-duration').textContent = track.duration ? formatTime(track.duration) : '--:--';
     }
     if (slots[currentIndex].hidden) {
@@ -240,12 +250,54 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     updateProgressUI();
   }
 
-  function updatePlaybackButtonsUI() {
-    root.dataset.playing = String(playing);
-    const label = playing ? '暂停' : '播放';
+  function placeBuffer() {
+    const parent = stage === 'disc' ? root : stage === 'mini' ? miniReadout : panelReadout;
+    if (bufferEl.parentElement !== parent) parent.append(bufferEl);
+    panelReadout.hidden = !isWaiting() && panelPreview.hidden;
+  }
+
+  function updateBuffer() {
+    if (!isWaiting()) return;
+    // Measure only contiguous audio at the intended playhead. This is a display
+    // window, never a threshold for starting playback or requesting more data.
+    const time = position();
+    const target = Math.min(3, duration() - time);
+    const ranges = audio.buffered;
+    let ahead = 0;
+    for (let i = 0; i < ranges.length; i++) {
+      if (ranges.start(i) <= time && ranges.end(i) > time) {
+        ahead = ranges.end(i) - time;
+        break;
+      }
+    }
+    if (ahead > 0 && target > 0) {
+      const percent = Math.min(100, Math.round(100 * ahead / target));
+      bufferTrack.style.setProperty('--buffered', percent + '%');
+      bufferTrack.setAttribute('aria-valuenow', percent);
+      bufferTrack.setAttribute('aria-valuetext', `已缓冲 ${ahead.toFixed(1)} 秒`);
+    } else {
+      bufferTrack.style.removeProperty('--buffered');
+      bufferTrack.removeAttribute('aria-valuenow');
+      bufferTrack.removeAttribute('aria-valuetext');
+    }
+  }
+
+  function setPlayback(state) {
+    playback = state;
+    root.dataset.playing = String(state === 'playing');
+    root.dataset.waiting = String(isWaiting());
+    bufferEl.hidden = !isWaiting();
+    placeBuffer();
+    if (isWaiting()) {
+      const resuming = state === 'buffering';
+      $('.mc-buffer-copy strong').textContent = resuming ? '正在缓冲' : '音乐加载中';
+      $('.mc-buffer-copy span').textContent = resuming ? '请稍候，将自动续播' : '请稍候，将自动播放';
+      updateBuffer();
+    }
+    const label = playRequested() ? '暂停' : '播放';
     for (const button of $$('[data-action="toggle"]')) {
       button.setAttribute('aria-label', label + '音乐');
-      button.querySelector('.mc-play-icon').innerHTML = playing ? ICONS.pause : ICONS.play;
+      button.querySelector('.mc-play-icon').innerHTML = playRequested() ? ICONS.pause : ICONS.play;
     }
     $('.mc-play-label').textContent = label;
     refreshSelection();
@@ -408,7 +460,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
 
   function tick(now) {
     frame = 0;
-    if (document.hidden || !playing || stage === 'disc') return;
+    if (document.hidden || playback !== 'playing' || stage === 'disc') return;
     if (!scrubbing) syncLyrics(position());
     if (!reducedMotion.matches) meter.draw(now, stage === 'mini');
     frame = requestAnimationFrame(tick);
@@ -416,7 +468,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
 
   function updateLoop() {
     cancelAnimationFrame(frame);
-    if (playing && !document.hidden && stage !== 'disc') frame = requestAnimationFrame(tick);
+    if (playback === 'playing' && !document.hidden && stage !== 'disc') frame = requestAnimationFrame(tick);
   }
 
   function layout() {
@@ -432,7 +484,8 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     const parent = single ? library : workspaceEl;
     if (wingEl.parentElement !== parent) parent.append(wingEl);
     wingEl.hidden = !lyricsWingOpen;
-    panelEl.querySelector('.mc-lyrics-bar').hidden = lyricsWingOpen || single;
+    panelPreview.hidden = lyricsWingOpen || single;
+    placeBuffer();
     control('focus').textContent = immersive ? '还原' : '放大';
     const lyricTab = single && lyricsWingOpen;
     for (const tab of $$('.mc-library-tabs button')) {
@@ -491,6 +544,13 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     return mobile.matches ? 8 : 12;
   }
 
+  function positionPlayer(x, y, width) {
+    root.style.left = Math.round(x) + 'px';
+    root.style.top = Math.round(y) + 'px';
+    root.style.bottom = root.style.right = 'auto';
+    if (stage === 'disc') root.style.setProperty('--disc-center', Math.round(x + width / 2) + 'px');
+  }
+
   function applyAnchoredPosition() {
     if (root.classList.contains('is-dragging')) return;
     const vw = document.documentElement.clientWidth;
@@ -511,9 +571,8 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     const { width, height } = root.getBoundingClientRect();
     const x = immersive ? (vw - width) / 2 : h === 'left' ? anchor.x : vw - width - anchor.x;
     const y = immersive ? (vh - height) / 2 : v === 'top' ? anchor.y : vh - height - anchor.y;
-    root.style.left = Math.round(clamp(x, pad, Math.max(pad, vw - width - pad))) + 'px';
-    root.style.top = Math.round(clamp(y, pad, Math.max(pad, vh - height - pad))) + 'px';
-    root.style.bottom = root.style.right = 'auto';
+    positionPlayer(clamp(x, pad, Math.max(pad, vw - width - pad)),
+      clamp(y, pad, Math.max(pad, vh - height - pad)), width);
   }
 
   function notify(message, retry = false) {
@@ -524,18 +583,15 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   }
 
   function markFailure() {
-    if (loadedTrackSrc !== currentTrack().src) return;
+    if (loadedTrackSrc !== currentTrack().src || playback === 'failed') return;
     pending = position();
-    failed = true;
-    playing = false;
-    updatePlaybackButtonsUI();
+    setPlayback('failed');
     notify('这首歌暂时无法播放', true);
   }
 
   function ensureAudioSource() {
     const track = currentTrack();
-    if (loadedTrackSrc === track.src && !failed) return;
-    failed = false;
+    if (loadedTrackSrc === track.src && playback !== 'failed') return;
     loadedTrackSrc = track.src;
     audio.src = encodeAudioSrc(track.src);
   }
@@ -545,25 +601,28 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     notify('');
     warming = false;
     ensureAudioSource();
+    if (audio.paused || !playRequested()) setPlayback('loading');
     try {
-      const playback = audio.play();
+      const request = audio.play();
       if (tracks.every(t => new URL(t.src, location.href).origin === location.origin)) meter.enable();
-      await playback;
+      await request;
+      if (token === playToken) onPlaying();
     } catch (error) {
-      if (token === playToken && error.name !== 'AbortError') markFailure();
+      if (token !== playToken) return;
+      if (error.name === 'AbortError') setPlayback('paused');
+      else markFailure();
     }
   }
 
   function pauseCurrent() {
     playToken++;
     audio.pause();
-    playing = false;
-    updatePlaybackButtonsUI();
+    setPlayback('paused');
     persist();
   }
 
   function togglePlay() {
-    if (playing || !audio.paused) pauseCurrent();
+    if (playRequested()) pauseCurrent();
     else void playCurrent();
   }
 
@@ -571,15 +630,16 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     // Seeking exactly to the end of a FLAC stream can trigger a decoder error.
     // Dispatch the normal end action, or leave a paused track ready to replay.
     const end = duration();
-    if (end && sec >= end && playing) {
+    if (end && sec >= end && playRequested()) {
       handleEnd();
       return;
     }
     const next = clamp(sec, 0, end ? Math.max(0, end - 0.25) : Infinity);
-    if (loadedTrackSrc === currentTrack().src && audio.readyState >= 1 && !failed) {
+    if (loadedTrackSrc === currentTrack().src && audio.readyState >= 1 && playback !== 'failed') {
       audio.currentTime = next;
       pending = null;
     } else pending = next;
+    updateBuffer();
     updateProgressUI();
     follow(true);
     refreshSelection();
@@ -595,18 +655,16 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     }
     playToken++;
     audio.pause();
-    playing = false;
     scrubbing = false;
-    failed = false;
     pending = 0;
     loadedTrackSrc = '';
     currentIndex = normalized;
     if (timer === -1) setTimer(0);
     notify('');
     if (autoPlay) void playCurrent();
+    else setPlayback('paused');
     if (libraryReady) void loadLyricsForCurrentTrack();
     displayTrack();
-    updatePlaybackButtonsUI();
     revealSelection();
     persist();
   }
@@ -767,7 +825,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
       persist();
     } else if (index !== undefined) {
       if (Number(index) !== currentIndex) selectTrack(Number(index));
-      else if (!playing) void playCurrent();
+      else if (!playRequested()) void playCurrent();
     } else if (line !== undefined && lines[line]) {
       const item = lines[line];
       seekToSeconds(item.intro ? 0 : item.time + offset(), true);
@@ -947,10 +1005,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
 
     dragState.lastLeft = nextLeft;
     dragState.lastTop = nextTop;
-    root.style.left = `${Math.round(nextLeft)}px`;
-    root.style.top = `${Math.round(nextTop)}px`;
-    root.style.right = 'auto';
-    root.style.bottom = 'auto';
+    positionPlayer(nextLeft, nextTop, dragState.width);
     root.dataset.customPos = 'true';
     root.dataset.hSide = nextLeft + dragState.width / 2 <= vw / 2 ? 'left' : 'right';
     root.dataset.vSide = nextTop + dragState.height / 2 <= vh / 2 ? 'top' : 'bottom';
@@ -1016,19 +1071,30 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   });
   audio.addEventListener('timeupdate', () => {
     if (!scrubbing) updateProgressUI();
-    if (playing && Date.now() - lastSave >= 5000) persist();
+    if (playback === 'playing' && Date.now() - lastSave >= 5000) persist();
     if (timer > 0 && Date.now() >= timer) finishTimer();
   });
-  audio.addEventListener('playing', () => {
-    if (audio.paused) return;
-    playing = true;
-    failed = false;
-    updatePlaybackButtonsUI();
+  for (const event of ['progress', 'loadedmetadata', 'loadeddata', 'seeking', 'seeked', 'canplay']) {
+    audio.addEventListener(event, updateBuffer);
+  }
+  function onWaiting() {
+    if (audio.paused || audio.ended || !playRequested()) return;
+    if (playback === 'playing') setPlayback('buffering');
+    else updateBuffer();
+  }
+  audio.addEventListener('waiting', onWaiting);
+  audio.addEventListener('stalled', () => {
+    // The network may stall while the decoder still has enough audio.
+    if (audio.readyState < audio.HAVE_FUTURE_DATA) onWaiting();
   });
+  function onPlaying() {
+    if (audio.paused || !isWaiting() || audio.readyState < audio.HAVE_FUTURE_DATA) return;
+    setPlayback('playing');
+  }
+  audio.addEventListener('playing', onPlaying);
   audio.addEventListener('pause', () => {
-    if (audio.ended || !audio.paused) return;
-    playing = false;
-    updatePlaybackButtonsUI();
+    if (audio.ended || !audio.paused || !playRequested()) return;
+    setPlayback('paused');
     persist();
   });
   audio.addEventListener('error', () => {
@@ -1054,7 +1120,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   displayTrack();
   displayMode();
   displayVolume();
-  updatePlaybackButtonsUI();
+  setPlayback('paused');
   setStage('disc');
 
   // A closed record needs only the saved song title and artwork. Keep live

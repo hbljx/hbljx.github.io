@@ -132,12 +132,14 @@ const grip = '<span class="mc-drag-grip" aria-hidden="true">' + '<i></i>'.repeat
 const collapse = `<button type="button" class="mc-btn mc-square" data-action="to-disc" aria-label="收起为黑胶唱片" title="收起为黑胶唱片">${ICONS.vinylMini}</button>`;
 
 function preview(mini) {
-  return `<button type="button" class="mc-lyrics-bar" data-action="lyrics" aria-label="展开歌词面板" aria-controls="mc-lyrics-wing">
-    ${mini ? '' : lyricTomeSvg()}
-    <span class="mc-preview-viewport" aria-hidden="true"><span class="mc-reel"></span></span>
-    ${mini ? '<canvas class="mc-mini-spectrum" aria-hidden="true"></canvas>' : ''}
-    <span class="mc-open-hint">词谱 ${ICONS.up}</span>
-  </button>`;
+  return `<div class="mc-readout">
+    <button type="button" class="mc-lyrics-bar" data-action="lyrics" aria-label="展开歌词面板" aria-controls="mc-lyrics-wing">
+      ${mini ? '' : lyricTomeSvg()}
+      <span class="mc-preview-viewport" aria-hidden="true"><span class="mc-reel"></span></span>
+      ${mini ? '<canvas class="mc-mini-spectrum" aria-hidden="true"></canvas>' : ''}
+      <span class="mc-open-hint">词谱 ${ICONS.up}</span>
+    </button>
+  </div>`;
 }
 
 function transport(mini) {
@@ -260,6 +262,11 @@ export function playerMarkup() {
           <button type="button" data-action="focus" title="切换沉浸式大歌词">放大</button>
         </div>
       </section>
+    </div>
+    <div class="mc-buffer" hidden>
+      <span class="mc-buffer-wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+      <span class="mc-buffer-copy" role="status" aria-atomic="true"><strong></strong><span></span></span>
+      <span class="mc-buffer-track" role="progressbar" aria-label="音乐缓冲进度"></span>
     </div>
     <div class="mc-notice" role="status" hidden>
       <span></span><button type="button" class="mc-btn" data-action="retry">重试</button>
