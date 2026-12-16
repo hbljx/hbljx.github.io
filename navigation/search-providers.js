@@ -5,10 +5,12 @@ export const providers = {
   yuanbao: {label:'元宝', placeholder:'搜得准，答得懂，记得住', action:'https://so.qq.com/isearch', query:'query'},
 };
 
+// Shared by both layouts, reset to Baidu on every page load.
+let activeEngine='baidu';
+
 export function bindSearch(form) {
   const query=form.querySelector('input[type="search"]');
   const choices=[...form.querySelectorAll('[name="engine"]')];
-  const saved=(()=>{try{return localStorage.getItem('li-search-engine');}catch{return null;}})();
   function select(id) {
     const provider=providers[id] || providers.baidu;
     form.action=provider.action;
@@ -17,11 +19,11 @@ export function bindSearch(form) {
     form.querySelector('button[type="submit"]').setAttribute('aria-label',`使用${provider.label}搜索`);
     for(const choice of choices) choice.checked=choice.value===id;
   }
-  select(Object.hasOwn(providers,saved)?saved:'baidu');
+  select(activeEngine);
   form.addEventListener('change',event=>{
     if(event.target.name!=='engine')return;
-    select(event.target.value);
-    try{localStorage.setItem('li-search-engine',event.target.value);}catch{}
+    activeEngine=event.target.value;
+    select(activeEngine);
     window.dispatchEvent(new CustomEvent('li-engine-change',{detail:{engine:event.target.value,source:form}}));
   });
   window.addEventListener('li-engine-change',event=>{

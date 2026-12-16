@@ -117,6 +117,9 @@ export function mountSearchEnergy(form, query) {
   form.addEventListener('focusin', () => { stage.classList.add('search-focused'); observatory.focus(true); });
   form.addEventListener('focusout', event => { if (!form.contains(event.relatedTarget)) { stage.classList.remove('search-focused'); observatory.focus(false); } });
   form.addEventListener('change', event => { if (event.target.name === 'engine') selectEngine(); });
+  window.addEventListener('li-engine-change', event => {
+    if (event.detail?.source !== form) selectEngine(false);
+  });
   // Clicking the checked radio after an automatic rotation fires no change event.
   form.addEventListener('click', event => {
     if (event.target.name === 'engine' && event.target.value === engine) selectEngine();

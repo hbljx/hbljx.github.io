@@ -6,13 +6,11 @@ const META = {
     title: 'Li+ 像素导航',
     themeLight: '#233d49',
     themeDark: '#233d49',
-    toast: '已切换至 我的世界 · 像素风格',
   },
   business: {
-    title: 'Li+ 商务书案 · Atelier & Executive Index',
-    themeLight: '#F3EFE6',
-    themeDark: '#0D0C0B',
-    toast: '已切换至 Li+ · 商务书案模式',
+    title: 'Li+ 商务导航',
+    themeLight: '#ffffff',
+    themeDark: '#101a2d',
   },
 };
 
@@ -60,7 +58,7 @@ export function setBizTheme(nextTheme, { silent = false } = {}) {
   syncDocumentMeta(getSiteStyle(), theme);
   window.dispatchEvent(new CustomEvent('li-biz-theme-change', { detail: { theme } }));
   if (!silent) {
-    showStyleToast(theme === 'dark' ? '商务外观：黑曜流金 · Nocturne' : '商务外观：洞石宣纸 · Daylight');
+    showStyleToast(theme === 'dark' ? '已开启深色模式' : '已开启浅色模式');
   }
 }
 
@@ -88,8 +86,9 @@ export function switchSiteStyle(targetStyle, triggerEvent = null) {
     }
     try { localStorage.setItem(STYLE_KEY, next); } catch {}
     const url = new URL(location.href);
-    if (url.searchParams.has('style')) {
-      url.searchParams.set('style', next);
+    if (url.searchParams.has('style') || url.hash) {
+      if (url.searchParams.has('style')) url.searchParams.set('style', next);
+      url.hash = '';
       history.replaceState(history.state, '', url);
     }
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -119,8 +118,6 @@ export function switchSiteStyle(targetStyle, triggerEvent = null) {
   } else {
     applyChange();
   }
-
-  showStyleToast(META[next].toast);
 }
 
 export function mountStyleSwitcher() {

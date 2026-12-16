@@ -30,6 +30,7 @@
     "check:dist": "node tools/check-dist.mjs",
     "directory": "node tools/directory.mjs check",
     "check:directory": "node tools/check-directory.cjs",
+    "check:business": "node tools/check-business.mjs",
     "build:home": "node tools/bundle-home.mjs",
     "check:home": "node tools/bundle-home.mjs --check"
   },

@@ -77,7 +77,8 @@ export function mountSearchObservatory(environment) {
 
   // Reduced motion gives the model a separate spot outside the island map.
   // It still supports deliberate drag/zoom, without running an animation loop.
-  const canDraw = () => !document.hidden && (visible || phase.reduced);
+  let active = true;
+  const canDraw = () => active && !document.hidden && (visible || phase.reduced);
   function placeModel() {
     const parent = phase.reduced && stage ? stage : surface;
     if (environment.parentElement !== parent) parent.append(environment);
@@ -199,6 +200,11 @@ export function mountSearchObservatory(environment) {
     resume();
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); else resume(); });
+  window.addEventListener('li-style-change', event => {
+    active = event.detail.style === 'craft';
+    if (active) resume();
+    else suspend();
+  });
   window.addEventListener('pagehide', suspend);
   window.addEventListener('pageshow', resume);
   updateTheme(1);
@@ -259,7 +265,8 @@ export function mountSearchObservatory(environment) {
 
   // Serialize just the shuffle, not network requests, when tabs open together.
   function selectEffect() {
-    if (!current && !requestedId) requestEffect(initialEffect());
+    selecting = false;
+    if (canDraw() && !current && !requestedId) requestEffect(initialEffect());
   }
   // Give the cover priority over Three.js. Direct engine choices still load
   // immediately, and a deep link can skip the viewer until the hero is visible.
@@ -285,7 +292,7 @@ export function mountSearchObservatory(environment) {
     engine(id, fromUser = true) {
       if (!Object.hasOwn(ENGINES, id)) return;
       canvas.dataset.engine = engine = id;
-      if (fromUser) requestEffect(ENGINES[id].effect);
+      if (active && fromUser) requestEffect(ENGINES[id].effect);
       colorFrom = color;
       themeAge = fromUser && !phase.reduced ? 0 : THEME_DURATION;
       if (themeAge === THEME_DURATION) { updateTheme(1); draw(); }

@@ -26,7 +26,7 @@ try {
   assert.equal(await headerStyle(),initialHeader==='light'?'classic':'light');
   await page.reload();await page.waitForSelector('.room-card');
   assert.equal(await headerStyle(),initialHeader);
-  assert(await page.locator('.search-engines input[value="google"]').isChecked());
+  assert(await page.locator('.search-engines input[value="baidu"]').isChecked());
   await page.waitForSelector('.search-environment[data-effect-ready]');
   const resources=await page.evaluate(()=>performance.getEntriesByType('resource').map(r=>r.name));
   assert(!resources.some(url=>url.includes('/engine/main.js')));

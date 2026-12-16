@@ -43,7 +43,7 @@ for (const file of readdirSync('music')) {
 // The 3D loader never needs the full homepage illustration.
 const cover = sharp('assets/scenes/hero.webp');
 const preview = emit('assets/scenes/loading.webp', await cover.clone()
-  .resize(136).webp({ quality: 58 }).toBuffer());
+  .resize(112).webp({ quality: 58 }).toBuffer());
 const backgrounds = new Map();
 for (const file of readdirSync('assets/scenes')) {
   if (!file.endsWith('.webp') || file === 'brand.webp') continue;

@@ -159,6 +159,8 @@ export function mountScenes() {
         if(event.key===null||event.key===NavigationStore.STORAGE_KEY)refresh();
       });
     } catch {
+      window.__liDirectorySnapshot={error:true};
+      document.dispatchEvent(new CustomEvent('li-directory-update',{detail:window.__liDirectorySnapshot}));
       document.querySelector('#room-result-count').textContent='网址暂时无法加载，请刷新重试。';
       for(const {list} of roomStats.values())list.textContent='网址暂时无法加载，请刷新重试。';
     }

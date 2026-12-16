@@ -25,7 +25,7 @@
   <link rel="stylesheet" blocking="render" href="navigation/home.base.bundle.css?v=038424c7bb5b">
   <link rel="stylesheet" blocking="render" href="navigation/home.scenes.bundle.css?v=e4fdacf56d02">
   <link rel="stylesheet" blocking="render" href="navigation/home.effects.bundle.css?v=e85d1f308453">
-  <link rel="stylesheet" blocking="render" href="navigation/home.theme.bundle.css?v=2cdc22fdb980">
+  <link rel="stylesheet" blocking="render" href="navigation/home.theme.bundle.css?v=24116a2c7945">
 </noscript>
 <style>
   html.world-mode{background:#7fb2e8}
@@ -50,7 +50,7 @@
   }
   // Start downloads before CSS or the body can block discovery. Execute after parsing.
   const isWorld = document.documentElement.classList.contains('world-mode');
-  const homeEntry = isWorld ? './navigation/world-entry.js' : './navigation/home.bundle.js?v=265f9d165364';
+  const homeEntry = isWorld ? './navigation/world-entry.js' : './navigation/home.bundle.js?v=c8a46b08d115';
   let worldStyles, heroImage;
   if (location.protocol !== 'file:') {
     const modules = [homeEntry];
@@ -125,17 +125,15 @@
     ];
     const heroKey = 'li-home-background';
     let index = backgrounds.indexOf(readChoice(heroKey));
-    function nextBackground(priority) {
+    function nextBackground(priority, image = new Image()) {
       index = (index + 1) % backgrounds.length;
-      const image = new Image();
       image.alt = '';
       image.fetchPriority = priority;
       image.src = backgrounds[index];
       return image;
     }
-    heroImage = nextBackground('high');
+    heroImage = new Image();
     heroImage.id = 'hero-image';
-    rememberChoice(heroKey, backgrounds[index]);
     heroImage.addEventListener('error', event => {
       event.target.src = original;
       rememberChoice(heroKey, original);
@@ -144,12 +142,12 @@
     // Decode just one upcoming image. The old layer stays opaque beneath the fade.
     const interval = 60_000;
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-    let pending, switching = false;
+    let pending, prepareTimer, rotateTimer, switching = false;
     function prepare() {
       if (!document.hidden && !pending && !switching) pending = nextBackground('low');
     }
     async function rotate() {
-      setTimeout(prepare, interval - 5000);
+      prepareTimer = setTimeout(prepare, interval - 5000);
       if (document.hidden || switching) return;
       switching = true;
       const next = pending ?? nextBackground('low');
@@ -157,6 +155,7 @@
       try { await next.decode(); }
       catch { return; } // Keep the current landscape if the download fails.
       finally { switching = false; }
+      if (document.documentElement.dataset.siteStyle !== 'craft') { pending = next; return; }
       const old = heroImage;
       old.removeAttribute('id');
       next.id = 'hero-image';
@@ -169,8 +168,20 @@
       }
       old.remove();
     }
-    setTimeout(prepare, interval - 5000);
-    setInterval(rotate, interval);
+    // Keep the same image node on a business-first visit, but leave it unfetched.
+    function syncBackground() {
+      clearTimeout(prepareTimer);
+      clearInterval(rotateTimer);
+      if (document.documentElement.dataset.siteStyle !== 'craft') return;
+      if (!heroImage.hasAttribute('src')) {
+        nextBackground('high', heroImage);
+        rememberChoice(heroKey, backgrounds[index]);
+      }
+      prepareTimer = setTimeout(prepare, interval - 5000);
+      rotateTimer = setInterval(rotate, interval);
+    }
+    window.addEventListener('li-style-change', syncBackground);
+    syncBackground();
     // With scripting enabled, the stylesheet markup in <noscript> is inert text.
     document.head.insertAdjacentHTML('beforeend', document.querySelector('#flat-styles').textContent);
   }
@@ -179,11 +190,13 @@
 <body>
 <header class="site-header">
   <a class="brand craft-brand" href="./" aria-label="Li+ 像素导航首页"><span class="brand-item"><img loading="lazy" src="assets/scenes/brand.webp" width="38" height="38" alt=""></span><b><span class="brand-letters" data-letters="Li">Li</span><span class="brand-plus">+</span></b></a>
-  <nav aria-label="主导航"><a href="#home">首页</a></nav><nav id="scene-links" aria-label="分类直达"><a href="#category-common-sites"><img loading="lazy" src="assets/bookmark-icons/compass.webp" alt="" width="24" height="24">常用网址</a><a href="#category-software-news"><img loading="lazy" src="assets/bookmark-icons/paper.webp" alt="" width="24" height="24">软件资讯</a></nav><a class="about-nav" href="#scene-about-us"><img loading="lazy" src="assets/bookmark-icons/heart.webp" alt="" width="20" height="20">关于我们</a>
-  <div class="header-end">
+  <div class="craft-track">
+    <nav aria-label="主导航"><a href="#home">首页</a></nav>
+    <nav id="scene-links" aria-label="分类直达"><a href="#category-common-sites"><img loading="lazy" src="assets/bookmark-icons/compass.webp" alt="" width="24" height="24">常用网址</a><a href="#category-software-news"><img loading="lazy" src="assets/bookmark-icons/paper.webp" alt="" width="24" height="24">软件资讯</a></nav>
+    <a class="about-nav" href="#scene-about-us"><img loading="lazy" src="assets/bookmark-icons/heart.webp" alt="" width="20" height="20">关于我们</a>
     <a class="world-link" href="?view=3d"><span class="cube-mark" aria-hidden="true"></span><span>进入3D世界</span><span aria-hidden="true">↗</span></a>
-    <button type="button" class="style-switch-craft" data-switch-style="business" aria-label="切换为商务风格"><span class="biz-mark-icon" aria-hidden="true"></span><span>商务风格</span></button>
   </div>
+  <button type="button" class="style-switch-craft" data-switch-style="business" aria-label="切换为商务风格"><span class="biz-mark-icon" aria-hidden="true"></span><span>商务风格</span></button>
 </header>
 <main id="flat-home">
   <section id="home" class="hero" aria-labelledby="home-title">
