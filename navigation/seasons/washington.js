@@ -4,6 +4,7 @@ import { house } from './washington-house.js';
 import { fountain } from './washington-fountain.js';
 
 const poolZ=3.12, cream=0xfff3d7, bronze=0x314e54;
+const gatePost=5; // Fence opening aligned with the side porticos.
 const blossom=[0xa44c75,0xde7e9f,0xffb7c7,0xffe9e3];
 const spring=[0x2a7767,0x579b59,0x92c657,0xd6ed86];
 const flowers=[0xff5676,0xffac3f,0xfdf3da,0xf68ab2,0xb18bf7];
@@ -55,6 +56,7 @@ function lawn(scene,p,weather) {
       c.beginPath();c.moveTo(side*5.27,-1.83);c.lineTo(side*5.27,-2.66);
       c.bezierCurveTo(side*5.27,-4.85,side*3.62,-5.63,0,-5.61);
       c.stroke();
+      c.beginPath();c.moveTo(side*5.27,-2.49);c.lineTo(side*6.12,-2.49);c.stroke();
     }
     c.beginPath();c.moveTo(0,poolZ+1.87);c.lineTo(0,6.12);
     c.moveTo(0,poolZ-1.87);c.lineTo(0,.30);
@@ -89,7 +91,7 @@ function lawn(scene,p,weather) {
     }
     shadow(side*4.2+.22,2.18,.32,.62);
     shadow(side*1.23+.46,.61,.31);
-    for(let j=0;j<19;j++)shadow(side*5.79+.2,-5.86+j*.624,.089,.143);
+    for(let j=0;j<19;j++)if(j!==gatePost)shadow(side*5.79+.2,-5.86+j*.624,.089,.143);
     for(let j=0;j<16;j++){
       const a=j*Math.PI/35+.1;
       shadow(side*Math.sin(a)*2.41+.19,poolZ+Math.cos(a)*2.39-.22,.24);
@@ -248,11 +250,12 @@ function gardens(p,fx) {
     }
     // Border planting and a low garden fence leave the sight line open.
     for(let i=0;i<19;i++){
+      if(i===gatePost)continue;
       const fz=-5.64+i*.624;
       const fx=side*5.79;
       p.box(fx,0,fz,.107,.345,.107,cream);
       p.ball(fx,.349,fz,.076,.061,.076,cream);
-      if(i<18)for(const y of [.105,.266])p.box(fx,y,fz+.312,.033,.035,.631,bronze);
+      if(i<18 && i!==gatePost-1)for(const y of [.105,.266])p.box(fx,y,fz+.312,.033,.035,.631,bronze);
       if(i%2===0)bunch(p,fx-side*.245,.016,fz,.117,i%5);
     }
   }

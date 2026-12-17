@@ -5,7 +5,7 @@ const roof = 0x455975, lead = 0x253957, gold = 0xedb948;
 const front = -.63, back = -4.17, middle = -2.4;
 const pi = Math.PI;
 
-function room(index, door) {
+function room(index) {
   return (c, w, h) => {
     const curtains = ['#e69b6d','#728fa0','#7c92af','#e7c087','#7fa6aa'];
     const warm = index % 4 === 0;
@@ -49,20 +49,12 @@ function room(index, door) {
       c.lineTo(.24,1);c.lineTo(0,1);c.fill();
       c.restore();
     }
-    if (door) {
-      rect(0,.55,1,.45,'#243e53');
-      for (let i=0;i<2;i++) {
-        rect(.075+i*.5,.62,.35,.31,'#58788a');
-        rect(.095+i*.5,.64,.31,.27,'#2c475c');
-        rect(.425+i*.08,.57,.046,.055,'#fbcb6a');
-      }
-    }
     // The upper sash shades the interior, below the moving reflection.
     const lintel=c.createLinearGradient(0,0,0,.44*h);
     lintel.addColorStop(0,'#0d182ccd');lintel.addColorStop(1,'#0d182c00');
     rect(0,0,1,.44,lintel);
     const trim='#e5f3ed';
-    for (let i=1;i<4;i++) if(!door || i<3) rect(0,i*.25,1,.024,trim);
+    for (let i=1;i<4;i++) rect(0,i*.25,1,.024,trim);
     rect(.475,0,.05,1,trim);
     rect(0,0,1,.055,'#1a3345');
   };
@@ -129,20 +121,19 @@ function stateRoom(p,x,index) {
   for(let i=-1;i<=1;i++)p.ball(x+.041*i,1.567-.017*Math.abs(i),front-.31,.034,.051,.033,0xffbfa8);
 }
 
-function bay(p,x,z,yaw,i,level,door=false) {
+function bay(p,x,z,yaw,i,level) {
   const put=facade(p,x,z,yaw);
-  const y=door?1.11:[.22,1.31,2.65][level];
-  const h=door?1.075:[.52,.875,.615][level];
-  const w=door?.55:level===0?.39:.445;
+  const y=[.22,1.31,2.65][level];
+  const h=[.52,.875,.615][level];
+  const w=level===0?.39:.445;
   const top=y+h;
   if(z===front && level===1) stateRoom(p,x,i);
   else {
     put(0,y-.039,.015,w+.087,h+.072,.05,shade);
     put(0,y,.043,w,h,.02,lead);
-    p.panel(x+Math.sin(yaw)*.056,y+h*.5,z+Math.cos(yaw)*.056,w-.029,h-.015,yaw,54,88,room(i,door));
+    p.panel(x+Math.sin(yaw)*.056,y+h*.5,z+Math.cos(yaw)*.056,w-.029,h-.015,yaw,54,88,room(i));
   }
-  const height=door?h*.55:h;
-  p.glass(x,z,yaw,y+h-height,w-.03,height);
+  p.glass(x,z,yaw,y,w-.03,h);
   for(const d of [-1,1]) put(d*(w+.024)*.5,y,.065,.041,h,.055,white);
   put(0,y-.044,.074,w+.135,.057,.121,white);
   put(0,top,.057,w+.11,.061,.096,white);
@@ -318,11 +309,63 @@ function south(p,fx) {
   p.shadow(0,.018,.18,5.55,3.39,.58);
 }
 
+// Solid panelled doors share the navy paint and brass hardware of the south entry.
+// Local zero is the face of the jamb, just proud of the projecting stone courses.
+function doubleDoor(put,y,w,h) {
+  const navy=0x142f49, brass=0xffc461;
+  put(0,y,0,w+.06,h,.05,0x0b1829);
+  for(const s of [-1,1]){
+    const u=s*w*.25;
+    put(u,y,.033,w*.5-.012,h,.045,navy);
+    for(const [base,height] of [[.105,.296],[.494,.431]]){
+      put(u,y+base*h,.059,w*.354,height*h,.018,0xb88750);
+      put(u,y+base*h+.016,.069,w*.354-.032,height*h-.032,.014,0x24465f);
+      put(u,y+base*h+.042,.078,w*.354-.084,height*h-.084,.012,0x19364f);
+    }
+    put(u,y+.026,.059,w*.45,.032,.018,brass);
+    const handle=s*w*.065;
+    for(const t of [.392,.572])put(handle,y+t*h,.088,.042,.037,.078,gold);
+    put(handle,y+.392*h,.127,.027,.18*h+.037,.027,brass);
+    put(s*(w/2+.04),y,.032,.08,h,.134,white);
+    put(s*(w/2+.04),y,.047,.104,.112,.16,stone);
+  }
+  put(0,y-.026,.064,w+.225,.035,.241,white);
+  put(0,y+h,.047,w+.193,.059,.166,white);
+}
+
+function sideEntry(p,side) {
+  // Project the vestibule up to the first arch, leaving the outer arch open.
+  const put=facade(p,side*4.84,-2.49,side*pi/2);
+  put(0,.018,-.302,.949,1.07,.604,wall);
+  put(0,0,.285,.938,.065,.725,stone);
+  put(0,.065,.164,.904,.07,.456,white);
+  doubleDoor(put,.135,.692,.88);
+  put(0,.135,.286,.566,.009,.202,0xa13241);
+}
+
 function north(p) {
   const porch=-5.0;
   for(let i=0;i<6;i++)p.box(0,0,porch-.673+i*.083,3.36,.064*(i+1),.096,stone);
   p.box(0,0,-4.71,3.61,.4,1.11,wall);
-  for(const x of [-1.51,-.89,-.32,.32,.89,1.51])column(p,x,-5.013,.4,3.4,.095);
+  for(const x of [-1.51,-1.054,-.59,.59,1.054,1.51])column(p,x,-5.013,.4,3.4,.095);
+  const put=facade(p,0,back-.13,pi);
+  put(0,.4,-.067,1.03,1.79,.14,wall);
+  doubleDoor(put,.4,.864,1.424);
+  // Fanlight above the leaves, below the existing upper-storey cornice.
+  put(0,1.883,.024,.864,.302,.076,lead);
+  const hub=[0,1.893,back-.203];
+  const arc=t=>[.405*Math.cos(t),1.893+.27*Math.sin(t),back-.203];
+  for(let i=0;i<12;i++){
+    const a=arc(i*pi/12),b=arc((i+1)*pi/12);
+    p.face([hub,a,b],0xffcf84);
+    p.rod(a,b,.014,white,6);
+    if(i%2===0)p.rod(hub,a,.011,lead,6);
+  }
+  for(const s of [-1,1])put(s*.472,1.883,.032,.08,.302,.134,white);
+  put(0,2.185,.052,1.072,.076,.18,white);
+  put(0,2.261,.065,1.129,.047,.206,stone);
+  put(0,.401,.567,.763,.01,.794,0xa13241);
+  for(const s of [-1,1])put(s*.344,.411,.567,.019,.004,.794,gold);
   p.box(0,3.4,-4.76,3.81,.16,1.213,stone);
   p.box(0,3.53,-4.76,3.87,.073,1.26,white);
   for(const side of [-1,1])p.slab(.974*side,3.89,-4.76,2.093,.113,1.26,white,0,0,-.301*side);
@@ -388,7 +431,11 @@ export function house(p,fx) {
     for(let i=0;i<5;i++)box(0,.295+i*.132,z+sign*.004,8.5,.013,.018,stone);
     for(let k=-5;k<=5;k++){
       if(sign===1 && Math.abs(k)<2)continue;
-      for(let j=0;j<3;j++)bay(p,k*.766,z,sign===1?0:pi,k+8+j,j,k===0 && j===1);
+      for(let j=0;j<3;j++){
+        if(z===back && k===0 && j<2)continue;
+        const x=z===back && Math.abs(k)===1 ? k*.844 : k*.766;
+        bay(p,x,z,sign===1?0:pi,k+8+j,j);
+      }
     }
     for(let k=-24;k<=24;k++) box(k*.174,3.517,z+.072*sign,.077,.056,.08,white);
     for(const side of [-1,1]) for(let i=0;i<13;i++)
@@ -396,8 +443,12 @@ export function house(p,fx) {
   }
   for(const side of [-1,1]){
     for(let k=0;k<4;k++){
-      for(let j=0;j<3;j++)bay(p,side*4.25,middle+(k-1.5)*.781,side*pi/2,3+k+j,j);
+      for(let j=0;j<3;j++){
+        if(j===0 && (k===1 || k===2))continue;
+        bay(p,side*4.25,middle+(k-1.5)*.781,side*pi/2,3+k+j,j);
+      }
     }
+    sideEntry(p,side);
     // Low arcaded wings capped by a slate parapet.
     box(5.019*side,1.088,-2.49,1.59,.163,1.15,stone);
     box(5.019*side,1.25,-2.49,1.615,.068,1.183,white);
