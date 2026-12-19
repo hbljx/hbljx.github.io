@@ -8,7 +8,7 @@ const META = {
     themeDark: '#233d49',
   },
   business: {
-    title: 'Li+ 商务导航',
+    title: 'Li+ 世界观察',
     themeLight: '#ffffff',
     themeDark: '#101a2d',
   },

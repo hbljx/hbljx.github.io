@@ -15,7 +15,8 @@ export const zones = [
     "label": "随手收藏与常用入口",
     "groups": [
       "bookmarks-f1",
-      "common-sites"
+      "common-sites",
+      "google-series"
     ]
   },
   {
@@ -90,3 +91,10 @@ export const zones = [
     ]
   }
 ];
+
+// Keep the homepage and the standalone directory in the same display order.
+const priority = new Map(['common-sites', 'google-series', 'software-news'].map((id, index) => [id, index]));
+export function directoryGroups(data) {
+  return [{ id: 'quickLinks', title: '快捷入口', items: data.quickLinks }, ...data.groups]
+    .sort((a, b) => (priority.get(a.id) ?? priority.size) - (priority.get(b.id) ?? priority.size));
+}

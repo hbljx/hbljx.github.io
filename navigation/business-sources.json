@@ -1,0 +1,1134 @@
+{
+  "groups": [
+    {
+      "id": "observe-garment",
+      "title": "服装与制造",
+      "question": "一件衣服从工厂到衣柜，价格标签漏掉了什么？",
+      "items": [
+        {
+          "id": "observe-garment-1",
+          "name": "香港记忆 · 制衣业口述史",
+          "url": "https://www.hkmemory.hk/sc/collections-postwar_industries-manufacturing_industries-garment-oral_history.html",
+          "prompt": "谁在赶工？",
+          "description": "厂主、配额谈判者和一线女工，讲述同一个行业的不同部分。",
+          "format": "中文 · 口述史",
+          "aliases": [
+            "制衣",
+            "车间",
+            "工人",
+            "纺织",
+            "配额",
+            "一件衣服",
+            "服装",
+            "制造"
+          ]
+        },
+        {
+          "id": "observe-garment-2",
+          "name": "上海市监局 · 童装抽查",
+          "url": "https://scjgj.sh.gov.cn/923/20261203/2c984a72a21a8de301a23c5892915449.html",
+          "prompt": "童装抽检查什么？",
+          "description": "对照样品名称和不合格项目。一次抽查只能说明被抽批次的情况。",
+          "format": "中文 · 抽检原表",
+          "aliases": [
+            "童装",
+            "抽检",
+            "消费质量",
+            "一件衣服",
+            "服装",
+            "制造"
+          ]
+        },
+        {
+          "id": "observe-garment-3",
+          "name": "联合国环境署 · 快时尚",
+          "url": "https://www.unep.org/zh-hans/xinwenyuziyuan/gushi/kuaishishangdehuanjingdaijia",
+          "prompt": "旧衣最后去了哪儿？",
+          "description": "顺着原料、穿用、丢弃三个环节，追踪快时尚的环境代价。",
+          "format": "中文 · 环境专题",
+          "aliases": [
+            "快时尚",
+            "旧衣",
+            "回收",
+            "纺织品",
+            "一件衣服",
+            "服装",
+            "制造"
+          ]
+        }
+      ],
+      "icon": "shirt",
+      "color": "blue"
+    },
+    {
+      "id": "observe-city",
+      "title": "公共决策",
+      "question": "一座城市接下来要做什么，能提前看到哪些线索？",
+      "items": [
+        {
+          "id": "observe-city-1",
+          "name": "中国政府采购网 · 地方中标公告",
+          "url": "https://www.ccgp.gov.cn/cggg/dfgg/zbgg/index.htm",
+          "prompt": "当地最近买了什么？",
+          "description": "挑一座熟悉的城市，找学校、医院或公共设施的中标记录。",
+          "format": "中文 · 中标公告",
+          "aliases": [
+            "政府采购",
+            "招标",
+            "城市需求",
+            "公共支出",
+            "一座城市",
+            "公共决策"
+          ]
+        },
+        {
+          "id": "observe-city-2",
+          "name": "生态环境部 · 环评受理",
+          "url": "https://www.mee.gov.cn/ywgz/hjyxpj/jsxmhjyxpj/xmslqk/index.shtml",
+          "prompt": "铁路会经过哪些地方？",
+          "description": "从项目受理公示追到环评文件，查看建设地点和涉及的环境问题。受理与开工是两个阶段。",
+          "format": "中文 · 环评文件",
+          "aliases": [
+            "铁路",
+            "建设",
+            "环境影响",
+            "规划",
+            "一座城市",
+            "公共决策"
+          ]
+        },
+        {
+          "id": "observe-city-3",
+          "name": "交通运输部 · 意见征集",
+          "url": "https://www.mot.gov.cn/hudong/yijianzhengji/index.html",
+          "prompt": "哪些交通规则还在讨论？",
+          "description": "选一份征求意见稿，找出它会影响哪些人，再看征集是否已结束。",
+          "format": "中文 · 公开征询",
+          "aliases": [
+            "交通",
+            "草案",
+            "地铁",
+            "政策",
+            "一座城市",
+            "公共决策"
+          ]
+        }
+      ],
+      "icon": "building-2",
+      "color": "teal"
+    },
+    {
+      "id": "observe-goods",
+      "title": "运输与物流",
+      "question": "从一条船到一张快递单，货物怎样流动？",
+      "items": [
+        {
+          "id": "observe-goods-1",
+          "name": "中国非遗网 · 泉州福船",
+          "url": "https://www.ihchina.cn/project_details/14576/",
+          "prompt": "为什么船长用生肖下令？",
+          "description": "看泉州福船的隔舱和岗位标记，理解造船手艺与船员分工的关系。",
+          "format": "中文 · 传统工艺",
+          "aliases": [
+            "福船",
+            "海运",
+            "造船",
+            "非遗",
+            "生肖",
+            "一批货物",
+            "运输",
+            "物流"
+          ]
+        },
+        {
+          "id": "observe-goods-2",
+          "name": "交通运输部 · 港口吞吐量",
+          "url": "https://www.mot.gov.cn/shuju/tongjishuju/gangkoutuntuliang/index.html",
+          "prompt": "哪座港口更忙？",
+          "description": "选同一时期，对比两座港口的货物吨数和集装箱数，看两个排名是否一致。详表需打开附件。",
+          "format": "中文 · 港口月表",
+          "aliases": [
+            "集装箱",
+            "港口",
+            "物流",
+            "吞吐量",
+            "一批货物",
+            "运输",
+            "物流"
+          ]
+        },
+        {
+          "id": "observe-goods-3",
+          "name": "国家邮政局 · 统计信息",
+          "url": "https://www.spb.gov.cn/gjyzj/c100276/common_list.shtml",
+          "prompt": "多少包裹寄往外地？",
+          "description": "从行业运行数据里比较同城、异地和国际寄递，再看全年城乡投递路线。",
+          "format": "中文 · 行业统计",
+          "aliases": [
+            "包裹",
+            "快递",
+            "邮政",
+            "城乡",
+            "一批货物",
+            "运输",
+            "物流"
+          ]
+        }
+      ],
+      "icon": "ship",
+      "color": "amber"
+    },
+    {
+      "id": "observe-households",
+      "title": "家庭与人口",
+      "question": "收入相似的家庭，会过上相似的生活吗？",
+      "items": [
+        {
+          "id": "observe-households-1",
+          "name": "Dollar Street",
+          "url": "https://www.gapminder.org/dollar-street",
+          "prompt": "两户人家的厨房像吗？",
+          "description": "选收入接近、国家不同的两户人家，对照厨房和餐桌。家庭照片只代表个案。",
+          "format": "英文 · 家庭实拍",
+          "aliases": [
+            "家庭",
+            "收入",
+            "厨房",
+            "生活水平",
+            "各国",
+            "一个家庭",
+            "家庭",
+            "人口"
+          ]
+        },
+        {
+          "id": "observe-households-2",
+          "name": "国家统计局 · 时间利用调查",
+          "url": "https://www.stats.gov.cn/sj/zxfb/202410/t20241031_1957215.html",
+          "prompt": "谁在做没有工资的工作？",
+          "description": "比较不同群体的无酬劳动参与率和参与者用时。留意这两个数的分母。",
+          "format": "中文 · 时间调查",
+          "aliases": [
+            "家务",
+            "无酬劳动",
+            "照护",
+            "性别",
+            "时间",
+            "一个家庭",
+            "家庭",
+            "人口"
+          ]
+        },
+        {
+          "id": "observe-households-3",
+          "name": "Our World in Data",
+          "url": "https://ourworldindata.org/poverty",
+          "prompt": "改变贫困线会怎样？",
+          "description": "在贫困专题里比较不同门槛下的长期趋势，再回看家庭照片带来的印象。",
+          "format": "英文 · 跨国数据",
+          "aliases": [
+            "贫困",
+            "收入",
+            "人口",
+            "数据",
+            "比较",
+            "一个家庭",
+            "家庭",
+            "人口"
+          ]
+        }
+      ],
+      "icon": "users-round",
+      "color": "purple"
+    },
+    {
+      "id": "observe-woods",
+      "title": "自然与乡土",
+      "question": "一片森林的命运，跟谁住在这里有什么关系？",
+      "items": [
+        {
+          "id": "observe-woods-1",
+          "name": "香港植物标本室 · 风水林",
+          "url": "https://www.herbarium.gov.hk/sc/special-topics/fung-shui-woods/exploring-fung-shui-woods/index.html",
+          "prompt": "村子搬走后，林子还在吗？",
+          "description": "看城门水塘与旧村的故事，再比较其他村落如何保存附近的树林。",
+          "format": "中文 · 地方生态",
+          "aliases": [
+            "风水林",
+            "村落",
+            "香港",
+            "森林",
+            "水库",
+            "一片树林",
+            "自然",
+            "乡土"
+          ]
+        },
+        {
+          "id": "observe-woods-2",
+          "name": "全球重要农业文化遗产",
+          "url": "https://www.fao.org/giahs/zh/",
+          "prompt": "种茶与保留森林能兼得吗？",
+          "description": "在全球农业遗产地中找茶园、梯田和林下种植，看看生产者如何与环境相处。",
+          "format": "中文 · 农业遗产",
+          "aliases": [
+            "农业",
+            "茶园",
+            "联合国粮农组织",
+            "传统农耕",
+            "FAO",
+            "一片树林",
+            "自然",
+            "乡土"
+          ]
+        },
+        {
+          "id": "observe-woods-3",
+          "name": "中国观鸟记录中心",
+          "url": "https://www.birdreport.cn/home/search/page.html",
+          "prompt": "你家附近换季时有哪些鸟？",
+          "description": "用同一个公园和不同月份查询观察记录。目击次数也会受观鸟人数影响。",
+          "format": "中文 · 观测记录",
+          "aliases": [
+            "鸟类",
+            "迁徙",
+            "公园",
+            "物候",
+            "一片树林",
+            "自然",
+            "乡土"
+          ]
+        }
+      ],
+      "icon": "trees",
+      "color": "blue"
+    },
+    {
+      "id": "observe-media",
+      "title": "新闻与查证",
+      "question": "同一件事换个讲述者，哪些事实和判断会变？",
+      "items": [
+        {
+          "id": "observe-media-1",
+          "name": "eurotopics",
+          "url": "https://www.eurotopics.net/en/",
+          "prompt": "各国报纸怎样评论同一件事？",
+          "description": "选一个议题，先看不同国家报纸引用了什么事实，再看它们如何得出不同判断。",
+          "format": "英文 · 欧洲报刊对读",
+          "aliases": [
+            "评论",
+            "欧洲",
+            "立场",
+            "媒体",
+            "多国",
+            "一条新闻",
+            "新闻",
+            "查证"
+          ]
+        },
+        {
+          "id": "observe-media-2",
+          "name": "MyGoPen",
+          "url": "https://www.mygopen.com/search/label/%E8%AC%A0%E8%A8%80",
+          "prompt": "群里那张截图缺了什么？",
+          "description": "从一条核查案例追到原始出处，比较日期、地点和上下文。以台湾地区案例为主。",
+          "format": "繁中 · 事实核查",
+          "aliases": [
+            "核查",
+            "辟谣",
+            "截图",
+            "查证",
+            "一条新闻",
+            "新闻",
+            "查证"
+          ]
+        },
+        {
+          "id": "observe-media-3",
+          "name": "联合国教科文组织《信使》",
+          "url": "https://courier.unesco.org/zh/articles/xinwenyeguoshilema",
+          "prompt": "谁为地方新闻买单？",
+          "description": "同一期专题里，对照丹麦读者资助的编辑部和巴西地方媒体覆盖的空白。",
+          "format": "中文 · 新闻业专题",
+          "aliases": [
+            "新闻业",
+            "联合国教科文组织",
+            "丹麦",
+            "巴西",
+            "媒体",
+            "一条新闻",
+            "新闻",
+            "查证"
+          ]
+        }
+      ],
+      "icon": "newspaper",
+      "color": "teal"
+    },
+    {
+      "id": "observe-hunt",
+      "title": "考古与文明",
+      "question": "同样是打猎，商王、汉代工匠和西魏画师各留下了什么？",
+      "items": [
+        {
+          "id": "observe-hunt-1",
+          "name": "中国国家博物馆 · 甲骨卜辞",
+          "url": "https://www.chnmuseum.cn/portals/0/web/zt/20191022jiagu/",
+          "prompt": "商王出猎前先问什么？",
+          "description": "在“畜牧与田猎”里找地点、人选和猎物，看看占卜记录里有哪些出猎安排。",
+          "format": "中文 · 甲骨专题",
+          "aliases": [
+            "考古",
+            "甲骨文",
+            "殷商",
+            "田猎",
+            "卜辞",
+            "一次狩猎",
+            "考古",
+            "文明"
+          ]
+        },
+        {
+          "id": "observe-hunt-2",
+          "name": "中国国家博物馆 · 收获渔猎画像砖",
+          "url": "https://www.chnmuseum.cn/zp/zpml/kgfjp/202110/t20211028_251929.shtml",
+          "prompt": "射鸟的箭为何系着线？",
+          "description": "看画像砖上半部的两位射手，顺着短箭上的丝线找另一端，再看下半部的人在忙什么。",
+          "format": "中文 · 汉代器物",
+          "aliases": [
+            "考古",
+            "汉代",
+            "画像砖",
+            "弋射",
+            "收获",
+            "渔猎",
+            "一次狩猎",
+            "考古",
+            "文明"
+          ]
+        },
+        {
+          "id": "observe-hunt-3",
+          "name": "数字敦煌 · 莫高窟第285窟",
+          "url": "https://www.e-dunhuang.com/cave/10.0001/0001.0001.0285",
+          "prompt": "佛窟里也画打猎吗？",
+          "description": "抬头看窟顶四个斜面的下缘，在坐禅的僧人和山林之间找野兽与猎人。全景需要加载。",
+          "format": "中英 · 洞窟全景",
+          "aliases": [
+            "考古",
+            "敦煌",
+            "莫高窟",
+            "西魏",
+            "壁画",
+            "狩猎",
+            "一次狩猎",
+            "考古",
+            "文明"
+          ]
+        }
+      ],
+      "icon": "landmark",
+      "color": "amber"
+    },
+    {
+      "id": "observe-axis",
+      "title": "建筑与城市",
+      "question": "从皇城正门到胡同小院，谁能决定一座城的样子？",
+      "items": [
+        {
+          "id": "observe-axis-1",
+          "name": "北京市文物局 · 北京中轴线",
+          "url": "https://wwj.beijing.gov.cn/bjww/wwjzzcslm/1729986/1730010/543377848/index.html",
+          "prompt": "哪些建筑串起了北京老城？",
+          "description": "从钟鼓楼一路读到永定门，在十五个遗产构成要素中找桥梁、祭坛和道路遗存。",
+          "format": "中文 · 城市规划",
+          "aliases": [
+            "建筑",
+            "城市规划",
+            "中轴线",
+            "北京",
+            "申遗",
+            "一条中轴线",
+            "建筑",
+            "城市"
+          ]
+        },
+        {
+          "id": "observe-axis-2",
+          "name": "故宫博物院 · 午门",
+          "url": "https://www.dpm.org.cn/explore/building/236454.html",
+          "prompt": "五个门洞，谁走哪一个？",
+          "description": "对照午门的布局，看皇帝大婚和殿试放榜时，哪些人可以破例走中门。",
+          "format": "中文 · 建筑图解",
+          "aliases": [
+            "故宫",
+            "紫禁城",
+            "门洞",
+            "宫殿",
+            "建筑",
+            "礼制",
+            "一条中轴线",
+            "建筑",
+            "城市"
+          ]
+        },
+        {
+          "id": "observe-axis-3",
+          "name": "北京东城 · 钟鼓楼院落修缮",
+          "url": "https://www.bjdch.gov.cn/ywdt/dcyw/202512/t20251205_4322398.html",
+          "prompt": "老院子积水，能怎么改？",
+          "description": "对照铃铛胡同与钟楼湾胡同的修缮方案，看看哪些屋顶、门窗和墙面被保留或改动。",
+          "format": "中文 · 改造案例",
+          "aliases": [
+            "北京",
+            "胡同",
+            "院落",
+            "城市更新",
+            "居住",
+            "建筑",
+            "一条中轴线",
+            "建筑",
+            "城市"
+          ]
+        }
+      ],
+      "icon": "map",
+      "color": "purple"
+    },
+    {
+      "id": "observe-ice",
+      "title": "海洋与极地",
+      "question": "南极海冰早几周破裂，对一只幼年帝企鹅意味着什么？",
+      "items": [
+        {
+          "id": "observe-ice-1",
+          "name": "美国冰雪数据中心 · 两极海冰",
+          "url": "https://nsidc.org/sea-ice-today/sea-ice-tools/charctic-interactive-sea-ice-graph",
+          "prompt": "哪几个月海冰退得最快？",
+          "description": "切到南极（Antarctic），对照不同年份的曲线。图中统计海冰覆盖的范围，厚度要另查。",
+          "format": "英文 · 交互曲线",
+          "aliases": [
+            "南极",
+            "北极",
+            "海冰",
+            "气候",
+            "海洋",
+            "NSIDC",
+            "一片海冰",
+            "海洋",
+            "极地"
+          ]
+        },
+        {
+          "id": "observe-ice-2",
+          "name": "福建省自然资源厅 · 南极食物网",
+          "url": "https://zrzyt.fujian.gov.cn/zwgk/xwdt/zrzyyw/202206/t20220608_5926518.htm",
+          "prompt": "企鹅和鲸吃什么共同的食物？",
+          "description": "在文中找“南极生态系统”，从浮游生物顺着磷虾追到企鹅、海豹和鲸。",
+          "format": "中文 · 海洋生态",
+          "aliases": [
+            "海洋",
+            "南极",
+            "磷虾",
+            "企鹅",
+            "食物链",
+            "鲸",
+            "一片海冰",
+            "海洋",
+            "极地"
+          ]
+        },
+        {
+          "id": "observe-ice-3",
+          "name": "科技日报 · 帝企鹅繁殖地",
+          "url": "https://kjj.gz.gov.cn/xydt/content/post_9187587.html",
+          "prompt": "小企鹅何时才能下水？",
+          "description": "追踪2022年南极半岛附近五个监测点的不同遭遇，看冰面破裂的时间为何关系到雏鸟能否存活。",
+          "format": "中文 · 科考报道",
+          "aliases": [
+            "南极",
+            "海冰",
+            "企鹅",
+            "雏鸟",
+            "气候",
+            "极地",
+            "一片海冰",
+            "海洋",
+            "极地"
+          ]
+        }
+      ],
+      "icon": "waves",
+      "color": "blue"
+    },
+    {
+      "id": "observe-moon",
+      "title": "天文与宇宙",
+      "question": "从地球能看见多少月面，月球背面的秘密又从哪儿来？",
+      "items": [
+        {
+          "id": "observe-moon-1",
+          "name": "NASA · 每日月球观测",
+          "url": "https://science.nasa.gov/moon/daily-moon-guide/",
+          "prompt": "今晚月亮哪一侧亮？",
+          "description": "打开当天的月面模拟图，对照天空中的亮面和暗斑。互动图需要加载。",
+          "format": "英文 · 月面模拟",
+          "aliases": [
+            "天文",
+            "月球",
+            "宇宙",
+            "NASA",
+            "观测",
+            "月相",
+            "一轮月亮",
+            "天文",
+            "宇宙"
+          ]
+        },
+        {
+          "id": "observe-moon-2",
+          "name": "香港天文台 · 月球天平动",
+          "url": "https://www.hko.gov.hk/sc/education/astronomy-and-time/astronomy/00777-what-is-lunar-libration.html",
+          "prompt": "每次满月看到的都一样吗？",
+          "description": "对照几次满月的模拟图，盯住月面边缘，观察哪些细节会时隐时现。",
+          "format": "中文 · 对照图解",
+          "aliases": [
+            "天文",
+            "月球",
+            "天平动",
+            "满月",
+            "轨道",
+            "一轮月亮",
+            "天文",
+            "宇宙"
+          ]
+        },
+        {
+          "id": "observe-moon-3",
+          "name": "中国科学院 · 嫦娥六号月背样品",
+          "url": "https://www.cas.cn/cm/202507/t20250721_5076995.shtml",
+          "prompt": "一块月岩能告诉我们什么？",
+          "description": "先比较正面和背面的月海分布，再看研究者如何从玄武岩里推测月球深处的含水量。",
+          "format": "中文 · 探月研究",
+          "aliases": [
+            "天文",
+            "月球",
+            "月背",
+            "嫦娥六号",
+            "月幔",
+            "玄武岩",
+            "一轮月亮",
+            "天文",
+            "宇宙"
+          ]
+        }
+      ],
+      "icon": "telescope",
+      "color": "teal"
+    },
+    {
+      "id": "observe-rice",
+      "title": "农业与粮食",
+      "question": "从野生稻到一碗白米饭，人们怎样改变了这粒米？",
+      "items": [
+        {
+          "id": "observe-rice-1",
+          "name": "中科院地质地球所 · 水稻驯化",
+          "url": "https://igg.cas.cn/xwzx/yjcg/202405/t20240524_7169451.html",
+          "prompt": "如何认出史前人种过的稻？",
+          "description": "看浙江上山文化遗址里微小的植硅体，分辨采集野生稻、开始栽培和逐渐驯化的不同证据。",
+          "format": "中文 · 植物考古",
+          "aliases": [
+            "农业",
+            "水稻",
+            "上山文化",
+            "驯化",
+            "粮食",
+            "植硅体",
+            "一碗米饭",
+            "农业",
+            "粮食"
+          ]
+        },
+        {
+          "id": "observe-rice-2",
+          "name": "浙江大学 · 青田稻鱼共生",
+          "url": "https://www.zju.edu.cn/2022/0311/c65775a2505999/pagem.htm",
+          "prompt": "稻田里的鱼帮了什么忙？",
+          "description": "看农户和研究者怎样改田埂、调株距，再顺着稻飞虱和鱼粪的去向理解稻田里的循环。",
+          "format": "中文 · 田间试验",
+          "aliases": [
+            "农业",
+            "青田",
+            "稻鱼共生",
+            "养鱼",
+            "水稻",
+            "粮食",
+            "一碗米饭",
+            "农业",
+            "粮食"
+          ]
+        },
+        {
+          "id": "observe-rice-3",
+          "name": "国家粮食和物资储备局 · 稻谷加工",
+          "url": "https://lsj.hubei.gov.cn/hysj/ztzl/aljlxc/202305/P020230525508584898693.pdf#page=4",
+          "prompt": "碾得越白，剩下多少米？",
+          "description": "翻到“稻谷加工”，看脱壳和碾米各去掉哪一层，再算一百斤稻谷大约能出多少米。",
+          "format": "中文 · PDF 图册",
+          "aliases": [
+            "粮食",
+            "稻谷",
+            "加工",
+            "糙米",
+            "米糠",
+            "出米率",
+            "一碗米饭",
+            "农业",
+            "粮食"
+          ]
+        }
+      ],
+      "icon": "wheat",
+      "color": "amber"
+    },
+    {
+      "id": "observe-memory",
+      "title": "行为与心理",
+      "question": "刚刚亲眼见过的事，为什么也会记错？",
+      "items": [
+        {
+          "id": "observe-memory-1",
+          "name": "中国科学院 · 短期记忆",
+          "url": "https://www.cas.cn/kj/202304/t20230407_4883291.shtml",
+          "prompt": "三秒前的字母会记错吗？",
+          "description": "看翻转字母实验，留意参与者最有把握的回答和屏幕上实际出现的字母。",
+          "format": "中文 · 心理实验",
+          "aliases": [
+            "心理学",
+            "人类行为",
+            "认知偏差",
+            "自信",
+            "记忆",
+            "一段记忆",
+            "行为",
+            "心理"
+          ]
+        },
+        {
+          "id": "observe-memory-2",
+          "name": "科技大观园 · 记忆与暗示",
+          "url": "https://scitechvista.nat.gov.tw/Article/c000003/detail?ID=558cc142-014a-4411-99c2-d3f5e3950911",
+          "prompt": "换一个动词会怎样？",
+          "description": "同一段车祸录像，提问时用“相碰”或“猛撞”，比较两组人估计的车速和对碎玻璃的回忆。",
+          "format": "繁中 · 实验解读",
+          "aliases": [
+            "暗示",
+            "提问方式",
+            "行为心理",
+            "错误记忆",
+            "车速",
+            "一段记忆",
+            "行为",
+            "心理"
+          ]
+        },
+        {
+          "id": "observe-memory-3",
+          "name": "无罪计划 · 目击者辨认",
+          "url": "https://innocenceproject.org/news/the-role-of-race-in-misidentification/",
+          "prompt": "证人很肯定，证据呢？",
+          "description": "追踪美国一起错认案件，看看目击者的确信与后来出现的 DNA 证据为何冲突。",
+          "format": "英文 · 案件回顾",
+          "aliases": [
+            "Innocence",
+            "Project",
+            "目击者",
+            "证词",
+            "错认",
+            "冤案",
+            "DNA",
+            "一段记忆",
+            "行为",
+            "心理"
+          ]
+        }
+      ],
+      "icon": "brain",
+      "color": "purple"
+    },
+    {
+      "id": "observe-elevator",
+      "title": "法律与社会",
+      "question": "老楼加装电梯，楼上和楼下的分歧怎么解决？",
+      "items": [
+        {
+          "id": "observe-elevator-1",
+          "name": "广州丰乐社区 · 邻里协商",
+          "url": "https://ghzyj.gz.gov.cn/sjb/zw/jzdt/xcl/content/post_5948253.html",
+          "prompt": "一楼四户为何要补偿？",
+          "description": "跟着四次调解，看居民如何从各自开价走到签字，最终约定的补偿金额也有差别。",
+          "format": "中文 · 调解纪实",
+          "aliases": [
+            "法律案例",
+            "社会制度",
+            "广州",
+            "邻里纠纷",
+            "补偿",
+            "调解",
+            "一部电梯",
+            "法律",
+            "社会"
+          ]
+        },
+        {
+          "id": "observe-elevator-2",
+          "name": "最高人民法院 · 加梯纠纷",
+          "url": "https://www.court.gov.cn/zixun/xiangqing/417032.html",
+          "prompt": "采光受影响，怎样证明？",
+          "description": "对读不同住户的诉求和法院采纳的证据，留意电梯的位置、审批手续和对邻居的实际影响。",
+          "format": "中文 · 典型案例",
+          "aliases": [
+            "司法",
+            "裁判",
+            "法律",
+            "采光",
+            "相邻权",
+            "老旧小区",
+            "一部电梯",
+            "法律",
+            "社会"
+          ]
+        },
+        {
+          "id": "observe-elevator-3",
+          "name": "上海市房管局 · 加梯维保",
+          "url": "https://www.shanghai.gov.cn/gwk/search/content/f8509cd2c6eb417d886abe91e327c473",
+          "prompt": "装好后谁管、谁出钱？",
+          "description": "看上海市房管局对人大代表建议的答复，分清出资人和管理方的职责。这里讨论的是上海当地做法。",
+          "format": "中文 · 官方答复",
+          "aliases": [
+            "制度",
+            "物业",
+            "电梯",
+            "维修",
+            "维保",
+            "公共管理",
+            "上海",
+            "一部电梯",
+            "法律",
+            "社会"
+          ]
+        }
+      ],
+      "icon": "scale",
+      "color": "blue"
+    },
+    {
+      "id": "observe-battery",
+      "title": "能源与资源",
+      "question": "电动车用的锂从哪里来，电池退役后又到哪里去？",
+      "items": [
+        {
+          "id": "observe-battery-1",
+          "name": "国际能源署 · 关键矿产",
+          "url": "https://www.iea.org/reports/global-critical-minerals-outlook-2025/overview-of-outlook-for-key-minerals",
+          "prompt": "未来需要多少锂？",
+          "description": "在 2025 年展望里对比锂、铜和镍的需求变化，先看情景假设，再读预测值。",
+          "format": "英文 · 全球供需",
+          "aliases": [
+            "国际能源署",
+            "IEA",
+            "能源转型",
+            "关键矿产",
+            "全球资源",
+            "锂矿",
+            "一块电池",
+            "能源",
+            "资源"
+          ]
+        },
+        {
+          "id": "observe-battery-2",
+          "name": "对话地球 · 锂矿开采",
+          "url": "https://dialogue.earth/zh/7/105082/",
+          "prompt": "盐湖和矿山各付出什么代价？",
+          "description": "把南美盐湖和矿石开采放在一起看，关注用水、废渣和周边居民的处境。",
+          "format": "中文 · 环境报道",
+          "aliases": [
+            "能源",
+            "资源",
+            "矿石",
+            "盐湖",
+            "环境",
+            "用水",
+            "一块电池",
+            "能源",
+            "资源"
+          ]
+        },
+        {
+          "id": "observe-battery-3",
+          "name": "天津子牙园区 · 退役电池",
+          "url": "https://www.tj.gov.cn/sy/tjxw/202407/t20240708_6669951.html",
+          "prompt": "退役电池还能用在哪里？",
+          "description": "跳到格林美天津园区一节，看看部分退役电池如何转去通信基站和商业储能设施。",
+          "format": "中文 · 工厂走访",
+          "aliases": [
+            "城市矿山",
+            "退役动力电池",
+            "梯次利用",
+            "回收",
+            "储能",
+            "一块电池",
+            "能源",
+            "资源"
+          ]
+        }
+      ],
+      "icon": "zap",
+      "color": "teal"
+    },
+    {
+      "id": "observe-dragonboat",
+      "title": "民俗与地方",
+      "question": "同样划龙舟，为什么有的村子要挖泥，有的渔村要接神？",
+      "items": [
+        {
+          "id": "observe-dragonboat-1",
+          "name": "广州大冈村 · 起龙",
+          "url": "https://www.by.gov.cn/gzjg/byhj/sqxc/content/post_9543368.html",
+          "prompt": "为什么把船埋进河泥里？",
+          "description": "看村民如何把龙舟从河道里请出来，再从造船用的木料找“藏龙”的缘由。",
+          "format": "中文 · 村落现场",
+          "aliases": [
+            "民俗",
+            "广州",
+            "起龙",
+            "藏龙",
+            "端午",
+            "地方文化",
+            "一条龙舟",
+            "民俗",
+            "地方"
+          ]
+        },
+        {
+          "id": "observe-dragonboat-2",
+          "name": "香港大澳 · 龙舟游涌",
+          "url": "https://www.icho.hk/tc/web/icho/representative_list_taio.html",
+          "prompt": "渔民划龙舟要去接谁？",
+          "description": "沿着大澳三个渔业行会的端午行程，看看庙宇、神艇和沿岸居民怎样参与仪式。",
+          "format": "繁中 · 非遗记录",
+          "aliases": [
+            "大澳",
+            "龙舟游涌",
+            "香港",
+            "非遗",
+            "渔村",
+            "祭祀",
+            "一条龙舟",
+            "民俗",
+            "地方"
+          ]
+        },
+        {
+          "id": "observe-dragonboat-3",
+          "name": "贵州施洞 · 独木龙舟节",
+          "url": "https://www.news.cn/city/20221227/58b39b0000024e8982046240ca7228f0/c.html",
+          "prompt": "为什么端午过了还过端午？",
+          "description": "到贵州清水江边看苗族的“大端午”，从凿舟到接龙，比较当地节期和竞渡习俗。",
+          "format": "中文 · 民俗影像",
+          "aliases": [
+            "苗族",
+            "贵州",
+            "端午",
+            "独木龙舟",
+            "台江",
+            "民族节日",
+            "一条龙舟",
+            "民俗",
+            "地方"
+          ]
+        }
+      ],
+      "icon": "drama",
+      "color": "amber"
+    },
+    {
+      "id": "observe-flight",
+      "title": "冷门职业",
+      "question": "乘客看不到的地方，哪些人让一架飞机按时起飞？",
+      "items": [
+        {
+          "id": "observe-flight-1",
+          "name": "央广网 · 航班配载员",
+          "url": "https://js.cnr.cn/rdzt/qnjs/qnjsgdxw/20230307/t20230307_526174371.shtml",
+          "prompt": "谁决定行李放哪里？",
+          "description": "跟配载员孙艳秋看一张舱单背后的工作。旅客、行李和货物的位置都会影响飞机的重心。",
+          "format": "中文 · 职业访谈",
+          "aliases": [
+            "冷门职业",
+            "行业内幕",
+            "航空",
+            "配载员",
+            "载重平衡",
+            "行李",
+            "一趟航班",
+            "冷门职业"
+          ]
+        },
+        {
+          "id": "observe-flight-2",
+          "name": "中国日报网 · 机场驱鸟员",
+          "url": "https://cn.chinadaily.com.cn/a/201904/09/WS5cac6429a310e7f8b1575816.html",
+          "prompt": "驱鸟员为什么研究野花？",
+          "description": "跟着南宁机场驱鸟员看草地、昆虫和鸟类的关系，理解这份工作为什么需要野外观察。",
+          "format": "中文 · 一线人物",
+          "aliases": [
+            "机场",
+            "驱鸟员",
+            "生态",
+            "行业揭秘",
+            "职业",
+            "一趟航班",
+            "冷门职业"
+          ]
+        },
+        {
+          "id": "observe-flight-3",
+          "name": "新华网重庆 · 异地机务",
+          "url": "https://cq.news.cn/20231024/0888f75d7c994cc8956a4d79277f6ff3/c.html",
+          "prompt": "飞机在外地停飞，谁来修？",
+          "description": "看一次鸟击后的异地维修，了解几家公司的工程师怎样协作，让受损飞机恢复运行。",
+          "format": "中文 · 维修现场",
+          "aliases": [
+            "航空",
+            "机务",
+            "工程师",
+            "鸟击",
+            "维修",
+            "行业",
+            "协作",
+            "一趟航班",
+            "冷门职业"
+          ]
+        }
+      ],
+      "icon": "hard-hat",
+      "color": "purple"
+    },
+    {
+      "id": "observe-panama",
+      "title": "同题对读",
+      "feature": true,
+      "icon": "columns-3",
+      "color": "purple",
+      "question": "巴拿马运河缺水，船要通行，沿岸居民又怎么办？",
+      "items": [
+        {
+          "id": "observe-panama-1",
+          "name": "巴拿马运河管理局",
+          "url": "https://pancanal.com/en/panama-canal-to-increase-daily-transits-to-24-starting-in-january/",
+          "prompt": "通行名额怎么定？",
+          "description": "对照公告里的平常、当期和计划通行量，留意降雨和水位如何改变安排。",
+          "format": "英文 · 通行公告",
+          "aliases": [
+            "巴拿马",
+            "水库",
+            "运河",
+            "干旱",
+            "管理机构"
+          ],
+          "perspective": "管理机构",
+          "date": "2023.12"
+        },
+        {
+          "id": "observe-panama-2",
+          "name": "马士基",
+          "url": "https://www.maersk.com/news/articles/2024/01/12/changes-to-the-oc1-service",
+          "prompt": "船过不去，货怎么走？",
+          "description": "看一条航线如何让集装箱改搭火车。这个安排适用于当时的 OC1 航线。",
+          "format": "英文 · 客户通知",
+          "aliases": [
+            "巴拿马",
+            "水库",
+            "运河",
+            "干旱",
+            "航运企业"
+          ],
+          "perspective": "航运企业",
+          "date": "2024.01"
+        },
+        {
+          "id": "observe-panama-3",
+          "name": "美联社",
+          "url": "https://apnews.com/article/6f10f8a297f93a93bc610efd4fc639ff",
+          "prompt": "新水库会淹没谁的家？",
+          "description": "听印第奥河沿岸的村民谈水源、农地和搬迁。对照管理方的通航目标。",
+          "format": "英文 · 村民采访",
+          "aliases": [
+            "巴拿马",
+            "水库",
+            "运河",
+            "干旱",
+            "沿岸居民"
+          ],
+          "perspective": "沿岸居民",
+          "date": "2024.09"
+        },
+        {
+          "id": "observe-panama-4",
+          "name": "新华网 · 环球",
+          "url": "https://www.news.cn/globe/2024-01/02/c_1310757153.htm",
+          "prompt": "每次过船为何要用淡水？",
+          "description": "从船闸如何升降看缺水的影响，再看报道如何讨论其他运输线路。",
+          "format": "中文 · 背景报道",
+          "aliases": [
+            "巴拿马",
+            "水库",
+            "运河",
+            "干旱",
+            "中国报道"
+          ],
+          "perspective": "中国报道",
+          "date": "2024.01"
+        },
+        {
+          "id": "observe-panama-5",
+          "name": "卫报",
+          "url": "https://www.theguardian.com/global-development/2026/oct/20/panama-canal-environment-water-drought-el-nino-farming",
+          "prompt": "两年后，农户在担心什么？",
+          "description": "回到河谷，看看农户、运河管理方和用水者的利益有哪些变化。",
+          "format": "英文 · 现场报道",
+          "aliases": [
+            "巴拿马",
+            "水库",
+            "运河",
+            "干旱",
+            "英国报道"
+          ],
+          "perspective": "英国报道",
+          "date": "2026.10"
+        },
+        {
+          "id": "observe-panama-6",
+          "name": "国际货币基金组织",
+          "url": "https://www.imf.org/en/Blogs/Articles/2024/03/07/Red-Sea-Attacks-Disrupt-Global-Trade",
+          "prompt": "货运量和船次一样吗？",
+          "description": "读 PortWatch 图表，区分运量与通行船次。留意巴拿马与苏伊士航道受影响的原因不同。",
+          "format": "英文 · 贸易数据",
+          "aliases": [
+            "巴拿马",
+            "水库",
+            "运河",
+            "干旱",
+            "独立统计"
+          ],
+          "perspective": "独立统计",
+          "date": "2024.03"
+        }
+      ]
+    }
+  ]
+}

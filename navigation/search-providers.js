@@ -15,7 +15,7 @@ export function bindSearch(form) {
     const provider=providers[id] || providers.baidu;
     form.action=provider.action;
     query.name=provider.query;
-    query.placeholder=form.dataset.placeholder ?? provider.placeholder;
+    query.placeholder=form.dataset.placeholder?.replace('{engine}', provider.label) ?? provider.placeholder;
     form.querySelector('button[type="submit"]').setAttribute('aria-label',`使用${provider.label}搜索`);
     for(const choice of choices) choice.checked=choice.value===id;
   }

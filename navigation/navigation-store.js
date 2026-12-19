@@ -59,6 +59,8 @@ export const NavigationStore = (() => {
         if (!isRecord(group) || !groupIds.has(group.id) || incomingGroups.has(group.id) || !Array.isArray(group.items)) fail("备份文件中的分类与当前网站不匹配。");
         incomingGroups.set(group.id, group);
       }
+      const splitGoogle = groupIds.has('google-series') && !incomingGroups.has('google-series');
+      if (splitGoogle) incomingGroups.set('google-series', { items: [] });
       if (incomingGroups.size !== groupIds.size) fail("备份文件缺少分类，请使用完整备份。");
       if (legacyTools) {
         const common = incomingGroups.get('common-sites');
@@ -93,6 +95,25 @@ export const NavigationStore = (() => {
       const result = clone(template);
       result.quickLinks = value.quickLinks.map(normalizeItem);
       result.groups = template.groups.map(group => ({ ...clone(group), items: incomingGroups.get(group.id).items.map(normalizeItem) }));
+      if (splitGoogle) {
+        // Move only links still in Common. Keep custom labels, manual moves and deletions.
+        const common = result.groups.find(group => group.id === 'common-sites');
+        const google = result.groups.find(group => group.id === 'google-series');
+        for (const site of template.groups.find(group => group.id === google.id).items) {
+          const index = common.items.findIndex(item => item.url === site.url);
+          if (index !== -1) {
+            const [item] = common.items.splice(index, 1);
+            // Gmail and Gemini previously inherited unrelated icons and descriptions.
+            if (item.icon === 'uploads/gd.png' || item.icon === 'uploads/ms.ico') item.icon = site.icon;
+            if (item.description === '让更多人和企业轻松掌控设计，创造价值。' ||
+                item.description === '免费强大的网盘的搜索引擎。') item.description = site.description;
+            google.items.push(item);
+          } else if (site.id === 'site-1vzs0d5' && !usedUrls.has(site.url) && !usedIds.has(site.id)) {
+            // AI Studio is the only new default in this split.
+            google.items.push(normalizeItem(site));
+          }
+        }
+      }
       return result;
     }
     const base = normalizeData(baseData);

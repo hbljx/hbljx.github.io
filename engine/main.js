@@ -90,12 +90,25 @@ function plain(error = null) {
     const flip = langSwitch(); flip.classList.add('mc-button');
     $('#retry3D').after(flip);
   }
+  if (error?.webglContext) {
+    // The browser itself refused to draw 3D: say what to change there.
+    const message = $('#startupMessage');
+    if (message) {
+      const [zh, en] = error.webglSupport === 'webgl1'
+        ? ['当前浏览器只支持旧版 WebGL 1，3D 世界需要 WebGL 2。请把浏览器更新到最新版（Chrome、Edge、Firefox 或 Safari 15 以上）后再试，下面的内容可以继续阅读。',
+          'This browser only offers the older WebGL 1, and the 3D world needs WebGL 2. Update the browser (Chrome, Edge, Firefox or Safari 15+) and try again, or keep reading below.']
+        : ['浏览器暂时无法用显卡绘制 3D 画面。请在浏览器设置中开启“使用图形加速 / 硬件加速”，然后完全关闭并重新打开浏览器再试；Chrome 可在地址栏打开 chrome://gpu（Edge 为 edge://gpu）查看 WebGL2 是否可用。仍不行的话请更新显卡驱动。下面的内容可以继续阅读。',
+          'The browser can’t use the graphics card for 3D right now. Turn on “Use graphics / hardware acceleration” in the browser’s settings, quit and reopen the browser, then try again; in Chrome, chrome://gpu (edge://gpu in Edge) shows whether WebGL2 is available. If it still fails, update the graphics driver. You can keep reading below.'];
+      message.dataset.zh = zh; message.dataset.en = en;
+      message.textContent = t(zh, en);
+    }
+  }
   if (error) {
-    window.__homeStartupError = { phase: bootPhase, message: error.message || String(error) };
+    window.__homeStartupError = { phase: bootPhase, message: error.message || String(error), ...(error.webglSupport && { webgl: error.webglSupport }) };
     // One quiet line with the cause, so a screenshot is enough to diagnose it.
     const detail = document.createElement('p');
     detail.className = 'startup-detail';
-    detail.textContent = `${bootPhase} · ${window.__homeStartupError.message}`;
+    detail.textContent = `${bootPhase} · ${window.__homeStartupError.message}${error.webglSupport ? ` (${error.webglSupport})` : ''}`;
     $('#startupMessage')?.after(detail);
   }
   for (const el of document.querySelectorAll('#pages [data-icon]')) el.style.setProperty('--icon', `url(${icon(el.dataset.icon).url})`);
@@ -123,7 +136,15 @@ async function boot() {
   const quality = detectQuality();
   progress(0.12, t('正在初始化画面', 'Initializing graphics'));
   await nextFrame();
-  const stage = createStage($('#world'), quality);
+  let stage;
+  try { stage = createStage($('#world'), quality); }
+  catch (error) {
+    if (!error.webglContext) throw error;
+    // A browser whose GPU process is restarting refuses contexts for a moment.
+    console.warn('WebGL context refused, retrying once:', error.webglSupport);
+    await new Promise(resolve => setTimeout(resolve, 900));
+    stage = createStage($('#world'), quality);
+  }
   bootRenderer = stage.renderer;
   bootPhase = 'world';
   progress(0.3, t('正在搭建像素家园', 'Building the island'));

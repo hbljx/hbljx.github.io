@@ -2,14 +2,13 @@ import { bindSearch, providers } from './search-providers.js';
 import { getCountdownPeriods } from './about-countdown.js';
 import { getBizTheme, getSiteStyle, setBizTheme, showStyleToast } from './style-switcher.js';
 import { mountBusinessCarousel } from './business-carousel.js';
-import { buildCategories } from './business-categories.js';
+import { indexDirectory, ranked, normalize, localDay, picksForDay } from './business-discovery.js';
+import { NavigationStore } from './navigation-store.js';
 
-const STARRED_KEY = 'li-biz-starred-v2';
+const STARRED_KEY = 'li-observe-stars-v1';
+const VISITS_KEY = 'li-observe-visits-v1';
+const EDITION_KEY = 'li-observe-edition-v1';
 const DENSITY_KEY = 'li-biz-density';
-const DEFAULT_STARS = [
-  'site-1tj7a38', 'site-1rg9kkr', 'site-1dx2srv', 'site-38puz2',
-  'site-9ruonp', 'site-1jzpuzc', 'site-k2h6x8', 'site-u5x50i',
-];
 
 const layouts = [
   ['standard', 'layout-grid', '卡片视图'],
@@ -17,25 +16,6 @@ const layouts = [
   ['ledger', 'list', '列表视图'],
 ];
 const art = 'assets/ui/business/';
-const brands = {
-  'gemini.google.com': 'gemini.svg', 'github.com': 'github.svg', 'mail.google.com': 'gmail.svg',
-  'chat.deepseek.com': 'deepseek.svg', 'chatgpt.com': 'openai.svg', 'cnki.net': 'cnki.webp',
-};
-const shortNames = {
-  'site-1jzpuzc': 'QDII 基金限额',
-  'site-1o80sad': '国际原油期货',
-  'site-19ct3vq': '30 年期国债收益率',
-  'site-1ira1u5': '中证白酒指数',
-  'site-khknnj': 'CPI 与 PPI',
-};
-// Keep the original bookmark and its notes searchable even when the label is shortened.
-const notes = new Set(['site-1o80sad', 'site-19ct3vq', 'site-1ira1u5']);
-const charts = {
-  'site-1jzpuzc': 'chart-no-axes-combined', 'site-k2h6x8': 'chart-candlestick',
-  'site-1ix5jj2': 'chart-candlestick', 'site-1fplqij': 'chart-no-axes-combined',
-  'site-19ct3vq': 'chart-no-axes-combined',
-};
-
 function escape(value) {
   return String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
@@ -48,46 +28,21 @@ function getStored(key) {
 function save(key, value) {
   try { localStorage.setItem(key, value); } catch { showStyleToast('浏览器未允许保存，设置仅在本页有效'); }
 }
-function readStars() {
-  for (const key of [STARRED_KEY, 'li-biz-starred-v1']) {
-    try {
-      const ids = JSON.parse(getStored(key));
-      if (Array.isArray(ids)) return [...new Set(ids.filter(id => typeof id === 'string'))];
-    } catch { /* Try the previous format. */ }
-  }
-  return DEFAULT_STARS.slice();
+function storedJSON(key) {
+  try { return JSON.parse(getStored(key)); } catch { return null; }
 }
-
-function siteInfo(item, group) {
-  let url;
-  try { url = new URL(item.url); } catch { return null; }
-  if (!['https:', 'http:'].includes(url.protocol)) return null;
-  const host = url.hostname.replace(/^www\./i, '');
-  const name = shortNames[item.id] || (item.name === 'Deepseek' ? 'DeepSeek' : item.name);
-  const detail = notes.has(item.id) ? item.name : host;
-  const text = [name, item.name, item.url, item.description, group.title, ...(item.aliases || [])].join(' ').toLowerCase();
-  const image = item.icon || '';
-  const src = Object.hasOwn(brands, host) ? art + brands[host]
-    : /^(assets|style|uploads)\/[\w./-]+$/.test(image) && !image.includes('..')
-      ? 'navigation/icons/' + image.split('/').at(-1) : '';
-  return { id: item.id, name, detail, url: item.url, src, text, host };
-}
-
-function mark(site) {
-  const chart = charts[site.id];
-  const fallback = escape([...site.name][0] || '↗');
-  if (chart) return `<span class="biz-logo biz-${chart}">${icon(chart)}</span>`;
-  return `<span class="biz-logo">${site.src
-    ? `<img loading="lazy" decoding="async" alt="" src="${site.src}" width="40" height="40">`
-    : ''}<b>${fallback}</b></span>`;
+function storedIds(key) {
+  const ids = storedJSON(key);
+  return Array.isArray(ids) ? [...new Set(ids.filter(id => typeof id === 'string'))] : [];
 }
 
 function header() {
   return `<header class="biz-header">
     <div class="biz-wrap">
-      <button class="biz-brand" data-home aria-label="Li+ 商务导航首页"><b>Li<span>+</span></b>商务导航</button>
+      <button class="biz-brand" data-home aria-label="Li+ 世界观察首页"><b>Li<span>+</span></b>世界观察</button>
       <nav aria-label="主导航">
         <button data-home aria-current="page">首页</button>
+        <button data-category="observe-panama">同题对读</button>
         <button data-category="starred">我的收藏</button>
         <a href="?view=3d">3D 家园 ${icon('arrow-up-right')}</a>
       </nav>
@@ -98,6 +53,7 @@ function header() {
         <button data-menu aria-expanded="false" aria-controls="biz-mobile" aria-label="导航菜单">${icon('menu')}</button>
       </div>
       <div id="biz-mobile" hidden>
+        <button data-category="observe-panama">${icon('columns-3')}同题对读</button>
         <button data-category="starred">${icon('star')}我的收藏</button>
         <a href="?view=3d">${icon('box')}3D 家园</a>
         <button data-theme></button>
@@ -117,7 +73,7 @@ function hero() {
         </button>
         <div id="biz-periods" hidden></div>
       </div>
-      <form class="biz-search" role="search" aria-label="网页搜索" method="get" target="_blank" rel="noopener noreferrer" autocomplete="off" data-placeholder="输入关键词搜索">
+      <form class="biz-search" role="search" aria-label="网页搜索" method="get" target="_blank" rel="noopener noreferrer" autocomplete="off" data-placeholder="用{engine}搜索网页">
         <fieldset>
           <legend class="visually-hidden">选择搜索引擎</legend>
           ${Object.entries(providers).map(([id, { label }]) => `<label>
@@ -139,10 +95,10 @@ function hero() {
 
 function directory() {
   return `<div id="biz-workspace" class="biz-wrap">
-    <nav class="biz-categories" aria-label="网址分类">
+    <nav class="biz-categories" aria-label="探索主题">
       <div class="biz-category-head">
-        <h2>网址分类</h2>
-        <button data-catalog aria-haspopup="dialog" aria-controls="biz-catalog" title="查看全部分类">
+        <h2>探索主题</h2>
+        <button data-catalog aria-haspopup="dialog" aria-controls="biz-catalog" title="查看全部主题">
           ${icon('panels-top-left')}<span>总览</span><b>分类</b>
         </button>
       </div>
@@ -150,7 +106,9 @@ function directory() {
     </nav>
     <section class="biz-content" aria-labelledby="biz-title">
       <div class="biz-list-head">
-        <h2 id="biz-title"></h2>
+        <h2 id="biz-title" tabindex="-1"></h2>
+        <button data-shuffle hidden>${icon('shuffle')}换个世界</button>
+        <span id="biz-count" role="status" class="visually-hidden"></span>
         <label class="biz-filter">${icon('search')}
           <input id="biz-filter" type="search" placeholder="筛选网址" aria-label="筛选当前分类的网址" autocomplete="off">
         </label>
@@ -158,6 +116,7 @@ function directory() {
           ${layouts.map(([id, symbol, label]) => `<button data-density="${id}" title="${label}" aria-label="${label}">${icon(symbol)}</button>`).join('')}
         </div>
       </div>
+      <div id="biz-intro"></div>
       <div id="biz-groups"></div>
     </section>
   </div>`;
@@ -167,7 +126,7 @@ function extras() {
   return `<footer class="biz-footer">
     <div class="biz-wrap">
       <details><summary>关于 Li+</summary>
-        <p>这里收集了我在软件开发、设计排版和影像制作中用到的网站。我也在公众号「践行」分享软件教程、电脑硬件与活动直播的实操经验。</p>
+        <p>每天一个问题，六个领域。点击“换个世界”探索更多来源，优先显示近期没点过的内容。收藏、推荐和最近打开的时间只保存在本浏览器。专题中的日期标注资料时间。</p>
       </details>
       <span>鲁ICP备18009664号</span>
       <a href="?view=3d">3D 家园</a>
@@ -177,14 +136,14 @@ function extras() {
   <button class="biz-top" data-top hidden aria-label="返回顶部">${icon('arrow-up')}</button>
   <dialog id="biz-catalog" aria-labelledby="biz-catalog-title">
     <div class="biz-catalog-head">
-      <h2 id="biz-catalog-title">全部分类</h2>
+      <h2 id="biz-catalog-title">全部主题</h2>
       <button data-close-catalog aria-label="关闭分类总览">${icon('x')}</button>
     </div>
     <div class="biz-catalog-grid"></div>
   </dialog>
   <dialog id="biz-cmdk" aria-label="站内查找">
     <div class="biz-find-row">${icon('search')}
-      <input type="search" placeholder="查找网址、分类或操作" aria-label="查找网址、分类或操作" autofocus autocomplete="off">
+      <input type="search" placeholder="查找来源、问题、主题或操作" aria-label="查找来源、问题、主题或操作" autofocus autocomplete="off">
       <button data-close aria-label="关闭">${icon('x')}</button>
     </div>
     <div class="biz-options"></div>
@@ -222,8 +181,14 @@ function createPortal() {
   const periods = $('#biz-periods');
   const byId = new Map();
   const choices = new Map();
-  let stars = readStars();
-  let category = 'all';
+  const today = { id: 'today', title: '今日探索', icon: 'compass', color: 'blue', items: [] };
+  const legacyIds = storedIds(getStored('li-biz-starred-v2') === null ? 'li-biz-starred-v1' : 'li-biz-starred-v2');
+  let groups = [], feature;
+  let edition = storedJSON(EDITION_KEY);
+  if (!Array.isArray(edition?.ids)) edition = null;
+  let visits = { ...storedJSON(VISITS_KEY) };
+  let stars = storedIds(STARRED_KEY);
+  let category = 'today';
   let status = 'loading';
   let timer;
   let layout = getStored(DENSITY_KEY);
@@ -232,6 +197,10 @@ function createPortal() {
     clearTimeout(timer);
     if (document.hidden || getSiteStyle() !== 'business') return;
     const now = new Date();
+    if (status === 'ready' && edition.day !== localDay(now)) {
+      daily();
+      if (category === 'today') renderGroups();
+    }
     const pad = n => String(n).padStart(2, '0');
     $('.biz-now time').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
     $('[data-calendar] span').innerHTML = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日<br>星期${'日一二三四五六'[now.getDay()]}`;
@@ -261,111 +230,169 @@ function createPortal() {
   }
 
   function linkAttrs(site) {
-    return `href="${escape(site.url)}" target="_blank" rel="noopener noreferrer"`;
+    return `href="${escape(site.url)}" data-visit="${site.id}" target="_blank" rel="noopener noreferrer"`;
   }
   const favorites = () => stars.map(id => byId.get(id)).filter(Boolean);
+  const mark = site => `<span class="biz-logo">${icon(choices.get(site.topic).icon)}</span>`;
 
   function starButton(site) {
     const saved = stars.includes(site.id);
     const label = (saved ? '取消收藏' : '收藏') + escape(site.name);
-    return `<button data-star="${escape(site.id)}" aria-pressed="${saved}" aria-label="${label}" title="${label}">${icon('star')}</button>`;
+    return `<button data-star="${site.id}" aria-pressed="${saved}" aria-label="${label}" title="${label}">${icon('star')}</button>`;
   }
-  function card(site) {
-    return `<article class="biz-card">
-      <a ${linkAttrs(site)} title="${escape(site.name)} · ${escape(site.detail)}">${mark(site)}
-        <span><strong>${escape(site.name)}</strong><small>${escape(site.detail)}</small></span>
+
+  function card(site, explain) {
+    const group = choices.get(site.topic);
+    const index = stars.indexOf(site.id);
+    const label = group.feature ? site.perspective : group.title;
+    const saved = category === 'starred';
+    const title = [site.prompt, site.name, site.format, site.host, site.description].map(escape).join(' · ');
+    return `<article class="biz-card" data-topic="${site.topic}" data-color="${group.color}">
+      <a ${linkAttrs(site)} title="${title}">
+        <span class="biz-byline">${mark(site)}${escape(label)}<em>${escape(site.format.split(' · ')[0])}</em></span>
+        <strong>${escape(site.prompt)}</strong>
+        ${explain ? `<span class="biz-note">${escape(site.description)}</span>` : ''}
+        <small>${escape(site.name)}${site.date ? ' · ' + escape(site.date) : ''}</small>
+        <span class="biz-domain" data-lang="${escape(site.format.split(' · ')[0])}">${escape(site.host)}</span>
       </a>${starButton(site)}
+      ${saved ? `<div class="biz-order"><span>${index < 8 ? 'Alt + ' + (index + 1) : '第 ' + (index + 1) + ' 项'}</span>
+        ${index > 0 ? `<button data-pin="${site.id}" aria-label="置顶${escape(site.name)}">置顶</button>` : ''}</div>` : ''}
     </article>`;
   }
 
-  function renderCategories(groups) {
-    const topics = buildCategories(groups);
-    // Common sites are also in their subject area. Show each URL once in the full list.
-    const seen = new Set();
-    const overview = topics.map(topic => ({
-      title: topic.title,
-      items: topic.sections.flatMap(section => section.items).filter(site => {
-        if (seen.has(site.id)) return false;
-        seen.add(site.id);
-        return true;
-      }),
-    }));
-    const all = { id: 'all', title: '全部网址', icon: 'layout-grid', sections: overview };
-    choices.clear();
-    const markup = [all, ...topics].map(topic => {
-      choices.set(topic.id, topic);
-      const count = topic.sections.reduce((sum, group) => sum + group.items.length, 0);
-      const children = topic === all || topic.id === 'common' ? [] : topic.sections;
-      const links = children.map(section => {
-        choices.set(section.id, { ...section, parent: topic.id, icon: topic.icon, sections: [section] });
-        for (const site of section.items) site.text += ` ${topic.title} ${section.title}`.toLowerCase();
-        return `<button data-category="${escape(section.id)}">${escape(section.title)}</button>`;
-      }).join('');
-      return `<div class="biz-topic" data-topic="${topic.id}">
-        <button class="biz-category-main" data-category="${topic.id}">
-          ${icon(topic.icon)}${escape(topic.title)}<small>${count}</small>
+  function renderCategories() {
+    const markup = Array.from(choices.values(), group =>
+      `<div class="biz-topic" data-topic="${group.id}" data-color="${group.color}">
+        <button class="biz-category-main" data-category="${group.id}">
+          ${icon(group.icon)}${escape(group.title)}<small>${group.items.length}</small>
         </button>
-        ${links ? `<div class="biz-subcategories">${links}</div>` : ''}
-      </div>`;
-    }).join('');
+      </div>`).join('');
     categoryList.innerHTML = markup;
     $('.biz-catalog-grid').innerHTML = markup;
-    if (category !== 'starred' && !choices.has(category)) category = 'all';
+  }
+
+  function daily(shuffle = false) {
+    const day = localDay();
+    const result = picksForDay(groups, visits, edition, day, shuffle);
+    today.question = result.question;
+    today.items = result.picks;
+    const ids = today.items.map(site => site.id);
+    if (edition?.day !== day || ids.join() !== edition.ids.join()) {
+      const shown = { ...edition?.shown };
+      for (const id of ids) shown[id] = Date.now();
+      edition = { day, ids, shown };
+      save(EDITION_KEY, JSON.stringify(edition));
+    }
   }
 
   function renderGroups() {
     const saved = category === 'starred';
-    const active = choices.get(category);
-    const keyword = filter.value.trim().toLowerCase();
-    const source = saved ? [{ title: '我的收藏', items: favorites() }]
-      : active.sections;
-    const sections = source.map(group => ({
-      title: group.title,
-      items: keyword ? group.items.filter(site => site.text.includes(keyword)) : group.items,
-    })).filter(group => group.items.length);
-    const grouped = category !== 'all' && !saved && source.length > 1;
-    list.classList.toggle('is-grouped', grouped);
-    const heading = keyword ? '筛选结果' : grouped ? active.title : sections[0]?.title || (saved ? '我的收藏' : active.title);
-    const count = keyword || grouped ? sections.reduce((sum, section) => sum + section.items.length, 0) : sections[0]?.items.length;
-    $('#biz-title').innerHTML = escape(heading) + (count ? `<small>${count}</small>` : '');
-    list.innerHTML = sections.map(({ title, items }, i) => `<section>
-      ${i || keyword || grouped ? `<h3>${escape(title)}<small>${items.length}</small></h3>` : ''}
-      <div class="biz-grid">${items.map(card).join('')}</div>
-    </section>`).join('');
-    if (!sections.length) {
-      const message = status === 'error' ? '暂时无法加载网址。<button data-reload>重新加载</button>'
-        : status === 'loading' ? '正在加载网址…'
-        : keyword ? '没有找到匹配的网址。<button data-clear>清空筛选</button>'
-        : saved ? '还没有收藏。点击网址旁的星标即可收藏。<button data-category="all">浏览全部网址</button>'
-        : '这个分类还没有网址。<button data-category="all">浏览全部网址</button>';
+    const active = saved ? {title: '我的收藏', items: favorites()} : choices.get(category);
+    const keyword = filter.value.trim();
+    const entries = ranked(active?.items || [], keyword);
+    const heading = active?.title || '今日探索';
+    const headingCount = status === 'ready' ? `<small>${entries.length}</small>` : '';
+    $('#biz-title').innerHTML = escape(heading) + headingCount;
+    $('#biz-count').textContent = `${heading}，共 ${entries.length} 条${keyword ? '筛选结果' : '来源'}`;
+    const isToday = category === 'today';
+    $('[data-shuffle]').hidden = !isToday || !!keyword || status !== 'ready';
+    filter.placeholder = isToday ? '筛选今日' : saved ? '筛选收藏' : category === 'all' ? '筛选全部' : '筛选本主题';
+    filter.setAttribute('aria-label', '筛选' + heading);
+    const intro = $('#biz-intro');
+    intro.innerHTML = '';
+    if (status === 'ready' && !keyword) {
+      if (isToday) {
+        intro.innerHTML = `<button data-question data-category="${today.question.id}">
+          <b>每日一问</b><span>${escape(today.question.question)}</span>${icon('arrow-right')}</button>`;
+      } else if (saved) {
+        intro.innerHTML = `<div class="biz-explain">收藏保存在此浏览器，按 Alt + 1 至 8 打开对应网址。
+          ${legacyIds.length ? '<button data-archive>导出旧版收藏</button>' : ''}</div>`;
+      } else if (active.question) {
+        intro.innerHTML = `<p class="biz-lead">${escape(active.question)}</p>`;
+      }
+    }
+    const grid = (items, explain = false) => `<div class="biz-grid">${items.map(site => card(site, explain)).join('')}</div>`;
+    if (entries.length) {
+      list.innerHTML = category === 'all' && !keyword
+        ? groups.map(group => `<section><h3><button data-category="${group.id}">${escape(group.title)} ${icon('chevron-right')}</button></h3>
+          <p class="biz-lead">${escape(group.question)}</p>${grid(group.items)}</section>`).join('')
+        : grid(entries, !!active.question && !isToday || !!keyword);
+      if (isToday && !keyword) {
+        list.insertAdjacentHTML('beforeend', `<button class="biz-feature" data-category="${feature.id}">
+          ${icon('columns-3')}<span><b>同题对读 · ${feature.items.length} 个来源</b>${escape(feature.question)}</span>${icon('arrow-right')}</button>
+          <div class="biz-end"><button data-category="all">浏览全部 ${byId.size} 个来源</button>
+          <button data-save-all>收藏本组</button></div>`);
+      }
+    } else {
+      const message = status === 'error' ? '暂时无法加载观察目录。<button data-reload>重新加载</button>'
+        : status === 'loading' ? '正在加载观察目录…'
+        : keyword ? `${escape(heading)}中没有找到“${escape(keyword)}”。<br>
+          ${category !== 'all' ? '<button data-expand-search>在全部网址中查找</button>' : ''}<button data-clear>清空筛选</button>`
+        : '还没有收藏。点击卡片上的星标即可收藏。<br><button data-category="today">看看今日探索</button>';
       list.innerHTML = `<p class="biz-empty" role="status">${message}</p>`;
     }
-    for (const button of $$('.biz-topic button')) {
-      button.setAttribute('aria-pressed', String(button.dataset.category === category));
-      button.classList.toggle('biz-parent-active', button.dataset.category === active?.parent);
-    }
+    for (const button of $$('.biz-topic button')) button.setAttribute('aria-pressed', String(button.dataset.category === category));
     for (const button of $$('.biz-header nav button')) {
-      if (button.hasAttribute('data-home') ? !saved : saved) button.setAttribute('aria-current', 'page');
+      const selected = button.hasAttribute('data-home') ? isToday : button.dataset.category === category;
+      if (selected) button.setAttribute('aria-current', 'page');
       else button.removeAttribute('aria-current');
     }
   }
 
-  function refresh({ groups: data, error } = {}) {
-    status = error ? 'error' : data ? 'ready' : 'loading';
-    byId.clear();
-    const groups = (data ?? []).map(group => {
-      const items = group.items.map(item => siteInfo(item, group)).filter(Boolean);
-      for (const site of items) byId.set(site.id, site);
-      return { id: group.id, title: group.title, items };
-    });
-    renderCategories(groups);
+  async function loadDirectory() {
+    renderGroups();
+    try {
+      const response = await fetch('navigation/business-sources.json');
+      if (!response.ok) throw new Error('Directory unavailable');
+      groups = indexDirectory(await response.json());
+      feature = groups.find(group => group.feature);
+      if (!feature || groups.length < 7) throw new Error('Incomplete directory');
+      for (const group of groups) for (const site of group.items) byId.set(site.id, site);
+      daily();
+      choices.set('today', today);
+      choices.set('all', { id: 'all', title: '全部网址', icon: 'layout-grid', color: 'blue', items: [...byId.values()] });
+      choices.set(feature.id, feature);
+      for (const group of groups) choices.set(group.id, group);
+      renderCategories();
+      status = 'ready';
+    } catch (error) {
+      console.error('世界观察目录加载失败', error);
+      status = 'error';
+    }
     renderGroups();
     if (dialog.open) showMatches();
   }
+
+  function recordVisit(id) {
+    if (!byId.has(id)) return;
+    visits[id] = Date.now();
+    save(VISITS_KEY, JSON.stringify(visits));
+  }
+
+  // Old bookmarks stay in their original storage. Resolve them only on explicit export.
+  async function exportLegacy() {
+    try {
+      const response = await fetch('navigation/data.json');
+      if (!response.ok) throw new Error();
+      const original = await response.json();
+      let data = original;
+      try { data = NavigationStore.create(original, localStorage).getData(); } catch {}
+      const links = values => [...values.quickLinks, ...values.groups.flatMap(group => group.items)];
+      const sources = new Map([...links(original), ...links(data)].map(site => [site.id, site]));
+      const records = legacyIds.map(id => sources.get(id) || {id});
+      const file = new Blob([JSON.stringify(records, null, 2)], {type: 'application/json'});
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = 'Li-旧版收藏.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+    } catch { showStyleToast('旧版收藏暂时无法导出，请稍后重试'); }
+  }
+
   function toggleStar(button) {
     const id = button.dataset.star;
     const saved = stars.includes(id);
-    stars = saved ? stars.filter(key => key !== id) : [id, ...stars];
+    stars = saved ? stars.filter(key => key !== id) : [...stars, id];
     save(STARRED_KEY, JSON.stringify(stars));
     if (category === 'starred') {
       const index = [...list.querySelectorAll('[data-star]')].indexOf(button);
@@ -380,9 +407,10 @@ function createPortal() {
     }
   }
 
-  function selectCategory(id, home = false) {
+  function selectCategory(id, home = false, keepQuery = false) {
+    if (id !== 'starred' && !choices.has(id)) return;
     category = id;
-    filter.value = '';
+    if (!keepQuery) filter.value = '';
     renderGroups();
     if (home) {
       window.scrollTo({ top: 0 });
@@ -404,7 +432,7 @@ function createPortal() {
   // Local lookup and keyboard shortcuts share the live directory, with no network requests.
   function showMatches() {
     const keyword = findInput.value.toLowerCase().trim();
-    const matches = keyword ? [...byId.values()].filter(site => site.text.includes(keyword)) : favorites();
+    const matches = keyword ? ranked([...byId.values()], keyword) : (favorites().length ? favorites() : today.items);
     const actions = [
       ...Array.from(choices.values(), cat => [cat.title, cat.icon, `data-category="${escape(cat.id)}"`]),
       ['我的收藏', 'star', 'data-category="starred"'],
@@ -412,13 +440,13 @@ function createPortal() {
       ['切换到像素风格', 'box', 'data-switch-style="craft"'],
       ['3D 家园', 'box', 'href="?view=3d"'],
       ...layouts.map(([id, symbol, label]) => [label, symbol, `data-layout="${id}"`]),
-    ].filter(([label]) => label.toLowerCase().includes(keyword));
-    const websites = matches.map(site => `<a ${linkAttrs(site)}>${mark(site)}<span>${escape(site.name)}</span><small>${escape(site.host)}</small></a>`);
+    ].filter(([label]) => normalize(label).includes(normalize(keyword)));
+    const websites = matches.map(site => `<a ${linkAttrs(site)} data-color="${choices.get(site.topic).color}">${mark(site)}<span>${escape(site.name)}<small>${escape(site.format)} · ${escape(site.host)}</small></span></a>`);
     const commands = actions.map(([label, symbol, attrs]) => {
       const tag = attrs.startsWith('href') ? 'a' : 'button';
-      return `<${tag} ${attrs}>${icon(symbol)}${escape(label)}${attrs.startsWith('data-category') ? '<small>分类</small>' : ''}</${tag}>`;
+      return `<${tag} ${attrs}>${icon(symbol)}${escape(label)}${attrs.startsWith('data-category') ? '<small>主题</small>' : '<small>操作</small>'}</${tag}>`;
     });
-    const links = keyword ? commands.concat(websites) : websites.concat(commands);
+    const links = websites.concat(commands);
     $('.biz-options').innerHTML = links.join('') || '<p>没有找到匹配的网址或操作</p>';
     $('.biz-options').scrollTop = 0;
   }
@@ -477,7 +505,25 @@ function createPortal() {
     }
     if ('theme' in data || 'themeToggle' in data) setBizTheme(getBizTheme() === 'dark' ? 'light' : 'dark');
     if ('top' in data) window.scrollTo({ top: 0 });
-    if ('home' in data) selectCategory('all', true);
+    if ('home' in data) selectCategory('today', true);
+    if ('shuffle' in data) {
+      daily(true);
+      renderGroups();
+      $('#biz-count').textContent = '已更换推荐，' + today.items.map(site => choices.get(site.topic).title).join('、');
+    }
+    if ('expandSearch' in data) {
+      selectCategory('all', false, true);
+      filter.focus({ preventScroll: true });
+    }
+    if ('archive' in data) void exportLegacy();
+    if ('saveAll' in data || data.pin) {
+      stars = data.pin ? [data.pin, ...stars.filter(id => id !== data.pin)]
+        : [...new Set([...stars, ...today.items.map(site => site.id)])];
+      save(STARRED_KEY, JSON.stringify(stars));
+      renderGroups();
+      if (data.pin) list.querySelector('a')?.focus();
+      else showStyleToast('本组已加入我的收藏');
+    }
     if (data.category) selectCategory(data.category);
     if (data.star) toggleStar(button);
     if (data.density || data.layout) {
@@ -515,7 +561,10 @@ function createPortal() {
     if (event.altKey && /^[1-8]$/.test(event.key)) {
       event.preventDefault();
       const site = favorites()[Number(event.key) - 1];
-      if (site) window.open(site.url, '_blank', 'noopener,noreferrer');
+      if (site) {
+        recordVisit(site.id);
+        window.open(site.url, '_blank', 'noopener,noreferrer');
+      }
     }
   });
   const topButton = $('.biz-top');
@@ -529,26 +578,29 @@ function createPortal() {
     clock();
     updateTop();
   }
-  shell.addEventListener('error', event => {
-    if (event.target.matches('.biz-logo img')) event.target.remove();
-  }, true);
+  function trackLink(event) {
+    const link = event.target.closest('a[data-visit]');
+    if (link && event.button < 2) recordVisit(link.dataset.visit);
+  }
+  shell.addEventListener('click', trackLink);
+  shell.addEventListener('auxclick', trackLink);
   filter.addEventListener('input', renderGroups);
   findInput.addEventListener('input', showMatches);
   window.addEventListener('scroll', updateTop, { passive: true });
   window.addEventListener('li-style-change', styleChanged);
   window.addEventListener('li-biz-theme-change', updateTheme);
   window.addEventListener('storage', event => {
+    if (event.key === VISITS_KEY || event.key === null) visits = { ...storedJSON(VISITS_KEY) };
     if (event.key === STARRED_KEY || event.key === null) {
-      stars = readStars();
+      stars = storedIds(STARRED_KEY);
       renderGroups();
     }
   });
-  document.addEventListener('li-directory-update', event => refresh(event.detail));
   document.addEventListener('visibilitychange', clock);
   window.addEventListener('pageshow', clock);
   updateLayout();
   updateTheme();
   updateTop();
   clock();
-  refresh(window.__liDirectorySnapshot);
+  void loadDirectory();
 }

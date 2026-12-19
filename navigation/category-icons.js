@@ -7,7 +7,14 @@ const CATEGORY_ITEMS = {
   'bookmarks-f2':'emerald', 'bookmarks-f7':'campfire', charity:'sapling',
 };
 
-export function categoryIcon(groupId) {
+export function categoryIcon(groupId, siteIcon) {
+  if (groupId === 'google-series') return localSiteIcon(siteIcon) || 'assets/ui/business/google.svg';
   const item = CATEGORY_ITEMS[groupId] || 'chest';
   return 'assets/bookmark-icons/' + item + '.webp';
+}
+
+export function localSiteIcon(path = '') {
+  if (/^assets\/ui\/business\/[\w-]+\.svg$/.test(path)) return path;
+  if (!/^(assets|uploads|style)\/[\w./-]+$/.test(path) || path.includes('..')) return '';
+  return 'navigation/icons/' + path.split('/').at(-1);
 }

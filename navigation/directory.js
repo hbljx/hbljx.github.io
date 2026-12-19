@@ -1,4 +1,5 @@
-import { zones } from './zones.js';
+import { zones, directoryGroups } from './zones.js';
+import { localSiteIcon } from './category-icons.js';
 import { NavigationStore } from './navigation-store.js';
 
 const $=s=>document.querySelector(s);
@@ -12,9 +13,7 @@ let zone=zones.find(z=>z.id===params.get('zone'))||zones[0],groupId='all',store,
 let storage;try{storage=localStorage;}catch{}
 let toastTimer;
 function toast(message){$('#toast').textContent=message;$('#toast').hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').hidden=true,4000);}
-const groupPriority=new Map(['common-sites','software-news'].map((id,index)=>[id,index]));
-const allGroups=()=>[{id:'quickLinks',title:'快捷入口',items:data.quickLinks},...data.groups]
-  .sort((a,b)=>(groupPriority.get(a.id)??groupPriority.size)-(groupPriority.get(b.id)??groupPriority.size));
+const allGroups=()=>directoryGroups(data);
 const entries=()=>allGroups().flatMap(g=>g.items.map(item=>({...item,groupId:g.id,groupTitle:g.title})));
 function inZone(g){return !zone.groups.length||zone.groups.includes(g.id)||(zone.id==='about'&&g.id==='quickLinks');}
 const domain=url=>{try{return new URL(url).hostname.replace(/^www\./,'');}catch{return url;}};
@@ -60,7 +59,7 @@ function render(){
 }
 function card(i){
   // Icons stay local; the destination is requested only after a user opens it.
-  const icon=/^(assets|uploads|style)\/[A-Za-z0-9_./-]+$/.test(i.icon||'')&&!i.icon.includes('..')?`navigation/icons/${i.icon.split('/').at(-1)}`:'';
+  const icon=localSiteIcon(i.icon);
   return `<article class="site-card" data-id="${i.id}"><a class="site-main" href="${esc(i.url)}" target="_blank" rel="noopener noreferrer" data-visit="${i.id}" title="${esc(i.name)} · 在新标签页打开"><span class="site-mark">${icon?`<img src="${esc(icon)}" loading="lazy" alt="">`:esc(i.name.slice(0,1))}</span><span class="site-text"><strong class="site-name">${esc(i.name)}</strong><span class="site-description">${esc(i.description||domain(i.url))}</span></span></a><div class="card-actions"><button type="button" data-preview="${i.id}" aria-label="预览：${esc(i.name)}">预览</button></div></article>`;
 }
 function closeDirectory(){

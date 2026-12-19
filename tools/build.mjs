@@ -66,7 +66,7 @@ const favicon = emit('assets/favicon.png', await sharp('assets/li.png')
   .resize(32, 32, { fit: 'contain', background: '#0000' }).png({ palette: true, colours: 128 }).toBuffer());
 
 const data = new Map();
-for (const name of ['data', 'portal-worlds', 'music-playlist']) {
+for (const name of ['data', 'business-sources', 'portal-worlds', 'music-playlist']) {
   const path = 'navigation/' + name + '.json';
   data.set(path, emit(path, JSON.stringify(JSON.parse(read(path)))));
 }

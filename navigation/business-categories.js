@@ -41,14 +41,19 @@ function route(fallback, exceptions = {}) {
 
 const routes = new Map([
   ['common-sites', route(null, {
-    chat: ['site-1tj7a38', 'site-1rg9kkr', 'site-1351hxs', 'site-1dx2srv', 'site-lnv6jj'],
-    mail: ['site-semthd', 'site-1iulbtu'],
+    chat: ['site-1tj7a38', 'site-1rg9kkr', 'site-1351hxs'],
+    mail: ['site-semthd'],
     publishing: ['site-9ruonp', 'site-1inm435'],
     canvas: ['site-129j19k'],
     documents: ['site-128t1m9'],
     courses: ['site-1j585c8'],
     coding: ['site-38puz2'],
+  })],
+  ['google-series', route(null, {
+    mail: ['site-1iulbtu'],
+    chat: ['site-1dx2srv', 'site-lnv6jj'],
     generation: ['site-1dzut9d'],
+    api: ['site-1vzs0d5'],
   })],
   ['office', route('documents')],
   ['bookmarks-f1', route(null, {

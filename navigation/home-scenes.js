@@ -1,5 +1,5 @@
 import { mountDirectoryEffects } from './directory-effects.js';
-import { zones } from './zones.js';
+import { zones, directoryGroups } from './zones.js';
 import { createRoomFrame } from './room-scenes.js';
 import { sceneDecoration, paintSceneMotion } from './scene-effects.js';
 import { categoryIcon } from './category-icons.js';
@@ -94,7 +94,6 @@ export function mountScenes() {
         category.className = 'room-category';
         category.id = 'category-' + group.id;
         category.dataset.group = group.id;
-        const icon = categoryIcon(group.id);
         const title = Object.assign(document.createElement('h4'),{textContent:group.title});
         const grid = document.createElement('div');
         grid.className = 'room-card-grid';
@@ -109,7 +108,7 @@ export function mountScenes() {
             textContent:item.description || new URL(item.url).hostname,
           });
           const mark = Object.assign(document.createElement('span'), {className:'room-mark'});
-          mark.append(Object.assign(document.createElement('img'), {src:icon,loading:'lazy',alt:'',width:32,height:32}));
+          mark.append(Object.assign(document.createElement('img'), {src:categoryIcon(group.id,item.icon),loading:'lazy',alt:'',width:32,height:32}));
           const text = Object.assign(document.createElement('span'),{className:'room-card-text'});
           text.append(Object.assign(document.createElement('strong'),{textContent:item.name}),note);
           const exit = Object.assign(document.createElement('span'),{className:'room-card-exit',textContent:'↗'});
@@ -146,9 +145,7 @@ export function mountScenes() {
       try { storage=localStorage; } catch {}
       const refresh=()=>{
         const data=NavigationStore.create(base,storage).getData();
-        const priority=new Map(['common-sites','software-news'].map((id,index)=>[id,index]));
-        snapshot={groups:[{id:'quickLinks',title:'快捷入口',items:data.quickLinks},...data.groups]
-          .sort((a,b)=>(priority.get(a.id)??priority.size)-(priority.get(b.id)??priority.size))};
+        snapshot={groups:directoryGroups(data)};
         window.__liDirectorySnapshot=snapshot;
         renderRooms();
         document.dispatchEvent(new CustomEvent('li-directory-update',{detail:snapshot}));
@@ -165,7 +162,14 @@ export function mountScenes() {
       for(const {list} of roomStats.values())list.textContent='网址暂时无法加载，请刷新重试。';
     }
   }
-  void loadDirectory();
+  // A business-only visit does not need the pixel directory or its bookmarks.
+  function startDirectory() {
+    if (document.documentElement.dataset.siteStyle === 'business') return;
+    window.removeEventListener('li-style-change', startDirectory);
+    void loadDirectory();
+  }
+  window.addEventListener('li-style-change', startDirectory);
+  startDirectory();
 
   const panels = [...scenes.querySelectorAll('.scene')];
   const preload = new IntersectionObserver(entries => {

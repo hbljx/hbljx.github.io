@@ -175,8 +175,42 @@ const SKY_FRAGMENT = /* glsl */`
   }
 `;
 
+// Some drivers refuse one combination of context attributes (MSAA, the
+// discrete GPU), or refuse once while the browser's GPU process restarts.
+// Try simpler requests, each on a fresh canvas, before giving up.
+const RENDERER_ATTEMPTS = [
+  { antialias: true, powerPreference: 'high-performance' },
+  { antialias: true, powerPreference: 'default' },
+  { antialias: false, powerPreference: 'default' },
+  { antialias: false, powerPreference: 'low-power' },
+];
+
+// 'webgl2', 'webgl1' (an old browser or a disabled WebGL 2) or 'none'
+// (hardware acceleration off, the GPU blocklisted, or WebGL blocked).
+export function webglSupport() {
+  const probe = kind => {
+    const gl = document.createElement('canvas').getContext(kind);
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return !!gl;
+  };
+  try { return probe('webgl2') ? 'webgl2' : probe('webgl') ? 'webgl1' : 'none'; }
+  catch { return 'none'; }
+}
+
+function createRenderer() {
+  let failure;
+  for (const attributes of RENDERER_ATTEMPTS) {
+    try { return new THREE.WebGLRenderer({ ...attributes, alpha: false, failIfMajorPerformanceCaveat: false }); }
+    catch (error) { failure = error; }
+  }
+  const error = new Error(failure?.message || 'Error creating WebGL context.', { cause: failure });
+  error.webglContext = true;
+  error.webglSupport = webglSupport();
+  throw error;
+}
+
 export function createStage(container, quality) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', alpha: false });
+  const renderer = createRenderer();
   // Bound high-DPI cost, but never stretch a sub-CSS-pixel render to full screen.
   const ratio = () => Math.max(1, Math.min(quality.pixelRatio, Math.sqrt(quality.pixelBudget / (innerWidth * innerHeight))));
   renderer.setPixelRatio(ratio());
