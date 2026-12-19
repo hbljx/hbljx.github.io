@@ -6,7 +6,12 @@ import { HOUSE_COLORS as colors } from './house-palette.js';
 const CLOSE_HOUR = 18, OPEN_HOUR = 7, TRANSITION_SECONDS = 0.48;
 const APPROACH_DISTANCE = 2.8, AUTOMATIC_APPROACH_DISTANCE = 3.4, SHUTTER_APPROACH_DISTANCE = 4, JAMB_MARGIN = 0.45;
 const solidDoor = new THREE.MeshLambertMaterial({ color: 0xffffff });
-const glassDoor = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.38 });
+// As with the fixed glazing, use one two-sided sheet. Box edges used to
+// coincide with the frame when closed and write depth over other panes.
+const glassDoor = new THREE.MeshLambertMaterial({
+  color: 0xffffff, transparent: true, opacity: 0.38, side: THREE.DoubleSide, depthWrite: false,
+});
+glassDoor.forceSinglePass = true;
 
 function makeShutterMaterial() {
   const canvas = document.createElement('canvas');
@@ -61,9 +66,9 @@ export function createIslandDoors(obstacles, additionalDoors = []) {
 
   // The two front leaves close the full entrance together.
   const entranceMid = (ENTRANCE.x0 + ENTRANCE.x1) / 2;
-  add(hinged({ id: 'front-left', controlGroup: 'front', x: ENTRANCE.x0, z: HOUSE.z1 + 0.3, width: entranceMid - ENTRANCE.x0,
+  add(hinged({ id: 'front-left', controlGroup: 'front', x: ENTRANCE.x0, z: HOUSE.z1 + 0.3, y: .02, interactY: 0, width: entranceMid - ENTRANCE.x0,
     height: 2.8, surface: 'wood', color: 0xffffff, openYaw: -Math.PI / 2, bounds: { x0: ENTRANCE.x0, x1: entranceMid, z0: HOUSE.z1 - 0.12, z1: HOUSE.z1 + 0.12 } }));
-  const right = hinged({ id: 'front-right', controlGroup: 'front', x: ENTRANCE.x1, z: HOUSE.z1 + 0.3, width: ENTRANCE.x1 - entranceMid,
+  const right = hinged({ id: 'front-right', controlGroup: 'front', x: ENTRANCE.x1, z: HOUSE.z1 + 0.3, y: .02, interactY: 0, width: ENTRANCE.x1 - entranceMid,
     height: 2.8, closedYaw: Math.PI, openYaw: 3 * Math.PI / 2,
     surface: 'wood', color: 0xffffff, bounds: { x0: entranceMid, x1: ENTRANCE.x1, z0: HOUSE.z1 - 0.12, z1: HOUSE.z1 + 0.12 } });
   add(right);
@@ -76,11 +81,11 @@ export function createIslandDoors(obstacles, additionalDoors = []) {
     closedPose: 0, openPose: 4.15, angle: 0, level: 0, interactY: 0,
     bounds: { x0: HOUSE.x1 - 0.16, x1: HOUSE.x1 + 0.16, z0: GARAGE.door.z0, z1: GARAGE.door.z1 } });
 
-  add(hinged({ id: 'garage-side', x: GARAGE.x0 - 0.02, z: GARAGE.glassDoor.z0, y: 0, width: GARAGE.glassDoor.z1 - GARAGE.glassDoor.z0,
-    height: 2.8, closedYaw: -Math.PI / 2, openYaw: 0, surface: 'glass', color: 0x83aeb4,
+  add(hinged({ id: 'garage-side', x: GARAGE.x0 - 0.02, z: GARAGE.glassDoor.z0, y: .07, interactY: 0, width: GARAGE.glassDoor.z1 - GARAGE.glassDoor.z0 - .035,
+    height: 2.73, closedYaw: -Math.PI / 2, openYaw: 0, surface: 'glass', color: 0x83aeb4,
     bounds: { x0: GARAGE.x0 - 0.14, x1: GARAGE.x0 + 0.14, z0: GARAGE.glassDoor.z0, z1: GARAGE.glassDoor.z1 } }));
 
-  add(hinged({ id: 'back', x: BACKDOOR.x0, z: HOUSE.z0 - 0.5, width: BACKDOOR.x1 - BACKDOOR.x0, height: 2.8,
+  add(hinged({ id: 'back', x: BACKDOOR.x0 + .1, z: HOUSE.z0 - 0.5, y: .02, interactY: 0, width: BACKDOOR.x1 - BACKDOOR.x0 - .2, height: 2.8,
     openYaw: -Math.PI / 2, color: 0x76583f,
     bounds: { x0: BACKDOOR.x0, x1: BACKDOOR.x1, z0: HOUSE.z0 - 1.12, z1: HOUSE.z0 - 0.88 } }));
 
@@ -100,6 +105,10 @@ export function createIslandDoors(obstacles, additionalDoors = []) {
   let checkedMinute = Math.floor(now / 60000);
   const bySurface = new Map([['solid', []], ['glass', []], ['wood', []]]);
   for (const door of doors) {
+    // A corner of each 10 cm leaf sweeps slightly beyond the centreline
+    // during the first few degrees of a double door's swing. Leave a 2 mm
+    // reveal per leaf so their top and bottom faces never intersect.
+    if (door.kind === 'hinged' && door.group.doors.length === 2) door.width -= .002;
     door.targetOpen = !door.automatic && !closedBySchedule;
     door.pose = door.targetOpen ? door.openPose : door.closedPose;
     if (door.kind === 'shutter') door.root.position.y = door.pose;
@@ -130,8 +139,10 @@ export function createIslandDoors(obstacles, additionalDoors = []) {
   for (const [surface, members] of bySurface) {
     if (!members.length) continue;
     const material = surface === 'glass' ? glassDoor : surface === 'wood' ? woodDoor : solidDoor;
-    const geometry = surface === 'wood' ? frontDoorGeometry(unitBox) : unitBox;
+    const geometry = surface === 'wood' ? frontDoorGeometry(unitBox)
+      : surface === 'glass' ? new THREE.PlaneGeometry(1, 1) : unitBox;
     const mesh = new THREE.InstancedMesh(geometry, material, members.length);
+    if (surface === 'glass') mesh.renderOrder = 3;
     mesh.castShadow = false; mesh.receiveShadow = false;
     mesh.frustumCulled = false;
     instanceMeshes.push(mesh);

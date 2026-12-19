@@ -65,7 +65,7 @@ export function createDeckCrew(parent,gangway){
       add(torso,side*.135,.27,.199,.035,.31,.014,reflect);
       add(torso,side*.135,.27,-.184,.035,.31,.014,reflect);
       add(torso,side*.1,.12,.207,.12,.105,.045,vest);
-      add(torso,side*.1,.162,.23,.12,.018,.016,shirt);
+      add(torso,side*.1,.162,.23,.11,.018,.016,shirt);
     }
     add(torso,0,.02,.19,.38,.026,.018,reflect);
     add(torso,0,.23,.2,.018,.38,.016,dark);
@@ -124,8 +124,10 @@ export function createDeckCrew(parent,gangway){
   for(let i=0;i<parts.length;i++)mesh.setColorAt(i,color.setHex(parts[i].color));
   // The deployed bridge keeps sharing this one draw with all nine people.
   const boardingLink=new THREE.Object3D();boardingLink.name='carrier-retractable-gangway';
-  const linkLength=gangway.x1-gangway.fixedEnd,linkEdge=gangway.x1-parent.position.x;
-  const linkParts=[[3.28,0,.24,gangway.width]];
+  // Recess the end of the moving section under the deck lip. At full
+  // extension its outer end still lands exactly on the fixed pier.
+  const linkEdge=gangway.x1-parent.position.x+.03,linkLength=linkEdge+parent.position.x-gangway.fixedEnd;
+  const linkParts=[[3.28,0,.22,gangway.width]];
   for(const side of [-1,1])for(const y of [.48,1])linkParts.push([3.4+y,side*(gangway.width/2-.08),.08,.08]);
   for(let i=0;i<5;i++)mesh.setColorAt(parts.length+i,color.setHex(0xb6c0bc));
   let boardingProgress=-1;

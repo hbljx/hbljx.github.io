@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import * as L from '@world/layout.js';
 import * as W from '@world/build.js';
 import { config } from './config.js';
-import { createStage, detectQuality } from './world/stage.js';
+import { createStage, detectQuality, prepareWorldDepth } from './world/stage.js';
 import { createWorld } from './world/world.js';
 import { createNav } from './world/nav.js';
 import { createAvatar, readFace, createCat, createDog } from './world/avatar.js';
@@ -1051,6 +1051,7 @@ async function boot() {
   // The same baked field lights furniture, printed artwork, the player and pets.
   // Bind it before warmup so night/day switches never compile another shader.
   world.lighting.apply(stage.scene);
+  prepareWorldDepth(stage);
   // The web is normally hidden, so include it in warmup explicitly; otherwise
   // its shader would compile on the first zip.
   player.web.position.set(0, -30, 0); player.web.visible = true;

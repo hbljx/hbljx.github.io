@@ -219,7 +219,7 @@ export function createCar(B, x, z) {
   hoodBadge([[-.50,.85],[-.30,.95],[0,1],[.30,.95],[.50,.85],[.46,.76],[.28,.85],[0,.90],[-.28,.85],[-.46,.76]]);
   hoodBadge([[-.43,.68],[-.25,.77],[0,.81],[.25,.77],[.43,.68],[.24,.59],[.10,.65],[.065,.12],[0,0],[-.065,.12],[-.10,.65],[-.24,.59]]);
   // Rear diffuser and hatch lip.
-  box(-2.365, .32, 0, .08, .14, 1.48, dark);
+  box(-2.365, .318, 0, .08, .144, 1.48, dark);
   box(-2.14, 1.075, 0, .20, .035, 1.57, paint, 1, 0, 0, -.05);
   box(-2.411, .965, 0, .035, .19, 1.66, dark);
   box(-2.42, .64, 0, .025, .19, .53, dark);
@@ -231,7 +231,11 @@ export function createCar(B, x, z) {
   };
   [...'TESLA'].forEach((letter, i) => {
     const offset = .32 - i * .145;
-    for (const [u, v, p, q] of letters[letter]) rail([-2.445, .946 + v * .037, offset - u * .07], [-2.445, .946 + q * .037, offset - p * .07], .005, 0x25262a, 0);
+    // Keep touching strokes joined without sharing the same outer face.
+    for (const [j, [u, v, p, q]] of letters[letter].entries()) {
+      const x = -2.445 - j * .0006;
+      rail([x, .946 + v * .037, offset - u * .07], [x, .946 + q * .037, offset - p * .07], .005, 0x25262a, 0);
+    }
   });
 
   // Keep rear lamps in the movable car mesh too.

@@ -45,14 +45,14 @@ function leaf(B, base, length, width, yaw, pitch, shape, tint) {
     B.box(0, 0, length * .47, width * .24, .026, length * .94, look);
     for (let i = 0; i < 4; i++) {
       const t = .15 + i * .2, span = width * [.39, .5, .43, .26][i];
-      for (const side of [-1, 1]) B.box(side * span * .5, 0, length * t,
-        span, .026, length * .135, look, { ry: side * -.23 });
+      for (const side of [-1, 1]) B.box(side * span * .55, .0015, length * t,
+        span, .023, length * .135, look, { ry: side * -.23 });
     }
   } else {
     const bands = shape === 'fig' ? [.5, .84, .68, 1, .9, .48] :
       shape === 'paddle' ? [.4, .82, 1, 1, .8, .35] : [.4, .83, 1, .78, .3];
     bands.forEach((fraction, i) => B.box(0, 0, length * (i + .5) / bands.length,
-      width * fraction, .027, length / bands.length + .003, look));
+      width * fraction, .027, length / bands.length, look));
   }
   B.box(0, .028, length * .45, .012, .008, length * .88, vein);
   B.stack.pop();

@@ -76,7 +76,8 @@ function buildStairShell(batch, barriers) {
   const outerMid = mid(z0, z1);
   post(x0, outerMid);
   fitRails([z0, outerMid, z1], (z, y, length) => box(x0, y, z, postWidth, railHeight, length, FRAME));
-  box(mid(x0, x1), y0 -.13, mid(z0, z1), w, .13, d, SILL);
+  // Carry the sill to the outside of the posts, clear of the wall glass.
+  box(mid(x0, x1), y0 -.13, mid(z0, z1), w + postWidth, .13, d + postWidth, SILL);
   box(mid(x0, x1), y1, mid(z0, z1), w + .17, .13, d + .17, SILL);
   barriers.push({ x0, x1, z0, z1, y0: y0 - .13, y1: y0 }, { x0, x1, z0, z1, y0: y1, y1: y1 + .13 });
 }
@@ -86,7 +87,8 @@ function buildLiftLink(batch, barriers) {
   // The existing south wall and roof slab already close two sides of this
   // link. Only the north pane needs drawing, below the underside of the roof.
   batch.box(mid(x0, x1), y0, z0, x1 - x0, HOUSE.height - .13 - y0, .055, GLASS, NO_SHADOW);
-  batch.box(mid(x0, x1), HOUSE.height - .13, z0, x1 - x0, .13, .11, FRAME, NO_SHADOW);
+  const jamb = x0 + .07;
+  batch.box(mid(jamb, x1), HOUSE.height - .13, z0, x1 - jamb, .13, .11, FRAME, NO_SHADOW);
   for (const z of [z0, z1]) {
     barriers.push({ x0, x1, z0: z - .045, z1: z + .045, y0, y1 });
   }
@@ -106,7 +108,7 @@ function buildLockShell(batch, lock, barriers, obstacles) {
   }
   for (const side of [x0, x1]) {
     box(side, floor, mid(z0, z1), .055, LOCK_HEIGHT, depth, GLASS);
-    box(side, floor, mid(z0, z1), .16, .19, depth, SILL);
+    box(side, floor - .02, mid(z0, z1), .16, .21, depth, SILL);
     box(side, top - .15, mid(z0, z1), .16, .15, depth, FRAME);
     barrier(side - .07, side + .07, z0, z1, floor, top, floor === 0);
   }
@@ -119,8 +121,9 @@ function buildLockShell(batch, lock, barriers, obstacles) {
         box(j, floor + .96, z, .23, .3, .26, SILL);
         box(j, floor + 1.05, z, .25, .09, .28, LAMP);
       }
-      box(x, top - .32, z, width, .32, .24, SILL);
-      box(x, top - .17, z, width - .5, .038, .26, LAMP);
+      // End at the inside faces of the posts, before reaching the glass.
+      box(x, top - .32, z, width - .36, .32, .24, SILL);
+      box(x, top - .17, z, width - .5, .038, .28, LAMP);
     }
     // NPCs keep out of the pressure chamber. The rider crosses through the
     // matching animated doors while movement is handled by the cycle.

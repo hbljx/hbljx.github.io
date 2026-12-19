@@ -16,9 +16,9 @@ export function createRoadster(x=22,z=-17){
     if(g!==source)g.dispose();source.dispose();
   }
   const box=(x,y,z,w,h,d,color,rx=0,ry=0,rz=0)=>part(new THREE.BoxGeometry(w,h,d),color,x,y,z,rx,ry,rz);
-  box(0,.58,0,5.35,.46,1.93,white);box(0,.34,0,5.12,.14,1.78,black);
+  box(0,.58,0,5.35,.46,1.93,white);box(0,.34,0,5.12,.14,1.76,black);
   box(1.38,.94,0,2.35,.27,1.91,white);box(1.4,1.09,0,2.32,.035,.055,chrome);
-  box(-2.18,.98,0,.95,.31,1.92,white);box(-2.18,1.15,0,.87,.025,1.68,wood);
+  box(-2.18,.978,0,.95,.306,1.92,white);box(-2.18,1.15,0,.87,.025,1.68,wood);
   for(const s of [-1,1]){
     box(-.53,.96,s*.98,3.26,.35,.14,white);
     box(-.57,1.145,s*.99,3.35,.035,.055,chrome);
@@ -33,7 +33,9 @@ export function createRoadster(x=22,z=-17){
       part(new THREE.CylinderGeometry(.32,.32,.245,20),chrome,ax,.45,s*1.02,Math.PI/2);
       part(new THREE.CylinderGeometry(.25,.25,.25,16),0x414c54,ax,.45,s*1.03,Math.PI/2);
       for(let i=0;i<8;i++){
-        const a=i*Math.PI/4;box(ax+Math.sin(a)*.15,.45+Math.cos(a)*.15,s*1.16,.045,.26,.024,chrome,0,0,-a);
+        // End each spoke inside the hub, before its neighbours meet.
+        const a=i*Math.PI/4, r=.18;
+        box(ax+Math.sin(a)*r,.45+Math.cos(a)*r,s*1.16,.045,.20,.024,chrome,0,0,-a);
       }
       part(new THREE.CylinderGeometry(.105,.105,.255,12),chrome,ax,.45,s*1.04,Math.PI/2);
     }
@@ -49,9 +51,9 @@ export function createRoadster(x=22,z=-17){
   box(.16,1.13,0,.26,.21,1.7,wood);box(.02,1.16,-.46,.022,.14,.35,black);
   for(const zz of [-.56,-.37])part(new THREE.CylinderGeometry(.065,.065,.025,12),ivory(),.002,1.17,zz,0,0,Math.PI/2);
   part(new THREE.TorusGeometry(.21,.022,6,20),black,-.12,1.2,-.48,0,Math.PI/2);
-  box(-.12,1.2,-.48,.04,.035,.37,chrome);box(-.12,1.11,-.48,.04,.18,.035,chrome);
+  box(-.12,1.2,-.48,.04,.035,.37,chrome);box(-.12,1.10,-.48,.036,.16,.035,chrome);
   // Blue-grey glazing only in the windshield; the roof and side windows stay open.
-  box(.24,1.46,0,.035,.62,1.86,0x91adb5,0,0,-.26);
+  box(.24,1.46,0,.035,.62,1.872,0x91adb5,0,0,-.26);
   for(const zz of [-.95,.95])box(.24,1.46,zz,.05,.68,.04,chrome,0,0,-.26);
   box(.15,1.78,0,.055,.045,1.96,chrome);
   box(2.7,.87,0,.11,.67,1.06,chrome);box(2.76,.87,0,.025,.57,.9,black);
@@ -61,12 +63,12 @@ export function createRoadster(x=22,z=-17){
     box(2.66,1.0,s*.76,.08,.22,.4,chrome);box(2.71,1.01,s*.76,.018,.13,.29,0xd7f5ff);
     box(-2.7,.97,s*.76,.06,.25,.24,0xb62935);
   }
-  box(2.73,.5,0,.08,.09,1.9,chrome);box(-2.71,.47,0,.07,.08,1.86,chrome);
-  box(2.801,1.22,0,.02,.21,.2,black);
+  box(2.73,.5,0,.08,.09,1.9,chrome);box(-2.71,.47,0,.08,.08,1.86,chrome);
+  box(2.801,1.22,0,.024,.21,.2,black);
   for(const zz of [-.048,.048]){
     box(2.815,1.22,zz-.025,.012,.15,.012,chrome);
-    box(2.815,1.285,zz,.012,.014,.06,chrome);box(2.815,1.25,zz+.026,.012,.07,.012,chrome);
-    box(2.815,1.215,zz,.012,.014,.06,chrome);box(2.815,1.18,zz+.02,.012,.07,.012,chrome,.5);
+    box(2.815,1.285,zz,.010,.014,.06,chrome);box(2.815,1.25,zz+.026,.012,.07,.012,chrome);
+    box(2.815,1.215,zz,.010,.014,.06,chrome);box(2.815,1.18,zz+.02,.008,.07,.012,chrome,.5);
   }
   box(2.43,1.23,0,.06,.21,.055,chrome);
   for(const s of [-1,1])box(2.4,1.32,s*.065,.16,.025,.12,chrome,s*.65,0,.3);

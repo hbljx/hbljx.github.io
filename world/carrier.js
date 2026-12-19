@@ -49,7 +49,13 @@ const turnAngle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 function carrierMesh(){
   const positions=[],colors=[],masks=[],glassVertices=[],shade=new THREE.Color();let cabinMask=0;
   function append(g,hex){const src=g.index?g.toNonIndexed():g;positions.push(...src.attributes.position.array);shade.setHex(hex);for(let i=0;i<src.attributes.position.count;i++){colors.push(shade.r,shade.g,shade.b);masks.push(cabinMask);}if(src!==g)src.dispose();g.dispose();}
-  function box(x,y,z,w,h,d,color,rx=0,ry=0){const g=new THREE.BoxGeometry(w,h,d);g.rotateX(rx);g.rotateY(ry);g.translate(x,y,z);append(g,color);}
+  function box(x,y,z,w,h,d,color,rx=0,ry=0,openEnds=false){
+    const g=new THREE.BoxGeometry(w,h,d);
+    // A transverse panel between two posts shares its end faces with
+    // the posts. Leave those two faces out of this double-sided batch.
+    if(openEnds)g.setIndex(new THREE.BufferAttribute(g.index.array.slice(12),1));
+    g.rotateX(rx);g.rotateY(ry);g.translate(x,y,z);append(g,color);
+  }
   function quad(a,b,c,d,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([...a,...b,...c,...a,...c,...d],3));append(g,color);}
   const gray=0x798991,light=0xaebbc1,dark=0x29373f,deck=0x424f55,white=0xe8e9d9,yellow=0xe5bc62;
   const rings=sections.map(([z,w])=>[[-w*.57,-2.8,z],[w*.57,-2.8,z],[w*.82,-1.4,z],[w*.96,deckY(z)-.24,z],[-w*.96,deckY(z)-.24,z],[-w*.82,-1.4,z]]);
@@ -71,53 +77,58 @@ function carrierMesh(){
   quad([RAMP.x0,DECK,RAMP.z1],[RAMP.x1,DECK,RAMP.z1],[RAMP.x1,DECK+RAMP.height,RAMP.z1],[RAMP.x0,DECK+RAMP.height,RAMP.z1],gray);
   // Runway centre, angled landing lane and edge stripes sit clear of the deck.
   for(let z=STERN+2;z<RAMP.z0-.7;z+=2.5)box(-1.8,DECK+.022,z,.15,.025,1.25,white);
-  for(const x of [-3.8,.2])for(let z=STERN+2;z<RAMP.z0-.6;z+=1)box(x,DECK+.018,z,.09,.025,1.01,yellow);
+  // One stripe per edge replaces 53 overlapping strips and their end caps.
+  const stripeStart=STERN+1.5,stripeEnd=RAMP.z0-.5;
+  for(const x of [-3.8,.2])box(x,DECK+.018,(stripeStart+stripeEnd)/2,.09,.025,stripeEnd-stripeStart,yellow);
   const slope=Math.atan2(RAMP.height,RAMP.z1-RAMP.z0);
   for(const x of [-3.8,.2])box(x,DECK+RAMP.height/2+.035,28,.09,.025,Math.hypot(10,RAMP.height),yellow,-slope);
   for(let z=24;z<33;z+=2)box(-1.8,localSurfaceY(-1.8,z)+.035,z,.15,.025,1.1,white,-slope);
   for(const x of [-2.1,-1.5])box(x,DECK+.055,-5,.08,.05,34,light);
   box(-1.8,DECK+.10,-22,.7,.12,.45,yellow);
   for(const side of [-1,1])for(let z=-18;z<11;z+=.9){const x=-1+(z+18)*.105+side*2.15;if(x>2.3&&x<7&&z>-4&&z<9)continue;box(x,DECK+.027,z,.12,.025,.92,white,0,-.105);}
-  for(const z of [-16,14,24]){box(5.8,DECK+.018,z,2.3,.02,3.7,0x606d72);for(const x of [4.65,6.95])box(x,DECK+.035,z,.06,.02,3.7,yellow);}
+  for(const z of [-16,14,24]){box(5.8,DECK+.018,z,2.3,.02,3.7,0x606d72);for(const x of [4.65,6.95])box(x,DECK+.035,z,.06,.02,3.74,yellow);}
   for(const side of [-1,1])for(let z=STERN+3;z<BOW-3;z+=2.8){box(side*(widthAt(z)*.9),1.45,z,.04,.8,1.6,0x36464e);box(side*(widthAt(z)*.91),1.96,z,.18,.12,2,light);}
   for(let z=-18;z<7;z+=1.1)box(-1.5+(z+18)*.13,DECK+.021,z,.1,.025,1.13,white,0,-.13);
   for(const z of [-28.5,-27.5,-26.5])box(-1.8,DECK+.025,z,6.5,.025,.09,light);
-  for(const z of [-19,-15,-11,10])for(const s of [-1,1])box(s*(widthAt(z)-.2),deckY(z)+.08,z,.17,.16,.45,yellow);
+  for(const z of [-19,-15,-11,10])for(const s of [-1,1])box(s*(widthAt(z)-.2),deckY(z)+.07,z,.17,.18,.45,yellow);
   // An open port-side doorway leads into the island's actual wheelhouse.
   // Low panels and furniture stay visible when the outer shell cuts away.
   for(const wall of cabinWalls){const x=(wall.x0+wall.x1)/2,z=(wall.z0+wall.z1)/2,w=wall.x1-wall.x0,d=wall.z1-wall.z0;
-    box(x,DECK+.38,z,w,.76,d,gray);cabinMask=1;
-    box(x,6.16,z,w,.18,d,light);cabinMask=0;
+    // The side walls own the corners. Seat solids inside their supports so
+    // the double-sided mesh never draws two skins on the same plane.
+    const panelWidth=w>d?w-2*d:w;
+    box(x,DECK+.37,z,panelWidth,.78,d,gray,0,0,w>d);cabinMask=1;
+    box(x,6.16,z,panelWidth,.18,d,light,0,0,w>d);cabinMask=0;
     // One two-sided face per window avoids doubled transparent box surfaces.
     const a=w>d?[wall.x0,4.16,z]:[x,4.16,wall.z0],b=w>d?[wall.x1,4.16,z]:[x,4.16,wall.z1];
     const c=[b[0],6.07,b[2]],e=[a[0],6.07,a[2]];glassVertices.push(...a,...b,...c,...a,...c,...e);
     const count=Math.max(1,Math.ceil(Math.max(w,d)/2.2));
-    for(let i=0;i<=count;i++)box(w>d?wall.x0+w*i/count:x,5.12,w>d?z:wall.z0+d*i/count,.07,1.92,.07,light);
+    for(let i=0;i<=count;i++)box(w>d?wall.x0+w*i/count:x,5.12,w>d?z:wall.z0+d*i/count,.07,1.96,.07,light);
   }
-  for(const z of [-2.4,.4])box(2.51,4.8,z,.26,2.8,.15,light);
-  box(2.51,6.16,-1,.26,.18,2.8,light);
+  for(const z of [-2.4,.4])box(2.51,4.78,z,.26,2.84,.15,light);
+  box(2.51,6.16,-1,.28,.18,2.7,light);
   // Door frame, handrail and floor arrow make the entrance readable from deck.
-  box(1.55,DECK+.027,-1,1.1,.025,.13,yellow);box(2,DECK+.027,-1,.18,.025,.55,yellow);
+  box(1.453,DECK+.027,-1,.906,.025,.13,yellow);box(2,DECK+.027,-1,.18,.025,.55,yellow);
   box(4.65,DECK+.015,2.45,3.95,.025,11.3,0x677d83);
-  box(4.65,3.95,6.7,3.2,1.1,.8,dark);box(4.65,4.53,6.7,3.3,.1,.9,gray);
+  box(4.65,3.94,6.7,3.2,1.12,.8,dark);box(4.65,4.53,6.7,3.3,.1,.9,gray);
   for(const x of [3.65,4.65,5.65]){box(x,4.91,6.92,.78,.52,.12,dark);box(x,4.91,6.845,.65,.4,.025,0x76b7a3);}
-  box(4.65,4.65,6.08,.68,.08,.08,light);box(4.65,4.65,6.08,.08,.6,.08,light);
+  box(4.65,4.65,6.08,.68,.08,.08,light);box(4.65,4.65,6.08,.08,.6,.1,light);
   for(const x of [3.4,5.9])box(x,4.61,6.35,.16,.12,.16,0xe2b863);
   cabinMask=1;
-  box(4.65,6.34,2.45,4.5,.2,12,light);box(4.65,6.95,1.9,3.8,1.1,8.6,light);
-  box(4.65,7.7,1.3,3.1,1,5.4,gray);box(4.65,8.27,1.3,3.5,.14,5.8,light);
+  box(4.65,6.34,2.45,4.6,.2,12,light);box(4.65,6.95,1.9,3.8,1.1,8.6,light);
+  box(4.65,7.7,1.3,3.1,1,5.4,gray);box(4.65,8.26,1.3,3.5,.16,5.8,light);
   for(const x of [2.72,6.58])for(let z=-1.6;z<5.7;z+=1.25)box(x,6.7,z,.045,.55,.95,0x254b60);
   for(const x of [3.35,4.65,5.95])box(x,6.7,6.22,.95,.55,.045,0x254b60);
-  box(4.6,6.3,7.2,4.2,.2,2.2,gray);
+  box(4.6,6.3,7.2,4.2,.16,2.2,gray);
   for(const x of [2.55,6.65])box(x,6.85,7.3,.08,1.1,2.15,light);
   box(4.6,6.85,8.22,4.2,.08,.08,light);box(4.6,6.75,7.95,.7,.45,.4,dark);box(4.6,7.02,7.94,.55,.04,.28,0x548e83);
-  box(4.7,9.35,.2,.22,2.3,.22,light);box(4.7,10.4,.2,2.8,.8,.16,dark);
+  box(4.7,9.38,.2,.22,2.24,.22,light);box(4.7,10.4,.2,2.8,.8,.16,dark);
   box(4.7,11.25,.2,.12,1.4,.12,light);box(4.7,11.1,.2,2.3,.08,.16,light);box(4.7,11.86,.2,.8,.35,.7,light);
-  for(const x of [3.5,4.7,5.9])box(x,10.4,.1,.07,.8,.07,light);
+  for(const x of [3.5,4.7,5.9])box(x,10.4,.1,.07,.76,.07,light);
   box(5.1,8.9,-1.5,1.3,1.2,1.5,dark);box(5.1,9.55,-1.5,1.6,.15,1.8,gray);
   box(6.15,9.7,4.6,.08,3,.08,light);box(6.95,10.7,4.6,1.55,1.02,.045,0xc92f35);
   const star=['00100','11111','01110','11011','10001'];
-  for(let r=0;r<5;r++)for(let c=0;c<5;c++)if(star[r][c]==='1')box(6.4+c*.07,10.98-r*.07,4.63,.073,.073,.025,0xffdd62);
+  for(let r=0;r<5;r++)for(let c=0;c<5;c++)if(star[r][c]==='1')box(6.4+c*.07,10.98-r*.07,4.63,.069,.069,.025,0xffdd62);
   for(const [x,y]of [[6.92,11.07],[7.08,10.91],[7.08,10.7],[6.92,10.56]])box(x,y,4.63,.07,.07,.025,0xffdd62,0,Math.PI/4);
   cabinMask=0;
   const glyphs={'0':['111','101','101','101','111'],'1':['010','110','010','010','111']};
@@ -127,7 +138,7 @@ function carrierMesh(){
   }})));
   box(5.2,DECK+.018,-25.5,8.1,.02,7.3,0x606d72);
   for(const x of [1.15,9.25])box(x,DECK+.045,-25.5,.08,.025,7.3,yellow);
-  for(const z of [-29.15,-21.85])box(5.2,DECK+.045,z,8.1,.025,.08,yellow);
+  for(const z of [-29.15,-21.85])box(5.2,DECK+.045,z,8.02,.025,.08,yellow,0,0,true);
   // Flyable deck aircraft share the fleet renderer.
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setAttribute('cabinMask',new THREE.Float32BufferAttribute(masks,1));geo.computeVertexNormals();geo.computeBoundingSphere();
   const material=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
@@ -161,19 +172,22 @@ export function buildCarrier(layer,staticBatch){
   // The analytic surface below is also used for walking, driving and picking.
   for(const [a,b] of spans){
     const ya=gangwayHeight(a),yb=gangwayHeight(b),angle=Math.atan2(yb-ya,b-a),t=GANGWAY_DECK_DEPTH;
-    B.box((a+b)/2+t*Math.sin(angle)/2,(ya+yb)/2-t*Math.cos(angle)/2-t/2,DOCK_Z,Math.hypot(b-a,yb-ya),t,GANGWAY.width,floor,{rz:angle});
+    const span = Math.hypot(b - a, yb - ya);
+    const deckWidth = angle ? GANGWAY.width - .04 : GANGWAY.width;
+    B.box((a+b)/2+t*Math.sin(angle)/2,(ya+yb)/2-t*Math.cos(angle)/2-t/2,DOCK_Z,span,t,deckWidth,floor,{rz:angle});
     // A recessed steel box girder follows the fixed deck in place of the hanging posts.
     // Seat the sloped section into the level ends with its side faces slightly inset.
     const midX = (a + b) / 2;
     const girderTop = t - .08;
     const girderHeight = (GANGWAY_GIRDER_DEPTH - girderTop) * Math.cos(angle);
     const girderCenterY = (ya + yb - girderTop - GANGWAY_GIRDER_DEPTH) / 2;
+    // Flat girders end short of the fascia. The sloped girder continues
+    // into them, with its narrower sides hidden behind the joint.
     B.box(midX, girderCenterY - girderHeight / 2, DOCK_Z,
-      Math.hypot(b - a, yb - ya) + girderHeight * Math.abs(Math.tan(angle)),
+      span + (angle ? girderHeight * Math.abs(Math.tan(angle)) : -.06),
       girderHeight, girderWidth(midX), girder, { rz: angle });
-    const stripeTint={tex:'paint',tint:0xd2b26c};
-    for(const side of [-1,1]) B.box((a+b)/2+t*Math.sin(angle)/2,(ya+yb)/2-t*Math.cos(angle)/2+.012,DOCK_Z+side*(GANGWAY.width/2-.34),Math.hypot(b-a,yb-ya),.018,.08,stripeTint,{rz:angle});
-    for(const side of [-1,1])for(const up of [.48,1])B.box((a+b)/2,(ya+yb)/2+up-.04,DOCK_Z+side*(GANGWAY.width/2-.08),Math.hypot(b-a,yb-ya),.08,.08,steel,{rz:angle});
+    const railDepth = angle ? .07 : .08;
+    for(const side of [-1,1])for(const up of [.48,1])B.box(midX,(ya+yb)/2+up-.04,DOCK_Z+side*(GANGWAY.width/2-.08),span,.08,railDepth,steel,{rz:angle});
   }
   for(let x=GANGWAY.x0+1;x<GANGWAY.fixedEnd-1;x+=2)for(const side of [-1,1]){
     const y=gangwayHeight(x),z=DOCK_Z+side*(GANGWAY.width/2-.08);

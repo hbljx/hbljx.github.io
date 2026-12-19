@@ -14,10 +14,13 @@ export function buildPressureGangway(batch, name, xs, center, width, deckAt) {
     const a = xs[i - 1], b = xs[i], ya = deckAt(a), yb = deckAt(b);
     quad([a, ya + CLEARANCE, z0], [a, ya + CLEARANCE, z1],
       [b, yb + CLEARANCE, z1], [b, yb + CLEARANCE, z0]);
+    // Seat the glass in the frame, clear of both deck fascias and the ends
+    // of the roof beams. The water mask and collisions keep the full span.
     for (const z of [z0, z1]) {
-      quad([a, ya - .2, z], [b, yb - .2, z], [b, yb + CLEARANCE, z], [a, ya + CLEARANCE, z]);
+      const pane = z + Math.sign(center - z) * .03;
+      quad([a, ya - .2, pane], [b, yb - .2, pane], [b, yb + CLEARANCE, pane], [a, ya + CLEARANCE, pane]);
       batch.box((a + b) / 2, (ya + yb) / 2 + CLEARANCE - .15, z,
-        Math.hypot(b - a, yb - ya), .12, .13, frame, { rz: Math.atan2(yb - ya, b - a), shadow: false });
+        Math.hypot(b - a, yb - ya), .12, ya === yb ? .14 : .13, frame, { rz: Math.atan2(yb - ya, b - a), shadow: false });
     }
     if (ya !== yb) {
       for (const y of [SEA_LEVEL - CLEARANCE, SEA_LEVEL]) {
@@ -33,7 +36,7 @@ export function buildPressureGangway(batch, name, xs, center, width, deckAt) {
       batch.box(x, y - .16, z, .14, CLEARANCE + .28, .18, frame, { shadow: false });
       batch.box(x, y + 3.1, z, .36, .08, .23, light, { shadow: false });
     }
-    batch.box(x, y + CLEARANCE - .03, center, .14, .14, width, frame, { shadow: false });
+    batch.box(x, y + CLEARANCE - .03, center, .12, .14, width, frame, { shadow: false });
   }
 
   const geometry = new THREE.BufferGeometry();

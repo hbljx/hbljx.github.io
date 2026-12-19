@@ -434,14 +434,19 @@ function buildLocalMountain(layer, materials) {
     else g.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
   }
   const centre = c => { const i = c % cols; return { x: x0 + i + .5, z: z0 + (c - i) / cols + .5 }; };
-  // A run of cells: a surface on each, and a falling sheet wherever the next is lower.
+  // Tight bends sometimes revisit a cell. Keep one animated surface there
+  // while still drawing each downstream drop and advancing the flow UV.
+  const drawnWater = new Set();
   function run(list, endLevel, v = 0) {
     for (let k = 0; k < list.length; k++) {
       const c = list[k], p = centre(c), w = levelOf.get(c);
       const next = list[k + 1], q = next !== undefined ? centre(next) : null;
       const dir = q ? { x: q.x - p.x, z: q.z - p.z } : list[k - 1] !== undefined ? { x: p.x - centre(list[k - 1]).x, z: p.z - centre(list[k - 1]).z } : { x: 0, z: 1 };
-      const corners = [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]].map(([a, b]) => [p.x + a, w, p.z + b]);
-      waterQuad(water.flow, corners, UP, corners.map(r => [(r[0] - p.x) * dir.z - (r[2] - p.z) * dir.x, v + (r[0] - p.x) * dir.x + (r[2] - p.z) * dir.z]));
+      if (!drawnWater.has(c)) {
+        drawnWater.add(c);
+        const corners = [[-.5, -.5], [.5, -.5], [.5, .5], [-.5, .5]].map(([a, b]) => [p.x + a, w, p.z + b]);
+        waterQuad(water.flow, corners, UP, corners.map(r => [(r[0] - p.x) * dir.z - (r[2] - p.z) * dir.x, v + (r[0] - p.x) * dir.x + (r[2] - p.z) * dir.z]));
+      }
       v += 1;
       const nextLevel = q ? levelOf.get(next) : endLevel;
       if (nextLevel === undefined || nextLevel >= w - .02) continue;
@@ -504,14 +509,27 @@ function buildLocalMountain(layer, materials) {
   const lift = (hex, k) => new THREE.Color(hex).multiplyScalar(k).getHex();
   const STEEL = { tex: 'black_metal' }, GLASS = { tex: 'glass', glass: true }, LIGHT = { tex: 'glow', emissive: 1.4 };
   const GREENS = { foot: [0x3f7240, 0x356638, 0x4b7d44, 0x2f5c3a], mid: [0x5a9447, 0x67a04e, 0x4e8a46], high: [0x7f9f4c, 0x8daa55], fir: [0x2f5a45, 0x365f48, 0x2a5241] };
+  // Keep randomized foliage faces clear of metre-grid cliffs and half-metre
+  // terraces without moving the trunks or changing the planting sequence.
+  function leafEdge(value, spacing = 1) {
+    const edge = Math.round(value / spacing) * spacing;
+    if (Math.abs(value - edge) >= .015) return value;
+    return edge + (value < edge ? -.015 : .015);
+  }
+  function foliage(x, y, z, w, h, d, tint) {
+    const left = leafEdge(x - w / 2), right = leafEdge(x + w / 2);
+    const front = leafEdge(z - d / 2), back = leafEdge(z + d / 2);
+    const base = leafEdge(y, .5);
+    box((left + right) / 2, base, (front + back) / 2, right - left, leafEdge(y + h, .5) - base, back - front, leaf(tint));
+  }
   function broadleaf(x, y, z, s, palette) {
     const tint = choose(palette), light = lift(tint, 1.14), trunk = (1.5 + random() * .8) * s;
     box(x, y - .2, z, .42 * s, trunk + .25, .42 * s, LOG);
     const w = (2.7 + random() * 1) * s, ox = (random() - .5) * .5 * s, oz = (random() - .5) * .5 * s;
-    box(x + ox, y + trunk, z + oz, w, 1.5 * s, w * (.85 + random() * .25), leaf(tint));
-    box(x + ox * .4 + (random() - .5) * .6 * s, y + trunk + 1.2 * s, z + oz * .4, w * .7, 1.15 * s, w * .68, leaf(light));
-    box(x + ox - w * .38, y + trunk + .35 * s, z + oz + (random() - .5) * w * .4, w * .45, 1.05 * s, w * .5, leaf(tint));
-    if (random() < .6) box(x + ox + w * .36, y + trunk + .5 * s, z + oz - w * .2, w * .4, .9 * s, w * .42, leaf(light));
+    foliage(x + ox, y + trunk, z + oz, w, 1.5 * s, w * (.85 + random() * .25), tint);
+    foliage(x + ox * .4 + (random() - .5) * .6 * s, y + trunk + 1.2 * s, z + oz * .4, w * .7, 1.15 * s, w * .68, light);
+    foliage(x + ox - w * .38, y + trunk + .35 * s, z + oz + (random() - .5) * w * .3, w * .45, 1.05 * s, w * .5, tint);
+    if (random() < .6) foliage(x + ox + w * .36, y + trunk + .5 * s, z + oz - w * .2, w * .4, .9 * s, w * .42, light);
     solid(x, z, .42 * s, .42 * s, y, trunk + 1.5 * s);
   }
   function conifer(x, y, z, s, palette) {
@@ -519,13 +537,13 @@ function buildLocalMountain(layer, materials) {
     box(x, y - .2, z, .32 * s, 1.5 * s, .32 * s, LOG);
     let level = y + .9 * s;
     [[2.3, 1], [1.8, 1], [1.3, .95], [.75, .9]].forEach(([w, h], k) => {
-      box(x, level, z, w * s, h * s, w * s, leaf(k % 2 ? lift(tint, 1.12) : tint));
+      foliage(x, level, z, w * s, h * s, w * s, k % 2 ? lift(tint, 1.12) : tint);
       level += h * s * .82;
     });
     solid(x, z, .32 * s, .32 * s, y, 4 * s);
   }
   function shrub(x, y, z, s, tint) {
-    box(x, y - .1, z, s, .65 * s + .1, s * (.8 + random() * .3), leaf(tint));
+    foliage(x, y - .1, z, s, .65 * s + .1, s * (.8 + random() * .3), tint);
   }
   function rock(x, y, z, s, tint) {
     box(x, y - .3, z, s, .45 * s + .3, s * .8, { tex: 'stone', tint }, { ry: random() * 1.5 });
@@ -586,7 +604,8 @@ function buildLocalMountain(layer, materials) {
         const ox = f.px * Math.sign(a) * .55, oz = f.pz * Math.sign(a) * .55;
         const x = f.x + f.d.x * s + f.px * a, z = f.z + f.d.z * s + f.pz * a;
         if (groundAt(x + ox, z + oz) > y - .6) continue;
-        box(x, y - .55, z, .2, .77, length + .02, KERB, { ry });
+        // A narrow joint keeps rotated ends apart after the float32 upload.
+        box(x, y - .55, z, .2, .77, length - .002, KERB, { ry });
         solid(x, z, .2, .2, y - .55, .77);
       }
     }
@@ -616,7 +635,7 @@ function buildLocalMountain(layer, materials) {
     box(sx, fy - .12, n1 + .06, WIDTH, .12, .12, STEEL);
     const footZ = n0 - 2.5, footY = heightAt(sx, footZ), tipZ = n1 + 1, tipY = fy - .62;
     for (const a of [-1, 1]) {
-      box(sx + a * (half - .05), fy - .12, (n0 + n1) / 2, .1, .12, length, STEEL);
+      box(sx + a * (half - .05), fy - .12, (n0 + n1) / 2, .1, .12, length - .24, STEEL);
       box(sx + a * (half - .15), fy - .48, (n0 + n1) / 2, .14, .36, length, STEEL);
       box(sx + a * (half - .02), fy, (n0 - .5 + n1) / 2, .03, .95, n0 - .5 - n1, GLASS);
       box(sx + a * (half - .02), fy + .95, (n0 - .5 + n1) / 2, .06, .05, n0 - .5 - n1, STEEL);

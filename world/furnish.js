@@ -56,6 +56,8 @@ export function furnish({ layer, additionalDoors = [] }) {
   // stays merged; a few instanced profiles establish its joints and thickness.
   const glazing = (batch, x, z, width, bottom, height, ry = 0, sharedEdges = false, verticals = true) => batch.at(x, 0, z, ry, () => {
     const count = Math.ceil(width / 3.8);
+    // Tuck full-height rails just below the cutaway edge of the corner blocks.
+    if (bottom + height === HOUSE.height) height -= .015;
     for (let i = 0; i <= count; i++) {
       if (sharedEdges && (i === 0 || i === count)) continue;
       if (!verticals && i > 0 && i < count) continue;
@@ -82,7 +84,7 @@ export function furnish({ layer, additionalDoors = [] }) {
   }
   const upperLanternY = LOFT.y + 2.30;
   for (const z of [-5, 6]) {
-    roof.box(2, HOUSE.height - 0.4, z, HOUSE.x1 - HOUSE.x0, .4, .48, { tex: 'maple' });
+    roof.box(2, HOUSE.height - 0.4, z, HOUSE.x1 - HOUSE.x0 - .16, .4, .48, { tex: 'maple' });
     for (const x of [-12, 3, 17]) {
       if (x === 3 && z === -5) continue; // The lounge has a larger harbour lantern.
       const aboveUpperFloor = x === 3 || (x === -12 && z === -5);
@@ -135,12 +137,11 @@ export function furnish({ layer, additionalDoors = [] }) {
   // Keep the doorway jambs; omit the two crosswise bars that projected into
   // the garage and out over the shore instead of following the opening.
   for(const [a,b] of [[GARAGE.z0,GARAGE.glassDoor.z0],[GARAGE.glassDoor.z1,GARAGE.z1]])glazing(B,GARAGE.x0-.02,(a+b)/2,b-a,0,10,Math.PI/2);
-  // Complete the missing west-side garage glazing at full height. Keep the
-  // pane between the two existing jambs so its edges meet the black frames
-  // without protruding past them or leaving a visible slit.
+  // The voxel wall already has glazing from y=3 upward. Fill just the
+  // transom above the swinging door without adding a second sheet.
   const garageSideSpan = GARAGE.glassDoor.z1 - GARAGE.glassDoor.z0;
   const garageSidePane = garageSideSpan - .07;
-  B.box(GARAGE.x0-.02,2.8,-2,.055,HOUSE.height-2.8,garageSidePane,{tex:'glass',glass:true});
+  B.box(GARAGE.x0-.02,2.8,-2,.055,.2,garageSidePane,{tex:'glass',glass:true});
   glazing(B,GARAGE.x0-.02,-2,garageSideSpan,0,10,Math.PI/2,true);
   glazing(B,(GARAGE.x0-1+GARAGE.x1)/2,GARAGE.z1+.02,GARAGE.x1-GARAGE.x0+1,3,7);
   // Keep the entrance frame separate from the animated leaves to avoid
@@ -297,8 +298,9 @@ export function furnish({ layer, additionalDoors = [] }) {
         B.box(lx, top + 0.08, -0.23, 0.25, 0.035, 0.18, L.steel);
         B.box(lx, top + 0.1, -0.23, 0.065, 0.21, 0.065, L.steel);
         B.box(lx, top + 0.29, -0.23, sw, sh, 0.07, L.steel);
-        const wx = x + Math.cos(ry) * lx + Math.sin(ry) * -0.19;
-        const wz = z - Math.sin(ry) * lx + Math.cos(ry) * -0.19;
+        const screenZ = -.23 + .07 / 2 + .015;
+        const wx = x + Math.cos(ry) * lx + Math.sin(ry) * screenZ;
+        const wz = z - Math.sin(ry) * lx + Math.cos(ry) * screenZ;
         plane(sw - 0.08, sh - 0.07, dual ? wallpaper : dinoRunner.ultrawide, wx, top + 0.29 + sh / 2, wz, ry, true);
       }
       // Pull-out input shelf puts the keys and mouse within reach from the chair.
@@ -387,7 +389,10 @@ export function furnish({ layer, additionalDoors = [] }) {
     const z = STAIRS.z1 - (i + 0.5) * run, y = (i + 1) * LOFT.y / steps;
     B.box(WALL - 0.09, 0, z, 0.18, y + 0.93, run, roomWall);
   }
-  B.box(WALL + 0.015, 0, -5.7, 0.03, LOFT.y, 3.4, roomWall);
+  // End the panelling beneath the gallery slab only where the two meet.
+  const galleryEnd = LOFT_ELEVATOR_DOOR.z1;
+  B.box(WALL + .015, 0, (-7.4 + galleryEnd) / 2, .03, LOFT.y - .18, galleryEnd + 7.4, roomWall);
+  B.box(WALL + .015, 0, (galleryEnd + STAIRS.z0) / 2, .03, LOFT.y, STAIRS.z0 - galleryEnd, roomWall);
   foot(WALL - 0.09, 0, 0.3, STAIRS.z1 - STAIRS.z0);
   // Low black fireplace, flanked by media cabinets. Warmth comes from one
   // tiny flame mesh and static emissive trim, without another point light.
@@ -403,7 +408,7 @@ export function furnish({ layer, additionalDoors = [] }) {
   plane(0.70, 1.08, paint(128, 198, P.paintPoster), WALL + 0.11, 2.05, -5.95, Math.PI / 2);
   B.box(WALL + 0.075, 0.98, -3.2, 0.09, 2.14, 3.74, L.steel);
   // The TV shares the same endlessly running pixel-dino game as the desks.
-  plane(3.6, 2, wallpaper, WALL + 0.125, 2.05, -3.2, Math.PI / 2, true);
+  plane(3.6, 2, wallpaper, WALL + .135, 2.05, -3.2, Math.PI / 2, true);
   foot(WALL + 0.35, -3.2, 0.75, 4.75);
   B.box(WALL + 0.7, 0.7, -3.2, 0.04, 0.025, 2.6, L.light(0xffbd67));
   bake('fireplace', WALL + .8, .5, -3.2, .45, 3.8);
@@ -461,9 +466,11 @@ export function furnish({ layer, additionalDoors = [] }) {
   // The silver return connects the cooking line to the green island, forming
   // an open U with a wide working area and entry on the left. It stops short
   // of the island's stone top, so the two counters never share a surface.
-  B.box(19.3, 0, 6.02, .88, .1, 3.5, L.steel);
-  B.box(19.3, .1, 6.02, .88, .76, 3.5, L.silver);
-  B.box(19.3, .86, 6.02, 1, .1, 3.5, L.silver); foot(19.3, 6.02, 1.08, 3.6);
+  // Match each layer to the front of its counterpart on the cooking line.
+  const returnEnd = 7.77, baseStart = 4.4 + .82 / 2, topStart = 4.4 + 1 / 2;
+  B.box(19.3, 0, (baseStart + returnEnd) / 2, .88, .1, returnEnd - baseStart, L.steel);
+  B.box(19.3, .1, (baseStart + returnEnd) / 2, .88, .76, returnEnd - baseStart, L.silver);
+  B.box(19.3, .86, (topStart + returnEnd) / 2, 1, .1, returnEnd - topStart, L.silver); foot(19.3, 6.02, 1.08, 3.6);
   for (const z of [5.1, 6, 6.9]) {
     B.box(18.848, .1, z, .012, .73, .018, L.paint(0x73736f));
     B.box(18.824, .7, z + .31, .035, .025, .33, L.steel);
@@ -471,7 +478,7 @@ export function furnish({ layer, additionalDoors = [] }) {
   B.box(17.5, 0, 8.5, 3.7, .08, 1.2, L.steel);
   B.box(17.5, .08, 8.5, 3.7, .76, 1.2, accentWall);
   B.box(17.5, .84, 8.5, 3.9, .12, 1.35, L.marble);
-  for (const x of [15.6, 19.4]) B.box(x, 0, 8.5, .1, .96, 1.35, L.marble);
+  for (const x of [15.6, 19.4]) B.box(x, 0, 8.5, .1, .84, 1.35, L.marble);
   foot(17.5, 8.5, 4, 1.45);
   // Low, restrained linear pendant centred over the waterfall island.
   for (const x of [16.25, 18.75]) B.box(x, 3.3, 8.5, .025, HOUSE.height - 3.3, .025, L.steel, { shadow: false });
@@ -540,9 +547,8 @@ export function furnish({ layer, additionalDoors = [] }) {
   B.box((LOFT.x0+LOFT.x1)/2,bedroomBottom,LOFT.z0+.06,LOFT.x1-LOFT.x0,bedroomHeight,.055,{tex:'glass',glass:true});
   glazing(B,(LOFT.x0+LOFT.x1)/2,LOFT.z0+.06,LOFT.x1-LOFT.x0,bedroomBottom,bedroomHeight);
   const westPaneWidth = stairDoor.z0 - LOFT.z0, westPaneZ = (LOFT.z0 + stairDoor.z0) / 2;
-  B.box(stairDoor.x,bedroomBottom,westPaneZ,.055,bedroomHeight,westPaneWidth,{tex:'glass',glass:true});
-  glazing(B,stairDoor.x,westPaneZ,westPaneWidth,bedroomBottom,bedroomHeight,Math.PI/2);
-  B.box(stairDoor.x,bedroomBottom,stairDoor.z1,.10,bedroomHeight,.07,L.steel);
+  // The west facade supplies both the glass and the full-height jambs.
+  glazing(B,stairDoor.x,westPaneZ,westPaneWidth,bedroomBottom,bedroomHeight,Math.PI/2,true);
   B.box(stairDoor.x,bedroomBottom+bedroomHeight-.07,(stairDoor.z0+stairDoor.z1)/2,.10,.07,stairDoor.z1-stairDoor.z0,L.steel);
   for (const [a,b] of [[LOFT.z0, LOFT_ELEVATOR_DOOR.z0], [LOFT_ELEVATOR_DOOR.z1, LOFT.z1]]) {
     B.box(LOFT.x1-.06,bedroomBottom,(a+b)/2,.055,bedroomHeight,b-a,{tex:'glass',glass:true});
@@ -612,9 +618,10 @@ export function furnish({ layer, additionalDoors = [] }) {
   table(-13, 19, 2.8, 1.1);
   for (const x of [-14.8, -11.2]) { B.box(x, 0, 19, 0.65, 0.45, 0.65, L.wood); foot(x, 19, 0.7, 0.7); }
   // Shielded door sconces and a tiny terrace table lamp guide arrival.
-  for (const x of [-1.3, 2.3]) {
-    B.box(x, 2.28, 16.32, .18, .52, .17, entry);
-    B.box(x, 2.27, 16.34, .13, .025, .13, L.light(0xffe4ba));
+  // Mount the sconces on the fixed jambs outside the door swing.
+  for (const x of [ENTRANCE.x0 - .17, ENTRANCE.x1 + .17]) {
+    B.box(x, 2.28, 16.21, .18, .52, .17, entry);
+    B.box(x, 2.27, 16.23, .13, .025, .13, L.light(0xffe4ba));
     bake('entry-sconce', x, 2.22, 16.45, .85, 5, [0, -1, .3]);
   }
   // A small shaded lamp warms the tea table and reads through the pavilion.

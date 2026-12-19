@@ -53,7 +53,7 @@ export function createMusicPerformer() {
   // Healthy medium-proportioned concert bolero jacket over a silk ivory blouse.
   shaped('jacket', 0, .922, .002, .406, .468, .268, COLORS.blue, 1);
   shaped('jacket', 0, .978, .104, .156, .314, .080, COLORS.ivory, 1);
-  shaped('taper', 0, 1.158, .004, .104, .106, .134, COLORS.skin, 1, -Math.PI / 2);
+  shaped('taper', 0, 1.158, .004, .104, .106, .138, COLORS.skin, 1, -Math.PI / 2);
   shaped('jacket', 0, 1.116, .034, .140, .050, .142, COLORS.ivory, 1);
   for (const side of [-1, 1]) {
     // Crisp folded silk collar wings and tailored blazer lapels.

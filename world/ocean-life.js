@@ -23,9 +23,12 @@ function extendNorthReef(reef, bedAt) {
   const cube = new THREE.BoxGeometry(), color = new THREE.Color();
   const { position: p, normal: n } = cube.attributes;
   const origin = reef.position, scale = reef.scale;
-  function box(x,y,z,w,h,d,tint,drift=0) {
+  function box(x,y,z,w,h,d,tint,drift=0,grounded=false) {
     color.setHex(tint);
     for (const i of cube.index.array) {
+      // This material draws both sides. Omit bottoms fully covered by the
+      // supporting ledge, otherwise the two surfaces occupy the same plane.
+      if (grounded && n.getY(i) < 0) continue;
       data.position.push((x+p.getX(i)*w-origin.x)/scale.x,
         (y+(p.getY(i)+.5)*h-origin.y)/scale.y, (z+p.getZ(i)*d-origin.z)/scale.z);
       data.normal.push(n.getX(i),n.getY(i),n.getZ(i));
@@ -43,21 +46,21 @@ function extendNorthReef(reef, bedAt) {
   for (const [i,[x,z,rise,coral]] of patches.entries()) {
     const top = bedAt(x,z)+rise, side = i%2 ? -1 : 1;
     box(x,top-rise-.5,z,8,rise-1,5,0x597c80);
-    box(x+.5*side,top-1.5,z-.3,6,1,3.8,0x709798);
-    box(x,top-.5,z,4,.5,3,0x98aba0);
+    box(x+.5*side,top-1.5,z-.3,6,1,3.8,0x709798,0,true);
+    box(x,top-.5,z,4,.5,3,0x98aba0,0,true);
     // Upright seaweed, branching staghorn coral and a smaller fan on the ledge.
     for (let k=0;k<4;k++) {
       const bx=x+side*(k*.5-.4), height=1.7+(k*3+i)%5*.55;
-      box(bx,top,z-.8,.24,height,.25,0x26997e);
-      box(bx+.08,top+height,z-.8,.3,.7,.24,0x70c882);
+      box(bx,top,z-.8,.24,height,.25,0x26997e,0,true);
+      box(bx+.08,top+height-.025,z-.8,.3,.725,.24,0x70c882);
       box(bx,top+height*.52,z-.57,.18,.68,.22,0x52bb7e);
     }
     for (const [cx,cy,cz,s] of [[x-.7*side,top,z+.6,1],[x+2.9*side,top-.5,z+.55,.58]]) {
-      box(cx,cy,cz,.35*s,1.85*s,.36*s,coral);
+      box(cx,cy,cz,.35*s,1.85*s,.36*s,coral,0,true);
       for (const a of [-1,1]) {
         const y=cy+(.8+.26*a)*s;
         box(cx+.49*s*a,y,cz,.67*s,.26*s,.27*s,coral);
-        box(cx+.7*s*a,y+.26*s,cz,.25*s,.72*s,.27*s,coral);
+        box(cx+.7*s*a,y+.26*s,cz,.23*s,.72*s,.23*s,coral,0,true);
       }
     }
     // Layer schools above the foreground reefs, inside the sheltered cove.

@@ -23,8 +23,10 @@ export function buildSharedRooms(B, obstacles, lighting) {
   const roomZ=(room.north+room.south)/2,roomDepth=room.south-room.north;
   const cinemaX=(room.shared+room.cinemaEast)/2,cinemaWidth=room.cinemaEast-room.shared;
   const foot=(x,z,w,d)=>obstacles.push({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,level:0});
-  function partition(x,z,w,d,h,look,bottom=0){
-    B.box(x,bottom,z,w,h,d,look);
+  function partition(x,z,w,d,h,look,bottom=0,stile=0,rail=0){
+    // The complete framed leaf blocks movement. Only the wood between
+    // the stiles and rails belongs to the inset panel.
+    B.box(x,bottom+rail,z,w-2*stile,h-2*rail,d,look);
     if(bottom<1.8)foot(x,z,w,d);
     walls.push({x0:x-w/2,x1:x+w/2,z0:z-d/2,z1:z+d/2,y0:bottom,y1:bottom+h});
   }
@@ -49,19 +51,19 @@ export function buildSharedRooms(B, obstacles, lighting) {
     for(const side of [-1,1]){
       B.box(x+side*(width+.1),3,z+.08,.12,.14,.22,darkFrame);
       const leafX=x+side*(width/2+.04+leafWidth/2);
-      partition(leafX,leafZ,leafWidth,.12,2.84,wood,.04);
+      partition(leafX,leafZ,leafWidth,.12,2.84,wood,.04,.05,.06);
       for(const dx of [-leafWidth/2+.025,leafWidth/2-.025])
         B.box(leafX+dx,.04,leafZ,.05,2.84,.14,darkFrame);
-      for(const y of [.04,2.82])B.box(leafX,y,leafZ,leafWidth,.06,.14,darkFrame);
+      for(const y of [.04,2.82])B.box(leafX,y,leafZ,leafWidth-.1,.06,.14,darkFrame);
       for(const dx of [-leafWidth*.3,leafWidth*.3])
         B.box(leafX+dx,2.86,leafZ,.075,.22,.09,darkFrame);
       B.box(leafX-side*(leafWidth/2-.16),1.08,leafZ+.09,.045,.42,.055,brass);
     }
   }
   function glassRoofFrame(x,z,width,depth,y,sharedWest=false){
-    for(const dz of [-depth/2,depth/2])B.box(x,y,z+dz,width,.1,.1,darkFrame);
-    for(const dx of sharedWest?[width/2]:[-width/2,width/2])B.box(x+dx,y,z,.1,.1,depth,darkFrame);
-    B.box(x,y,z,width,.06,.06,darkFrame);
+    for(const dz of [-depth/2,depth/2])B.box(x,y,z+dz,width-.1,.1,.1,darkFrame);
+    for(const dx of sharedWest?[width/2]:[-width/2,width/2])B.box(x+dx,y,z,.1,.1,depth+.1,darkFrame);
+    B.box(x,y,z,width-.1,.06,.06,darkFrame);
   }
   // Carry the studio masonry to its fractional end beside the diploma.
   const endWidth = STUDIO_WALL_END - Math.floor(STUDIO_WALL_END);
@@ -102,10 +104,11 @@ export function buildSharedRooms(B, obstacles, lighting) {
   // Bathroom entrance is two metres wide. Its solid screen shields the WC;
   // walk-in showers remain open from the south, without invisible thresholds.
   B.box(-8.1,.005,-23.0,9.6,.02,9.4,{tex:'pool_tile'});
-  partition(room.bathWest,roomZ,room.thickness,roomDepth,room.height,lavender);
-  partition(room.shared,roomZ,room.thickness,roomDepth,room.height,heather);
+  // Side walls meet the inside surfaces of the north and south walls.
+  partition(room.bathWest,roomZ-room.thickness/4,room.thickness,roomDepth-room.thickness/2,room.height,lavender);
+  partition(room.shared,roomZ,room.thickness,roomDepth-room.thickness,room.height,heather);
   // The cinema shares the bathroom wall and opens to the hall at its south end.
-  partition(room.cinemaEast,roomZ,room.thickness,roomDepth,room.height,cinemaWall);
+  partition(room.cinemaEast,roomZ,room.thickness,roomDepth-room.thickness,room.height,cinemaWall);
   partition(cinemaX,room.north,cinemaWidth+room.thickness,room.thickness,room.height,cinemaWall);
   slidingEntrance(-8,2,room.bathWest-room.thickness/2,room.shared,lavender);
   slidingEntrance(7.4,2.4,room.shared,room.cinemaEast+room.thickness/2,cinemaWall);
@@ -173,8 +176,8 @@ export function buildSharedRooms(B, obstacles, lighting) {
   // Cinema lounge occupies the room east of the bathroom; the south doorway
   // and a broad central aisle remain clear for walking and camera movement.
   B.box(4.05,.008,-22.65,13.7,.025,9.2,{tex:'paint',tint:0x26343b});
-  B.box(cinemaX,0,-27.48,cinemaWidth,.12,.36,{tex:'paint',tint:0x12181e});
-  B.box(cinemaX,3.25,-27.48,cinemaWidth,.12,.36,{tex:'paint',tint:0x12181e});
+  B.box(cinemaX,0,-27.48,cinemaWidth-room.thickness,.12,.36,{tex:'paint',tint:0x12181e});
+  B.box(cinemaX,3.25,-27.48,cinemaWidth-room.thickness,.12,.36,{tex:'paint',tint:0x12181e});
   B.box(-3.12,0,-23.05,.12,.12,9.3,{tex:'paint',tint:0x12181e});
   B.box(10.93,0,-23.05,.12,.12,9.3,{tex:'paint',tint:0x12181e});
   B.box(5,0,-26.25,7.2,.2,.42,{tex:'steel'});

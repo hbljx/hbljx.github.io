@@ -109,7 +109,7 @@ function createFlames(surface) {
     const x = (i / 23 - 0.5) * surface.width, w = 0.08 + random() * 0.08;
     const h = surface.height * (0.3 + random() * 0.7), seed = random() * 6.28;
     for (const [dx, y] of [[-w, 0], [w, 0], [random() * w - w / 2, h]]) {
-      positions.push(x + dx, y, 0); seeds.push(seed);
+      positions.push(x + dx, y, i * .0006); seeds.push(seed);
       const c = new THREE.Color(y ? 0xffb144 : 0xe1671c); colors.push(c.r, c.g, c.b);
     }
   }

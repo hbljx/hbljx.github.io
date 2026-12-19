@@ -42,7 +42,9 @@ export function buildThirdFloor({ grid, layer }) {
   const zs=[...new Set([HOUSE.z0,HOUSE.z1,...ROOF_GLASS.flatMap(r=>[r.z0,r.z1])])].sort((a,b)=>a-b);
   for(let i=0;i<xs.length-1;i++)for(let j=0;j<zs.length-1;j++){
     const x=(xs[i]+xs[i+1])/2,z=(zs[j]+zs[j+1])/2;
-    if(!inGlass(x,z))B.box(x,10.98,z,xs[i+1]-xs[i],.08,zs[j+1]-zs[j],floor);
+    // Start at the slab top. Extending the finish down into the slab also
+    // draws a second strip along every exposed edge of the skylight openings.
+    if(!inGlass(x,z))B.box(x,roofY,z,xs[i+1]-xs[i],.06,zs[j+1]-zs[j],floor);
   }
   for(const r of ROOF_GLASS)pane(B,[r.x0,r.x1,r.z0,r.z1],11.06);
   // Square pilasters support the stepped eave. Fit every window between its
@@ -94,13 +96,15 @@ export function buildThirdFloor({ grid, layer }) {
   let stairDoorBlocked = false;
   const doors = [
     { id: 'loft-stair', automatic: true, x: stairDoor.x, z: stairDoor.z0, y: stairDoor.y + .02, interactY: stairDoor.y,
-      width: stairDoor.z1 - stairDoor.z0, height: 2.88, closedYaw: -Math.PI / 2, openYaw: 0,
+      width: stairDoor.z1 - stairDoor.z0 - .035, height: 2.88, closedYaw: -Math.PI / 2, openYaw: 0,
       surface: 'glass', color: 0x83aeb4, level: 1, bounds: stairDoorBounds,
       onBlockingChange: blocked => { stairDoorBlocked = blocked; } },
-    { id: 'roof-room-left', controlGroup: 'roof-room', x: -12, z: 5.86, y: 9.45, interactY: 11, width: 1, height: 3.1,
+    // Hinges are measured from the bottom. Keep both leaves entirely above
+    // the finished floor, including when looking up from the storey below.
+    { id: 'roof-room-left', controlGroup: 'roof-room', x: -12, z: 5.86, y: roofY + .07, interactY: roofY, width: 1, height: 3.1,
       closedYaw: 0, openYaw: Math.PI / 2, color: 0x76583f, level: 1, bounds: { x0: -12, x1: -11, z0: 5.74, z1: 5.98 },
       onBlockingChange: blocked => setRoomDoorBarrier(blocked) },
-    { id: 'roof-room-right', controlGroup: 'roof-room', x: -10, z: 5.86, y: 9.45, interactY: 11, width: 1, height: 3.1,
+    { id: 'roof-room-right', controlGroup: 'roof-room', x: -10, z: 5.86, y: roofY + .07, interactY: roofY, width: 1, height: 3.1,
       closedYaw: Math.PI, openYaw: Math.PI / 2, color: 0x76583f, level: 1, bounds: { x0: -11, x1: -10, z0: 5.74, z1: 5.98 },
       onBlockingChange: blocked => setRoomDoorBarrier(blocked) },
   ];
@@ -176,14 +180,14 @@ export function buildThirdFloor({ grid, layer }) {
   }
   // Continuous rails around all exposed landing edges; only the doorways and
   // the two stair mouths stay open. Sloped rails join the same corner posts.
-  guard(-27.96,lowerY,-4.04,-20.04,lowerY,-4.04);guard(-27.96,lowerY,-4.04,-27.96,lowerY,-6);
-  guard(-26.04,lowerY,-6,-20.04,lowerY,-6);
+  guard(-27.96,lowerY,-4.04,-20.06,lowerY,-4.04);guard(-27.96,lowerY,-4.04,-27.96,lowerY,-6);
+  guard(-26.04,lowerY,-6,-20.06,lowerY,-6);
   for(const x of [-27.96,-26.04])guard(x,lowerY,-6,x,midY,-12,treadsPerFlight);
   guard(-27.96,midY,-12,-27.96,midY,-13.96);guard(-27.96,midY,-13.96,-22.54,midY,-13.96);
   guard(-22.54,midY,-13.96,-22.54,midY,-12);guard(-26.04,midY,-12,-24.46,midY,-12);
   for(const x of [-24.46,-22.54])guard(x,midY,-12,x,roofY,-6,treadsPerFlight);
-  guard(-24.46,roofY,-6,-24.46,roofY,-4.04);guard(-24.46,roofY,-4.04,-20.96,roofY,-4.04);
-  guard(-22.54,roofY,-6,-20.96,roofY,-6);
+  guard(-24.46,roofY,-6,-24.46,roofY,-4.04);guard(-24.46,roofY,-4.04,-20.94,roofY,-4.04);
+  guard(-22.54,roofY,-6,-20.94,roofY,-6);
   for(const p of stairPoints)p.x+=stairShift;
   const pointAt=(x,y,z)=>({x,y,z,route:'third-stair',index:nearestIndex(x,y,z)});
   function nearestIndex(x,y,z){let best=0,d=Infinity;stairPoints.forEach((p,i)=>{const q=(p.x-x)**2+(p.z-z)**2+4*(p.y-y)**2;if(q<d){best=i;d=q;}});return best;}

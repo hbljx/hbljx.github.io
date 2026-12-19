@@ -20,7 +20,7 @@ const MOTION_SPEED = reduced ? 0.2 : 1.65;
 // metres, and the most its eye leans towards you, as a share of the radius;
 // half the halo card's width and height in metres.
 const SPIN = 0.9, SPIN_NEAR = 0.5, SINK = 0.6, LEAN = 0.55, HALO = [RX + 0.7, RY + 0.7];
-const LOOK = `
+const LOOK = /* glsl */`
   vec3 look(float r, float a) {
     float phase = a * 2.0 + log(max(r, 0.055)) * 5.4 + uSpin;
     float flow = 0.5 + 0.5 * sin(phase);
@@ -44,7 +44,7 @@ const LOOK = `
     return col;
   }`;
 
-const HEAD = `
+const HEAD = /* glsl */`
 #define CELL ${CELL}
 #define OY ${OY}
 #define RX ${RX}
@@ -64,12 +64,12 @@ float ovalEdge(vec2 p, vec2 radius) {
 float edgeDist(vec2 p) { return ovalEdge(p, vec2(RX, RY)); }`;
 // The portal is only translated and rotated. Bring the camera into that same
 // local space, where the halo keeps outside the lens and the funnel is traced.
-const CAMERA = `
+const CAMERA = /* glsl */`
 vec3 cameraLocal() {
   vec3 toCamera = cameraPosition - modelMatrix[3].xyz;
   return vec3(dot(toCamera, modelMatrix[0].xyz), dot(toCamera, modelMatrix[1].xyz), dot(toCamera, modelMatrix[2].xyz));
 }`;
-const GLOW_VERTEX = `
+const GLOW_VERTEX = /* glsl */`
 #define OY ${OY}
 #define BACK 0.9
 uniform float uTime, uCharge;
@@ -109,7 +109,7 @@ void main() {
   gl_Position = projectionMatrix * mvPosition;
   #include <fog_vertex>
 }`;
-const VORTEX_VERTEX = `
+const VORTEX_VERTEX = /* glsl */`
 attribute float aSide;
 varying vec3 vLocal, vCamera;
 varying float vSide;
@@ -180,7 +180,7 @@ export function createGate() {
   // the same flowing energy all the way around, without a separate side material.
   const vortex = new THREE.Mesh(ovalLens(), new THREE.ShaderMaterial({
     uniforms, fog: true, side: THREE.DoubleSide, vertexShader: VORTEX_VERTEX,
-    fragmentShader: `${HEAD}
+    fragmentShader: /* glsl */`${HEAD}
       uniform vec3 uA, uB, uC, uWhite, uRim, uArc;
       uniform float uShow;
       uniform sampler2D uPreview;
@@ -265,7 +265,7 @@ export function createGate() {
   const glow = new THREE.Mesh(glowGeometry, new THREE.ShaderMaterial({
     uniforms, fog: true, side: THREE.DoubleSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: GLOW_VERTEX,
-    fragmentShader: `${HEAD}
+    fragmentShader: /* glsl */`${HEAD}
       uniform vec3 uHalo, uGround, uWhite, uArc;
       varying vec3 vLocal, vCamera; varying float vKind;
       #include <fog_pars_fragment>

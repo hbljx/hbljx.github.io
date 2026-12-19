@@ -34,23 +34,25 @@ function missile() {
   const root = new THREE.Group(), base = builder(), pod = builder();
   cylinder(base, 0, .12, 0, .56, .68, .24, 'dark', [0, 0, 0], 16); cylinder(base, 0, .29, 0, .46, .55, .12, 'trim', [0, 0, 0], 16); cylinder(base, 0, .4, 0, .38, .44, .14, 'hull', [0, 0, 0], 12);
   for (const x of [-.23, .23]) { box(pod, x, .72, 0, .27, .22, .74, 'hull', [-.36, 0, 0]); cylinder(pod, x, .84, .11, .105, .105, .82, 'dark', [-.36, 0, 0], 10); cylinder(pod, x, .84, .35, .075, .075, .1, 'trim', [-.36, 0, 0], 10); cylinder(pod, x, .84, -.3, .09, .09, .08, 'yellow', [-.36, 0, 0], 10); }
-  box(pod, 0, .57, -.08, .66, .16, .56, 'dark'); root.add(base.mesh(), pod.mesh()); root.userData.pivot = root.children[1]; root.scale.setScalar(1.7); return root;
+  box(pod, 0, .57, -.08, .68, .16, .56, 'dark'); root.add(base.mesh(), pod.mesh()); root.userData.pivot = root.children[1]; root.scale.setScalar(1.7); return root;
 }
 
 function radar() {
   const root = new THREE.Group(), mast = builder(), dish = builder();
   cylinder(mast, 0, .48, 0, .12, .19, .96, 'dark'); cylinder(mast, 0, .94, 0, .25, .25, .12, 'trim', [0, 0, 0], 12);
   for (const x of [-.26, .26]) box(mast, x, .98, 0, .12, .08, .16, 'yellow');
-  box(dish, 0, 0, 0, 1.32, .08, .18, 'radome'); box(dish, 0, 0, .12, .96, .045, .08, 'trim'); cylinder(dish, 0, 0, 0, .1, .1, .32, 'dark', [Math.PI / 2, 0, 0]);
+  box(dish, 0, 0, 0, 1.32, .08, .18, 'radome'); box(dish, 0, 0, .12, .96, .045, .08, 'trim'); cylinder(dish, 0, 0, 0, .1, .1, .36, 'dark', [Math.PI / 2, 0, 0]);
   const rotor = new THREE.Group(); rotor.add(dish.mesh()); rotor.position.y = 1.05; root.add(mast.mesh(), rotor); root.userData.rotor = rotor; root.scale.setScalar(1.5); return root;
 }
 
 export function createCarrierWeapons(carrier) {
   const group = new THREE.Group(); group.name = 'carrier-weapons';
   const mounts = [{ object: gun(), x: -5.25, z: -30.1, rate: .34, phase: 0 }, { object: missile(), x: -6.2, z: 28.3, rate: .19, phase: 1.7 }];
-  for (const mount of mounts) { mount.object.position.set(mount.x, 3.4, mount.z); group.add(mount.object); }
+  // Sink the mounting plates slightly into the supporting deck and roof.
+  const inset = .02;
+  for (const mount of mounts) { mount.object.position.set(mount.x, 3.4 - inset, mount.z); group.add(mount.object); }
   // Seat the radar mast on the upper island roof, clear of the flag and main mast.
-  const radarUnit = radar(); radarUnit.position.set(4.65, 8.34, 3.05); group.add(radarUnit); carrier.add(group);
+  const radarUnit = radar(); radarUnit.position.set(4.65, 8.34 - inset, 3.05); group.add(radarUnit); carrier.add(group);
   let time = 0;
   return { group, update(dt) { time += Math.min(dt, .05); for (const mount of mounts) { const pivot = mount.object.userData.pivot; pivot.rotation.y = Math.sin(time * mount.rate + mount.phase) * 1.05; pivot.rotation.x = mount.rate > .3 ? Math.sin(time * .7) * .035 : .16 + Math.sin(time * .45 + 1) * .05; } radarUnit.userData.rotor.rotation.y = time * 2.7; } };
 }

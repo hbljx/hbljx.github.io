@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import { separateFaces } from '../../engine/world/separate-faces.js';
 
 // Bake the flat cel colours, ink edges and all the tiny labels once. Even full
 // shelves only cost one solid mesh, one line batch and one sheet of decals.
 export function model(parent) {
   const positions = [], colors = [], indices = [], edges = [], panels = [];
-  const halos = [], contacts = [];
+  const halos = [], contacts = [], solids = [];
   const cube = new THREE.BoxGeometry();
   const outlineCube = new THREE.EdgesGeometry(cube);
   const cylinders = new Map(), ellipsoids = new Map();
@@ -14,7 +15,14 @@ export function model(parent) {
   const angles = new THREE.Euler(0, 0, 0, 'YXZ');
   const transform = new THREE.Matrix4(), normals = new THREE.Matrix3();
 
-  function append(geometry, paint) {
+  function append(geometry, paint, outline = false) {
+    if (geometry === cube || geometry.type === 'CylinderGeometry') {
+      const cylinder = geometry !== cube;
+      const matrix = transform.clone();
+      // Use the cap diameter as the footprint of a unit cylinder.
+      if (cylinder) matrix.scale(point.set(2, 1, 2));
+      solids.push({ matrix, cylinder, geometry, start: positions.length, edge: outline ? edges.length : -1 });
+    }
     const offset = positions.length / 3;
     const { position, normal: n } = geometry.attributes;
     color.setHex(paint);
@@ -42,8 +50,12 @@ export function model(parent) {
   }
 
   function ball(x, y, z, rx, ry, rz, paint, detail = 0) {
+    // A slight tilt keeps vertical facets of stacked rocks and foliage
+    // from occupying the same plane when their widths match.
     if (!ellipsoids.has(detail)) ellipsoids.set(detail, new THREE.IcosahedronGeometry(1, detail));
-    transform.makeScale(rx, ry, rz).setPosition(x, y, z);
+    const tilt = .06 * Math.sin(x * 31 + y * 17 + z * 13);
+    transform.makeRotationFromEuler(angles.set(tilt, .037 - tilt, 0, 'YXZ'))
+      .scale(point.set(rx, ry, rz)).setPosition(x, y, z);
     append(ellipsoids.get(detail), paint);
   }
 
@@ -73,7 +85,7 @@ export function model(parent) {
 
   function box(x, y, z, w, h, d, paint, yaw = 0, outline = false) {
     transform.makeRotationY(yaw).scale(point.set(w, h, d)).setPosition(x, y + h / 2, z);
-    append(cube, paint);
+    append(cube, paint, outline);
     if (outline) {
       const lines = outlineCube.attributes.position;
       for (let i = 0; i < lines.count; ++i) {
@@ -84,7 +96,7 @@ export function model(parent) {
   }
 
   function rod(a, b, radius, paint, sides = 8) {
-    if (!cylinders.has(sides)) cylinders.set(sides, new THREE.CylinderGeometry(1, 1, 1, sides));
+    if (!cylinders.has(sides)) cylinders.set(sides, new THREE.CylinderGeometry(1, 1, 1, sides, 1, false, .083));
     direction.fromArray(b).sub(point.fromArray(a));
     const length = direction.length();
     point.addScaledVector(direction, .5);
@@ -93,11 +105,42 @@ export function model(parent) {
     append(cylinders.get(sides), paint);
   }
 
+  // Continuous tube in the YZ plane, measured from +Z towards +Y.
+  // Adjacent slices share a ring of vertices instead of overlapping caps.
+  function arc(x, y, z, radius, tube, start, sweep, segments, paint, sides = 6) {
+    const shape = new THREE.TorusGeometry(radius, tube, sides, segments, sweep);
+    transform.makeRotationFromEuler(angles.set(0, -Math.PI / 2, start, 'YXZ')).setPosition(x, y, z);
+    append(shape, paint);
+    if (sweep < Math.PI * 2) {
+      for (const end of [0, segments]) {
+        const ring = [];
+        for (let i = 0; i < sides; i++) {
+          const index = i * (segments + 1) + end;
+          ring.push(point.fromBufferAttribute(shape.attributes.position, index).applyMatrix4(transform).toArray());
+        }
+        face(ring, paint);
+      }
+    }
+    shape.dispose();
+  }
+
   function panel(x, y, z, width, height, yaw, w, h, paint) {
     panels.push({ x, y, z, width, height, yaw, w, h, paint });
   }
 
   function finish() {
+    // The orthographic viewer also sees the backs of frames, shelves and
+    // walls. Fit the outlines to the same solids without changing vertex IDs.
+    function bake(attribute, matrix, out, start) {
+      for (let i = 0; i < attribute.count; i++) {
+        point.fromBufferAttribute(attribute, i).applyMatrix4(matrix).toArray(out, start + i * 3);
+      }
+    }
+    for (const [part, matrix] of separateFaces(solids, .00023)) {
+      if (part.cylinder) matrix.scale(point.set(.5, 1, .5));
+      bake(part.geometry.attributes.position, matrix, positions, part.start);
+      if (part.edge !== -1) bake(outlineCube.attributes.position, matrix, edges, part.edge);
+    }
     let solid;
     if (positions.length) {
       const geometry = new THREE.BufferGeometry();
@@ -127,7 +170,7 @@ export function model(parent) {
   }
 
   let seed = 53813;
-  return { box, rod, panel, finish, slab, ball, cone, face,
+  return { box, rod, arc, panel, finish, slab, ball, cone, face,
     get vertexCount() { return positions.length / 3; },
     random: () => (seed = seed * 16807 % 2147483647) / 2147483647,
     glow: (x,y,z,d,paint,alpha) => halos.push([x,y,z,d,d,paint,alpha]),

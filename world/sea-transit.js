@@ -42,7 +42,8 @@ export function buildSeaTransit({B,planes,layer,materials,scene}){
     for(const side of [-1,1]){
       segment(p,q,side*.75,.13,.15,.08,rail);
       segment(p,q,side*2.11,.10,.24,-.24,teal);
-      segment(p,q,side*1.85,.32,.06,-.005,silver);
+      // Leave the platform edge clear, including the small bend at each stop.
+      segment(p,q,side*1.79,.26,.06,-.005,silver);
       if(clearOfPlatforms(s,end)){
         for(const h of [.46,1.03])segment(p,q,side*1.98,.075,.065,h,silver);
         segment(p,q,side*1.98,.035,.025,.89,lamp);
@@ -94,7 +95,15 @@ export function buildSeaTransit({B,planes,layer,materials,scene}){
   // Match the court-facing link to the adjoining blue pavement, through the bend.
   // Stop at the pool deck's west edge (x = -14); extending to -13 leaves a
   // one-metre coplanar overlap that flickers against the pool coping.
-  const platformRects=[{x0:-42,x1:-14,z0:26,z1:31},{x0:-44,x1:-15,z0:168,z1:173},{x0:-16,x1:10,z0:168,z1:172},{x0:6,x1:10,z0:159,z1:170},{x0:10,x1:20,z0:159,z1:168},{x0:6,x1:20,z0:155,z1:159,look:{tex:'paint',tint:0x3c4b58}}];
+  // Keep the home slab just inside the voxel shoreline at z=31. The far
+  // platform, footpath and bend meet edge to edge across their full width.
+  const platformRects=[
+    {x0:-42,x1:-14,z0:26,z1:30.97},
+    {x0:-44,x1:-15,z0:168,z1:173},
+    {x0:-15,x1:10,z0:168,z1:172},
+    {x0:6,x1:20,z0:159,z1:168},
+    {x0:6,x1:20,z0:155,z1:159,look:{tex:'paint',tint:0x3c4b58}},
+  ];
   // A single apron reaches the arrival court's z=150 edge across its full
   // length, including the one-metre strip beside the tunnel mouth. These
   // same bounds supply the walking and driving floor.
@@ -102,7 +111,8 @@ export function buildSeaTransit({B,planes,layer,materials,scene}){
   // The bridge owns the arrival court's y=0 surface. Subtract it and earlier
   // approach slabs before drawing: coplanar blue pavement fights the snowy
   // bridge on both sides. Keep the full rectangles below for navigation.
-  const paved=[{x0:SEA_BRIDGE.x-9,x1:SEA_BRIDGE.x+9,z0:150,z1:SEA_BRIDGE.z1}];
+  const court={x0:SEA_BRIDGE.x-9,x1:SEA_BRIDGE.x+9,z0:150,z1:SEA_BRIDGE.z1};
+  const paved=[court];
   for(const rect of approachRects){
     let pieces=[rect];
     for(const cut of paved)pieces=pieces.flatMap(r=>{
@@ -113,14 +123,20 @@ export function buildSeaTransit({B,planes,layer,materials,scene}){
         {x0,x1,z0:r.z0,z1:z0},{x0,x1,z0:z1,z1:r.z1},
       ].filter(p=>p.x0<p.x1&&p.z0<p.z1);
     });
-    for(const r of pieces)segment({x:(r.x0+r.x1)/2,y:0,z:r.z0,heading:0},{x:(r.x0+r.x1)/2,y:0,z:r.z1,heading:0},0,r.x1-r.x0,.3,-.15,dark);
+    // The two-sided ribbon material would also draw a second wall inside
+    // each joint at x=15 and x=33. Only the exposed edges need a fascia.
+    for(const {x0,x1,z0,z1} of pieces){
+      face([x0,0,z0],[x0,0,z1],[x1,0,z1],[x1,0,z0],dark);
+      if(x0!==court.x1)face([x0,-.3,z0],[x0,-.3,z1],[x0,0,z1],[x0,0,z0],dark);
+      if(x1!==court.x0)face([x1,0,z0],[x1,0,z1],[x1,-.3,z1],[x1,-.3,z0],dark);
+    }
     paved.push(rect);
   }
   for(const [s,text]of [[11,'海底隧道 · 通往山脚'],[tunnelPath.length-17,'海底隧道 · 通往家园']]){
     tunnelPath.sample(s,p);B.at(p.x,p.y,p.z,p.heading,()=>{
-      for(const x of [-5.8,5.8])B.box(x,0,0,.65,6.5,.8,concrete);
+      for(const x of [-5.8,5.8])B.box(x,0,0,.65,6.1,.8,concrete);
       B.box(0,6.1,0,12.2,.65,.8,teal);
-    });transitSign(B,planes,p.x,p.y+6.4,p.z-.42,text,0x246577,p.heading,8);
+    });transitSign(B,planes,p.x,p.y+6.4,p.z,text,0x246577,p.heading,8,.43);
   }
   for(const r of platformRects)B.box((r.x0+r.x1)/2,-.25,(r.z0+r.z1)/2,r.x1-r.x0,.28,r.z1-r.z0,r.look??concrete);
   const paint=(x,y,z,w,d,look)=>segment({x,y,z:z-d/2,heading:0},{x,y,z:z+d/2,heading:0},0,w,0,0,look);

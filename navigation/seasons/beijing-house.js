@@ -23,7 +23,10 @@ function roof(local, width, depth, eave, rise, icicles, perch=0) {
       face([P(-w,i,-.012),P(w,i,-.012),P(w,i+1,-.012),P(-w,i+1,-.012)],slate);
       for(const gable of [-1,1]){
         const x = (w-.087)*gable;
-        face([[x,eave,0],P(x,i),P(x,i+1),[x,eave,side*d]],grey);
+        // Fill just this profile segment. Extending every strip all the way
+        // to the eave used to lay three triangles across each other.
+        const a = P(x,i), b = P(x,i+1);
+        face([[x,eave,a[2]],a,b,...(i < 2 ? [[x,eave,b[2]]] : [])],grey);
         rod(P(x,i,.076),P(x,i+1,.076),.119,tile,7);
         cap.rod(P(x,i,.161),P(x,i+1,.161),.073,snow,7);
         rod(P(x,i,-.045),P(x,i+1,-.045),.086,ink,6);
@@ -90,7 +93,7 @@ function roof(local, width, depth, eave, rise, icicles, perch=0) {
   }
   box(0,top-.08,0,width,.264,.23,ink,true);
   box(0,top+.054,0,width+.04,.083,.25,grey);
-  cap.rod([-w,top+.192,0],[w,top+.192,0],.111,snow,8);
+  cap.rod([-w-.004,top+.192,0],[w+.004,top+.192,0],.111,snow,8);
   return at(perch,top+.192+.111,0);
 }
 
@@ -277,7 +280,7 @@ function gable(local,width,eave,rise,overhang) {
   box(0,y-r-.065,.086,r*1.6,.08,.183,slate);
   local.snow.box(0,y-r+.015,.106,r*1.53,.042,.161,snow);
   // A recessed round vent and stepped brick courses in the triangular peak.
-  const v=overhang-.087, h=eave+.411*rise;
+  const v=overhang-.084, h=eave+.411*rise;
   for(let i=1;i<=3;i++){
     box(0,eave+rise*.195*i,v+.003,width*(.92-.221*i),.036,.031,slate);
   }
@@ -335,7 +338,7 @@ function northRoom(parts,lantern,icicles,fx) {
     for(let i=0;i<6;i++)parts.box(x,4.174+.124*i,z,.453,.019,.444,grey);
     parts.box(x,4.895,z,.566,.099,.543,ink);
     parts.snow.box(x,4.994,z,.569,.08,.545,snow);
-    parts.box(x,4.994,z,.327,.094,.326,ink);
+    parts.box(x,4.989,z,.327,.099,.326,ink);
     fx.smoke(x,5.089,z,2.07,.919,0xe2ecff,.32,true);
   }
   return perch;
@@ -420,7 +423,7 @@ function gate(parts,lantern,icicles,fx) {
   const {box,panel,rod,at,glow,cone}=local;
   box(0,.009,0,2.75,.134,1.015,slate,true);
   box(0,.003,.616,2.35,.074,.295,grey,true);
-  local.snow.box(0,.075,.591,2.35,.032,.19,snow);
+  local.snow.box(0,.075,.591,2.344,.032,.19,snow);
   // A warm stone passage from the snowy lane to the paved path in the yard.
   for(let i=0;i<3;i++) {
     box(0,.042,-.63-i*.235,1.42,.082-.031*i,.229,i%2?0xbd8b69:0xe5b480);

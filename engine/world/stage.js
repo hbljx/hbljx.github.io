@@ -213,7 +213,7 @@ function createRenderer() {
     } catch (error) { failure = error; }
     canvas.removeEventListener('webglcontextcreationerror', onCreationError);
     if (gl) {
-      try { return new THREE.WebGLRenderer({ canvas, context: gl, alpha: false, ...attributes }); }
+      try { return new THREE.WebGLRenderer({ canvas, context: gl, alpha: false, logarithmicDepthBuffer: true, ...attributes }); }
       catch (error) { failure = error; }
     } else if (i === 0 && webglSupport() !== 'webgl2') {
       // WebGL 2 itself is unavailable; trying other attributes on this tick cannot succeed.
@@ -227,6 +227,42 @@ function createRenderer() {
   if (statusMessage) error.webglStatus = statusMessage;
   error.gpuDisabled = /GL_RENDERER\s*=\s*Disabled|VENDOR\s*=\s*0x(?:0000|ffff)/i.test(statusMessage);
   throw error;
+}
+
+// Three supplies log depth for its own materials. Custom effects in the same
+// pass (including transparent water and rain) must compare against that depth
+// too. Wrap the entry points once before warmup so early returns still work.
+// The sky writes clip-space far depth directly and the separate TV pass uses
+// its own depth buffer with only custom shaders.
+export function prepareWorldDepth({ scene, sky }) {
+  function prepare(material) {
+    if (!material?.isShaderMaterial || !material.depthTest || material.vertexShader.includes('<logdepthbuf_vertex>')) return;
+    const common = material.vertexShader.includes('<common>') ? '' : '#include <common>';
+    material.vertexShader = `
+      ${common}
+      #include <logdepthbuf_pars_vertex>
+      #define main worldVertex
+      ${material.vertexShader}
+      #undef main
+      void main() {
+        worldVertex();
+        #include <logdepthbuf_vertex>
+      }`;
+    material.fragmentShader = `
+      #include <logdepthbuf_pars_fragment>
+      #define main worldFragment
+      ${material.fragmentShader}
+      #undef main
+      void main() {
+        #include <logdepthbuf_fragment>
+        worldFragment();
+      }`;
+  }
+  scene.traverse(object => {
+    if (object === sky) return;
+    if (Array.isArray(object.material)) object.material.forEach(prepare);
+    else prepare(object.material);
+  });
 }
 
 export function createStage(container, quality) {

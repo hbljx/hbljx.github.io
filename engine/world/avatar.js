@@ -344,7 +344,7 @@ export function createCat() {
   const torso = group(body, 0, 0.28, 0);
   box(0.32, 0.26, 0.52, CAT.cream, 0, 0, 0, torso);
   box(0.27, 0.12, 0.47, CAT.white, 0, -0.1, 0.03, torso);
-  box(0.3, 0.2, 0.1, CAT.white, 0, -0.03, 0.26, torso);
+  box(0.3, 0.196, 0.1, CAT.white, 0, -0.03, 0.26, torso);
   box(0.24, 0.055, 0.42, CAT.cream, 0, 0.15, -0.02, torso);
   const head = group(body, 0, 0.43, 0.28);
   box(0.34, 0.27, 0.27, CAT.cream, 0, 0, 0, head);
@@ -363,7 +363,7 @@ export function createCat() {
   for (const [x, z] of [[-0.1, 0.19], [0.1, 0.19], [-0.1, -0.18], [0.1, -0.18]]) {
     const pivot = group(body, x, 0.19, z);
     box(0.09, 0.17, 0.1, CAT.white, 0, -0.07, 0, pivot);
-    box(0.105, 0.055, 0.14, CAT.white, 0, -0.16, 0.025, pivot);
+    box(z > 0 ? 0.105 : 0.101, 0.055, 0.14, CAT.white, 0, -0.16, 0.025, pivot);
     legs.push(pivot);
   }
   // Pitch first, then swing sideways, so a lowered tail can curl along the floor.
@@ -416,12 +416,12 @@ export function createDog() {
   const head = group(body, 0, .99, .54);
   box(.24, .26, .25, black, 0, -.1, -.14, head);
   box(.27, .27, .31, black, 0, .08, 0, head);
-  box(.18, .14, .3, rust, 0, .015, .24, head);
-  box(.18, .07, .31, black, 0, .08, .24, head);
+  box(.18, .136, .3, rust, 0, .015, .24, head);
+  box(.184, .07, .31, black, 0, .08, .24, head);
   box(.17, .1, .06, nose, 0, .055, .415, head);
   for (const s of [-1, 1]) {
-    box(.045, .04, .02, rust, s * .12, .13, .14, head);
-    box(.035, .025, .02, nose, s * .115, .105, .16, head, [.04, .008]);
+    box(.042, .04, .02, rust, s * .12, .13, .14, head);
+    box(.035, .025, .02, nose, s * .115, .105, .16, head, [.036, .008]);
     box(.01, .01, .015, 0xc8b691, s * .115, .11, .176, head, 'hide');
     box(.105, .23, .1, black, s * .175, .055, -.07, head);
   }
@@ -430,7 +430,7 @@ export function createDog() {
     const hip = group(body, x, .62, z), knee = group(hip, 0, -.4, 0), wrist = group(knee, 0, -.155, 0);
     box(.085, .42, .11, black, 0, -.2, 0, hip);
     box(.095, .22, .13, rust, 0, -.08, .015, knee);
-    box(.1, .07, .2, rust, 0, -.03, .05, wrist);
+    box(.1, .07, .206, rust, 0, -.03, .05, wrist);
     legs.push({ hip, knee, wrist, front: z > 0 });
   }
   const tail = group(body, 0, .77, -.49); tail.rotation.order = 'YXZ';

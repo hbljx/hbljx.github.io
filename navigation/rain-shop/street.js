@@ -20,7 +20,7 @@ function powerLines({box,rod}) {
       }
       rod([x,h-.63,z],[x+.32*k,h-.32,z],.021,ink,6);
     }
-    rod([x+.207,h-1.59,z],[x+.207,h-.89,z],.156,0x8c99ab,10);
+    rod([x+.207,h-1.59,z],[x+.207,h-.90,z],.156,0x8c99ab,10);
     for (const y of [h-1.6,h-.95]) rod([x+.207,y,z],[x+.207,y+.06,z],.18,ink,10);
     box(x,h-1.68,z,.72,.07,.23,ink);
   }

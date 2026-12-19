@@ -5,6 +5,7 @@
 // three planks-worth of texture and a 0.3 m leg shows a sliver, like Minecraft.
 import * as THREE from 'three';
 import * as L from '@world/layout.js';
+import { separateFaces } from './separate-faces.js';
 
 const POOL = L.POOL, POOL_LAMPS = L.POOL_LAMPS || { xs: [], y: 0 };
 
@@ -55,6 +56,10 @@ const CROSS_UV = /* glsl */`
   {
     vec3 base = instanceMatrix[3].xyz;
     float sway = sin(uTime * 1.7 + base.x * 0.7 + base.z * 0.5) * 0.06 + sin(uTime * 3.1 + base.z) * 0.02;
+    // Fade wind on distant, subpixel cutouts. An animated blade crossing
+    // the alpha threshold otherwise makes isolated pixels blink on the hill.
+    float distanceToEye = length((modelViewMatrix * vec4(base, 1.0)).xyz);
+    sway *= 1.0 - smoothstep(22.0, 50.0, distanceToEye);
     transformed.x += sway * uv.y;
     transformed.z += sway * 0.6 * uv.y;
     vTex = vec3(uv, iLayers.x);
@@ -302,6 +307,8 @@ export class BoxBatch {
   build(materials) {
     const geometry = new THREE.BoxGeometry(1, 1, 1);
     const meshes = [];
+    const { opaque, metal, cutout } = this.items;
+    const adjusted = separateFaces([...opaque, ...metal, ...cutout], .00073);
     for (const [kind, list] of Object.entries(this.items)) {
       // Lamps and glass do not cast shadows; everything else does.
       for (const castShadow of [true, false]) {
@@ -312,7 +319,7 @@ export class BoxBatch {
         const layers = new Float32Array(items.length * 3);
         const emissive = new Float32Array(items.length);
         items.forEach((item, i) => {
-          mesh.setMatrixAt(i, item.matrix);
+          mesh.setMatrixAt(i, adjusted.get(item) ?? item.matrix);
           mesh.setColorAt(i, item.color);
           layers.set(item.layers, i * 3);
           emissive[i] = item.emissive;

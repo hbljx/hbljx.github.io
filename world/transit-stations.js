@@ -65,13 +65,13 @@ export function buildTransitStations(B, planes, paint, glassMaterial) {
       for(const dz of [-2.3,2.3]){
         pane(x+side*.39,y+1.52,z+dz,.41,2.5);
         B.box(x+side*.15,y+.06,z+dz,.07,2.8,.07,steel);
-        B.box(x,y+2.86,z+dz,1.48,.12,.10,teal);
+        B.box(x,y+2.86,z+dz,1.40,.12,.10,teal);
       }
       for(const edge of [-1,1])B.box(x+edge*.74,y+2.86,z,.08,.12,4.7,teal);
       B.box(x,y+2.87,z,1.4,.09,.06,steel);
       for(const dz of [-1.15,1.15])pane(x,y+2.94,z+dz,1.38,2.20,0,-Math.PI/2);
       B.box(back-side*.06,y+2.72,z,.035,.055,4.3,glow);
-      B.box(x-side*.58,y+.075,z,.13,.025,4.5,gold);
+      B.box(x-side*.54,y+.075,z,.13,.025,4.5,gold);
       for(const dz of [.65,1.55])B.box(x+side*.36,y+.06,z+dz,.26,.38,.09,steel);
       B.box(x+side*.36,y+.44,z+1.1,.46,.12,1.25,wood);
       B.box(back-side*.1,y+.63,z+1.1,.08,.38,1.25,wood);

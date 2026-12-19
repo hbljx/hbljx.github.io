@@ -25,7 +25,7 @@ function createParentAvatar(name, colors) {
   part(0, 1.04, .142, .15, .57, .025, colors.inner);
   for (const side of [-1, 1]) {
     part(side * .135, 1.035, .15, .135, .59, .035, colors.shirt);
-    part(side * .135, .737, .15, .135, .055, .04, colors.shirtDark);
+    part(side * .135, .737, .15, .139, .055, .04, colors.shirtDark);
     part(side * .105, .73, .171, .19, .055, .025, colors.belt);
   }
   part(0, 1.385, 0, .16, .16, .18, skin);
@@ -49,7 +49,7 @@ function createParentAvatar(name, colors) {
     part(0, 1.47, -.22, .5, .38, .12, colors.hair);
     for (const side of [-1, 1]) {
       part(side * .215, 1.48, -.035, .09, .47, .42, colors.hair);
-      part(side * .215, 1.29, .035, .11, .13, .3, colors.hairLight);
+      part(side * .215, 1.29, .035, .11, .13, .294, colors.hairLight);
     }
     part(-.15, 1.742, .17, .16, .12, .1, colors.hair);
     part(0, 1.772, .18, .16, .11, .1, colors.hairLight);
@@ -80,14 +80,14 @@ function createParentAvatar(name, colors) {
     part(side * .105, .235, 0, .175, .29, .20, colors.pants, side * 3);
     part(side * .105, .24, .105, .025, .22, .018, colors.pantsLight, side * 3);
     part(side * .105, .0225, .035, .21, .045, .31, colors.sole, side * 5);
-    part(side * .105, .0675, .04, .205, .09, .3, colors.shoes, side * 5);
+    part(side * .105, .0675, .04, .205, .09, .294, colors.shoes, side * 5);
     part(side * .105, .1025, .19, .12, .025, .035, colors.shoesLight, side * 5);
     for (const y of [.0725, .1075]) part(side * .105, y, .19, .07, .012, .015, colors.laces, side * 5);
     part(side * .3, 1.17, 0, .19, .32, .23, colors.shirt, side * 2);
     part(side * .3, 1.16, .01, .2, .06, .24, colors.shirtLight, side * 2);
     part(side * .3, 1.02, .01, .2, .055, .24, colors.shirtDark, side * 2);
     part(side * .3, .885, 0, .155, .26, .17, skin, side * 4);
-    part(side * .3, .755, .015, .17, .14, .20, skin, side * 4);
+    part(side * .3, .755, .015, .17, .14, .206, skin, side * 4);
   }
   for (const x of [-.13, .13]) part(x, .66, .03, .035, .035, .035, colors.buttons);
   const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial(), parts.length + 24);

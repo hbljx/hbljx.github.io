@@ -97,15 +97,16 @@ export function buildBasementHatch(batch, lock, panelHeight, panelDepth) {
   const top = floor + panelHeight;
   const box = (x, y, z, w, h, d, look) => batch.box(x, y, z, w, h, d, look, { shadow: false });
   for (const z of [inner, outer]) {
-    box(x, top, z, x1-x0+.16, .69, .39, SEAL);
+    // The seal wraps below the wooden lintel, clear of its underside.
+    box(x, top-.015, z, x1-x0+.20, .705, .39, SEAL);
     box(x, top+.61, z, x1-x0+.28, .09, .47, TITANIUM);
     box(x, floor-.025, z, x1-x0+.20, .043, .56, TITANIUM);
     for (const side of [-1, 1]) {
       const post = x + side * (leafWidth + .067);
-      box(post, floor, z, .255, panelHeight+.3, .38, TITANIUM);
+      box(post, floor+.018, z, .255, panelHeight+.282, .38, TITANIUM);
       box(post+side*.085, floor+.26, z, .16, panelHeight-.50, .43, SEAL);
       box(post+side*.084, floor+.46, z, .027, panelHeight-1.01, .45, RAIL_LIGHT);
-      for (const y of [floor+.10, top-.33]) box(post+side*.035, y, z, .28, .22, .48, TITANIUM);
+      for (const y of [floor+.10, top-.33]) box(post+side*.035, y, z, .25, .22, .48, TITANIUM);
     }
   }
 
@@ -141,8 +142,9 @@ export function buildBasementHatch(batch, lock, panelHeight, panelDepth) {
     const faces = [];
     for (const side of [-1, 1]) {
       const first = nextQuad, flip = side < 0;
-      faces.push({ first, flip, z: z + side * (panelDepth / 2 + .002) });
-      const fascia = z + side * .197;
+      const faceGap = .012;
+      faces.push({ first, flip, z: z + side * (panelDepth / 2 + faceGap) });
+      const fascia = z + side * (.39 / 2 + faceGap);
       quad(first+2, x-1.24, x+1.24, top+.17, top+.60, fascia, flip ? EXIT : RETURN, flip ? 1 : 0, flip ? 0 : 1);
       for (let i = 0; i < SEGMENTS; i++) {
         const a = x - .585 + (flip ? SEGMENTS-1-i : i) * .20;

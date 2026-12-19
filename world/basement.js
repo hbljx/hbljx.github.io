@@ -35,7 +35,9 @@ export function buildBasement({ grid, B, planes, obstacles, lighting }) {
   for(let z=ISLAND.z0;z<ISLAND.z1;z++) {
     let start=null;
     for(let x=ISLAND.x0;x<=ISLAND.x1;x++) {
-      const solid=x<ISLAND.x1&&grid.type(x,-2,z)&&!inside(r,x+.5,z+.5);
+      // Leave deeper columns (pool walls) to the voxel mesh. A finish inside
+      // those walls would also cover their exposed vertical faces.
+      const solid=x<ISLAND.x1&&grid.type(x,-2,z)&&!grid.type(x,-3,z)&&!inside(r,x+.5,z+.5);
       if(solid&&start===null)start=x;
       if(!solid&&start!==null){
         const key=start+','+x;
@@ -77,9 +79,13 @@ export function buildBasement({ grid, B, planes, obstacles, lighting }) {
   }
   const vertices = [], mullions = new Set();
   function wall(ax, az, bx, bz, bottom = r.y) {
-    vertices.push(ax,bottom+.15,az, bx,bottom+.15,bz, bx,-2.1,bz, ax,bottom+.15,az, bx,-2.1,bz, ax,-2.1,az);
     const length=Math.hypot(bx-ax,bz-az), n=Math.ceil(length/6), span=length/n;
     const dx=(bx-ax)/length, dz=(bz-az)/length;
+    // Stop at the inside faces of the terminal posts and the soffit. The
+    // entrance beams and hatch trim overlap the backs of these posts.
+    const upper = r.ceiling - .12, lower = bottom + .22;
+    const x0=ax+dx*.12, z0=az+dz*.12, x1=bx-dx*.12, z1=bz-dz*.12;
+    vertices.push(x0,lower,z0, x1,lower,z1, x1,upper,z1, x0,lower,z0, x1,upper,z1, x0,upper,z0);
     for(let i=0;i<=n;i++) {
       const x=ax+dx*i*span, z=az+dz*i*span;
       // Beams fit between the posts. Each corner and lift jamb is built once.
@@ -102,8 +108,9 @@ export function buildBasement({ grid, B, planes, obstacles, lighting }) {
   }
   wall(r.x0,r.z0,r.x1,r.z0);
   wall(r.x1,r.z0,r.x1,elevatorEntrance.z0);
-  wall(r.x1,elevatorEntrance.z0,r.x1,elevatorEntrance.z1,elevatorEntrance.top);
-  wall(r.x1,elevatorEntrance.z1,r.x1,r.z1);
+  // The south jamb is the corner post. There is only 8 cm between the
+  // opening and the corner, too little for another 24 cm post and a beam.
+  wall(r.x1,elevatorEntrance.z0,r.x1,r.z1,elevatorEntrance.top);
   const swimExit = BASEMENT_SWIM_EXIT;
   wall(r.x1,r.z1,swimExit.x1,r.z1);
   wall(swimExit.x1,r.z1,swimExit.x0,r.z1,swimExit.top);
@@ -131,23 +138,21 @@ export function buildBasement({ grid, B, planes, obstacles, lighting }) {
   function flight(startZ, startY) {
     const end = startZ - flightRun, bottom = startY - stair.flightSteps * riser;
     const shape = new THREE.Shape();
-    shape.moveTo(-startZ, startY - .045);
+    // Set the nosing insets on the outline before triangulating. Clamping
+    // vertices after extrusion folded the first side triangles over each other.
+    const first = -startZ + .018, last = -end - .008;
+    shape.moveTo(first, startY - .045);
     for (let i = 0; i < stair.flightSteps; i++) {
       const z = startZ - i * stair.run, nextZ = z - stair.run, y = startY - (i + 1) * riser;
-      shape.lineTo(-z, y - .045);
-      shape.lineTo(-nextZ, y - .045);
+      shape.lineTo(Math.max(first, -z), y - .045);
+      shape.lineTo(Math.min(last, -nextZ), y - .045);
       tread(nextZ, z, y);
       if (i % 3 === 0) B.box(stairX, y + .006, z - .024, stair.x1 - stair.x0 - .55, .013, .015, glow);
     }
-    shape.lineTo(-end, bottom - .32);
-    shape.lineTo(-startZ, startY - .32);
+    shape.lineTo(last, bottom - .32);
+    shape.lineTo(first, startY - .32);
     shape.closePath();
     const solid = new THREE.ExtrudeGeometry(shape, { depth: stair.x1 - stair.x0 - .04, bevelEnabled: false });
-    const vertices = solid.attributes.position;
-    for (let i = 0; i < vertices.count; i++) {
-      vertices.setX(i, THREE.MathUtils.clamp(vertices.getX(i), -startZ + .008, -end - .008));
-    }
-    solid.computeVertexNormals();
     const body = new THREE.Mesh(solid, stairStone);
     body.rotation.y = Math.PI / 2;
     body.position.x = stair.x0 + .02;

@@ -329,7 +329,7 @@ function library(scene,p) {
   flames.position.set(1.067,1.81,0);
   const orange=new THREE.MeshBasicMaterial({color:0xff6421}),yellow=new THREE.MeshBasicMaterial({color:0xffed76});
   for(let i=0;i<5;i++){
-    const tongue=new THREE.Mesh(new THREE.ConeGeometry(.113,.43,6),i%2?orange:yellow);
+    const tongue=new THREE.Mesh(new THREE.ConeGeometry(.113,.43,6,1,true),i%2?orange:yellow);
     tongue.position.set(.09*(i%2),.224,(i-2)*.116);
     flames.add(tongue);
   }
@@ -357,12 +357,13 @@ function library(scene,p) {
     for(let i=-1;i<=1;i++){
       const center=i*.735;
       for(const side of [-1,1]){
-        const u=center+side*.368;
+        const u=center+side*.3675;
         box(...pt(u,1.76),.098,1.54,.13,bone,a);
         box(...pt(u,3.06),.171,.105,.181,stone,a);
         const peak=pt(center,3.575),knee=pt(center+side*.249,3.41),foot=pt(u,3.162);
-        face([foot,knee,peak,pt(u,3.69)],stone);
-        face([peak,pt(center,3.69),pt(u,3.69)],stone);
+        // Fan from the outside corner so the diagonal stays inside the arch.
+        const corner=pt(u,3.69,.003);
+        face([corner,foot,knee,peak,pt(center,3.69,.003)],stone);
         rod(foot,knee,.053,bone,5);rod(knee,peak,.053,bone,5);
       }
       box(...pt(center,1.76),.03,1.81,.043,umber,a);

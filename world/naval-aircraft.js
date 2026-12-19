@@ -13,21 +13,23 @@ export function createNavalAircraft(spec){
   }
   const box=(x,y,z,w,h,d,color,propeller)=>{const g=new THREE.BoxGeometry(w,h,d);g.translate(x,y,z);append(g,color,propeller);};
   function wing(a,b,c,d,color){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute([...a,...b,...c,...a,...c,...d],3));append(g,color);}
+  // Let the wheel contact patches settle just inside the deck while parked.
+  const wheel = (x,z,depth) => box(x,.145,z,.2,.31,depth,dark);
   if(spec.kind==='fighter'){
     box(0,.75,0,.7,.62,4.5,light);box(0,.72,2.32,.45,.4,.65,light);box(0,.72,2.77,.2,.22,.35,dark);
     box(0,1.08,.75,.66,.08,.9,dark);
     for(const s of [-1,1]){
       wing([s*.3,.9,.75],[s*1.7,.9,-.4],[s*1.7,.9,-1.1],[s*.3,.9,-.75],gray);
-      box(s*1.7,1.32,-.7,.11,.86,.74,light);box(s*.43,1.37,-1.9,.1,1.15,.75,gray);
-      box(s*.35,.65,-2.25,.28,.3,.2,dark);box(s*.5,.35,-.45,.08,.55,.08,gray);box(s*.5,.15,-.45,.2,.3,.3,dark);
+      box(s*1.7,1.32,-.7,.11,.86,.74,light);box(s*.43,1.37,-1.9,.1,1.15,.69,gray);
+      box(s*.35,.65,-2.25,.28,.3,.2,dark);box(s*.5,.35,-.45,.08,.55,.08,gray);wheel(s*.5,-.45,.3);
       box(s*1.7,1.5,-.68,.13,.12,.3,0xc94e4f);
     }
-    box(0,.35,1.85,.08,.55,.08,gray);box(0,.15,1.85,.2,.3,.3,dark);box(0,.8,-1.85,2.4,.12,.65,light);
+    box(0,.35,1.85,.08,.55,.08,gray);wheel(0,1.85,.3);box(0,.8,-1.85,2.4,.12,.65,light);
   }else{
     box(0,.82,0,.8,.72,5.2,light);box(0,.8,2.8,.56,.4,.65,light);box(0,1.24,1.5,.7,.10,.8,dark);
-    box(0,1.02,-.25,4.6,.14,1.05,gray);box(0,1,-2.2,2.7,.1,.65,light);box(0,1.55,-2.3,.14,1.2,.85,gray);
-    for(const s of [-1,1]){box(s*1.25,.76,.15,.48,.52,1.7,light);const pivot=[s*1.25,.76,1.06];box(...pivot,.08,1.35,.08,dark,pivot);box(pivot[0],pivot[1],pivot[2]+.085,.85,.08,.08,dark,pivot);box(s*.65,.34,-.8,.08,.6,.08,gray);box(s*.65,.15,-.8,.2,.3,.34,dark);}
-    box(0,.34,2.05,.08,.6,.08,gray);box(0,.15,2.05,.2,.3,.34,dark);box(0,2,-1,.18,1.8,.35,dark);
+    box(0,1.02,-.25,4.6,.14,1.05,gray);box(0,1,-2.2,2.7,.1,.65,light);box(0,1.57,-2.3,.14,1.16,.79,gray);
+    for(const s of [-1,1]){box(s*1.25,.76,.15,.48,.52,1.7,light);const pivot=[s*1.25,.76,1.06];box(...pivot,.08,1.35,.08,dark,pivot);box(pivot[0],pivot[1],pivot[2]+.085,.85,.08,.08,dark,pivot);box(s*.65,.34,-.8,.08,.6,.08,gray);wheel(s*.65,-.8,.34);}
+    box(0,.34,2.05,.08,.6,.08,gray);wheel(0,2.05,.34);box(0,2,-1,.18,1.8,.35,dark);
     const radar=new THREE.CylinderGeometry(1.18,1.18,.24,16);radar.translate(0,3,-1);append(radar,light);box(0,3.135,-1,2.12,.025,.18,0x355e70);
   }
   const geometry=new THREE.BufferGeometry();

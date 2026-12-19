@@ -98,7 +98,7 @@ export function createFemaleRoutine({woman,avatar,activities,world,navigate,nav,
       const y=1.32-.58*Math.cos(pose.right)+.04,z=-.58*Math.sin(pose.right)-.03;
       box(.3,y,z,.18,.2,.18,0xe9d9ad);box(.3,y+.105,z,.14,.012,.14,0x51301d);box(.42,y,z,.06,.12,.055,0xe9d9ad);
     }else if(id==='reading'){
-      box(0,1.03,.43,.57,.055,.36,0x416754);box(0,1.066,.43,.52,.02,.32,0xf4e8ca);box(0,1.082,.43,.025,.012,.32,0xb89d75);
+      box(0,1.03,.43,.57,.055,.36,0x416754);box(0,1.066,.43,.52,.02,.32,0xf4e8ca);box(0,1.082,.43,.025,.012,.316,0xb89d75);
     }else if(id==='cooking'){
       box(17.6,1.14,4.57,.56,.2,.5,0x506b70,true);box(17.6,1.255,4.57,.6,.045,.55,0x98aaaa,true);box(17.6,1.285,4.57,.5,.02,.44,0x9e613c,true);
       box(17.23,1.16,4.57,.22,.05,.1,0x263337,true);box(17.97,1.16,4.57,.22,.05,.1,0x263337,true);

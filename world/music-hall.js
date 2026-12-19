@@ -132,16 +132,27 @@ function createGrandPiano() {
   plan.position.set(0, 0.12, 2.05);
   root.add(plan);
   const outline = pianoOutline();
+  const depth = .48, bevelThickness = .045, boardTop = depth + bevelThickness;
   const bodyGeometry = new THREE.ExtrudeGeometry(outline, {
-    depth: 0.48, bevelEnabled: true, bevelSegments: 3,
-    steps: 1, bevelThickness: 0.045, bevelSize: 0.05, curveSegments: 18,
+    depth, bevelEnabled: true, bevelSegments: 3,
+    steps: 1, bevelThickness, bevelSize: 0.05, curveSegments: 18,
   });
+  // Use the extruded lid itself as the soundboard. A second outline here
+  // would compete with the lid or disappear inside its bevel.
+  const body = [], lid = [], normals = bodyGeometry.attributes.normal;
+  for (let i = 0; i < normals.count; i += 3) {
+    const part = normals.getZ(i) > .9999 ? lid : body;
+    part.push(i, i + 1, i + 2);
+  }
+  const boardGeometry = bodyGeometry.clone();
+  bodyGeometry.setIndex(body);
+  boardGeometry.setIndex(lid);
   addMesh(plan, bodyGeometry, lacquer, 0, 0, 0);
-  addMesh(plan, new THREE.ShapeGeometry(outline), soundboard, 0, 0, 0.482);
+  addMesh(plan, boardGeometry, soundboard, 0, 0, 0);
 
   // Gold perimeter wire and a visible harp/string field make the open top read
   // as a piano soundboard rather than a plain black block.
-  const perimeter = outline.getPoints(64).map(p => new THREE.Vector3(p.x, p.y, 0.489));
+  const perimeter = outline.getPoints(64).map(p => new THREE.Vector3(p.x, p.y, boardTop + .01));
   const perimeterGeometry = new THREE.BufferGeometry().setFromPoints(perimeter);
   const perimeterLine = new THREE.LineLoop(perimeterGeometry, goldLine);
   plan.add(perimeterLine);
@@ -149,17 +160,17 @@ function createGrandPiano() {
   const dummy = new THREE.Object3D();
   for (let i = 0; i < 18; i++) {
     const x = -0.68 + i * 0.08;
-    dummy.position.set(x, 0.98 + (i % 3) * 0.035, 0.49);
+    dummy.position.set(x, 0.98 + (i % 3) * 0.035, boardTop + .015);
     dummy.scale.set(0.009, 1.22 - (i % 4) * 0.08, 0.006);
     dummy.rotation.z = (i % 2 ? -1 : 1) * 0.035;
     dummy.updateMatrix(); strings.setMatrixAt(i, dummy.matrix);
   }
   plan.add(strings);
   strings.instanceMatrix.needsUpdate = true;
-  addBox(plan, brass, 0, 1.04, 0.49, 1.35, 0.035, 0.012, 0, 0, 0.035);
+  addBox(plan, brass, 0, 1.04, boardTop + .024, 1.35, 0.035, 0.012, 0, 0, 0.035);
   const soundRibs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), felt, 5);
   for (let i = 0; i < 5; i++) {
-    dummy.position.set(-0.58 + i * 0.29, 0.74, 0.49);
+    dummy.position.set(-0.58 + i * 0.29, 0.74, boardTop + .006);
     dummy.scale.set(0.025, 1.25, 0.012);
     dummy.rotation.z = 0.09;
     dummy.updateMatrix(); soundRibs.setMatrixAt(i, dummy.matrix);

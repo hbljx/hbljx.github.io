@@ -40,7 +40,7 @@ export function createParentPerformance(avatar, activities) {
     pose.headPitch = .27;
     prop(0, 1, .39, .56, .033, .35, 0x416754);
     prop(0, 1.027, .39, .53, .024, .32, 0xf4e8ca);
-    prop(0, 1.043, .39, .018, .012, .32, 0xb89d75);
+    prop(0, 1.043, .39, .018, .012, .316, 0xb89d75);
     prop(.128 * Math.cos(flip), 1.048 + .128 * Math.sin(flip), .39, .256, .012, .31, 0xfff4d8, 0, 0, flip);
     for (let i = 0; i < 4; i++) prop(-.13, 1.043, .29 + i * .06, .16 - (i % 2) * .035, .003, .01, 0xa89d83);
   }

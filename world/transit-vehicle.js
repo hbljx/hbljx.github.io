@@ -28,27 +28,28 @@ export function createTransitVehicle(layer,materials,{bus=false,index=0,color}={
       box(x+side*.065,.91,(a+b)/2,.026,.19,b-a-.04,accent);
       box(x+side*.068,1.22,(a+b)/2,.03,.055,b-a-.02,trim);
     }
-    const sections=[[-end+.14,-1.51],[-.18,1.35],[1.48,end-.25]];
+    // Each junction has one post. The corner posts belong to the cab.
+    const sections=[[-end+.14,-1.51],[-.18,1.35],[1.48,end-.14]];
     for(const [a,b]of sections){
       pane(paneX,1.87,(a+b)/2,b-a,1.08,side*Math.PI/2);
-      for(const z of [a-.035,b+.035])box(x,1.29,z,.14,1.16,.07,dark);
       box(x,2.4,(a+b)/2,.14,.08,b-a,trim);
     }
+    for(const [a,b]of [[-1.51,-1.44],[-.25,-.18],[1.35,1.48]])box(x,1.29,(a+b)/2,.14,1.16,b-a,dark);
     // Offset the whole sliding leaf from the fixed window frames so their
     // outer faces never share a depth when the doors overlap while opening.
-    const doorX=paneX+side*.02;
+    const doorX=side*(width/2+.085);
     // Lower door kick plates, slim frames and transparent upper leaves.
     for(const direction of [-1,1]){
       const z=-.85+direction*.3,slide=direction*.65;
       box(doorX,.7,z,.08,.42,.58,accent,slide);
-      for(const edge of [-1,1])box(doorX,1.12,z+edge*.275,.09,1.3,.035,dark,slide);
+      for(const edge of [-1,1])box(doorX,1.12,z+edge*.275,.09,1.26,.035,dark,slide);
       box(doorX,2.38,z,.09,.06,.58,dark,slide);
       pane(doorX+side*.015,1.75,z,.51,1.24,side*Math.PI/2,0,slide);
-      box(doorX+side*.035,1.28,z-direction*.18,.06,.28,.035,trim,slide);
+      box(doorX+side*.055,1.28,z-direction*.18,.06,.28,.035,trim,slide);
     }
     for(const z of [-2,.75]){
       box(side*.81,.78,z,.62,.14,.95,accent);box(side*1.08,.92,z,.12,.62,.95,accent);
-      box(side*.8,.65,z,.12,.14,.55,dark);
+      box(side*.8,.7,z,.12,.08,.55,dark);
     }
     // Round tyres, recessed silver hubs and visible bogies.
     for(const z of [-length*.32,length*.32]){
@@ -57,11 +58,11 @@ export function createTransitVehicle(layer,materials,{bus=false,index=0,color}={
       wheel(side*(width/2+.092),.39,z,.1,.035,dark);
     }
     box(side*(width/2-.18),2.48,0,.36,.18,length,paint);
-    box(side*(width/2+.005),2.49,0,.045,.09,length-.15,accent);
+    box(side*(width/2+.005),2.51,0,.045,.09,length-.15,accent);
   }
   for(const direction of [-1,1]){
     const z=direction*(end-.06),front=bus?direction===1:index===0?direction===-1:index===2&&direction===1;
-    box(0,.68,z,width-.14,.58,.12,paint);
+    box(0,.68,z,width-.24,.58,.12,paint);
     box(0,.65,z+direction*.07,width-.32,.14,.16,dark);
     // The narrow cab surround lets the full windscreen read as glass.
     pane(0,1.83,z,width-.34,1.12,direction>0?0:Math.PI);
@@ -75,7 +76,12 @@ export function createTransitVehicle(layer,materials,{bus=false,index=0,color}={
     // Small amber route display, integrated into the body draw.
     for(let i=0;i<9;i++)box(-.64+i*.16,2.49,z+direction*.102,.09,.065,.012,0xeed393);
     box(0,.82,z+direction*.075,.6,.17,.02,0xf1eee2);
-    if(!bus&&!front)box(0,.36,z+direction*.22,.38,.16,.4,dark);
+    // The narrow tongue slides inside the next car's larger coupler
+    // through bends without sharing its top, bottom or side faces.
+    if(!bus&&!front){
+      const tongue=direction>0;
+      box(0,tongue?.38:.36,z+direction*.22,tongue?.32:.38,tongue?.12:.16,.4,dark);
+    }
   }
   if(bus)for(const side of [-1,1]){box(side*(width/2+.17),1.72,end-.2,.35,.06,.06,dark);box(side*(width/2+.32),1.65,end-.2,.08,.28,.2,dark);}
   // Coloured seated passengers share the body draw, keeping the interior
@@ -106,9 +112,10 @@ export function createTransitVehicle(layer,materials,{bus=false,index=0,color}={
     box(x,.65,z+side*.2,.23,.09,.2,0x293238);
   }
   // Panoramic skylight: the roof remains present while passengers ride.
-  for(const z of [-end+.17,end-.17])box(0,2.48,z,width-.3,.2,.34,paint);
+  const opening=width-2*.36;
+  for(const z of [-end+.17,end-.17])box(0,2.48,z,opening,.2,.34,paint);
   // Keep the transparent skylight clear of the opaque roof's top face.
-  pane(0,2.67,0,width-.65,length-.72,0,-Math.PI/2);
+  pane(0,2.67,0,opening,length-.68,0,-Math.PI/2);
   for(const z of [-1.55,1.55])box(0,2.63,z,width-.4,.06,.08,trim);
   box(0,2.69,-end+.56,width-.7,.16,.48,paint);
   for(const x of [-.45,0,.45])box(x,2.85,-end+.56,.2,.02,.3,dark);

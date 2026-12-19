@@ -137,7 +137,8 @@ export function buildDeepSea(B) {
         B.at(x,y,z,a,()=>{
           B.box(0,0,0,1.5,h,1.5,coral);
           for(const side of [-1,1]) {
-            B.box(side*3,h*.45,0,7,1.4,1.4,coral,{rz:side*.55});
+            // Stop both arms inside the stalk, short of one another.
+            B.box(side*3,h*.45,0,6,1.4,1.4,coral,{rz:side*.55});
             B.box(side*5,h*.58,0,1.2,h*.45,1.2,coral);
             B.box(side*5,h*.95,0,3.5,1.2,3.5,{tex:'paint',tint:0xc6ffeb,emissive:.8});
           }
@@ -167,7 +168,8 @@ export function buildDeepSea(B) {
     const ground=seabedAt(x,z);
     B.box(x, ground, z, 2.4, h, 2.4, coral);
     B.box(x, ground + h * .62, z, 12, 2, 3, coral);
-    for (const side of [-1, 1]) B.box(x + side * 5, ground + h * .62, z, 2, 10, 2, coral);
+    // Recess the branch roots into the crossbar, keeping the tip heights.
+    for (const side of [-1, 1]) B.box(x + side * 4.9, ground + h * .62 + 1, z, 2, 9, 2, coral);
     B.box(x, ground + h, z, 5, 2, 5, coral);
   }
   for (let i = 0; i < 7; i++) {
@@ -185,7 +187,10 @@ export function buildDeepSea(B) {
   B.box(-430, markerGround+14, 570, 6, 28, 5, { tex: 'paint', tint: 0x9ac9f4, emissive: .75 });
   for (const site of DEEP_LANDMARKS) {
     const y=seabedAt(site.x,site.z);
-    B.box(site.x, y, site.z, 1.2, 16, 1.2, { tex: 'paint', tint: 0x749faf });
+    // Start the boundary marker's post just inside the top of its nine-metre
+    // plinth so only the plinth has a bottom face at the seabed.
+    const base = site.x === -430 && site.z === 570 ? 8.95 : 0;
+    B.box(site.x, y + base, site.z, 1.2, 16 - base, 1.2, { tex: 'paint', tint: 0x749faf });
     B.box(site.x, y+16, site.z, 4, 2, 4, { tex: 'paint', tint: Number.parseInt(site.color.slice(1), 16), emissive: 1 });
   }
 }

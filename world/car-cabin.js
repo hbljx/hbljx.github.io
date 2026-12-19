@@ -45,5 +45,5 @@ export function buildCarCabin({ box, geometry, transform, rail }) {
   rail([.62, .84, -CAR_SEAT.side], [.25, 1.03, -CAR_SEAT.side], .055, trim);
   geometry(new THREE.TorusGeometry(.16, .022, 6, 28), trim, -1, transform(.24, 1.04, -CAR_SEAT.side, 0, Math.PI / 2, -.18));
   box(.24, 1.04, -CAR_SEAT.side, .045, .055, .24, trim);
-  box(.24, .98, -CAR_SEAT.side, .045, .13, .035, trim);
+  box(.24, .98, -CAR_SEAT.side, .042, .13, .035, trim);
 }

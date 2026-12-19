@@ -3,11 +3,13 @@ import { CARRIER_ACCESS, GARAGE, HOUSE, HOUSE_ELEVATOR, SEA_BRIDGE, SUBMARINE_AC
 import { bridgeHeight } from './sea-bridge.js';
 
 const CEILING = 4.35;
+// The mountain's voxel faces start at z=173.4 along the portal.
+const MOUNTAIN_WALL = 173.3;
 const approach = [
   { x0: HOUSE.x1, x1: 38, z0: GARAGE.door.z0 - .75, z1: .1 },
   { x0: 30.9, x1: 38, z0: -.9, z1: 26.4 },
   { x0: 18.8, x1: 38, z0: 21.1, z1: 27.4 },
-  { x0: 14.75, x1: 61.65, z0: 149.8, z1: 173.4 },
+  { x0: 14.75, x1: 61.65, z0: 149.8, z1: MOUNTAIN_WALL },
 ];
 const bridge = [
   { x0: SEA_BRIDGE.x - 5.2, x1: SEA_BRIDGE.x + 5.2, z0: 27.4, z1: 150 },
@@ -39,7 +41,10 @@ export function buildSubmergedTransit(batch, obstacles) {
   function side(x0, z0, x1, z1, y0, y1) {
     const length = Math.hypot(x1 - x0, z1 - z0);
     if (length < .015) return;
-    quad([x0, y0 - .22, z0], [x1, y1 - .22, z1], [x1, y1 + CEILING, z1], [x0, y0 + CEILING, z0]);
+    // At the east shoreline the opaque voxel wall reaches all the way to
+    // the road. Stop the glazing there instead of tinting its vertical face.
+    const lip = x0 === 38 && x1 === 38 ? 0 : .22;
+    quad([x0, y0 - lip, z0], [x1, y1 - lip, z1], [x1, y1 + CEILING, z1], [x0, y0 + CEILING, z0]);
     const spans = Math.ceil(length / 8);
     for (let i = 0; i < spans; i++) {
       const t = (i + .5) / spans;
@@ -72,7 +77,7 @@ export function buildSubmergedTransit(batch, obstacles) {
     if (!sectionAt(x1 + .01, z) && !carrierPortal && !(x1 >= 37.95 && z > GARAGE.door.z0 && z < GARAGE.door.z1)) side(x1, z0, x1, z1, y0, y1);
     if (!sectionAt(x, z0 - .01)) side(x0, z0, x1, z0, y0, y0);
     // The existing mountain portal meets the far end of this enclosed road.
-    if (!sectionAt(x, z1 + .01) && !(z1 >= 173.4 && Math.abs(x - SEA_BRIDGE.x) < 5)) side(x0, z1, x1, z1, y1, y1);
+    if (!sectionAt(x, z1 + .01) && !(z1 === MOUNTAIN_WALL && Math.abs(x - SEA_BRIDGE.x) < 5)) side(x0, z1, x1, z1, y1, y1);
   }
 
   const geometry = new THREE.BufferGeometry();

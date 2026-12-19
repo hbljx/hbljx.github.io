@@ -42,7 +42,8 @@ function buildPier(box) {
       const floatX = side * (edge - .49), floatLength = span - .27;
       box(floatX, SEA_LEVEL - .31, center, .95, .25, floatLength - .22, floatRim);
       box(floatX, SEA_LEVEL - .06, center, 1.08, .83, floatLength, floatBody);
-      box(floatX, SEA_LEVEL + .77, center, 1.16, .32, floatLength + .04, floatRim);
+      // Recess the rim behind the walnut rail and clear the rubber strip.
+      box(floatX, SEA_LEVEL + .77, center, 1.10, .35, floatLength + .04, floatRim);
       box(railX, deck - .27, center, .24, .15, span - .29, rubber);
       for (const offset of [-.96, .96]) {
         box(side * (edge + .068), SEA_LEVEL + .3, center + offset, .09, .68, .15, frame);
@@ -115,10 +116,10 @@ export function buildOuter(layer, materials, staticBatch = null) {
     box(anchorX, SEA_LEVEL - .22, anchorZ, .52, .35, .52, paint(0xd17955));
     box(anchorX, SEA_LEVEL + .13, anchorZ, .2, .16, .2, WHITE);
     boat = part('shore-boat', anchorX + 2.5, BOAT_WATERLINE, anchorZ, () => {
-      box(0, 0, 0, 1.6, 0.7, 4.2, WHITE); box(0, 0.1, 2.3, 1.1, 0.6, 0.5, WHITE); box(0, 0.25, 2.65, 0.6, 0.45, 0.3, WHITE);
+      box(0, 0, 0, 1.6, 0.7, 4.2, WHITE); box(0, 0.1, 2.325, 1.1, 0.6, 0.45, WHITE); box(0, 0.25, 2.675, 0.6, 0.45, 0.25, WHITE);
       box(0, 0.7, -0.2, 1.4, 0.05, 3.4, OAK); box(0, 0.75, -0.9, 1, 0.45, 1.1, WHITE); box(0, 0.95, -0.34, 0.9, 0.16, 0.02, CHARCOAL);
       box(0, 0.75, 0.5, 0.1, 5.5, 0.1, STEEL); box(0, 1.6, -0.7, 0.08, 0.08, 2.4, STEEL);
-      for (const [z, len, y] of [[-0.2, 1.9, 1.7], [-0.05, 1.45, 2.7], [0.1, 0.95, 3.7], [0.25, 0.45, 4.7]]) box(0.03, y, z, 0.03, 1, len, paint(0xefe9dc));
+      for (const [z, len, y] of [[-0.2, 1.9, 1.7], [-0.05, 1.45, 2.7], [0.1, 0.95, 3.7], [0.25, 0.45, 4.7]]) box(0, y, z, 0.03, 1, len, paint(0xefe9dc));
       box(0, 6.05, 0.3, 0.02, 0.22, 0.4, paint(0x2f5b46));
     });
     boat.rotation.y = -Math.PI / 2;

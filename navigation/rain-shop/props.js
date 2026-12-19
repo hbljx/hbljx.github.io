@@ -111,7 +111,7 @@ function recycling({ box, rod, panel, shadow }) {
   }
 }
 
-function umbrellas({ box, rod, shadow }) {
+function umbrellas({ box, rod, arc, shadow }) {
   const x = -2.47, z = 1.55;
   shadow(x, PAVEMENT, z, .805, .6);
   box(x, .15, z, .495, .063, .295, 0x465675, 0, true);
@@ -133,24 +133,25 @@ function umbrellas({ box, rod, shadow }) {
     rod(point(.56), point(.61), .042, INK);
     rod(point(.64), point(.82), .053, color);
     const [cx, cy, cz] = point(1);
-    const hook = a => [cx, cy + .052 * Math.sin(a), cz + .052 * (1 - Math.cos(a))];
-    for (let k = 0; k < 7; k++) rod(hook(k * .53), hook((k + 1) * .53), .014, 0xffebc4, 6);
+    const sweep = 7 * .53;
+    arc(cx, cy, cz + .052, .052, .014, Math.PI - sweep, sweep, 7, 0xffebc4);
   }
 }
 
 // The bicycle faces down the alley toward +z. The two wheels share the same profile.
-function bicycle({ box, rod, shadow }) {
+function bicycle({ box, rod, arc, shadow }) {
   const x = 2.793, paint = 0x33bfc3, tire = 0x101628;
   const rear = -.79, front = .29;
   shadow(x, PAVEMENT, -.25, .74, 2.38, .68);
   for (const z of [rear, front]) {
     shadow(x, PAVEMENT, z, .207, .634, .84);
-    const point = (r, i) => [x, .465 + r * Math.sin(i * TAU / 28), z + r * Math.cos(i * TAU / 28)];
-    for (let i = 0; i < 28; i++) {
-      rod(point(.3, i), point(.3, i + 1), .026, tire, 6);
-      rod(point(.272, i), point(.272, i + 1), .009, HIGHLIGHT, 5);
-      if (!(i % 2)) rod([x + (i % 4 ? .025 : -.025), .465, z], point(.27, i), .0037, STEEL, 4);
-      if (i >= 3 && i < 13) rod(point(.345, i), point(.345, i + 1), .022, 0x6186a3, 6);
+    const step = TAU / 28;
+    arc(x, .465, z, .3, .026, 0, TAU, 28, tire);
+    arc(x, .465, z, .272, .009, 0, TAU, 28, HIGHLIGHT, 5);
+    arc(x, .465, z, .345, .022, 3 * step, 10 * step, 10, 0x6186a3);
+    for (let i = 0; i < 28; i += 2) {
+      const rim = [x, .465 + .27 * Math.sin(i * step), z + .27 * Math.cos(i * step)];
+      rod([x + (i % 4 ? .025 : -.025), .465, z], rim, .0037, STEEL, 4);
     }
     rod([x - .071, .465, z], [x + .071, .465, z], .034, INK);
     box(x + .011, .425, z + .198, .009, .057, .017, 0xffb447);

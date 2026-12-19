@@ -39,7 +39,10 @@ export function buildSeaBridge(B,obstacles,bakes=[]){
       for(const [start,end] of runs){
       if(end<=start)continue;
       const sy=bridgeHeight(start),ey=bridgeHeight(end);
-      slab(X+side*(width/2-.78),start,sy+.055,end,ey+.055,1.24,.1,walk);
+      // The kerb sits on the deck. A deeper slab shares end faces with
+      // the road and would force an inset at the ramp joints.
+      const thickness=.055*Math.cos(Math.atan2(ey-sy,end-start));
+      slab(X+side*(width/2-.78),start,sy+.055,end,ey+.055,1.24,thickness,walk);
       // Keep the fascia's outer face clear of the deck's side face; at the
       // original edge they shared a plane and flickered along the full span.
       beam(edge+side*.04,start,sy-.48,end,ey-.48,.28,.32,blue);
@@ -71,7 +74,8 @@ export function buildSeaBridge(B,obstacles,bakes=[]){
     for(const side of [-1,1]){
       const x=X+side*5.65;
       B.box(x,-3,z,2.2,1.2,3.2,stone);
-      B.box(x,-1.8,z,1.42,7.8,1.82,stone);
+      // Leave the road's y=6 surface intact below the overhanging cap.
+      B.box(x,-1.8,z,1.26,7.8,1.82,stone);
       B.box(x,6,z,1.65,.65,2.02,gold);
       B.box(x,6.65,z,1.18,13.35,1.5,blue);
       B.box(x,20,z,1.36,.50,1.70,gold);

@@ -261,10 +261,13 @@ function carriage(p,x,z) {
 function landscape(p,fx){
   const {box,ball,cone,rod,random}=p;
   // Stream runs east to west below a terraced outcrop.
-  box(0,-.09,0,12,.097,12,0x21545c);
+  // Stack the creek bed between the pedestal rim and the banks. Their
+  // exposed vertical faces meet at the edge without overlapping strips.
+  const rimTop=-.05, bedTop=.007;
+  box(0,rimTop,0,12,bedTop-rimTop,12,0x21545c);
   for(const [x,z,w,d,h] of [[-1.26,-1.875,9.48,8.25,1.17],[4.737,-3.815,2.526,4.37,1.02],
     [5.812,.807,.376,4.925,.29],[0,5.195,12,1.61,.431]]){
-    box(x,-.026,z,w,h-.028,d,shadow);
+    box(x,bedTop,z,w,h-.054-bedTop,d,shadow);
     box(x,h-.054,z,w,.055,d,0x885030);
   }
   box(4.43,.53,-2.178,1.35,1.337,1.341,0x68495a);

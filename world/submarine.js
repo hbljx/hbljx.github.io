@@ -62,8 +62,8 @@ function createCrew(mesh) {
       const arm = side < 0 ? left : right, elbow = side < 0 ? elbowL : elbowR, hip = side < 0 ? hipL : hipR;
       const knee = side < 0 ? kneeL : kneeR, ankle = side < 0 ? ankleL : ankleR;
       p(arm, 0, -.11, 0, .19, .27, .21, shirt); p(arm, 0, -.09, .11, .2, .035, .02, 0xe6d7a2);
-      p(elbow, 0, -.13, 0, .17, .25, .19, shirt); p(elbow, 0, -.28, .025, .15, .12, .16, skin);
-      p(hip, 0, -.19, 0, .2, .4, .26, pants); p(knee, 0, -.18, .02, .2, .36, .25, pants);
+      p(elbow, 0, -.13, 0, .17, .25, .19, shirt); p(elbow, 0, -.29, .025, .15, .12, .16, skin);
+      p(hip, 0, -.19, 0, .2, .4, .27, pants); p(knee, 0, -.18, .02, .19, .36, .25, pants);
       p(knee, 0, -.05, .15, .18, .12, .05, vest); p(ankle, 0, .015, .07, .23, .15, .34, 0x202a33);
     }
     // Handheld items follow the hands and appear only during their matching duty.
@@ -145,15 +145,18 @@ function createCrew(mesh) {
   }
   const dummy = new THREE.Object3D();
   const console = new THREE.Mesh(new THREE.BoxGeometry(6.2, .55, 1.8), new THREE.MeshLambertMaterial({ color: 0x344c53 }));
-  console.name = 'submarine-command-console'; console.position.set(0, MODEL_DECK + .28, -15); mesh.add(console);
+  console.name = 'submarine-command-console'; console.position.set(0, MODEL_DECK + .26, -15); mesh.add(console);
   const cabin = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0x526a70 }), 3);
   cabin.name = 'submarine-open-cutaway-cabin';
-  for (const [i, x, z, w, h, d] of [[0, -3.35, -13, .22, 3.6, 5.2], [1, 3.35, -13, .22, 3.6, 5.2], [2, 0, -15.6, 6.7, 3.6, .22]]) {
-    dummy.position.set(x, MODEL_DECK + 1.8, z); dummy.scale.set(w, h, d); dummy.updateMatrix(); cabin.setMatrixAt(i, dummy.matrix);
+  for (const [i, x, z, w, h, d] of [[0, -3.35, -13, .22, 3.6, 5.2], [1, 3.35, -13, .22, 3.6, 5.2], [2, 0, -15.6, 6.48, 3.6, .22]]) {
+    dummy.position.set(x, MODEL_DECK + 1.77, z); dummy.scale.set(w, h, d); dummy.updateMatrix(); cabin.setMatrixAt(i, dummy.matrix);
   }
   mesh.add(cabin);
   const chairs = new THREE.InstancedMesh(new THREE.BoxGeometry(.9, .35, .8), new THREE.MeshLambertMaterial({ color: 0x263b42 }), 5);
   chairs.name = 'submarine-command-seats';
+  // Seat dimensions are already in the geometry. Reusing the wall scale
+  // stretched each seat across its neighbours and through the cabin sides.
+  dummy.scale.setScalar(1);
   for (let i = 0; i < 5; i++) { dummy.position.set(seatPoints[i][0], MODEL_DECK + .05, seatPoints[i][1]); dummy.updateMatrix(); chairs.setMatrixAt(i, dummy.matrix); }
   mesh.add(chairs);
   let clock = 0, engaged = false;
@@ -181,8 +184,10 @@ function createSubmarineMesh() {
     }
     if (flat !== g) flat.dispose(); g.dispose();
   }
-  function box(x, y, z, w, h, d, color, rz = 0) {
-    const g = new THREE.BoxGeometry(w, h, d); g.rotateZ(rz); g.translate(x, y, z); append(g, color);
+  function box(x, y, z, w, h, d, color, rz = 0, pitch = 0) {
+    const g = new THREE.BoxGeometry(w, h, d);
+    if (pitch) g.rotateY(pitch);
+    g.rotateZ(rz); g.translate(x, y, z); append(g, color);
   }
   function quad(a, b, c, d, color) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3)); append(g, color);
@@ -202,7 +207,7 @@ function createSubmarineMesh() {
     if (z < 5) box(0, MODEL_DECK + .03, z, .15, .04, 1.1, light);
   }
   // Sail, diving planes, periscope and a conspicuous boarding hatch.
-  box(0, 7.9, 16, 4.8, 7, 16, dark); box(0, 11.5, 16, 4.2, .3, 15, steel);
+  box(0, 7.88, 16, 4.8, 7.04, 16, dark); box(0, 11.5, 16, 4.2, .3, 15, steel);
   box(0, 13.4, 16, .42, 3.6, .42, light); box(0, 15.1, 16.6, .5, .45, 1.5, dark);
   box(1.1, 13, 11.6, .16, 3, .16, light);
   for (const side of [-1, 1]) {
@@ -211,25 +216,27 @@ function createSubmarineMesh() {
     for (let z = 12; z < 22; z += 2) box(side * 2.41, 10.6, z, .04, .4, 1.2, glow);
   }
   box(0, -.1, -55, .6, 12, 9, steel);
-  box(0, MODEL_DECK + .12, -10, 2.6, .24, 3, gold); box(0, MODEL_DECK + .26, -10, 2, .08, 2.4, dark);
-  box(0, MODEL_DECK + .34, -10, 1.1, .1, .12, light); box(0, MODEL_DECK + .34, -10, .12, .1, 1.1, light);
+  box(0, MODEL_DECK + .1, -10, 2.6, .28, 3, gold); box(0, MODEL_DECK + .26, -10, 2, .08, 2.4, dark);
+  box(0, MODEL_DECK + .34, -10, 1.1, .1, .12, light); box(0, MODEL_DECK + .34, -10, .12, .12, 1.1, light);
   for (const side of [-1, 1]) {
-    box(side * 1.7, MODEL_DECK + .5, -10, .12, 1, .12, glow);
+    box(side * 1.7, MODEL_DECK + .48, -10, .12, 1.04, .12, glow);
     box(side * 4.6, MODEL_DECK + .2, 29, .25, .3, .6, glow);
   }
   for (let z = -42; z < -15; z += 5) for (const side of [-1, 1]) {
-    box(side * 2.7, MODEL_DECK + .035, z, 2.5, .06, 3.4, dark);
-    box(side * 2.7, MODEL_DECK + .075, z + 1.4, 1.9, .02, .1, light);
+    box(side * 2.7, MODEL_DECK + .025, z, 2.5, .06, 3.4, dark);
+    box(side * 2.7, MODEL_DECK + .065, z + 1.4, 1.9, .04, .1, light);
   }
   const glyphs = ['11101', '10101', '10101', '10101', '11101'];
   for (let r = 0; r < 5; r++) for (let c = 0; c < 5; c++) if (glyphs[r][c] === '1')
-    box(2.42, 9.8 - r * .35, 13 + c * .35, .04, .28, .28, light);
+    box(2.41, 9.8 - r * .35, 13 + c * .35, .06, .28, .28, light);
   for (const x of [-1.6, 1.6]) box(x, 0, 56, .65, .35, .6, light);
   box(0, 5.98, -55, .55, .24, .55, light);
   box(0, -3.8, -65.8, 1.5, 1.5, 3, gold); propeller = 1;
   for (let i = 0; i < 7; i++) {
     const a = i * Math.PI * 2 / 7;
-    box(Math.sin(a) * 2.3, -3.8 + Math.cos(a) * 2.3, -66, 1, 4, .35, gold, -a + .3);
+    // Pitch each blade around its own long axis before placing it on the
+    // hub, keeping adjacent roots off the same plane as the shaft turns.
+    box(Math.sin(a) * 2.3, -3.8 + Math.cos(a) * 2.3, -66, 1, 4, .35, gold, -a + .3, .3);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));

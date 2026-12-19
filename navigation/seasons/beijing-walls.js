@@ -181,7 +181,7 @@ function wall(local,length,bays) {
     for(let x=start+.25*(1+row%2);x<length/2;x+=.5)box(x,.163*row,.107,.015,.163,.014,slate);
   }
   box(0,1.313,0,length,.114,.326,ink);
-  local.snow.box(0,1.424,0,length,.101,.34,snow);
+  local.snow.box(0,1.424,0,length+.006,.101,.34,snow);
   for(let x=start+.12;x<length/2;x+=.232)rod([x,1.38,-.18],[x,1.38,.197],.078,brick,7);
   for(let i=0;i<=bays.length;i++){
     const x=start+step*i;

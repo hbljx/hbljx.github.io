@@ -139,8 +139,10 @@ function glassMaterial() {
 export function buildShop(scene, parts) {
   const {box,panel,glow} = parts;
   box(-1.275,.14,-1.68,7.25,.04,5.76,0xffe0a6);
+  // Keep the two directions of the grout grid at different heights at
+  // crossings, even beneath the furniture that shares the floor plane.
   for(let i=0;i<13;i++) box(-4.78+i*.58,.18,-1.67,.012,.001,5.65,0xdfb984);
-  for(let i=0;i<10;i++) box(-1.27,.18,-4.38+i*.58,7.1,.001,.012,0xdfb984);
+  for(let i=0;i<10;i++) box(-1.27,.18,-4.38+i*.58,7.1,.002,.012,0xdfb984);
   box(-1.275,.14,-4.5,7.25,3,.1,0x576888);
   box(-4.85,.14,-1.66,.1,3,5.68,0x5a6988);
   box(2.30,.14,-3.62,.1,3,1.86,0x526183);
@@ -202,6 +204,9 @@ export function buildShop(scene, parts) {
   box(-1.2,.141,1.86,1.83,.021,.85,0x183e52,0,true);
   for(let i=0;i<17;i++) box(-2+i*.1,.162,1.86,.044,.007,.76,0x2c5266);
   for(const z of [1.52,2.21]) box(-1.2,.17,z,1.68,.01,.03,mint);
+  // Each leaf reaches .4 + .044 / 2 from its centre. Leave a 4 mm seam
+  // between the meeting stiles while preserving the open position.
+  const closedDistance=.424, openDistance=1.188;
   const doors = [-1,1].map(side=>{
     const door = new THREE.Group();
     scene.add(door);
@@ -216,7 +221,7 @@ export function buildShop(scene, parts) {
     });
     leaf.finish();
     pane(door,0,1.4,0,.8,2.27);
-    door.position.set(-1.2+side*.414,0,1.29);
+    door.position.set(-1.2+side*closedDistance,0,1.29);
     return door;
   });
   const sign = fasciaGroup.children[0].material;
@@ -224,10 +229,9 @@ export function buildShop(scene, parts) {
     glass.uniforms.time.value=time;
     const cycle=(time+8)%13;
     const slide=THREE.MathUtils.smoothstep(cycle,10,10.84)*(1-THREE.MathUtils.smoothstep(cycle,11.72,12.72));
-    const distance=.414+.774*Math.max(slide, launch===null?0:Math.sin(launch*Math.PI));
+    const distance=THREE.MathUtils.lerp(closedDistance,openDistance,Math.max(slide, launch===null?0:Math.sin(launch*Math.PI)));
     doors[0].position.x=-1.2-distance;
     doors[1].position.x=-1.2+distance;
-    const flicker=Math.pow(Math.max(0,Math.cos(time*1.37)),26);
-    sign.color.setScalar(.98+.04*Math.sin(time*2)-.17*flicker*(.5+.5*Math.cos(time*33))+.12*signal);
+    sign.color.setScalar(.98+.008*Math.sin(time*.45)+.12*signal);
   };
 }

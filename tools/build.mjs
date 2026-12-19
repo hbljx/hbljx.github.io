@@ -90,6 +90,10 @@ const runtimeUrls = {
     builder.onLoad({ filter: /\.js$/ }, ({ path }) => {
       const source = relative(process.cwd(), path).split(sep).join('/');
       let contents = read(path);
+      // esbuild treats embedded GLSL as text. Drop whole comment lines in
+      // marked shader literals, keeping newlines for compiler diagnostics.
+      contents = contents.replace(/\/\* glsl \*\/\s*`[^`]*`/g,
+        shader => shader.replace(/^[ \t]*\/\/.*$/gm, ''));
       if (source === 'navigation/home.js') {
         contents = `document.getElementById('back-to-top').insertAdjacentHTML('beforebegin', ${JSON.stringify(profile)});\n` + contents;
       }

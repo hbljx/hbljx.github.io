@@ -34,10 +34,12 @@ const rectangles = [
   { x0: 2.5, x1: 5.3, z0: loftDoor.z1, z1: shaft.z0 + .10 },
   { x0: 2.5, x1: galleryEast, z0: shaft.z0 + .10, z1: shaft.z1 - .10 },
 ];
+// The first and last posts sit wholly on the gallery side of the door jambs.
+const galleryPostWidth = .08;
 const galleryEdge = [
-  [LOFT.x1, loftDoor.z0], [5.3, loftDoor.z0], [5.3, shaft.z0 + .10],
+  [LOFT.x1 + galleryPostWidth / 2, loftDoor.z0], [5.3, loftDoor.z0], [5.3, shaft.z0 + .10],
   [galleryEast, shaft.z0 + .10], [galleryEast, shaft.z1 - .10],
-  [2.5, shaft.z1 - .10], [2.5, loftDoor.z1], [LOFT.x1, loftDoor.z1],
+  [2.5, shaft.z1 - .10], [2.5, loftDoor.z1], [LOFT.x1 + galleryPostWidth / 2, loftDoor.z1],
 ];
 const inRect = (r, x, z, padding = 0) =>
   x >= r.x0 - padding && x <= r.x1 + padding && z >= r.z0 - padding && z <= r.z1 + padding;
@@ -56,7 +58,7 @@ function buildGallery(batch) {
     batch.box(center(rect.x0, rect.x1), hallHeight - .18, center(rect.z0, rect.z1),
       rect.x1 - rect.x0, .18, rect.z1 - rect.z0, galleryFloor, noShadow);
   }
-  const postWidth = .08, railBase = hallHeight + 1.02, railHeight = .072;
+  const postWidth = galleryPostWidth, railBase = hallHeight + 1.02, railHeight = .072;
   for (let i = 0; i < galleryEdge.length - 1; i++) {
     if (i === 3) continue;
     const [ax, az] = galleryEdge[i], [bx, bz] = galleryEdge[i + 1];
@@ -91,7 +93,7 @@ function buildShaft(batch) {
   const capHeight = .14, capBase = top - capHeight;
   const postWidth = .135, railWidth = .125;
   const [west, east] = [shaft.x0 + .07, shaft.x1 - .07];
-  const [north, south] = [shaft.z0 + .06, shaft.z1 - .06];
+  const [north, south] = [shaft.z0 + .07, shaft.z1 - .07];
   for (const x of [west, east]) for (const side of [north, south]) {
     batch.box(x, bottom, side, postWidth, capBase - bottom, postWidth, frame, noShadow);
   }
@@ -111,7 +113,7 @@ function buildShaft(batch) {
     for (const x of [west, east]) batch.box(x, headerY, z, railWidth, .14, headerLength, frame, noShadow);
     if (stop.id !== '1') batch.box(east, sillY, z, railWidth, .14, headerLength, frame, noShadow);
     for (const side of [shaft.z0 + .18, shaft.z1 - .18]) {
-      batch.box(gateX - .047, stop.y + .83, side, .12, .38, .12, frame, noShadow);
+      batch.box(gateX - .047, stop.y + .83, side, .12, .38, .108, frame, noShadow);
       batch.box(gateX - .11, stop.y + 1.01, side, .027, .09, .09, light, noShadow);
     }
   }
@@ -135,10 +137,13 @@ function buildShaft(batch) {
 
   const hx = center(BASEMENT.x1, galleryEast), hw = galleryEast - BASEMENT.x1;
   batch.box(hx, BASEMENT.y - .18, z, hw, .18, gateWidth, pale, noShadow);
-  batch.box(hx, BASEMENT.y + 2.76, z, hw, .14, gateWidth, pale, noShadow);
+  batch.box(hx, BASEMENT.y + 2.76, z, hw, .14, gateWidth + .09, pale, noShadow);
+  // The 24 cm basement posts straddle the wall line. The glass and trim
+  // start on their outer faces, without a second layer inside the jamb.
+  const sideStart = BASEMENT.x1 + .12, sideX = center(sideStart, galleryEast), sideWidth = galleryEast - sideStart;
   for (const side of [z - gateWidth / 2, z + gateWidth / 2]) {
-    batch.box(hx, BASEMENT.y + .09, side, hw, 2.58, .045, gl, noShadow);
-    for (const y of [BASEMENT.y, BASEMENT.y + 2.67]) batch.box(hx, y, side, hw, .09, .09, trim, noShadow);
+    batch.box(sideX, BASEMENT.y + .09, side, sideWidth, 2.58, .045, gl, noShadow);
+    for (const y of [BASEMENT.y, BASEMENT.y + 2.67]) batch.box(sideX, y, side, sideWidth, .09, .09, trim, noShadow);
   }
   const westSill = cabX - cabWidth / 2 - reveal;
   for (const stop of stops) {

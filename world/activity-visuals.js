@@ -34,11 +34,11 @@ export function createActivityVisuals(scene, avatar, gameCanvas) {
   c.beginPath(); c.moveTo(0, 16); c.lineTo(64, 16); c.stroke();
   const ball = new THREE.Mesh(new THREE.SphereGeometry(.18, 12, 8), new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(ballCanvas) }));
   ball.name = 'activity-basketball'; ball.visible = false; scene.add(ball);
-  const book = boxes([[0, 0, 0, .58, .035, .37, 0x416754], [0, .03, 0, .54, .04, .34, 0xf4e8ca], [0, .055, 0, .025, .015, .34, 0xc3aa76]]);
+  const book = boxes([[0, 0, 0, .58, .035, .37, 0x416754], [0, .03, 0, .54, .04, .34, 0xf4e8ca], [0, .055, 0, .025, .015, .336, 0xc3aa76]]);
   book.position.set(0, 1.02, .43); book.rotation.x = .2; book.visible = false; avatar.body.add(book);
   const page = boxes([[.13, 0, 0, .26, .012, .33, 0xfff4d8]]);
   page.position.set(0, 1.085, .43); page.rotation.x = .2; page.visible = false; avatar.body.add(page);
-  const mug = boxes([[0, 0, 0, .17, .21, .17, 0xe9d9ad], [0, .108, 0, .13, .01, .13, 0x51301d], [.12, .015, 0, .07, .035, .06, 0xe9d9ad], [.15, -.04, 0, .025, .11, .06, 0xe9d9ad], [.12, -.09, 0, .07, .03, .06, 0xe9d9ad]]);
+  const mug = boxes([[0, 0, 0, .17, .21, .17, 0xe9d9ad], [0, .108, 0, .13, .01, .13, 0x51301d], [.12, .015, 0, .07, .035, .06, 0xe9d9ad], [.15, -.04, 0, .025, .11, .056, 0xe9d9ad], [.12, -.09, 0, .07, .03, .06, 0xe9d9ad]]);
   mug.position.set(0, .2, .055); mug.visible = false; avatar.hand.add(mug);
   const tvCanvas = Object.assign(document.createElement('canvas'), { width: 320, height: 180 });
   const tv = screen(scene, tvCanvas, 3.6, 2, -2.864, 2.05, -3.2, Math.PI / 2);

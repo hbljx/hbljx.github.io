@@ -12,7 +12,7 @@ const tau = 2*Math.PI;
 // Warm pools of light fall into the colder blue shadow around the walls.
 function courtyard(parts) {
   const {box,rod,snow:cap,panel,shadow,random}=parts;
-  cap.paving(0,-.078,0,12,.078,12,0xc9e1fa);
+  cap.paving(0,-.05,0,12,.05,12,0xc9e1fa);
   gardenWalls(parts);
   for(const s of [-1,1]) {
     shadow(s*3.37,0,.782,2.4,6,.47);
@@ -168,7 +168,7 @@ function garden(p,fx) {
   // Water crock and a glowing coal stove at the corner of the verandah.
   cone(-2.643,0,-1.044,.247,.364,.578,0x325171);
   cone(-2.643,.578,-1.044,.368,.368,.062,0x325171);
-  p.snow.cone(-2.643,.578,-1.044,.376,.376,.062,snow);
+  p.snow.cone(-2.643,.632,-1.044,.376,.376,.036,snow);
   cone(-2.643,.638,-1.044,.306,.302,.019,0x93c9ee);
   shadow(-2.616,0,-1.065,1.431,1.304);
   cone(1.503,0,-.964,.226,.236,.41,copper,10);

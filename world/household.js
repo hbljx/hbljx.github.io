@@ -19,14 +19,14 @@ function createWoman(){
   part(0,1.02,0,.4,.65,.25,shirt);part(0,1.57,0,.44,.44,.43,skin);
   part(0,1.82,-.03,.49,.12,.48,hair);part(0,1.45,-.23,.48,.58,.1,hair);
   for(const x of [-.22,.22])part(x,1.51,0,.075,.49,.45,hair);
-  part(-.11,1.73,.225,.24,.12,.04,hair);part(.16,1.72,.25,.08,.055,.035,outfits.female.accent);
+  part(-.11,1.73,.225,.24,.126,.04,hair);part(.16,1.72,.25,.08,.055,.035,outfits.female.accent);
   for(const x of [-.1,.1]){part(x,1.6,.224,.07,.045,.025,0x28232a);part(x,1.63,.226,.09,.022,.027,hair);}
   part(0,1.47,.225,.09,.025,.025,0xa96364);
   for(const s of [-1,1]){
     part(s*.105,.34,0,.19,.65,.22,pants,s);part(s*.105,.06,.035,.2,.12,.3,outfits.female.shoe,s);
     part(s*.3,1.03,0,.18,.4,.22,shirt,s*2);part(s*.3,.74,0,.17,.2,.21,skin,s*2);
   }
-  part(0,.9,.13,.40,.06,.025,outfits.female.accent);
+  part(0,.9,.13,.404,.06,.025,outfits.female.accent);
   part(.12,1.18,.135,.1,.13,.025,outfits.female.accent);
   const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),new THREE.MeshLambertMaterial(),parts.length+64);mesh.receiveShadow=true;body.add(mesh);
   parts.forEach((p,i)=>mesh.setColorAt(i,new THREE.Color(p.color)));
@@ -151,7 +151,7 @@ export function createHousehold({stage,world,player,avatar,nav,rig,sound},activi
     pose.seated=true;pose.left=pose.right=-1.15;femaleAvatar.update(dt,pose);femaleAvatar.beginProps();
     femaleAvatar.prop(0,1.02,.43,.58,.035,.37,0x416754,false,.2);
     femaleAvatar.prop(0,1.05,.43,.54,.04,.34,0xf4e8ca,false,.2);
-    femaleAvatar.prop(0,1.08,.43,.025,.015,.34,0xc3aa76,false,.2);femaleAvatar.endProps();
+    femaleAvatar.prop(0,1.08,.43,.025,.015,.336,0xc3aa76,false,.2);femaleAvatar.endProps();
   }
   function cinema(dt){
     if(!watching){routine.pause();watching=true;watchArrived=false;}
