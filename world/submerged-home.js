@@ -1,8 +1,7 @@
 import * as THREE from 'three';
-import { BoxBatch } from '@engine/world/blocks.js';
 import { BACKDOOR, BASEMENT, BASEMENT_SWIM_EXIT, ENTRANCE, HOUSE, HOUSE_ELEVATOR, LOFT_STAIR_DOOR, SEA_LEVEL } from './layout.js';
-import { buildBasementHatch } from './basement-hatch.js';
-import { flattenGlazing } from './glazing.js';
+import { buildPressureHatches } from './pressure-hatches.js';
+import { setActivityControl } from '../navigation/activity-icons.js';
 
 const mid = (a, b) => (a + b) / 2;
 const HULL = { x0: HOUSE.x0, x1: HOUSE.x1, z0: HOUSE.z0, z1: HOUSE.z1, y0: -.05, y1: HOUSE.height + 1 };
@@ -18,7 +17,10 @@ const LIFT_LINK = {
 const GLASS = { tex: 'glass', glass: true, tint: 0xb4d9da };
 const FRAME = { tex: 'steel', tint: 0x658087 };
 const SILL = { tex: 'paint', tint: 0x2d4956 };
-const LAMP = { tex: 'paint', tint: 0xa0ede1, emissive: .72 };
+const LAMP = { tex: 'paint', tint: 0x8df8ee, emissive: .82 };
+const BRONZE = { tex: 'paint', tint: 0xdb9559, emissive: .27 };
+const ENAMEL = { tex: 'paint', tint: 0x629397, emissive: .23 };
+const GASKET = { tex: 'paint', tint: 0x152e39, emissive: .24 };
 const NO_SHADOW = { shadow: false };
 const LOCK_HEIGHT = 3.22;
 const PANEL_HEIGHT = LOCK_HEIGHT - .32;
@@ -34,11 +36,11 @@ const inside = (box, x, y, z) => y >= box.y0 && y < box.y1 && within(box, x, z);
 const clamp01 = value => Math.max(0, Math.min(1, value));
 const smooth = value => value * value * (3 - 2 * value);
 
-function defineLock(name, x0, x1, front, inner, outer, floor = 0) {
+function defineLock(name, emblem, x0, x1, front, inner, outer, floor = 0) {
   const direction = Math.sign(outer - front);
   const x = mid(x0, x1);
   return {
-    name, x0, x1, x, front, inner, outer, direction, floor,
+    name, emblem, x0, x1, x, front, inner, outer, direction, floor,
     y0: floor - .12, y1: floor + LOCK_HEIGHT, z0: Math.min(front, outer), z1: Math.max(front, outer),
     center: mid(inner, outer), dryZ: inner - direction * .68, wetZ: outer + direction * (floor < 0 ? 1.64 : .79),
     yaw: direction > 0 ? 0 : Math.PI,
@@ -114,16 +116,32 @@ function buildLockShell(batch, lock, barriers, obstacles) {
   }
   box(x, top, mid(z0, z1), width + .18, .14, depth + .16, SILL);
   barrier(x0, x1, z0, z1, top, top + .14);
+  // A continuous metal deck covers the change from timber to turf. Keep the
+  // raised guides at the edges, outside the walking line.
+  const chamberDepth = Math.abs(lock.outer - lock.inner);
+  box(x, floor, lock.center, width - .14, .012, chamberDepth, ENAMEL);
+  for (const side of [-1, 1]) {
+    const rail = x + side * (width/2 - .32);
+    box(rail, floor+.012, lock.center, .19, .008, chamberDepth-.46, GASKET);
+    box(rail, floor+.02, lock.center, .055, .007, chamberDepth-.64, LAMP);
+    box(rail, top-.08, lock.center, .11, .08, chamberDepth-.48, LAMP);
+  }
   for (const z of [lock.inner, lock.outer]) {
-    if (floor === 0) {
-      for (const j of [x0 + .08, x1 - .08]) {
-        box(j, floor, z, .2, LOCK_HEIGHT, .23, FRAME);
-        box(j, floor + .96, z, .23, .3, .26, SILL);
-        box(j, floor + 1.05, z, .25, .09, .28, LAMP);
+    const lintel = floor + PANEL_HEIGHT, cap = floor < 0 ? .70 : .32;
+    box(x, lintel-.012, z, width+.12, cap, .42, GASKET);
+    box(x, lintel+cap-.105, z, width+.24, .09, .49, ENAMEL);
+    box(x, floor-.02, z, width+.14, .038, .49, GASKET);
+    for (const side of [-1, 1]) {
+      const post = x + side * (width/2 - .04);
+      box(post, floor, z, .25, LOCK_HEIGHT, .37, ENAMEL);
+      box(post, floor+.29, z, .15, PANEL_HEIGHT-.58, .43, GASKET);
+      box(post, floor+.54, z, .048, PANEL_HEIGHT-1.08, .455, LAMP);
+      for (const y of [floor+.09, lintel-.32]) {
+        box(post, y, z, .275, .22, .47, GASKET);
+        box(post, y+.06, z, .29, .08, .49, BRONZE);
       }
-      // End at the inside faces of the posts, before reaching the glass.
-      box(x, top - .32, z, width - .36, .32, .24, SILL);
-      box(x, top - .17, z, width - .5, .038, .28, LAMP);
+      const trim = (width - 1.58) / 2;
+      box(x+side*(.66+trim/2), lintel+.083, z, trim, .036, .45, BRONZE);
     }
     // NPCs keep out of the pressure chamber. The rider crosses through the
     // matching animated doors while movement is handled by the cycle.
@@ -131,64 +149,19 @@ function buildLockShell(batch, lock, barriers, obstacles) {
   }
 }
 
-function buildPanels(locks) {
-  const material = new THREE.MeshPhongMaterial({ color: 0x36515d, specular: 0x7c9da0, shininess: 47 });
-  const panels = new THREE.InstancedMesh(new THREE.BoxGeometry(), material, locks.length * 4);
-  panels.name = 'residential-pressure-doors';
-  panels.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  const matrix = new THREE.Matrix4(), position = new THREE.Vector3(), size = new THREE.Vector3(), orientation = new THREE.Quaternion();
-  let index = 0;
-  for (const lock of locks) {
-    lock.gates = {
-      inner: { first: index, z: lock.inner, open: -1 },
-      outer: { first: index + 2, z: lock.outer, open: -1 },
-    };
-    index += 4;
-  }
-  function setDoor(lock, name, value) {
-    const gate = lock.gates[name];
-    if (gate.open === value) return;
-    gate.open = value;
-    lock.hatch?.setOpen(name, value);
-    const width = (lock.x1 - lock.x0 - .25) * .5;
-    const leaf = width * (1 - value);
-    for (let side = 0; side < 2; side++) {
-      position.set(lock.x + (side ? 1 : -1) * (width - leaf / 2), lock.floor + PANEL_HEIGHT / 2, gate.z);
-      size.set(Math.max(.006, leaf - .014), PANEL_HEIGHT - .035, PANEL_DEPTH);
-      panels.setMatrixAt(gate.first + side, matrix.compose(position, orientation, size));
-    }
-    panels.instanceMatrix.needsUpdate = true;
-  }
-  for (const lock of locks) {
-    setDoor(lock, 'inner', 0);
-    setDoor(lock, 'outer', 0);
-  }
-  // Moving leaves stay within their original closed footprint.
-  panels.computeBoundingSphere();
-  return { panels, setDoor };
-}
-
-export function buildSubmergedHome({ layer, materials, obstacles }) {
-  const group = new THREE.Group();
-  group.name = 'submerged-home-access';
+export function buildSubmergedHome(batch, obstacles) {
   const exit = BASEMENT_SWIM_EXIT;
-  const swimExit = defineLock('海底出口', exit.x0, exit.x1, exit.z, exit.z, exit.z + 3.45, BASEMENT.y);
+  const swimExit = defineLock('海底出口', 'dive', exit.x0, exit.x1, exit.z, exit.z, exit.z + 3.45, BASEMENT.y);
   const locks = [
-    defineLock('南侧气闸', ENTRANCE.x0 - .32, ENTRANCE.x1 + .32, HOUSE.z1 - .02, HOUSE.z1 + 3.43, HOUSE.z1 + 5.97),
-    defineLock('北侧气闸', BACKDOOR.x0 - .31, BACKDOOR.x1 + .31, HOUSE.z0 + .02, HOUSE.z0 - 2.52, HOUSE.z0 - 5.15),
+    defineLock('南侧气闸', 'compass', ENTRANCE.x0 - .32, ENTRANCE.x1 + .32, HOUSE.z1 - .02, HOUSE.z1 + 3.43, HOUSE.z1 + 5.97),
+    defineLock('北侧气闸', 'garage', BACKDOOR.x0 - .31, BACKDOOR.x1 + .31, HOUSE.z0 + .02, HOUSE.z0 - 2.52, HOUSE.z0 - 5.15),
     swimExit,
   ];
-  const batch = new BoxBatch(layer), barriers = [];
+  const barriers = [];
   buildStairShell(batch, barriers);
   buildLiftLink(batch, barriers);
   for (const lock of locks) buildLockShell(batch, lock, barriers, obstacles);
-  swimExit.hatch = buildBasementHatch(batch, swimExit, PANEL_HEIGHT, PANEL_DEPTH);
-  for (const mesh of batch.build(materials)) {
-    flattenGlazing(mesh, materials.boxGlass);
-    group.add(mesh);
-  }
-  const { panels, setDoor } = buildPanels(locks);
-  group.add(panels, swimExit.hatch.mesh);
+  const { mesh: group, setDoor } = buildPressureHatches(locks, PANEL_HEIGHT, PANEL_DEPTH);
   const chamber = new THREE.Box3(
     new THREE.Vector3(swimExit.x0, swimExit.y0, swimExit.z0),
     new THREE.Vector3(swimExit.x1, swimExit.y1 + .14, swimExit.z1),
@@ -245,9 +218,12 @@ function mountAccess({ player, avatar, rig, sound }, locks, setDoor, available) 
   button.type = 'button';
   button.id = 'habitat-airlock-control';
   button.hidden = true;
+  button.setAttribute('aria-keyshortcuts', 'E');
+  button.innerHTML = `<span aria-hidden="true"></span><span role="status"></span>
+    <kbd aria-hidden="true">E</kbd><i aria-hidden="true"></i>`;
+  const label = button.querySelector('[role="status"]');
   document.body.append(button);
-  const coarsePointer = matchMedia('(pointer:coarse)');
-  let near = null, cycle = null;
+  let near = null, inWater = false, cycle = null;
 
   function findAccess() {
     if (rig.introActive) return null;
@@ -265,22 +241,36 @@ function mountAccess({ player, avatar, rig, sound }, locks, setDoor, available) 
   }
 
   function sync() {
-    const hidden = !near && !cycle, disabled = !!cycle;
-    if (button.hidden !== hidden) button.hidden = hidden;
-    if (button.disabled !== disabled) button.disabled = disabled;
-    button.classList.toggle('south-airlock', (cycle?.lock ?? near)?.direction === 1);
-    const action = near?.floor < 0 ? (player.oceanSwimming ? '返回地下观景层' : '打开海底出口') :
-      near && `${near.name} · ${player.oceanSwimming ? '进屋' : '下潜'}`;
-    const label = cycle ? (cycle.step === 'equalize' || cycle.step === 'match-first' ? '气闸调节水压中' : '气闸通行中') :
-      action ? `${action}${coarsePointer.matches ? '' : ' E'}` : '';
-    if (button.textContent !== label) button.textContent = label;
+    button.hidden = !near && !cycle;
+    button.disabled = !!cycle;
+    if (button.hidden) return;
+    let text, icon = 'airlock';
+    if (cycle) {
+      const { step, first, last } = cycle;
+      if (step === 'match-first' || step === 'equalize') {
+        icon = 'pressure';
+        text = '气闸调节水压中';
+      } else if (step === 'enter' || step === 'exit') {
+        text = '气闸通行中';
+      } else {
+        const gate = step.endsWith('first') ? first : last;
+        text = (gate === 'inner' ? '内闸' : '外闸') + (step.startsWith('open') ? '开启中' : '关闭中');
+      }
+      button.style.setProperty('--phase', cycle.phase);
+    } else {
+      text = near.floor < 0 ? (inWater ? '返回地下观景层' : '打开海底出口') :
+        `${near.emblem === 'garage' ? '车库气闸' : near.name} · ${inWater ? '进屋' : '下潜'}`;
+    }
+    label.textContent = text;
+    setActivityControl(button, icon, text);
   }
 
   function next(step, duration) {
     cycle.step = step;
+    cycle.phase++;
     cycle.duration = duration;
     cycle.time = 0;
-    cycle.lock.hatch?.setPressure(step === 'match-first' || step === 'equalize' ? 0 : null);
+    cycle.lock.setPressure(step === 'match-first' || step === 'equalize' ? 0 : null);
     sync();
   }
 
@@ -290,7 +280,7 @@ function mountAccess({ player, avatar, rig, sound }, locks, setDoor, available) 
     if (!lock) return false;
     const incoming = player.oceanSwimming;
     cycle = {
-      lock, incoming, first: incoming ? 'outer' : 'inner', last: incoming ? 'inner' : 'outer',
+      lock, incoming, phase: 0, first: incoming ? 'outer' : 'inner', last: incoming ? 'inner' : 'outer',
       startX: player.pos.x, startY: player.y, startZ: player.pos.z, angle: incoming ? lock.yaw + Math.PI : lock.yaw,
     };
     player.cancel();
@@ -307,14 +297,20 @@ function mountAccess({ player, avatar, rig, sound }, locks, setDoor, available) 
   }
 
   function update(dt) {
-    if (!cycle) { near = findAccess(); sync(); return; }
+    if (!cycle) {
+      const lock = findAccess();
+      if (lock !== near || inWater !== player.oceanSwimming) {
+        near = lock; inWater = player.oceanSwimming; sync();
+      }
+      return;
+    }
     const { lock, incoming, first, last, startX, startY, startZ, angle } = cycle;
     const { floor } = lock, atBasement = floor < 0;
     cycle.time = Math.min(cycle.duration, cycle.time + dt);
     const p = smooth(clamp01(cycle.time / cycle.duration));
     switch (cycle.step) {
       case 'match-first':
-        lock.hatch?.setPressure(p);
+        lock.setPressure(p);
         if (p === 1) { lock.flooded = incoming; next('open-first', DOOR_TIME); }
         break;
       case 'open-first':
@@ -331,7 +327,7 @@ function mountAccess({ player, avatar, rig, sound }, locks, setDoor, available) 
         if (p === 1) next('equalize', PRESSURE_TIME);
         break;
       case 'equalize':
-        lock.hatch?.setPressure(p);
+        lock.setPressure(p);
         if (p === 1) { lock.flooded = !incoming; next('open-last', DOOR_TIME); }
         break;
       case 'open-last':
@@ -357,7 +353,7 @@ function mountAccess({ player, avatar, rig, sound }, locks, setDoor, available) 
       }
       case 'close-last':
         setDoor(lock, last, 1 - p);
-        if (p === 1) { cycle = null; near = findAccess(); sync(); }
+        if (p === 1) { cycle = null; near = findAccess(); inWater = player.oceanSwimming; sync(); }
         break;
     }
   }

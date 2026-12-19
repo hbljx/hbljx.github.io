@@ -70,7 +70,7 @@ export function build({ grid, layer, materials, stage }) {
   // Break up the exposed east-coast corner beyond the garage approach with a
   // low, submerged shelf and a few uneven rocks. Keep the driveable strip clear.
   const shore = furn.batches.static;
-  const habitat = buildSubmergedHome({ layer, materials, obstacles: furn.obstacles });
+  const habitat = buildSubmergedHome(shore, furn.obstacles);
   const roadCover = buildSubmergedTransit(shore, furn.obstacles);
   stage.scene.add(habitat.group, roadCover.group);
   const shoreRock = { tex: 'stone', tint: 0x82948e };

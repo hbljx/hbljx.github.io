@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { HOUSE, LOFT, SECRET, GARAGE, ENTRANCE, BACKDOOR } from './layout.js';
 import { frontDoorGeometry, makeFrontDoorMaterial } from './front-door-finish.js';
 import { HOUSE_COLORS as colors } from './house-palette.js';
+import { canvasTexture } from '@engine/world/textures.js';
+import { paintPressureDoor } from './pressure-finish.js';
 
 const CLOSE_HOUR = 18, OPEN_HOUR = 7, TRANSITION_SECONDS = 0.48;
 const APPROACH_DISTANCE = 2.8, AUTOMATIC_APPROACH_DISTANCE = 3.4, SHUTTER_APPROACH_DISTANCE = 4, JAMB_MARGIN = 0.45;
@@ -13,25 +15,31 @@ const glassDoor = new THREE.MeshLambertMaterial({
 });
 glassDoor.forceSinglePass = true;
 
-function makeShutterMaterial() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 16;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-  const slatHeight = 18;
-  const slat = '#' + colors.trim.toString(16);
-  for (let y = 0; y < canvas.height; y += slatHeight) {
-    ctx.fillStyle = slat;
-    ctx.fillRect(0, y, canvas.width, slatHeight - 1);
-    ctx.fillStyle = '#3a3146';
-    ctx.fillRect(0, y + slatHeight - 2, canvas.width, 1);
-    ctx.fillStyle = '#796c87';
-    ctx.fillRect(0, y, canvas.width, 1);
+function buildShutter(door) {
+  const width = 2 * Math.round(192 * door.width / door.height);
+  const map = canvasTexture(2 * width, 384, c => {
+    paintPressureDoor(c, width, false, 'garage', true);
+    c.translate(width, 0);
+    paintPressureDoor(c, width, true, 'garage', true);
+  }, { pixelated: false });
+  const geometry = new THREE.BoxGeometry(door.width, 1, .105);
+  const { normal, uv } = geometry.attributes;
+  for (let i = 0; i < uv.count; i++) {
+    const face = normal.getZ(i);
+    uv.setX(i, face ? (uv.getX(i) + (face > 0 ? 1 : 0)) / 2 : 0);
   }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.magFilter = THREE.LinearFilter;
-  return new THREE.MeshLambertMaterial({ map: texture, side: THREE.DoubleSide });
+  const curtain = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ map, toneMapped: false }));
+  curtain.rotation.y = Math.PI / 2;
+  door.root.add(curtain);
+  // Roll the slats under the fixed hood instead of passing through the glass.
+  door.syncShutter = () => {
+    const remaining = Math.max(0, door.height - door.pose);
+    curtain.visible = remaining > 0;
+    curtain.position.y = remaining / 2;
+    curtain.scale.y = remaining;
+    map.repeat.y = remaining / door.height;
+  };
+  door.syncShutter();
 }
 
 function scheduledClosed(timestamp) {
@@ -86,7 +94,7 @@ export function createIslandDoors(obstacles, additionalDoors = []) {
     bounds: { x0: GARAGE.x0 - 0.14, x1: GARAGE.x0 + 0.14, z0: GARAGE.glassDoor.z0, z1: GARAGE.glassDoor.z1 } }));
 
   add(hinged({ id: 'back', x: BACKDOOR.x0 + .1, z: HOUSE.z0 - 0.5, y: .02, interactY: 0, width: BACKDOOR.x1 - BACKDOOR.x0 - .2, height: 2.8,
-    openYaw: -Math.PI / 2, color: 0x76583f,
+    openYaw: -Math.PI / 2, surface: 'wood', color: 0xffffff,
     bounds: { x0: BACKDOOR.x0, x1: BACKDOOR.x1, z0: HOUSE.z0 - 1.12, z1: HOUSE.z0 - 0.88 } }));
 
   add(hinged({ id: 'bedroom', x: -6, z: -3.88, y: LOFT.y, width: 2.9, height: 2.88, kind: 'sliding', slideDirection: -1, surface: 'glass', color: 0x83aeb4, level: 1,
@@ -115,7 +123,6 @@ export function createIslandDoors(obstacles, additionalDoors = []) {
     else if (door.kind === 'sliding') door.root.position.x = door.originX + door.pose;
     else door.root.rotation.y = door.pose;
     door.elapsed = TRANSITION_SECONDS;
-    door.renderVisible = !door.targetOpen;
     door.obstacle = { ...door.bounds, level: door.level };
     door.blocking = !door.targetOpen;
     if (door.blocking) obstacles.push(door.obstacle);
@@ -124,18 +131,11 @@ export function createIslandDoors(obstacles, additionalDoors = []) {
   }
 
   const garage = doors.find(door => door.kind === 'shutter');
-  const shutterFace = new THREE.Mesh(new THREE.PlaneGeometry(garage.width, garage.height), makeShutterMaterial());
-  shutterFace.rotation.y = Math.PI / 2;
-  shutterFace.position.set(0.052, garage.height / 2, 0);
-  shutterFace.castShadow = false;
-  shutterFace.receiveShadow = false;
-  shutterFace.visible = garage.renderVisible;
-  garage.root.add(shutterFace);
+  buildShutter(garage);
 
   const unitBox = new THREE.BoxGeometry(1, 1, 1), instanceMeshes = [];
   const woodDoor = makeFrontDoorMaterial();
   const matrix = new THREE.Matrix4(), center = new THREE.Vector3(), rotation = new THREE.Quaternion(), scale = new THREE.Vector3();
-  const up = new THREE.Vector3(0, 1, 0);
   for (const [surface, members] of bySurface) {
     if (!members.length) continue;
     const material = surface === 'glass' ? glassDoor : surface === 'wood' ? woodDoor : solidDoor;
@@ -154,12 +154,8 @@ export function createIslandDoors(obstacles, additionalDoors = []) {
   }
 
   function syncMesh(door) {
-    if (!door.instanceMesh) return;
-    if (door.kind === 'shutter') {
-      center.set(0, door.renderVisible ? door.height / 2 : door.height / 2 + 12, 0).add(door.root.position);
-      rotation.setFromAxisAngle(up, Math.PI / 2);
-      scale.set(door.width, door.height, 0.1);
-    } else if (door.kind === 'sliding') {
+    if (door.kind === 'shutter') return door.syncShutter();
+    if (door.kind === 'sliding') {
       center.set(door.width / 2, door.height / 2, 0).add(door.root.position);
       rotation.identity();
       scale.set(door.width, door.height, 0.1);
@@ -191,10 +187,6 @@ export function createIslandDoors(obstacles, additionalDoors = []) {
     door.from = door.pose;
     door.to = open ? door.openPose : door.closedPose;
     door.elapsed = 0;
-    if (door.kind === 'shutter' && !open) {
-      door.renderVisible = true;
-      door.root.children[0].visible = true;
-    }
     // Keep the stair doorway solid until the glass leaf has swung clear.
     return setBlocking(door, door.automatic || !open);
   }
@@ -276,10 +268,6 @@ export function createIslandDoors(obstacles, additionalDoors = []) {
         else if (door.kind === 'sliding') door.root.position.x = door.originX + door.pose;
         else door.root.rotation.y = door.pose;
         if (door.elapsed === TRANSITION_SECONDS) {
-          if (door.kind === 'shutter' && door.targetOpen) {
-            door.renderVisible = false;
-            door.root.children[0].visible = false;
-          }
           navChanged = setBlocking(door, !door.targetOpen) || navChanged;
         }
         syncMesh(door);

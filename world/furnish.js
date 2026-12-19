@@ -13,6 +13,7 @@ import { buildFloorPlants } from './plants.js';
 import { buildMusicHall } from './music-hall.js';
 import { createMusicPerformer } from './music-performer.js';
 import { createIslandDoors } from './doors.js';
+import { buildEntryFrames } from './entry-frames.js';
 import { createDinoRunner } from './dino-runner.js';
 import { HOUSE_COLORS as colors } from './house-palette.js';
 import { HOUSE, COURT, RIM, VERTEC, GYM_PULLUP, LOFT, LOFT_STAIR_DOOR, LOFT_ELEVATOR_DOOR, BED, STAIRS, SECRET, GARAGE, POOL, POOL_LAMPS, ENTRANCE, BACKDOOR, HOUSE_ELEVATOR, STUDIO_WALL_END } from './layout.js';
@@ -66,7 +67,7 @@ export function furnish({ layer, additionalDoors = [] }) {
     for (const y of [bottom, ...(height > 5 ? [bottom + height / 2] : []), bottom + height - 0.07]) for(let i=0;i<count;i++)batch.box(-width/2+width*(i+.5)/count,y,0,width/count-.07,.07,.1,L.steel);
   });
   const doors = createIslandDoors(obstacles, additionalDoors);
-  const trim = L.paint(colors.trim), entry = L.paint(colors.ivory);
+  const trim = L.paint(colors.trim);
   const roomWall = L.paint(colors.parchment), accentWall = L.paint(colors.heather);
 
   // Slim black structure frames the warm wood walls and uninterrupted glazing.
@@ -110,14 +111,7 @@ export function furnish({ layer, additionalDoors = [] }) {
   // The kitchen-side pane south of the garage opening uses the same black
   // perimeter and mullions as the matching north-side glazing.
   glazing(batches.wallE,HOUSE.x1+.02,(GARAGE.door.z1+HOUSE_ELEVATOR.z0)/2,HOUSE_ELEVATOR.z0-GARAGE.door.z1,0,10,Math.PI/2);
-  const garageDoorCenter=(GARAGE.door.z0+GARAGE.door.z1)/2,garageDoorWidth=GARAGE.door.z1-GARAGE.door.z0;
-  const garageFrame=trim;
-  const shutterBottom=4.02,slatPitch=.14,slatCount=6;
-  const shutterTop=shutterBottom+slatPitch*slatCount,hoodHeight=.62;
-  for(const z of [GARAGE.door.z0+.035,GARAGE.door.z1-.035]) {
-    batches.wallE.box(HOUSE.x1+.02,0,z,.2,shutterTop,.16,garageFrame);
-    batches.wallE.box(HOUSE.x1+.13,0,z,.025,shutterTop,.055,accentWall);
-  }
+  const garageHeaderTop = 5.48;
   // End each side pane inside its jamb, on the same plane as the frame.
   // Sharing these exact cuts with the upper pane leaves no exposed overlap
   // or half-block gap at either side of the garage opening.
@@ -128,14 +122,10 @@ export function furnish({ layer, additionalDoors = [] }) {
     [garageGlassSouth, HOUSE_ELEVATOR.z0, 0, HOUSE.height],
     [HOUSE_ELEVATOR.z0, HOUSE_ELEVATOR.z1, 3, LOFT.y - 3],
     [HOUSE_ELEVATOR.z0, HOUSE_ELEVATOR.z1, LOFT.y + 3, HOUSE.height - LOFT.y - 3],
-    [garageGlassNorth, garageGlassSouth, shutterTop+hoodHeight, HOUSE.height-shutterTop-hoodHeight],
+    [garageGlassNorth, garageGlassSouth, garageHeaderTop, HOUSE.height-garageHeaderTop],
   ]) batches.wallE.box(HOUSE.x1+(bottom===0?.02:.08),bottom,(a+b)/2,.055,height,b-a,
     {tex:'glass',glass:true},{tag:'garage-facade-glazing'});
-  // A raised roller shutter: ribbed metal slats retract into the headbox.
-  // Keep the original four-metre vehicle clearance and batch every fitting.
-  batches.wallE.box(HOUSE.x1 + .02, shutterTop + hoodHeight / 2, garageDoorCenter, .72, hoodHeight, garageDoorWidth + .28, garageFrame);
-  // Keep the doorway jambs; omit the two crosswise bars that projected into
-  // the garage and out over the shore instead of following the opening.
+  buildEntryFrames(B, bake);
   for(const [a,b] of [[GARAGE.z0,GARAGE.glassDoor.z0],[GARAGE.glassDoor.z1,GARAGE.z1]])glazing(B,GARAGE.x0-.02,(a+b)/2,b-a,0,10,Math.PI/2);
   // The voxel wall already has glazing from y=3 upward. Fill just the
   // transom above the swinging door without adding a second sheet.
@@ -144,10 +134,6 @@ export function furnish({ layer, additionalDoors = [] }) {
   B.box(GARAGE.x0-.02,2.8,-2,.055,.2,garageSidePane,{tex:'glass',glass:true});
   glazing(B,GARAGE.x0-.02,-2,garageSideSpan,0,10,Math.PI/2,true);
   glazing(B,(GARAGE.x0-1+GARAGE.x1)/2,GARAGE.z1+.02,GARAGE.x1-GARAGE.x0+1,3,7);
-  // Keep the entrance frame separate from the animated leaves to avoid
-  // coplanar geometry during the scheduled swing.
-  for (const x of [ENTRANCE.x0, ENTRANCE.x1]) batches.wallS.box(x, 0, 16.21, 0.16, 3, 0.16, entry);
-  batches.wallS.box(0.5, 2.9, 16.21, 4.84, 0.1, 0.16, entry);
   foot(ENTRANCE.x0, 17.35, 0.16, 2.4); foot(ENTRANCE.x1, 17.35, 0.16, 2.4);
   // Two subdued realtime lights support moving characters. All localized
   // architectural/task light is baked, with the same fittings on phones.
@@ -531,10 +517,6 @@ export function furnish({ layer, additionalDoors = [] }) {
   B.box(19.2, 0, -11.4, 0.8, 1.8, 0.9, L.steel);
   plane(0.65, 1.65, paint(32, 62, P.paintRack), 19.2, 0.95, -10.94, 0, true);
   foot(19.2, -11.4, 0.9, 1);
-  // The back door: a black steel frame through the wall and a mat outside.
-  for (const x of [BACKDOOR.x0 + 0.05, BACKDOOR.x1 - 0.05]) B.box(x, 0, HOUSE.z0 - 0.5, 0.1, 3, 1.12, L.steel);
-  B.box((BACKDOOR.x0 + BACKDOOR.x1) / 2, 2.92, HOUSE.z0 - 0.5, BACKDOOR.x1 - BACKDOOR.x0, 0.1, 1.12, L.steel);
-  B.box((BACKDOOR.x0 + BACKDOOR.x1) / 2, 0, HOUSE.z0 - 1.75, 1.6, 0.02, 0.9, L.paint(0x4a4038));
 
   // Full-floor master suite: sleeping zone, dressing wall and a small bench.
   // The glass front and a wood door folded against it preserve a broad entry.
@@ -617,13 +599,6 @@ export function furnish({ layer, additionalDoors = [] }) {
   // solar array or lawn lettering.
   table(-13, 19, 2.8, 1.1);
   for (const x of [-14.8, -11.2]) { B.box(x, 0, 19, 0.65, 0.45, 0.65, L.wood); foot(x, 19, 0.7, 0.7); }
-  // Shielded door sconces and a tiny terrace table lamp guide arrival.
-  // Mount the sconces on the fixed jambs outside the door swing.
-  for (const x of [ENTRANCE.x0 - .17, ENTRANCE.x1 + .17]) {
-    B.box(x, 2.28, 16.21, .18, .52, .17, entry);
-    B.box(x, 2.27, 16.23, .13, .025, .13, L.light(0xffe4ba));
-    bake('entry-sconce', x, 2.22, 16.45, .85, 5, [0, -1, .3]);
-  }
   // A small shaded lamp warms the tea table and reads through the pavilion.
   roof.box(-12.3, 11.93, -1.5, .23, .045, .23, trim);
   roof.box(-12.3, 11.975, -1.5, .055, .225, .055, trim);
