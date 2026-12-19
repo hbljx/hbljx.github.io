@@ -198,19 +198,42 @@ export function webglSupport() {
 }
 
 function createRenderer() {
-  let failure;
-  for (const attributes of RENDERER_ATTEMPTS) {
-    try { return new THREE.WebGLRenderer({ ...attributes, alpha: false, failIfMajorPerformanceCaveat: false }); }
-    catch (error) { failure = error; }
+  let statusMessage = '', failure = null;
+  for (let i = 0; i < RENDERER_ATTEMPTS.length; i++) {
+    const attributes = RENDERER_ATTEMPTS[i];
+    const canvas = document.createElement('canvas');
+    const onCreationError = event => { if (event?.statusMessage) statusMessage = event.statusMessage; };
+    canvas.addEventListener('webglcontextcreationerror', onCreationError, { once: true });
+    let gl = null;
+    try {
+      gl = canvas.getContext('webgl2', {
+        alpha: true, depth: true, stencil: false, premultipliedAlpha: true,
+        preserveDrawingBuffer: false, failIfMajorPerformanceCaveat: false, ...attributes,
+      });
+    } catch (error) { failure = error; }
+    canvas.removeEventListener('webglcontextcreationerror', onCreationError);
+    if (gl) {
+      try { return new THREE.WebGLRenderer({ canvas, context: gl, alpha: false, ...attributes }); }
+      catch (error) { failure = error; }
+    } else if (i === 0 && webglSupport() !== 'webgl2') {
+      // WebGL 2 itself is unavailable; trying other attributes on this tick cannot succeed.
+      break;
+    }
   }
+  const support = webglSupport();
   const error = new Error(failure?.message || 'Error creating WebGL context.', { cause: failure });
   error.webglContext = true;
-  error.webglSupport = webglSupport();
+  error.webglSupport = support;
+  if (statusMessage) error.webglStatus = statusMessage;
+  error.gpuDisabled = /GL_RENDERER\s*=\s*Disabled|VENDOR\s*=\s*0x(?:0000|ffff)/i.test(statusMessage);
   throw error;
 }
 
 export function createStage(container, quality) {
   const renderer = createRenderer();
+  renderer.domElement.addEventListener('webglcontextrestored', () => {
+    renderer.shadowMap.needsUpdate = true;
+  });
   // Bound high-DPI cost, but never stretch a sub-CSS-pixel render to full screen.
   const ratio = () => Math.max(1, Math.min(quality.pixelRatio, Math.sqrt(quality.pixelBudget / (innerWidth * innerHeight))));
   renderer.setPixelRatio(ratio());

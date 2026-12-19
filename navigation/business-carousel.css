@@ -1,0 +1,101 @@
+/* Keep each hit target fixed while its dot expands into the countdown. */
+.biz-hero .biz-slides button {
+  position: relative;
+  width: 28px;
+}
+.biz-slides button::after { content: none; }
+.biz-slide-meter {
+  display: block;
+  width: 6px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #ffffffa8;
+  box-shadow: 0 1px 4px #061e4538;
+  transition: width .32s cubic-bezier(.22,.76,.23,1), background-color .2s;
+}
+.biz-slides button:is(:hover, :focus-visible) .biz-slide-meter { background: #fff; }
+.biz-slides button[aria-pressed="true"] .biz-slide-meter {
+  width: calc(100% - 4px);
+  background: #fff;
+}
+@media (min-width: 591px) {
+  .biz-hero .biz-carousel {
+    background: linear-gradient(110deg, #071c3f9e, #082040bf);
+    border-color: #ffffff4d;
+    box-shadow: 0 4px 16px #04163524, inset 0 1px 0 #ffffff14;
+  }
+}
+@media (max-width: 590px) {
+  .biz-hero .biz-slides button { width: 24px; }
+  .biz-location { min-width: 0; }
+  .biz-location span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .biz-hero .biz-slides, .biz-hero [data-playback], .biz-location .bi { flex: none; }
+}
+
+/* Position names are also present in each button's accessible label. */
+@media (min-width: 771px) {
+  .biz-slides button::before {
+    content: attr(data-place);
+    position: absolute;
+    bottom: calc(100% + 8px);
+    right: 50%;
+    transform: translate(35%, 4px);
+    width: max-content;
+    padding: 6px 11px;
+    border: 1px solid #ffffff45;
+    border-radius: 9px;
+    background: #071c3fef;
+    box-shadow: 0 5px 16px #08183430;
+    color: white;
+    font-size: 16px;
+    font-weight: 550;
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+  }
+  .biz-slides button:focus-visible::before {
+    transform: translate(35%, 0);
+    opacity: 1;
+    visibility: visible;
+  }
+}
+@media (min-width: 771px) and (hover: hover) {
+  .biz-slides button:hover::before {
+    transform: translate(35%, 0);
+    opacity: 1;
+    visibility: visible;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .biz-slides button::before { transition: opacity .16s, transform .2s; }
+  .biz-slides button[aria-pressed="true"] .biz-slide-meter {
+    background: #bdd9ff63;
+    box-shadow: inset 0 0 0 1px #ffffff45, 0 1px 4px #061e4538;
+  }
+  .biz-slides [aria-pressed="true"] .biz-slide-meter::before {
+    content: "";
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #b2e2ff, #fff);
+    transform-origin: left;
+    animation: biz-slide-fill var(--biz-slide-duration) linear both paused;
+  }
+  .biz-landscape img {
+    transform-origin: 73% 40%;
+    animation: biz-slide-push var(--biz-slide-duration) ease-out both paused;
+  }
+  [data-carousel-running] .biz-landscape img:last-child,
+  [data-carousel-running] .biz-slides [aria-pressed="true"] .biz-slide-meter::before {
+    animation-play-state: running;
+  }
+}
+@keyframes biz-slide-fill {
+  from { transform: scaleX(.18); }
+  to { transform: scaleX(1); }
+}
+@keyframes biz-slide-push {
+  from { transform: scale(1); }
+  to { transform: scale(1.045); }
+}

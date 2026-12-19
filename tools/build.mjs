@@ -72,6 +72,11 @@ for (const name of ['data', 'business-sources', 'portal-worlds', 'music-playlist
 }
 
 let index = read('index.html');
+// The 3D entry shares index.html but never uses the flat homepage's profile
+// or footer. Ship them with the existing home entry, without another request.
+const profile = index.match(/<section id="about-us"[\s\S]*?<\/footer>/)?.[0];
+if (!profile) throw new Error('Missing homepage profile or footer');
+index = index.replace(profile, '<noscript><a id="about-us" href="about.html">关于 Li+</a></noscript>');
 const map = /<script type="importmap">([\s\S]*?)<\/script>/;
 const { imports } = JSON.parse(index.match(map)[1]);
 const alias = Object.fromEntries(Object.entries(imports).map(([key, value]) =>
@@ -85,6 +90,9 @@ const runtimeUrls = {
     builder.onLoad({ filter: /\.js$/ }, ({ path }) => {
       const source = relative(process.cwd(), path).split(sep).join('/');
       let contents = read(path);
+      if (source === 'navigation/home.js') {
+        contents = `document.getElementById('back-to-top').insertAdjacentHTML('beforebegin', ${JSON.stringify(profile)});\n` + contents;
+      }
       if (contents.includes('import.meta.url')) {
         const base = JSON.stringify('../' + source);
         contents = contents.replaceAll('import.meta.url', `new URL(${base}, import.meta.url).href`);
@@ -166,6 +174,12 @@ const startup = index.match(/<script>([\s\S]*?)<\/script>/)[1];
 const compact = await transform(startup, { loader: 'js', minify: true, charset: 'utf8', target });
 index = index.replace(startup, () => compact.code);
 page('index.html', index);
+// Keep the original text and links accessible without JavaScript.
+page('about.html', `<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>关于 Li+</title>
+<style>body{max-width:42em;margin:auto;padding:1.5em;font:18px/1.8 system-ui}
+.about-homestead,.about-countdown,button{display:none}img,svg{vertical-align:middle}
+details span{margin-right:1em}</style><body id="home"><a href="./">返回首页</a>${profile}</body></html>`);
 page('directory.html', read('directory.html').replace('navigation/directory.js', url(entry('navigation/directory.js'))));
 
 const scripts = [world, ...preloads];

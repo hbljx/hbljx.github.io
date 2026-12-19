@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
+import { indexDirectory, picksForDay } from '../navigation/business-discovery.js';
 
 const base = (process.argv[2] || readFileSync(new URL('.serve-url', import.meta.url), 'utf8').trim()).replace(/\/$/, '');
 const pixel = JSON.parse(readFileSync(new URL('../navigation/data.json', import.meta.url)));
@@ -15,6 +16,19 @@ const topicByUrl = new Map(groups.flatMap(group => group.items.map(site => [new 
 assert.equal(topicByUrl.size, sites.length, 'Every business source should have a distinct URL');
 assert.equal(new Set(sites.map(site => site.id)).size, sites.length, 'Source IDs must be unique for visits and favorites');
 assert.deepEqual(pixelUrls.filter(url => topicByUrl.has(url)), [], 'Pixel bookmarks and business sources must be separate');
+const pixelHosts = new Set(pixelUrls.map(url => new URL(url).hostname.replace(/^www\./, '')));
+const directory = indexDirectory({ groups });
+const dailyTopics = directory.filter(group => !group.feature);
+for (const site of directory.flatMap(group => group.items)) {
+  assert(!pixelHosts.has(site.host), 'Pixel host reused in business navigation: ' + site.host);
+}
+// Exactly six unseen sources, one per topic. Random tie-breaking must not displace them.
+const unseen = new Set(dailyTopics.slice(0, 6).map(group => group.items.at(-1).id));
+const visited = Object.fromEntries(sites.filter(site => !unseen.has(site.id)).map(site => [site.id, 1]));
+const selection = picksForDay(directory, visited, null, 0);
+assert.deepEqual(new Set(selection.picks.map(site => site.id)), unseen, 'Prefer unvisited sources');
+assert.deepEqual(dailyTopics.map((_, day) => picksForDay(directory, {}, null, day).question.id),
+  dailyTopics.map(topic => topic.id), 'Each topic gets one daily question per rotation');
 const landscapes = ['beijing', 'taiwan', 'shenzhen', 'xinjiang', 'tibet'];
 const engines = [
   ['baidu', 'https://www.baidu.com/s', 'wd'],
@@ -29,6 +43,7 @@ const errors = [];
 async function openPage(mobile) {
   const context = await browser.newContext({
     viewport: mobile ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    timezoneId: 'Asia/Shanghai',
     isMobile: mobile, hasTouch: mobile, reducedMotion: mobile ? 'no-preference' : 'reduce',
     storageState: { cookies: [], origins: [{ origin, localStorage: [
       { name: 'li-search-engine', value: 'google' },
@@ -38,16 +53,17 @@ async function openPage(mobile) {
   await context.route(url => url.origin !== origin, route => route.fulfill({ body: 'Mock destination', contentType: 'text/html' }));
   const page = await context.newPage();
   if (mobile) {
-    // Exercise autoplay without waiting through several eight-second intervals.
-    await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
-    await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
+    // The second carousel interval crosses local midnight, while UTC stays on January 1.
+    await page.clock.install({ time: new Date('2026-01-01T23:59:44+08:00') });
+    await page.clock.pauseAt(new Date('2026-01-01T23:59:45+08:00'));
   }
   page.on('pageerror', error => errors.push(error.message));
   const pixelResources = [];
   const banners = new Set();
   page.on('request', request => {
-    if (/\/assets\/scenes\/hero[^/]*\.webp|\/vendor\/three\//.test(request.url())) pixelResources.push(request.url());
-    const image = new URL(request.url()).pathname.match(/\/assets\/ui\/business\/(\w+)\.webp$/)?.[1];
+    const { pathname } = new URL(request.url());
+    if (/\/navigation\/data\.json$|\/assets\/scenes\/hero[^/]*\.webp|\/vendor\/three\//.test(pathname)) pixelResources.push(request.url());
+    const image = pathname.match(/\/assets\/ui\/business\/(\w+)\.webp$/)?.[1];
     if (landscapes.includes(image)) banners.add(image);
   });
   // Detect obsolete reads as well as writes, even if the app catches exceptions.
@@ -71,7 +87,7 @@ async function openPage(mobile) {
   assert.equal(await page.locator('#business-shell a[href*="directory.html"]').count(), 0);
   assert.equal(await page.locator('#business-shell :is(a,button)').filter({ hasText: /目录(与备份)?管理/ }).count(), 0);
   assert(await page.locator('.biz-header a[href*="view=3d"]').count());
-  assert.deepEqual(pixelResources, [], 'Opening the business layout should not start the pixel scene');
+  assert.deepEqual(pixelResources, [], 'Business startup must not load pixel bookmarks or scenes');
   assert.equal(await page.locator('.biz-search :checked').inputValue(), 'baidu');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), page.viewportSize().width);
   await checkToday(page);
@@ -90,6 +106,76 @@ async function checkToday(page) {
   for (const { topic, url } of cards) {
     assert(topicByUrl.has(url) && topicByUrl.get(url) === topic, 'Unexpected source or topic: ' + url);
   }
+  const question = await page.locator('#biz-intro [data-question] span').textContent();
+  assert(dailyTopics.some(topic => topic.question === question), 'Unknown daily question: ' + question);
+  return { question, cards };
+}
+
+async function checkLayout(page, mobile = false) {
+  const cards = page.locator('.biz-card:visible');
+  assert.equal(await cards.count(), 6);
+  const bounds = await cards.evaluateAll(nodes => nodes.map(card => {
+    const { left, right, top, bottom } = card.getBoundingClientRect();
+    return { topic: card.dataset.topic, left, right, top, bottom, overflow: card.scrollWidth > card.clientWidth };
+  }));
+  const { width } = page.viewportSize();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+  assert.deepEqual(bounds.filter(c => c.overflow || c.left < 0 || c.right > width), [], 'Card overflows horizontally');
+  if (mobile) {
+    assert(bounds.every((c, i) => !i || c.top >= bounds[i - 1].bottom), 'Mobile cards must stack in one column');
+  }
+  const tooSmall = await page.evaluate(() => [
+    '.biz-brand', '#biz-title', '[data-calendar] span', '.biz-search label span', '#biz-query', '.biz-box button',
+    '#biz-filter', '.biz-categories .biz-category-main', '[data-question] span',
+    '.biz-card .biz-byline', '.biz-card strong', '.biz-card small',
+  ].flatMap(selector => {
+    const visible = [...document.querySelectorAll(selector)].filter(el => el.getClientRects().length);
+    if (!visible.length) return [selector + ' is missing'];
+    const min = Math.min(...visible.map(el => parseFloat(getComputedStyle(el).fontSize)));
+    return min < 16 ? [selector + ' is ' + min + 'px'] : [];
+  }));
+  assert.deepEqual(tooSmall, [], 'Primary business text must be at least 16px at width ' + width);
+}
+
+async function checkReader(page) {
+  const reader = page.locator('dialog#biz-reader');
+  const hrefs = locator => locator.locator('a').evaluateAll(links => links.map(a => a.href));
+  const close = async () => {
+    await page.keyboard.press('Escape');
+    await reader.waitFor({ state: 'hidden' });
+  };
+  const [first, second] = await hrefs(page.locator('.biz-card'));
+  await page.locator('.biz-card button[data-preview]').first().click();
+  await reader.waitFor();
+  assert.deepEqual(await hrefs(reader), [first]);
+  const domain = reader.locator('a span');
+  assert.equal(await domain.innerText(), new URL(first).hostname.replace(/^www\./, ''));
+  assert(await domain.evaluate(node => parseFloat(getComputedStyle(node).fontSize) >= 16));
+  await reader.locator('button[data-step="1"]').click();
+  assert.deepEqual(await hrefs(reader), [second]);
+  await reader.locator('button[data-step="-1"]').click();
+  assert.deepEqual(await hrefs(reader), [first]);
+  await close();
+
+  await page.locator('.biz-header nav [data-feature]').click();
+  await page.locator('button[data-compare]').click();
+  const pair = reader.locator('.biz-pair');
+  const slots = [0, 1].map(i => pair.locator('select[data-slot="' + i + '"]'));
+  await slots[0].waitFor();
+  const options = await Promise.all(slots.map(slot => slot.inputValue()));
+  const links = await hrefs(pair);
+  assert.equal(links.length, 2);
+  assert.notEqual(links[0], links[1], 'Compare two different original sources');
+  const featureUrls = urlsOf(groups.find(group => group.feature).items);
+  assert(links.every(url => featureUrls.includes(url)), 'Comparison must use the featured sources');
+  for (const [i, slot] of slots.entries()) {
+    await slot.selectOption(options[1 - i]);
+    options.reverse();
+    links.reverse();
+    assert.deepEqual(await Promise.all(slots.map(select => select.inputValue())), options);
+    assert.deepEqual(await hrefs(pair), links, 'Choosing the same perspective must swap the source links');
+  }
+  await close();
 }
 
 async function selectedBanner(page, name) {
@@ -125,15 +211,23 @@ async function switchStyle(page, style) {
 
 try {
   const page = await openPage(false);
+  for (const width of [320, 375, 590, 680, 820, 961, 1024, 1152, 1241, 1280]) {
+    await page.setViewportSize({ width, height: 720 });
+    await checkLayout(page, width <= 720);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   const initial = await cardUrls(page);
   await page.locator('button[data-shuffle]').click();
   await checkToday(page);
   assert.notDeepEqual(await cardUrls(page), initial, 'Shuffle should show a different set of sources');
+  await page.locator('[data-undo]').click();
+  assert.deepEqual(await cardUrls(page), initial, 'Restore the previous group');
   await page.locator('button[data-question]').first().click();
   const topicId = await page.locator('.biz-categories [data-category][aria-pressed="true"]').getAttribute('data-category');
   const topic = groups.find(group => group.id === topicId);
   assert(topic, 'The featured question should open a topic');
   assert.deepEqual(await cardUrls(page), urlsOf(topic.items));
+  await checkReader(page);
   await category(page, 'today').click();
   for (const name of landscapes.slice(1)) {
     await page.locator('.biz-hero [data-landscape="' + name + '"]').click();
@@ -242,15 +336,23 @@ try {
   await page.context().close();
 
   const phone = await openPage(true);
+  await checkLayout(phone, true);
+  const evening = await checkToday(phone);
   await phone.clock.runFor(8300);
   await selectedBanner(phone, 'taiwan');
   await phone.locator('.biz-hero [data-playback]').click();
   await phone.clock.runFor(8300);
   await selectedBanner(phone, 'taiwan');
+  const midnight = await checkToday(phone);
+  assert.notEqual(midnight.question, evening.question, 'Daily question must change at local midnight');
+  assert.notDeepEqual(midnight.cards, evening.cards, 'Refresh the six picks on an open tab at midnight');
   await phone.locator('.biz-hero [data-playback]').click();
   await phone.clock.runFor(8300);
   await selectedBanner(phone, 'shenzhen');
   await phone.clock.resume();
+  await phone.reload();
+  await phone.locator('.biz-card').first().waitFor();
+  assert.deepEqual(await checkToday(phone), midnight, 'Reload must preserve the daily question and ordered cards');
   await phone.locator('.biz-categories [data-catalog]').click();
   await phone.locator('#biz-catalog [data-category="' + topic.id + '"]').click();
   await phone.locator('#biz-catalog').waitFor({ state: 'hidden' });
@@ -260,7 +362,7 @@ try {
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth), phone.viewportSize().width);
   assert.deepEqual(errors, []);
   console.log('PASS business navigation:', expected.length, 'sources in', groups.length, 'topics,', pixelUrls.length,
-    'pixel links, daily picks, carousel, search, four engines, visits, favorites, layouts and mobile switching');
+    'pixel links, daily picks, reader, comparison, carousel, search, four engines, visits, favorites, layouts and mobile switching');
 } finally {
   await browser.close();
 }

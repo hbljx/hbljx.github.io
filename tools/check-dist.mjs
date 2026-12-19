@@ -20,24 +20,28 @@ const browser = await chromium.launch({ channel: 'chrome', args })
   .catch(() => chromium.launch({ args }));
 try {
   for (const [mode, path, width] of [
-    ['home', '/', 1280], ['directory', '/project/directory.html?zone=blog', 390],
+    ['home', '/', 1280], ['business', '/project/?style=business', 1280],
+    ['profile', '/project/about.html', 390], ['directory', '/project/directory.html?zone=blog', 390],
     ['3D', '/project/?view=3d', 390],
   ]) {
     const base = 'http://127.0.0.1' + (path.startsWith('/project/') ? '/project/' : '/');
-    const page = await browser.newPage({ viewport: { width, height: 844 } });
+    const page = await browser.newPage({ viewport: { width, height: 844 }, javaScriptEnabled: mode !== 'profile' });
     const errors = [], scripts = [];
     let bytes = 0;
     page.on('pageerror', error => errors.push(error.message));
     await page.route('**/*', async route => {
       const url = route.request().url();
       const name = url.startsWith(base) && decodeURIComponent(url.slice(base.length).split('?')[0] || 'index.html');
+      if (mode === 'business' && name === 'navigation/data.json') errors.push('Unexpected pixel directory request ' + url);
       const file = name && resolve(root, name);
       if (!file || !file.startsWith(resolve(root) + sep) || !statSync(file, { throwIfNoEntry: false })?.isFile()) {
         errors.push('Unexpected request ' + url);
         return route.fulfill({ status: 404 });
       }
       const body = readFileSync(file);
-      bytes += /\.(html|js|css|json|svg|lrc)$/.test(name) ? gzipSync(body).length : body.length;
+      const size = /\.(html|js|css|json|svg|lrc)$/.test(name) ? gzipSync(body).length : body.length;
+      if (process.env.REPORT_SIZES) console.log(mode, size, name);
+      bytes += size;
       if (name.endsWith('.js')) scripts.push(name);
       return route.fulfill({ path: file });
     });
@@ -48,14 +52,22 @@ try {
         null, { timeout: 90000 });
       assert.equal(await page.evaluate(() => window.__homeStartupError?.message), undefined);
       assert(bytes < 500_000, '3D exceeds 500 KB at ' + bytes + ' bytes');
+    } else if (mode === 'profile') {
+      await page.waitForSelector('#about-us .about-notes');
+    } else if (mode === 'business') {
+      const cards = page.locator('#business-shell .biz-card:visible');
+      await cards.first().waitFor();
+      assert.equal(await cards.count(), 6, 'The Pages project subpath must load six business cards');
     } else if (mode === 'directory') {
       await page.waitForSelector('body[data-ready="true"] .site-card');
     } else {
       await page.waitForSelector('.room-card');
+      assert.equal(await page.locator('#flat-home #about-us').count(), 1);
+      assert.equal(await page.locator('#flat-home .home-footer').count(), 1);
       await page.waitForSelector('.search-environment[data-effect-ready]');
       assert(!scripts.some(name => name.includes('/main-')), 'Homepage loaded the 3D world');
     }
-    assert(scripts.length && scripts.every(name => /-[A-Z0-9]{8}\.js$/.test(name)), scripts.join(', '));
+    if (mode !== 'profile') assert(scripts.length && scripts.every(name => /-[A-Z0-9]{8}\.js$/.test(name)), scripts.join(', '));
     assert.deepEqual(errors, []);
     console.log(`${mode}: ${scripts.length} scripts, ${bytes} bytes (gzip estimate)`);
     await page.close();

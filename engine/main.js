@@ -69,8 +69,21 @@ for (const img of document.querySelectorAll('img[data-icon]')) img.src = icon(im
 const arrivedBy = arrival();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-let bootFailed = false, bootRenderer = null, bootPhase = 'renderer';
+let bootFailed = false, bootRenderer = null, bootPhase = 'renderer', plainShown = false;
+function copyText(value) {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(value).catch(() => fallbackCopy(value));
+  return Promise.resolve(fallbackCopy(value));
+}
+function fallbackCopy(value) {
+  const input = Object.assign(document.createElement('textarea'), { value });
+  input.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
+  document.body.append(input); input.select();
+  try { document.execCommand('copy'); } catch {}
+  input.remove();
+}
 function plain(error = null) {
+  if (plainShown) return;
+  plainShown = true;
   hideLoading();
   document.documentElement.classList.remove('world-booting');
   document.documentElement.classList.add('world-failed');
@@ -92,23 +105,46 @@ function plain(error = null) {
   }
   if (error?.webglContext) {
     // The browser itself refused to draw 3D: say what to change there.
+    const edge = /\bEdg\//.test(navigator.userAgent);
+    const chromium = edge || /Chrom(?:e|ium)\//i.test(navigator.userAgent);
+    const restartUrl = edge ? 'edge://restart' : 'chrome://restart';
+    const gpuUrl = edge ? 'edge://gpu' : 'chrome://gpu';
     const message = $('#startupMessage');
     if (message) {
       const [zh, en] = error.webglSupport === 'webgl1'
         ? ['当前浏览器只支持旧版 WebGL 1，3D 世界需要 WebGL 2。请把浏览器更新到最新版（Chrome、Edge、Firefox 或 Safari 15 以上）后再试，下面的内容可以继续阅读。',
           'This browser only offers the older WebGL 1, and the 3D world needs WebGL 2. Update the browser (Chrome, Edge, Firefox or Safari 15+) and try again, or keep reading below.']
-        : ['浏览器暂时无法用显卡绘制 3D 画面。请在浏览器设置中开启“使用图形加速 / 硬件加速”，然后完全关闭并重新打开浏览器再试；Chrome 可在地址栏打开 chrome://gpu（Edge 为 edge://gpu）查看 WebGL2 是否可用。仍不行的话请更新显卡驱动。下面的内容可以继续阅读。',
-          'The browser can’t use the graphics card for 3D right now. Turn on “Use graphics / hardware acceleration” in the browser’s settings, quit and reopen the browser, then try again; in Chrome, chrome://gpu (edge://gpu in Edge) shows whether WebGL2 is available. If it still fails, update the graphics driver. You can keep reading below.'];
+        : chromium
+          ? [`浏览器的显卡加速当前已暂停（常见于 GPU 进程崩溃次数达上限，或硬件加速被关闭）。注意：直接点右上角 × 关闭窗口不会退出后台进程，请在地址栏粘贴 ${restartUrl} 并回车以彻底重启浏览器（会自动恢复所有标签页）；若仍不行，请到浏览器设置中开启“使用图形加速”，或在 ${gpuUrl} 查看 WebGL 状态。下面的内容可以继续阅读。`,
+            `Browser graphics acceleration is currently paused (often after a GPU process crash limit, or if hardware acceleration is off). Closing the window (×) keeps background processes running — paste ${restartUrl} in the address bar and press Enter to fully restart the browser (your tabs will reopen). If it still fails, turn on graphics acceleration in Settings or check ${gpuUrl}. You can keep reading below.`]
+          : ['浏览器暂时无法用显卡绘制 3D 画面。请在浏览器设置中开启“使用图形加速 / 硬件加速”，完全退出并重新打开浏览器后再试，或更新显卡驱动。下面的内容可以继续阅读。',
+            'The browser can’t use the graphics card for 3D right now. Turn on hardware acceleration in the browser’s settings, quit and reopen the browser, or update the graphics driver. You can keep reading below.'];
       message.dataset.zh = zh; message.dataset.en = en;
       message.textContent = t(zh, en);
     }
+    if (chromium && error.webglSupport !== 'webgl1' && $('#retry3D')) {
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'mc-button';
+      copyBtn.dataset.zh = `复制 ${restartUrl}`;
+      copyBtn.dataset.en = `Copy ${restartUrl}`;
+      copyBtn.textContent = t(copyBtn.dataset.zh, copyBtn.dataset.en);
+      copyBtn.addEventListener('click', async () => {
+        await copyText(restartUrl);
+        copyBtn.dataset.zh = '已复制，请粘贴到地址栏回车';
+        copyBtn.dataset.en = 'Copied — paste in address bar';
+        copyBtn.textContent = t(copyBtn.dataset.zh, copyBtn.dataset.en);
+      });
+      $('#retry3D').after(copyBtn);
+    }
   }
   if (error) {
-    window.__homeStartupError = { phase: bootPhase, message: error.message || String(error), ...(error.webglSupport && { webgl: error.webglSupport }) };
+    const tag = error.gpuDisabled ? 'gpu-disabled' : error.webglSupport;
+    window.__homeStartupError = { phase: bootPhase, message: error.message || String(error), ...(tag && { webgl: tag }) };
     // One quiet line with the cause, so a screenshot is enough to diagnose it.
     const detail = document.createElement('p');
     detail.className = 'startup-detail';
-    detail.textContent = `${bootPhase} · ${window.__homeStartupError.message}${error.webglSupport ? ` (${error.webglSupport})` : ''}`;
+    detail.textContent = `${bootPhase} · ${window.__homeStartupError.message}${tag ? ` (${tag})` : ''}`;
     $('#startupMessage')?.after(detail);
   }
   for (const el of document.querySelectorAll('#pages [data-icon]')) el.style.setProperty('--icon', `url(${icon(el.dataset.icon).url})`);
@@ -133,19 +169,37 @@ else boot().catch(err => {
 });
 
 async function boot() {
+  let backdropReady = false;
   const quality = detectQuality();
   progress(0.12, t('正在初始化画面', 'Initializing graphics'));
   await nextFrame();
   let stage;
   try { stage = createStage($('#world'), quality); }
   catch (error) {
-    if (!error.webglContext) throw error;
+    if (!error.webglContext || error.webglSupport === 'webgl1' || error.gpuDisabled) throw error;
     // A browser whose GPU process is restarting refuses contexts for a moment.
     console.warn('WebGL context refused, retrying once:', error.webglSupport);
-    await new Promise(resolve => setTimeout(resolve, 900));
+    await new Promise(resolve => setTimeout(resolve, 700));
     stage = createStage($('#world'), quality);
   }
   bootRenderer = stage.renderer;
+  let lostTimer = 0;
+  stage.renderer.domElement.addEventListener('webglcontextlost', () => {
+    clearTimeout(lostTimer);
+    lostTimer = setTimeout(() => {
+      if (bootFailed || !stage.renderer.getContext()?.isContextLost?.()) return;
+      bootFailed = true;
+      const err = new Error('WebGL context lost and was not restored.');
+      err.webglContext = true; err.webglSupport = 'none'; err.gpuDisabled = true;
+      $('#world').replaceChildren();
+      delete window.__home;
+      plain(err);
+    }, 4000);
+  });
+  stage.renderer.domElement.addEventListener('webglcontextrestored', () => {
+    clearTimeout(lostTimer);
+    backdropReady = false;
+  });
   bootPhase = 'world';
   progress(0.3, t('正在搭建像素家园', 'Building the island'));
   await nextFrame();
@@ -1083,7 +1137,6 @@ async function boot() {
   let mapClock = 0, promptClock = 0, hoverClock = 0;
   let hudShown = false;
   let wasPaused = false;
-  let backdropReady = false;
   // Lying still on the pool's floor, looking up, the HUD fades away until the
   // next touch, key or mouse movement.
   let quiet = false, lastInput = performance.now(), underwater = null;

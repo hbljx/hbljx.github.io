@@ -15,6 +15,7 @@ export function indexDirectory(data) {
   }
   return data.groups.map(group => {
     register(group.id);
+    if (!/^[a-z0-9-]+$/.test(group.icon) || !/^[a-z]+$/.test(group.color)) throw new Error('Invalid topic style');
     if (!group.items.length) throw new Error('Empty topic');
     const items = group.items.map(item => {
       register(item.id);
@@ -22,7 +23,7 @@ export function indexDirectory(data) {
       if (url.protocol !== 'https:' || url.username || url.password) throw new Error('Invalid URL');
       const host = url.hostname.replace(/^www\./i, '');
       const keys = [item.name, item.prompt, ...item.aliases].map(normalize);
-      const context = [group.title, group.question, item.description, item.format, item.date || ''].map(normalize);
+      const context = [group.title, group.question, item.description, item.format, item.date || '', item.perspective || ''].map(normalize);
       return { ...item, url: url.href, host, topic: group.id, keys, context };
     });
     return { ...group, items };
@@ -36,7 +37,7 @@ export function ranked(sites, keyword) {
     if (site.keys[0] === q) return 0;
     if (site.keys.includes(q)) return 1;
     if (site.keys.some(value => value.includes(q))) return 2;
-    if (site.host.includes(q.replace(/^www\./, ''))) return 3;
+    if (site.host.includes(q.replace(/^www\.(?=.)/, ''))) return 3;
     if (site.context.some(value => value.includes(q))) return 4;
     return 5;
   }
@@ -53,7 +54,7 @@ export function picksForDay(groups, visits, previous, day, shuffle = false) {
   const old = new Set(previous?.ids || []);
   const count = Math.min(pool.length, 6);
   const kept = pool.flatMap(group => group.items.filter(site => old.has(site.id)));
-  if (!shuffle && day === previous?.day && kept.length === count && new Set(kept.map(s => s.topic)).size === count) {
+  if (!shuffle && day === previous?.day && previous.ids.length === count && kept.length === count && new Set(kept.map(s => s.topic)).size === count) {
     const byId = new Map(kept.map(site => [site.id, site]));
     return { question, picks: previous.ids.map(id => byId.get(id)) };
   }
