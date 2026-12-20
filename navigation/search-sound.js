@@ -66,13 +66,13 @@ export function mountSearchSound(stage, status) {
       if (track === next) { track = null; button.title = '环境音暂时不可用'; }
     }
   }
-  function unlock() {
+  function unlock(waitForScene = false) {
     if (muted) return;
     try {
       context ??= new (window.AudioContext || window.webkitAudioContext)();
       if (context.state !== 'running') context.resume().catch(() => {});
       updateButton();
-      sync();
+      if (!waitForScene) sync();
     } catch { button.hidden = true; }
   }
   button.addEventListener('click', () => {
@@ -83,9 +83,11 @@ export function mountSearchSound(stage, status) {
   });
   function gesture(event) {
     if (button.contains(event.target) || !event.target.closest('.site-search,.search-observatory')) return;
-    if (context?.state !== 'running' || !track) unlock();
+    // A label click precedes the radio change. Unlock now, but let show()
+    // choose the clip once the newly requested scene is displayed.
+    if (context?.state !== 'running' || !track) unlock(!!event.target.closest('.search-engines label'));
   }
-  stage.addEventListener('click', gesture);
+  stage.addEventListener('click', gesture, true);
   stage.addEventListener('keydown', gesture);
   stage.addEventListener('pointerup', event => {
     if (event.target.matches('.search-observatory')) gesture(event);

@@ -247,7 +247,9 @@ export function createIslandDoors(obstacles, additionalDoors = []) {
     // Plan through doors that will open on approach, while keeping their
     // physical collision closed until the animated leaf has cleared the path.
     walkPath(player, x, z, nav) {
-      const closed = doors.filter(door => door.blocking && Math.abs(player.floorY - door.interactY) < .85);
+      const start = player.floorY, end = nav.heightAt(x, z);
+      const closed = doors.filter(door => door.blocking && door.interactY >= Math.min(start, end) - .85 &&
+        door.interactY <= Math.max(start, end) + .85);
       if (!closed.length) return null;
       try {
         planning = true;

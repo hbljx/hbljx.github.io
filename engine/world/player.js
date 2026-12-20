@@ -41,7 +41,7 @@ const SEA_STROKES = ['freestyle', 'butterfly', 'backstroke'];
 const smooth = t => t * t * (3 - 2 * t);
 const openWaterPoint = (x, z) => ({ x, z });
 
-export function createPlayer({ avatar, nav, grid = null, ground = null, sea = null, onArrive, onWater }) {
+export function createPlayer({ avatar, nav, grid = null, ground = null, doors = null, sea = null, onArrive, onWater }) {
   ground?.setNav(nav);
   const pos = new THREE.Vector3(SPAWN.x, 0, SPAWN.z);
   let heading = SPAWN.heading, y = 0, vy = 0, speed = 0;
@@ -106,8 +106,10 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
       return { ...next, level: nav.heightAt(next.x, next.z), island: null, standing: null };
     }
     let next = candidate(dx, dz);
+    // Airborne movement is resolved horizontally before gravity. Wait at a
+    // riser until the feet clear it, or the vertical sweep starts inside it.
     const obstructed = step => hitsActor(step.x, step.level, step.z) ||
-      (mode === 'air' && y > step.level && travel(step.x, y, step.z) < 1);
+      (mode === 'air' && (step.level > y + 1e-6 || travel(step.x, y, step.z) < 1));
     if (obstructed(next)) {
       const xOnly = candidate(dx, 0), zOnly = candidate(0, dz);
       const xMoves = Math.hypot(xOnly.x - pos.x, xOnly.z - pos.z) > 0.001 && !obstructed(xOnly);
@@ -183,8 +185,11 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
   function cancel() { path = null; goal = null; then = null; rush = false; through = false; }
   function goTo(x, z, station = null) {
     if (mode !== 'ground') return false;
+    // Station visits and autonomous walkers can start on a different floor
+    // from a scheduled door. Only planning may assume the leaf will open.
+    const route = () => nav.findPath(pos, { x, z }) || doors?.walkPath({ pos, floorY: y }, x, z, nav);
     if (island && nav.canStand(pos.x, pos.z, level) && nav.canStand(x, z)) {
-      const found = nav.findPath(pos, { x, z });
+      const found = route();
       if (found) { island = null; standing = null; level = nav.heightAt(pos.x, pos.z); path = found; goal = station; return true; }
     }
     if (island) {
@@ -192,7 +197,7 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
       if (!stand) return false;
       path = [stand]; goal = station; return true;
     }
-    const found = nav.findPath(pos, { x, z });
+    const found = route();
     if (!found) return false;
     path = found; goal = station; return true;
   }
@@ -630,7 +635,10 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     leaveWater(0.6);
     cancel(); ladder = null; pilot = null; velocity.set(0, 0, 0); vy = 0;
     const a = target.anchor, n = target.normal || [0, 1, 0], ledge = Math.abs(n[1]) < 0.5;
-    const end = ledge ? { x: a.x + n[0] * 0.45, y: a.y - 1.7, z: a.z + n[2] * 0.45 }
+    // Leave clearance for the whole body while rising along a wall. A low
+    // anchor must not pull the feet below both the start and landing floors.
+    const reach = BODY_RADIUS + .04;
+    const end = ledge ? { x: a.x + n[0] * reach, y: Math.max(a.y - 1.7, Math.min(y, target.y)), z: a.z + n[2] * reach }
       : { x: target.x, y: target.y + (target.y > y + 0.5 ? 0.8 : 0.05), z: target.z };
     const d = Math.hypot(end.x - pos.x, end.y - y, end.z - pos.z);
     zip = { from: { x: pos.x, y, z: pos.z }, end, to: target, t: -0.1, pull: THREE.MathUtils.clamp(d / 34, 0.22, 1.6), hop: ledge ? 0.34 : 0.14, peak: Math.max(target.y, a.y) + 1, ledge, released: false };
@@ -651,7 +659,7 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
       zip.released = true; web.visible = false;
       const u = Math.min(1, (zip.t - zip.pull) / zip.hop);
       // On a ledge, rise past the edge before moving onto the top.
-      const across = zip.ledge ? THREE.MathUtils.smoothstep(u, 0.35, 0.9) : u;
+      const across = zip.ledge ? THREE.MathUtils.smoothstep(u, 0.6, 0.95) : u;
       x = end.x + (to.x - end.x) * across; z = end.z + (to.z - end.z) * across;
       feet = zip.ledge
         ? (u < 0.6 ? end.y + (zip.peak - end.y) * Math.sin((u / 0.6) * Math.PI / 2) : zip.peak + (to.y - zip.peak) * ((u - 0.6) / 0.4) ** 2)

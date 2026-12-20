@@ -60,6 +60,25 @@ try {
       await page.waitForFunction(()=>document.querySelector('.search-observatory').getBoundingClientRect().width>500);
       assert(await model.evaluate(el=>el.width>=el.clientWidth*1.34 && el.height>=el.clientHeight*1.34));
       await page.setViewportSize({width:1440,height:900});
+      const restored = await model.evaluate(async el => {
+        const gl = el.getContext('webgl2');
+        const ext = gl.getExtension('WEBGL_lose_context');
+        if (!ext) return 'unsupported';
+        const once = name => new Promise(resolve=>el.addEventListener(name, resolve, {once:true}));
+        const lost = once('webglcontextlost');
+        ext.loseContext();
+        await lost;
+        if (el.parentNode.hasAttribute('data-effect-visible')) return 'not suspended';
+        const ready = once('webglcontextrestored');
+        await new Promise(resolve=>setTimeout(resolve,100));
+        ext.restoreContext();
+        await ready;
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        return !gl.isContextLost() && gl.drawingBufferWidth === el.width &&
+          el.parentNode.hasAttribute('data-effect-visible') && el.hasAttribute('data-interactive');
+      });
+      if (restored !== 'unsupported') assert.equal(restored,true,'WebGL restore without reload');
+      console.log('OK scroll/resize resolution, WebGL restore:',restored);
     }
     if(i>=4) {
       // With the weather frozen, a camera gesture must actually change the pixels.

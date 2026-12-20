@@ -64,6 +64,7 @@ try {
   for (const [engineId, scene] of [['baidu','a'],['bing','b'],['google','c'],['yuanbao','d']]) {
     await engine(engineId);
     await page.waitForFunction(id => clips.at(-1)?.scene === id && !clips.at(-1).ended, scene);
+    if (scene === 'a') assert.deepEqual([...files], ['beijing.mp3'], 'First click must not fetch the old scene');
     const current = await page.evaluate(() => clips.at(-1));
     assert(Math.abs(current.duration - 30) < .1 && current.edges < .05, JSON.stringify(current));
   }

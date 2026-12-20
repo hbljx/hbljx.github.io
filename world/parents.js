@@ -10,8 +10,8 @@ const ACTIVITIES = ['reading', 'treadmill', 'basketball', 'cooking', 'tv', 'gami
 const ACTIVITY_DURATION = 60;
 const SIDE_STEPS = [[.8, 0], [-.8, 0], [0, .8], [0, -.8]];
 const LIBRARY_SEATS = [
-  { id: 'library', activityId: 'reading', at: LIBRARY.at, floor: 0, anchor: LIBRARY.male, yaw: Math.PI, seatHeight: LIBRARY.seatHeight },
-  { id: 'library-companion', activityId: 'reading', at: [LIBRARY.approach.x, LIBRARY.approach.z], floor: 0, anchor: LIBRARY.female, yaw: Math.PI, seatHeight: LIBRARY.seatHeight },
+  { id: 'library', activityId: 'reading', at: LIBRARY.at, floor: LIBRARY.parquetHeight, anchor: LIBRARY.male, yaw: Math.PI, seatHeight: LIBRARY.seatHeight },
+  { id: 'library-companion', activityId: 'reading', at: [LIBRARY.approach.x, LIBRARY.approach.z], floor: LIBRARY.parquetHeight, anchor: LIBRARY.female, yaw: Math.PI, seatHeight: LIBRARY.seatHeight },
 ];
 
 function createParentAvatar(name, colors) {
@@ -114,10 +114,11 @@ function createParentAvatar(name, colors) {
   }
 
   // The end of each chain is set by a seat, handle, pedal or held prop.
-  function reach(side, target, leg, shoePitch, knee = null) {
+  function reach(side, target, leg, shoePitch, knee = null, cycling = false) {
     const x = side * (leg ? .105 : .3), y = leg ? .67 : 1.32;
     const upper = leg ? .31 : .30, lower = leg ? .255 : .265;
-    origin.set(x, y, 0);
+    // Straddle the saddle while keeping the shoe on the outer pedal.
+    origin.set(cycling ? side * .235 : x, y, 0);
     if (knee) joint.copy(knee);
     else {
       dir.subVectors(target, origin);
@@ -145,7 +146,7 @@ function createParentAvatar(name, colors) {
       body.position.set(0, .67 * (1 - Math.cos(pose.pitch)), -.67 * Math.sin(pose.pitch));
       for (let i = 0; i < 2; i++) {
         reach(i * 2 - 1, pose.hands[i], false, 0);
-        reach(i * 2 - 1, pose.feet[i], true, -pose.pitch, pose.seated ? pose.knees[i] : null);
+        reach(i * 2 - 1, pose.feet[i], true, -pose.pitch, pose.seated ? pose.knees[i] : null, pose.cycling);
       }
       headAngles.set(pose.headPitch, pose.headYaw, 0);
       head.makeRotationFromEuler(headAngles).multiply(rotate.makeTranslation(0, -1.39, 0));
@@ -202,7 +203,7 @@ export function createParents({ stage, world, nav }, activities, femaleRoutine) 
   ];
   const residents = specs.map(spec => {
     const avatar = createParentAvatar(spec.name, spec.colors);
-    const actor = createPlayer({ avatar, nav, grid: world.grid, ground: world.ground });
+    const actor = createPlayer({ avatar, nav, grid: world.grid, ground: world.ground, doors: world.animated.doors });
     stage.scene.add(avatar.root);
     actor.restore(...spec.start, Math.PI);
     return { avatar, actor, perform: createParentPerformance(avatar, activities),

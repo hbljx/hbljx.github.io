@@ -4,7 +4,7 @@ import { HOUSE_COLORS as colors } from './house-palette.js';
 
 export const LIBRARY = {
   at: [-21.5, -19.25], male: [-21.5, 0, -20.5], female: [-18.5, 0, -20.5], seatHeight: .58,
-  approach: {x:-18.5,y:0,z:-19.25},
+  approach: {x:-18.5,y:0,z:-19.25}, parquetHeight: .018,
 };
 export const CINEMA = {
   at: [7.4, -19.55], male: [4.15, 0, -22.1], female: [5.85, 0, -22.1], seatHeight: .74,
@@ -71,7 +71,7 @@ export function buildSharedRooms(B, obstacles, lighting) {
     {tex:'white_brick',tint:colors.parchment});
 
   // Library: two banks of actual books, a shared desk and two reading chairs.
-  B.box(-20,0,-22.4,10.9,.018,9.4,{tex:'parquet'});
+  B.box(-20,0,-22.4,10.9,LIBRARY.parquetHeight,9.4,{tex:'parquet'});
   const bookColors=[0x35585b,0xa16b4a,0xb5a56f,0x71657c,0x6c805e,0xdbc7a1];
   function shelf(x,z,w,yaw=0){
     B.at(x,0,z,yaw,()=>{

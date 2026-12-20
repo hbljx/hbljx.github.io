@@ -68,6 +68,12 @@ try {
       const distance=Math.hypot(p.pos.x-x,p.y-y,p.pos.z-z);
       check('web stops at '+name,p.flying && distance>.25 && distance<Math.hypot(tx-x,ty-y,tz-z)-1);
     }
+    for(const height of [1,2]){
+      p.restore(-24,0,1,0);
+      p.zipTo({x:-21.7,y:0,z:1,anchor:{x:-21,y:height,z:1},normal:[-1,0,0]});
+      tick({},32,.05);
+      check('web lands outside wall at '+height,p.mode==='ground'&&Math.abs(p.pos.x+21.7)<.01&&Math.abs(p.y)<.01);
+    }
     reset(.5,0,14,false);
     doors.update(1,nav,[p]);
     p.anchor(.5,0,16.3,0);
@@ -77,12 +83,32 @@ try {
     check('door closes once clear',doors.collides(.5,0,16.3));
     doors.interact(p,nav);doors.update(1,nav,[p]);
     check('open door clears passage but retains leaf',!doors.collides(.5,0,16.3)&&doors.collides(-2,0,17.6));
+    // Exercise the night-time configuration regardless of the local clock.
+    p.restore(-5,5.5,-3.2,0);doors.update(1,nav,[p]);
+    if(!doors.collides(-5,6,-3.88)){doors.interact(p,nav);doors.update(1,nav,[p]);}
+    p.restore(.5,0,5.8,0);doors.update(1,nav,[p]);
+    check('closed landing door blocks bodies',doors.collides(-5,6,-3.88));
+    const planned=p.goTo(-5,-5);
+    check('route plans across floors without opening door',planned&&doors.collides(-5,6,-3.88));
+    finish('landing door opens on approach',-5,6,-5);
     for (let i=0;i<24;i++) {
       const z=4-(i+.5)/3, floor=floorAt(-5,z);
       p.restore(-5,floor,z,0);p.jump();tick({},8);
       const jumped=p.y>floor+.5;
       tick({},35);
       check('stair '+(i+1),jumped&&p.mode==='ground'&&Math.abs(p.y-floor)<.01);
+      // Start one short frame from the riser. The first horizontal step
+      // must wait for lift-off, then forward movement should resume.
+      const edge=4-(i+1)/3+.02;
+      p.restore(-5,floorAt(-5,edge),edge,0);p.jump();
+      let clear=true;
+      for(let j=0;j<6;j++){
+        tick({z:-1,run:true},1,.05);
+        clear&&=p.y+.001>=floorAt(p.pos.x,p.pos.z);
+      }
+      tick({},45);
+      check('running jump on stair '+(i+1),clear&&p.pos.z<edge-.03&&p.mode==='ground'&&
+        Math.abs(p.y-floorAt(p.pos.x,p.pos.z))<.01);
     }
     function finish(name,x,y,z){
       for(let i=0;i<2700&&p.travelling;i++){doors.update(1/30,nav,[p]);tick({},1);}

@@ -46,11 +46,12 @@ const preview = emit('assets/scenes/loading.webp', await cover.clone()
   .resize(112).webp({ quality: 58 }).toBuffer());
 const backgrounds = new Map();
 for (const file of readdirSync('assets/scenes')) {
-  if (!file.endsWith('.webp') || file === 'brand.webp') continue;
+  // Keep the original 1152/1280px posters already copied above. They are
+  // requested only as a fallback and often occupy more than 768 CSS pixels.
+  if (!file.endsWith('.webp') || file === 'brand.webp' || file.startsWith('search-')) continue;
   const hero = /^hero(?:-[\w-]+)?\.webp$/.test(file);
-  const width = file.startsWith('search-') ? 768 : 1152;
   const path = 'assets/scenes/' + file;
-  const image = await sharp(path).resize({ width, withoutEnlargement: true })
+  const image = await sharp(path).resize({ width: 1152, withoutEnlargement: true })
     .webp({ quality: hero ? 74 : 80, effort: 5 }).toBuffer();
   const version = emit(path, image);
   if (hero) backgrounds.set(path, version);

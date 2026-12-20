@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { RIM } from './layout.js';
+import { AXLE_FORWARD, AXLE_Y, CRANK_RADIUS, PEDAL_HEIGHT } from './cycling.js';
 
 const TAU = Math.PI * 2;
 const smooth = t => {
@@ -23,8 +24,11 @@ export function createParentPerformance(avatar, activities) {
   }
   function sit(height, floor, sofa) {
     const front = sofa ? .44 : .39;
-    root.position.y = height - .57;
-    if (sofa) root.position.x -= .12;
+    root.position.y = height - .55;
+    // Leave room behind the head when looking down at the desk or book.
+    const shift = sofa ? .12 : .025;
+    root.position.x += Math.sin(root.rotation.y) * shift;
+    root.position.z += Math.cos(root.rotation.y) * shift;
     pose.seated = true;
     for (let i = 0; i < 2; i++) {
       const side = i * 2 - 1;
@@ -56,10 +60,10 @@ export function createParentPerformance(avatar, activities) {
     prop(.22, hands[1].y + .078, hands[1].z + .09, .026, .009, .025, 0xc66253);
   }
   function game(t) {
-    hands[0].set(-.19 + Math.sin(t * 11) * .045, 1.056 + Math.abs(Math.sin(t * 15)) * .024, .52);
-    hands[1].set(.24 + Math.sin(t * 2.3) * .065, 1.072, .52);
+    hands[0].set(-.19 + Math.sin(t * 11) * .045, 1.16 + Math.abs(Math.sin(t * 15)) * .024, .495);
+    hands[1].set(.24 + Math.sin(t * 2.3) * .065, 1.17, .495);
     pose.headPitch = .06;
-    prop(hands[1].x, 1.036, .54, .09, .043, .13, RUBBER);
+    prop(hands[1].x, 1.04 - root.position.y, .515, .09, .043, .13, RUBBER);
   }
   function cooking(t) {
     const stage = t % 17;
@@ -70,7 +74,7 @@ export function createParentPerformance(avatar, activities) {
     pose.headPitch = .29;
     if (chopping) {
       hands[0].set(-.46, 1.11 + chop * .075, .45);
-      hands[1].set(.17, 1.04, .44);
+      hands[1].set(.17, 1.11, .44);
       prop(-.46, hands[0].y - .01, .48, .05, .05, .14, RUBBER);
       prop(-.46, hands[0].y - .053, .61, .035, .095, .16, STEEL, .08 * chop);
     } else if (serving) {
@@ -112,15 +116,15 @@ export function createParentPerformance(avatar, activities) {
     }
     activities.moveResidentBelt(t);
   }
-  function bike(t) {
-    root.position.y = .98 - .57;
+  function bike(t, seatHeight) {
+    root.position.y = seatHeight - .55;
     pose.pitch = .55;
     pose.headPitch = -.35;
     const crank = t * 5.5;
     for (let i = 0; i < 2; i++) {
       const side = i * 2 - 1, phase = crank + i * Math.PI;
-      contact(feet[i], side * .23, .60 + .106 * Math.cos(phase) + .14, .27 + .106 * Math.sin(phase) - .04);
-      contact(hands[i], side * .22, 1.22, .73);
+      contact(feet[i], side * .235, AXLE_Y + CRANK_RADIUS * Math.cos(phase) + PEDAL_HEIGHT / 2 + .105, AXLE_FORWARD + CRANK_RADIUS * Math.sin(phase) - .04);
+      contact(hands[i], side * .22, 1.35, .73);
     }
     activities.moveBikeCrank(crank);
   }
@@ -130,7 +134,8 @@ export function createParentPerformance(avatar, activities) {
     for (let i = 0; i < 2; i++) {
       const side = i * 2 - 1;
       feet[i].set(side * .12, .16 + pull * .05, -.16);
-      hands[i].set(side * .31, 2.385 - root.position.y, .3);
+      // Aim the hand centre below the bar so its upper face meets the grip.
+      hands[i].set(side * .31, 2.22 - root.position.y, .265);
     }
     pose.headPitch = -.09;
   }
@@ -139,7 +144,7 @@ export function createParentPerformance(avatar, activities) {
     for (let side = -1; side <= 1; side += 2) prop(x + side * width * .43, y, z, .065, .14, .14, RUBBER);
   }
   function bench(t) {
-    root.position.y = .018;
+    root.position.y = .066;
     pose.pitch = -1.43;
     pose.seated = true;
     const press = (1 - Math.cos(t * TAU / 2.25)) / 2;
@@ -271,6 +276,7 @@ export function createParentPerformance(avatar, activities) {
     root.rotation.set(0, actor.heading, 0);
     pose.pitch = pose.headPitch = pose.headYaw = 0;
     pose.seated = false;
+    pose.cycling = id === 'gym-bike';
     for (let i = 0; i < 2; i++) {
       const side = i * 2 - 1;
       feet[i].set(side * .13, .105, 0);
@@ -285,7 +291,7 @@ export function createParentPerformance(avatar, activities) {
     else if (id === 'gaming') game(t);
     else if (id === 'cooking') cooking(t);
     else if (id === 'treadmill') run(t);
-    else if (id === 'gym-bike') bike(t);
+    else if (id === 'gym-bike') bike(t, spot.seatHeight);
     else if (id === 'gym-pullup') pullup(t);
     else if (id === 'gym-bench') bench(t);
     else if (id === 'gym-dumbbells') curls(t);

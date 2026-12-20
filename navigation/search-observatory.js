@@ -77,8 +77,8 @@ export function mountSearchObservatory(environment, sound) {
 
   // Reduced motion gives the model a separate spot outside the island map.
   // It still supports deliberate drag/zoom, without running an animation loop.
-  let active = true;
-  const canDraw = () => active && !document.hidden && (visible || phase.reduced);
+  let active = true, contextLost = false, generation = 0;
+  const canDraw = () => active && !contextLost && !document.hidden && (visible || phase.reduced);
   function placeModel() {
     const parent = phase.reduced && stage ? stage : surface;
     if (environment.parentElement !== parent) parent.append(environment);
@@ -211,7 +211,7 @@ export function mountSearchObservatory(environment, sound) {
     stop();
   }
   function resume() {
-    sound.visibility(active && visible && !document.hidden);
+    sound.visibility(visible && canDraw());
     environment.toggleAttribute('data-effect-visible', canDraw());
     if (canDraw()) resize();
     startInitialEffect();
@@ -233,11 +233,30 @@ export function mountSearchObservatory(environment, sound) {
   window.addEventListener('pagehide', suspend);
   window.addEventListener('pageshow', resume);
   window.addEventListener('focus', () => { if (canDraw()) { resize(); start(); } });
+  canvas.addEventListener('webglcontextlost', event => {
+    event.preventDefault();
+    contextLost = true;
+    generation++;
+    suspend();
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    // Give Three.js and the reflection caches a chance to restore first.
+    const restored = generation;
+    requestAnimationFrame(() => {
+      if (restored !== generation) return;
+      contextLost = false;
+      for (const [id, entry] of effects) if (!entry?.model) effects.delete(id);
+      if (requestedId) requestEffect(requestedId);
+      else if (current && !current.model) requestEffect(current.id);
+      if (active) resume();
+    });
+  });
   updateTheme(1);
   placeModel();
   resume();
 
   async function loadEffect(id) {
+    const started = generation;
     const effect = EFFECTS[id];
     effects.set(id, null); // A slow import must not start again on every frame.
     let model, poster;
@@ -247,15 +266,18 @@ export function mountSearchObservatory(environment, sound) {
       const [{ createViewer }, scene, seasons] = await Promise.all([
         import('./diorama.js'), effect.load(), effect.name === 'rain' ? null : import('./seasons/index.js'),
       ]);
+      if (started !== generation) return;
       viewer ??= createViewer(canvas, gl, start);
       model = seasons ? seasons.createSeason(canvas, effect.name, scene.buildScene) : scene.createRainShop();
       if (current) await viewer.prepare(model);
     } catch {
+      if (started !== generation) return;
       model = null;
       poster = new Image();
       poster.src = new URL(`../assets/scenes/search-${effect.name}.webp`, import.meta.url).href;
       await poster.decode().catch(() => {});
     }
+    if (started !== generation) return;
     const entry = { id, model, poster };
     effects.set(id, entry);
     // A preload or a slow earlier click can finish after the latest selection.
@@ -265,6 +287,7 @@ export function mountSearchObservatory(environment, sound) {
 
   function requestEffect(id) {
     requestedId = id;
+    if (contextLost) return;
     if (!effects.has(id)) loadEffect(id);
     else if (effects.get(id)) {
       showEffect(effects.get(id));

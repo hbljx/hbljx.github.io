@@ -343,7 +343,7 @@ async function boot() {
   }
   const sea = world.seaSwimming && { ...world.seaSwimming, water: world.coast.sea.position.y };
   const seaFog = sea && { color: new THREE.Color(0x245968), near: 12, far: 110 };
-  const player = createPlayer({ avatar, nav, grid: world.grid, ground: world.ground, sea, onWater });
+  const player = createPlayer({ avatar, nav, grid: world.grid, ground: world.ground, doors: world.animated?.doors, sea, onWater });
   stage.scene.add(player.web);
   const rig = createRig(stage.camera, world);
   // The world's own moving parts (a sailboat, a Vertec, …): build.js setup(app).
