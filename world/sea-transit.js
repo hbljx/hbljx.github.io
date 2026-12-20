@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { actorsInVehicle, hitsVehicle, setVehicleBounds } from '@engine/world/actor-collision.js';
 import { METRO_POINTS,TUNNEL_POINTS,TRANSIT_STOPS,TUNNEL_HOME,TUNNEL_HOME_RELEASE } from './transit-layout.js';
 import { createTransitPath } from './transit-path.js';
 import { createTransitVehicle,transitSign } from './transit-models.js';
@@ -138,7 +139,7 @@ export function buildSeaTransit({B,planes,layer,materials,scene}){
       B.box(0,6.1,0,12.2,.65,.8,teal);
     });transitSign(B,planes,p.x,p.y+6.4,p.z,text,0x246577,p.heading,8,.43);
   }
-  for(const r of platformRects)B.box((r.x0+r.x1)/2,-.25,(r.z0+r.z1)/2,r.x1-r.x0,.28,r.z1-r.z0,r.look??concrete);
+  for(const r of platformRects)B.box((r.x0+r.x1)/2,-.25,(r.z0+r.z1)/2,r.x1-r.x0,.28,r.z1-r.z0,r.look??concrete,{tag:'walkable'});
   const paint=(x,y,z,w,d,look)=>segment({x,y,z:z-d/2,heading:0},{x,y,z:z+d/2,heading:0},0,w,0,0,look);
   const stationGlass=buildTransitStations(B,planes,paint,shell.material);
   // Station panes and the tunnel use the same clear glass pass, retaining
@@ -155,16 +156,34 @@ export function buildSeaTransit({B,planes,layer,materials,scene}){
   const ribbons=new THREE.Mesh(ribbonGeometry,new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}));ribbons.name='sea-transit-road-and-rail';ribbons.receiveShadow=true;scene.add(ribbons);
   const inRect=(r,x,z,margin=0)=>x>=r.x0+margin&&x<=r.x1-margin&&z>=r.z0+margin&&z<=r.z1-margin;
   const platform={id:'metro-platform',foot:{x:20,y:0,z:157},docked:()=>true,
+    blocksBody(x,y,z){
+      for (const car of vehicles) if (hitsVehicle(car.bounds,x,y,z)) return true;
+      return false;
+    },
     contains:(x,z)=>platformRects.some((r,i)=>i>0&&inRect(r,x,z)),
     levels(x,z,out){if(this.contains(x,z))out.push({y:0,site:'metro-platform'});},
-    route(x,y,z,tx,ty,tz){const nodes=[{x:20,y:0,z:157},{x:8,y:0,z:157},{x:8,y:0,z:170},{x:-30,y:0,z:170}];const points=[],from=z>163?3:x<10?1:0,to=tz>163?3:tx<10?1:0;for(let i=from;i!==to;i+=Math.sign(to-from))points.push(nodes[i]);points.push(nodes[to],{x:tx,y:0,z:tz});return points;},
+    route(x,y,z,tx,ty,tz){
+      if(z>=168&&tz>=168)return [{x:tx,y:0,z:tz}];
+      const nodes=[{x:20,y:0,z:157},{x:8,y:0,z:157},{x:8,y:0,z:170},{x:tz>163?tx:x,y:0,z:170}];
+      const points=[],from=z>163?3:x<10?1:0,to=tz>163?3:tx<10?1:0;
+      for(let i=from;i!==to;i+=Math.sign(to-from))points.push(nodes[i]);
+      points.push(nodes[to],{x:tx,y:0,z:tz});return points;
+    },
     pick(ray){const hit=new THREE.Vector3();if(!ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),hit)||!this.contains(hit.x,hit.z))return null;return{t:hit.distanceTo(ray.origin),point:hit,site:'metro-platform'};},
   };
   const inApproach=(x,z,margin=0)=>approachRects.some(r=>inRect(r,x,z,margin));
+  // The ends of the shelters are glazed. Enter along the open boarding
+  // side, leaving the seats and the bus's swept path clear.
+  function toConcourse(x,z){
+    const side = z < 156.5 && Math.abs(x-36.5)<.5 ? -1 : z < 156.5 && Math.abs(x-11.5)<.5 ? 1 : 0;
+    if (!side) return [{x,y:0,z:158}];
+    const aisle = side < 0 ? 36 : 12;
+    return [{x,y:0,z:154},{x:aisle,y:0,z:154},{x:aisle,y:0,z:158}];
+  }
   const approach={id:'transit-concourse',foot:{x:24,y:0,z:158},docked:()=>true,contains:inApproach,
     levels(x,z,out){if(inApproach(x,z))out.push({y:0,site:'transit-concourse'});},
     driveHeight:(x,z,margin=0)=>inApproach(x,z,margin)?0:null,
-    route(x,y,z,tx,ty,tz){return [{x,y:0,z:158},{x:tx,y:0,z:158},{x:tx,y:0,z:tz}];},
+    route(x,y,z,tx,ty,tz){return [...toConcourse(x,z),...toConcourse(tx,tz).reverse(),{x:tx,y:0,z:tz}];},
     pick(ray){const hit=new THREE.Vector3();if(!ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0,1,0),0),hit)||!inApproach(hit.x,hit.z))return null;return {t:hit.distanceTo(ray.origin),point:hit,site:'transit-concourse'};},
   };
   const tunnel={id:'sea-tunnel',path:tunnelPath,shell,foot:TUNNEL_HOME,homeRelease:TUNNEL_HOME_RELEASE,exit:{x:60,y:0,z:158},release:{x:31,y:0,z:158},
@@ -174,14 +193,21 @@ export function buildSeaTransit({B,planes,layer,materials,scene}){
     levels(x,z,out){if(onBridge(x,z))return;const p=tunnelPath.near(x,z);if(p.distance<=5.25)out.push({y:p.y,site:'sea-tunnel'});},
     dryContains(x,y,z){const p=tunnelPath.near(x,z);return p.distance<=5.25&&y>=p.y-.15&&y<p.y+tunnelCeiling(p.side);},
     obstructed(x,z,y){if(onBridge(x,z))return false;const p=tunnelPath.near(x,z);return p.distance>5.1&&p.distance<5.8&&Math.abs(y-p.y)<5.7;},
-    collides(x,y,z){if(onBridge(x,z))return false;const p=tunnelPath.near(x,z);const ceiling=p.y+tunnelCeiling(p.side);return p.distance<5.8&&(p.distance>5.25&&y<ceiling&&y+1.8>p.y||y<p.y&&y+1.8>p.y-.5||y+1.8>ceiling-.1&&y<ceiling+.15);},
+    collides(x,y,z){
+      if(onBridge(x,z))return false;
+      const p=tunnelPath.near(x,z), side=Math.abs(p.side);
+      if(p.distance>6.1)return false;
+      const ceiling=p.y+tunnelCeiling(side+.46), outer=p.y+tunnelCeiling(Math.max(0,side-.46));
+      return side>4.85 && y<outer && y+1.88>p.y || y<p.y-.002 && y+1.88>p.y-.5 ||
+        y+1.88>ceiling-.1 && y<outer+.15;
+    },
     route:(x,z,tx,tz)=>tunnelPath.route(x,z,tx,tz),
   };
   const busPoints=[];
-  for(const z of [29,30,62,86,118,145,150])busPoints.push([26,bridgeHeight(z),z]);
-  busPoints.push([31,0,151],[34,0,154],[32,0,157],[29,0,159],[24,0,160],[19,0,159],[16,0,157],[14,0,154],[17,0,151],[22,0,150]);
+  for(const z of [29,30,62,86,118,145])busPoints.push([26,bridgeHeight(z),z]);
+  busPoints.push([26.6,0,150],[31,0,151],[34,0,154],[32,0,157],[29,0,159],[24,0,160],[19,0,159],[16,0,157],[14,0,154],[17,0,151],[21.4,0,150]);
   for(const z of [145,118,86,62,30,29])busPoints.push([22,bridgeHeight(z),z]);
-  busPoints.push([22,0,24],[25,0,22],[28,0,24]);
+  busPoints.push([22,0,28],[22,0,25.8],[22,0,24.8],[23,0,23.1],[25,0,23.1],[26,0,24.8],[26,0,25.8],[26,0,28]);
   const busPath=createTransitPath(busPoints,{closed:true});
   // The bridge has piecewise-linear ramps; curved horizontal interpolation
   // must not lift the bus above or push it below that exact driving surface.
@@ -189,7 +215,8 @@ export function buildSeaTransit({B,planes,layer,materials,scene}){
   const metroColor=chooseVehicleColor('metro'),busColor=chooseVehicleColor('bus');
   const metroCars=Array.from({length:3},(_,index)=>createTransitVehicle(layer,materials,{index,color:metroColor}));
   const bus=createTransitVehicle(layer,materials,{bus:true,color:busColor});
-  for(const car of [...metroCars,bus])scene.add(car.root);
+  const vehicles = [...metroCars,bus];
+  for(const car of vehicles){car.bounds={};scene.add(car.root);}
   const services={metro:{id:'metro',path:metroPath,cars:metroCars,speed:0,maxSpeed:13,accel:2.5,direction:1,dwell:8,stops:[],s:0,index:0,next:1},
     bus:{id:'bus',path:busPath,cars:[bus],speed:0,maxSpeed:6,accel:1.8,direction:1,dwell:7,stops:[],s:0,index:0,next:1}};
   const headlights={};
@@ -202,9 +229,34 @@ export function buildSeaTransit({B,planes,layer,materials,scene}){
     service.stops=TRANSIT_STOPS.filter(s=>s.service===service.id).map(stop=>({...stop,s:service.path.project(...stop.track,{}).s})).sort((a,b)=>a.s-b.s);
     service.s=service.stops[0].s;
   }
+  const front={},rear={};
+  function vehicleAt(service,i,distance,box){
+    const car=service.cars[i];
+    service.path.sample(distance+(i-1)*8.15*(service.id==='metro'?1:0),p);
+    if(service.id==='bus'){
+      // Follow the curve with both ends. Rotating a long bus about a
+      // point tangent swings its corners through the waiting passengers.
+      const reach=car.length/2+.05;
+      service.path.sample(distance+reach,front);
+      service.path.sample(distance-reach,rear);
+      p.x=(front.x+rear.x)/2;p.z=(front.z+rear.z)/2;
+      p.heading=Math.atan2(front.x-rear.x,front.z-rear.z);
+      p.y=bridgeHeight(p.z);
+    }
+    return setVehicleBounds(box,p.x,p.y,p.z,p.heading,car.width+.18,car.length+.16,2.67,p.slope);
+  }
+  const proposed = {};
+  function clearTrack(service,nav,step,riders){
+    const steps=Math.ceil(step/.25);
+    for(let n=1;n<=steps;n++)for(let i=0;i<service.cars.length;i++){
+      vehicleAt(service,i,service.s+service.direction*step*n/steps,proposed);
+      if(actorsInVehicle(nav,proposed,riders))return false;
+    }
+    return true;
+  }
   function place(service){
     for(let i=0;i<service.cars.length;i++){
-      const car=service.cars[i];service.path.sample(service.s+(i-1)*8.15*(service.id==='metro'?1:0),p);
+      const car=service.cars[i];vehicleAt(service,i,service.s,car.bounds);
       car.root.position.set(p.x,p.y,p.z);car.root.rotation.set(-Math.atan(p.slope),p.heading,0,'YXZ');car.root.updateMatrixWorld(true);
     }
     const lead=service.id==='metro'?service.cars[service.direction>0?2:0]:service.cars[0];
@@ -215,7 +267,7 @@ export function buildSeaTransit({B,planes,layer,materials,scene}){
     light.position.copy(origin);target.position.copy(origin).addScaledVector(forward,24);light.target.updateMatrixWorld();
   }
   Object.values(services).forEach(place);
-  return {services,tunnel,platform,approach,place,stationGlass,stops:TRANSIT_STOPS,
+  return {services,tunnel,platform,approach,place,clearTrack,stationGlass,stops:TRANSIT_STOPS,
     maskWater(coast){tunnel.waterMask=maskTunnelWater(coast,tunnelPath);},
     installView(stage,player){
       const scene=stage.scene,before=scene.onBeforeRender,after=scene.onAfterRender,interior=new THREE.Color(0x46504f),fogColor=new THREE.Color();

@@ -1,6 +1,7 @@
 // The home's west-shore pier and its moored sailboat.
 import * as THREE from 'three';
 import { BoxBatch } from '@engine/world/blocks.js';
+import { BODY_HEIGHT, overlapsRect } from '@engine/world/actor-collision.js';
 import { SEA_LEVEL } from './layout.js';
 
 const PIER_FLOOR = SEA_LEVEL + 1.28;
@@ -90,6 +91,7 @@ function buildPier(box) {
 export function buildOuter(layer, materials, staticBatch = null) {
   const root = new THREE.Group(); root.name = 'shore';
   let B = null, boat = null;
+  const boatParts = [];
   const box = (x, y, z, w, h, d, look, opts = {}) => B.box(x, y, z, w, h, d, look, { shadow: false, ...opts });
   function cluster(name, build) {
     B = new BoxBatch(layer); build();
@@ -103,6 +105,12 @@ export function buildOuter(layer, materials, staticBatch = null) {
   }
   function part(name, x, y, z, build) {
     const outerBatch = B; B = new BoxBatch(layer); build();
+    // These boxes are local to the rocking boat, unlike the fixed pier.
+    for (const items of Object.values(B.items)) for (const {matrix} of items) {
+      const m = matrix.elements;
+      boatParts.push({ x0:m[12]-m[0]/2, x1:m[12]+m[0]/2, y0:m[13]-m[5]/2,
+        y1:m[13]+m[5]/2, z0:m[14]-m[10]/2, z1:m[14]+m[10]/2 });
+    }
     const group = new THREE.Group(); group.name = name; group.position.set(x, y, z);
     for (const m of B.build(materials)) group.add(m);
     B = outerBatch; root.add(group); return group;
@@ -135,12 +143,19 @@ export function buildOuter(layer, materials, staticBatch = null) {
   );
   const hit = new THREE.Vector3();
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const local = new THREE.Vector3(), inverse = new THREE.Quaternion();
   const frustum = new THREE.Frustum(), viewProjection = new THREE.Matrix4(), sphere = new THREE.Sphere();
   let t = 0, clock = 0, seen = true;
   return {
     group: root,
     foot: { x: PIER.x + 1, y: PIER_FLOOR, z: PIER.z },
     levels(x, z, out) { if (x >= deck.x0 && x <= deck.x1 && z >= deck.z0 && z <= deck.z1) out.push(deck); },
+    collides(x, y, z) {
+      if (Math.abs(x-boat.position.x)>4 || Math.abs(z-boat.position.z)>2) return false;
+      local.set(x,y+BODY_HEIGHT/2,z).sub(boat.position).applyQuaternion(inverse.copy(boat.quaternion).invert());
+      return boatParts.some(b=>local.y+BODY_HEIGHT/2>b.y0 && local.y-BODY_HEIGHT/2<b.y1 &&
+        overlapsRect(local.x,local.z,b.x0,b.x1,b.z0,b.z1));
+    },
     pick(ray) {
       if (!ray.intersectBox(deckBounds, hit)) return null;
       return { t: hit.distanceTo(ray.origin), point: hit.clone(), site: deck.site };

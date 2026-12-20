@@ -169,21 +169,32 @@ export function createHousehold({stage,world,player,avatar,nav,rig,sound},activi
   let transitSession=null;
   const transitSeat={};
   // Leave room for both actors on the platform while the player waits at the stop.
-  const transitWait = stop => stop.service === 'metro'
-    ? { x: stop.at[0] + .85, z: stop.at[1] }
-    : { x: stop.at[0], z: stop.at[1] + 1.25 };
+  function transitWait(stop, arriving=false) {
+    const [x,z]=stop.at;
+    if(stop.service==='metro'){
+      const west=arriving || (woman.pos.x<x && Math.abs(woman.pos.z-z)<2);
+      return {x:x+(west?-1.15:1.15),z};
+    }
+    if(stop.end==='mountain'&&!arriving)return {x:x+(stop.returning ? .5 : -.5),z:z+1.15};
+    return {x,z:z-1.15};
+  }
   let waitX, waitZ;
   function sharedTransit(dt){
     const session=activities.transit.session;
     if(!session){
       if(transitSession){
         woman.cancel();
-        if(transitSession.phase!=='waiting'||transitSession.companionReady){const stop=transitSession.arrivalStop||transitSession.fromStop;const wait=transitWait(stop);woman.restore(wait.x,stop.floor,wait.z,player.heading);}
+        if(transitSession.phase!=='waiting'||transitSession.companionReady){
+          const stop=transitSession.arrivalStop||transitSession.fromStop;
+          const wait=transitWait(stop,!!transitSession.arrivalStop);
+          woman.restore(wait.x,stop.floor,wait.z,player.heading);
+        }
         femaleAvatar.update(0,still);
         transitSession=null;routine.resume();
       }return false;
     }
     if(transitSession!==session){
+      session.companion=woman.pos;
       leaveReading();leaveCinema();if(femaleSleep)wakeWoman();routine.pause();transitSession=session;routeClock=1;
       ({ x: waitX, z: waitZ } = transitWait(session.fromStop));
     }
@@ -192,15 +203,14 @@ export function createHousehold({stage,world,player,avatar,nav,rig,sound},activi
       if(!session.companionReady){
         routeClock+=dt;if(!woman.travelling&&routeClock>.7){routeClock=0;navigateWoman(waitX,stop.floor,waitZ);}
         woman.update(dt,IDLE,0);
-        if(Math.hypot(woman.pos.x-waitX,woman.pos.z-waitZ)<.45&&Math.abs(woman.y-stop.floor)<.4){woman.cancel();session.companionReady=true;}
+        if(Math.hypot(woman.pos.x-waitX,woman.pos.z-waitZ)<.45&&Math.abs(woman.y-stop.floor)<.4&&woman.moveAnchor(waitX,stop.floor,waitZ,player.heading)){woman.cancel();session.companionReady=true;}
       }
       if(session.companionReady){woman.anchor(waitX,stop.floor,waitZ,player.heading);femaleAvatar.root.position.set(waitX,stop.floor,waitZ);femaleAvatar.root.rotation.set(0,player.heading,0);femaleAvatar.update(dt,still);}
     }else{
       activities.transit.passenger(true,transitSeat);
-      const t=session.phase==='boarding'?session.boarding*session.boarding*(3-2*session.boarding):1;
-      const x=waitX+(transitSeat.x-waitX)*t,z=waitZ+(transitSeat.z-waitZ)*t,y=stop.floor+(transitSeat.y-stop.floor)*t;
+      const {x,y,z}=transitSeat;
       woman.anchor(x,y,z,transitSeat.heading);femaleAvatar.root.position.set(x,y,z);femaleAvatar.root.rotation.set(0,transitSeat.heading,0);
-      pose.seated=session.phase==='riding'||session.phase==='arrived';pose.left=pose.right=-.4;femaleAvatar.update(dt,pose);
+      pose.seated=transitSeat.seated;pose.left=pose.right=-.4;femaleAvatar.update(dt,pose);
     }return true;
   }
   function sharedRide(dt){
@@ -212,6 +222,7 @@ export function createHousehold({stage,world,player,avatar,nav,rig,sound},activi
     }
     const car=v.mesh,h=v.getHeading?.()??car.rotation.y+Math.PI/2;
     if (riding !== v) {
+      v.companion=woman.pos;
       leaveReading(); if (femaleSleep) wakeWoman(); routine.pause(); riding = v;
       const sideX = Math.cos(h), sideZ = -Math.sin(h);
       const fromSide = (woman.pos.x - car.position.x) * sideX + (woman.pos.z - car.position.z) * sideZ;

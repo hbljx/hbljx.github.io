@@ -54,6 +54,10 @@ try {
   assert.ok(Math.abs(result.entrance.z-result.entrance.goal)<.2);
   await page.evaluate(()=>{
     __home.player.restore(.5,0,10,0);__home.rig.skipIntro();
+    // skipIntro starts the last part of the camera swoop. Finish it before
+    // aiming: a click during the intro is intentionally consumed by the rig.
+    __home.rig.update(2,__home.player);
+    if (__home.rig.introActive) throw Error('Camera intro did not finish');
     __home.rig.showcase([.5,2,9],[.5,0,12]);
     __home.rig.update(1,__home.player);
     __home.stage.camera.updateMatrixWorld();

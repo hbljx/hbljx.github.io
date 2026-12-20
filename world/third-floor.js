@@ -15,7 +15,8 @@ export function buildThirdFloor({ grid, layer }) {
   const lowerY = LOFT_STAIR_DOOR.y, roofY = HOUSE.height + 1;
   const midY = (lowerY + roofY) / 2, treadsPerFlight = 14;
   const rise = (midY - lowerY) / treadsPerFlight, run = 6 / treadsPerFlight;
-  const foot = { x: -19.4, y: lowerY, z: -5.25 }, exit = { x: -19.4, y: roofY, z: -5.25 };
+  // Wait on the approach, clear of the opening leaf on the lower landing.
+  const foot = { x: -17.25, y: lowerY, z: -5.25 }, exit = { x: -19.4, y: roofY, z: -5.25 };
   const room = ROOF_ROOM;
   const onDeck=(x,z,pad=0)=>x>=HOUSE.x0-pad&&x<=HOUSE.x1+pad&&z>=HOUSE.z0-pad&&z<=HOUSE.z1+pad;
   const inGlass=(x,z,pad=0)=>ROOF_GLASS.some(r=>x>=r.x0-pad&&x<=r.x1+pad&&z>=r.z0-pad&&z<=r.z1+pad);
@@ -114,7 +115,7 @@ export function buildThirdFloor({ grid, layer }) {
     const hole = roofTiers[i+1] || skylight;
     for (const [l,r,n,s] of [[tier.x0,hole.x0,tier.z0,tier.z1],[hole.x1,tier.x1,tier.z0,tier.z1],
       [hole.x0,hole.x1,tier.z0,hole.z0],[hole.x0,hole.x1,hole.z1,tier.z1]]) {
-      ceiling.box((l+r)/2,soffit,(n+s)/2,r-l,tier.y-soffit,s-n,roofing[i]);
+      ceiling.box((l+r)/2,soffit,(n+s)/2,r-l,tier.y-soffit,s-n,roofing[i],{tag:'walkable'});
     }
   }
   pane(ceiling,[skylight.x0,skylight.x1,skylight.z0,skylight.z1],roofTiers.at(-1).y);
@@ -151,7 +152,7 @@ export function buildThirdFloor({ grid, layer }) {
   const stairShift=HOUSE.x0+20;
   function slab(x0,x1,z0,z1,y,drawEnd=x1) {
     x0+=stairShift;x1+=stairShift;drawEnd+=stairShift;
-    stairs.box((x0+drawEnd)/2,y-.14,(z0+z1)/2,drawEnd-x0,.14,z1-z0,floor);
+    stairs.box((x0+drawEnd)/2,y-.14,(z0+z1)/2,drawEnd-x0,.14,z1-z0,floor,{tag:'walkable'});
     slabs.push({x0,x1,z0,z1,y,box:new THREE.Box3(new THREE.Vector3(x0,y-.14,z0),new THREE.Vector3(x1,y,z1))});
   }
   // Draw edge to edge with the sill/roof; collision support still extends into
@@ -241,7 +242,9 @@ export function buildThirdFloor({ grid, layer }) {
     collides(x,y,z){
       const tier=roofAt(x,z,.3);
       const roofBase=tier && withinTier(skylight,x,z,-.3) ? tier.y-.06 : soffit;
-      return obstructed(x,z,y)||!!tier&&y<tier.y-.02&&y+1.8>roofBase||inGlass(x,z,.3)&&y<10.98&&y+1.8>10.98;
+      if (y < roofY && y > lowerY - 2 && x < HOUSE.x0 && slabs.some(s =>
+        x >= s.x0 && x <= s.x1 && z >= s.z0 && z <= s.z1 && y < s.y - .002 && y + 1.88 > s.y - .14)) return true;
+      return obstructed(x,z,y)||!!tier&&y<tier.y-.02&&y+1.88>roofBase||inGlass(x,z,.46)&&y<10.98&&y+1.88>10.98;
     },
     pick(ray){
       let best=null;

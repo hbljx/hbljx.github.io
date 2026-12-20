@@ -5,10 +5,18 @@
 // Sources may also describe what is solid (for walking and for flight), answer
 // clicks, and offer places to land.
 // Up a step of 0.7 m; down a drop of up to 1.3 m (off a parapet onto the roof).
-const STEP = 0.7, DROP = 1.3, RADIUS = 0.3, BODY = 1.8;
+import { BODY_HEIGHT as BODY } from './actor-collision.js';
+const STEP = 0.7, DROP = 1.3, RADIUS = 0.3;
 
 export function createGround(sources) {
   const found = [];
+  const solids = sources.filter(s => s.blocksBody);
+  const decks = sources.filter(s => s.supportsGrid);
+  const supportsGrid = (x, z) => decks.some(s => s.supportsGrid(x, z));
+  function blocksBody(x, y, z, walking = true) {
+    for (const s of solids) if (s.blocksBody(x, y, z, walking)) return true;
+    return false;
+  }
   let nav = null;
   // Every surface over (x, z), in a list that the next call reuses.
   function levels(x, z, base = false) {
@@ -48,15 +56,19 @@ export function createGround(sources) {
     const here = surfaceAt(x, z, near, prior);
     if (!here) return null;
     function fits(candidate) {
-      if (blocked(x, z, candidate)) return false;
+      if (blocked(x, z, candidate) || blocksBody(x, candidate.y, z)) return false;
+      // A landing may straddle the edge of the grid. In that case the
+      // adjacent surface supplies the missing support under the feet.
+      let supportedOutside = !!candidate.site;
       const reference = prior?.guided ? { ...candidate, index: prior.index, expectedY: prior.expectedY, guided: true }
         : candidate.route ? { ...candidate, travel: null, support: true } : candidate;
       for (let a = 0; a < 8; a++) {
         const px = x + Math.cos(a * Math.PI / 4) * RADIUS, pz = z + Math.sin(a * Math.PI / 4) * RADIUS;
         const g = surfaceAt(px, pz, candidate.y, reference);
         if (!g || blocked(px, pz, g)) return false;
+        if (g.site) supportedOutside = true;
       }
-      return true;
+      return supportedOutside || !nav || nav.canStand(x, z, candidate.y);
     }
     if (fits(here)) return here;
     // At a broad junction, the centre may be above two slabs but only one
@@ -90,7 +102,11 @@ export function createGround(sources) {
     }
     return null;
   }
-  const collides = (x, feet, z, flying = false) => sources.some(s => s.collides?.(x, feet, z, flying));
+  function collides(x, feet, z, flying = false) {
+    if (blocksBody(x, feet, z, false)) return true;
+    for (const s of sources) if (s.collides?.(x, feet, z, flying)) return true;
+    return false;
+  }
   function pick(ray, accepts = null) {
     let best = null;
     for (const s of sources) { const hit = s.pick?.(ray); if (hit && (!accepts || accepts(hit)) && (!best || hit.t < best.t)) best = hit; }
@@ -99,5 +115,5 @@ export function createGround(sources) {
   function ladderAt(x, y, z) { for (const s of sources) { const ladder = s.ladderAt?.(x, y, z); if (ladder) return ladder; } return null; }
   const isDry = (x, y, z) => sources.some(s => s.dryContains?.(x, y, z));
   const spots = () => sources.flatMap(s => s.spots?.() ?? []);
-  return { isDry, surfaceAt, topAt, canStand, ladderAt, move, nearestStand, collides, pick, spots, setNav(value) { nav = value; } };
+  return { isDry, surfaceAt, topAt, canStand, ladderAt, move, nearestStand, blocksBody, collides, pick, spots, supportsGrid, setNav(value) { nav = value; } };
 }

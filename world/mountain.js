@@ -10,6 +10,7 @@
 // slopes. On top a glass-floored walkway reaches out north over the cliff.
 // Water, grass and a few birds move.
 import * as THREE from 'three';
+import { BODY_HEIGHT as BODY, BODY_RADIUS as RADIUS, overlapsRect } from '@engine/world/actor-collision.js';
 import { BoxBatch } from '@engine/world/blocks.js';
 import { rng } from '@engine/world/textures.js';
 import { valueNoise } from '@engine/world/terrain.js';
@@ -24,7 +25,7 @@ export { MOUNTAIN_SITE as MOUNTAIN } from './layout.js';
 const MOUNTAIN = { x: 5, z: -84.6, r: 46, h: 27 };
 const PLATEAU = 12, POW = 1.25;
 const SHOULDERS = [{ x: 23, z: MOUNTAIN.z+7.1, r: 15, h: 13 }, { x: -13, z: MOUNTAIN.z+6.1, r: 14, h: 11 }];
-const BASE = -3, WIDTH = 2.2, RISER = .17, RADIUS = .3, BODY = 1.8, SUMMIT = 12, SKIRT = 1.1;
+const BASE = -3, WIDTH = 2.2, RISER = .17, SUMMIT = 12, SKIRT = 1.1;
 const TRAILHEAD = { x: MOUNTAIN.x, z: MOUNTAIN.z+MOUNTAIN.r };
 // Where the stairs turn: degrees from south towards east, metres from the
 // centre. Close pairs make the switchbacks; the rest wind round the peak.
@@ -810,13 +811,15 @@ function buildLocalMountain(layer, materials) {
   }
   function collides(x, feet, z) {
     if(planeObstacle(x,z,feet))return true;
-    for (const [ox, oz] of [[0, 0], [RADIUS, RADIUS], [RADIUS, -RADIUS], [-RADIUS, RADIUS], [-RADIUS, -RADIUS]]) {
+    found.length = 0; stairsAt(x, z, found);
+    const onStep = found.some(h => Math.abs(h.y - feet) < .02);
+    for (const [ox, oz] of [[0, 0], [RADIUS, 0], [-RADIUS, 0], [0, RADIUS], [0, -RADIUS]]) {
       if (heightAt(x + ox, z + oz) > feet + .02) return true;
       found.length = 0; stairsAt(x + ox, z + oz, found);
-      if (found.some(h => h.y > feet + .02 && h.y - h.depth < feet + BODY)) return true;
+      if (found.some(h => h.y > feet + (onStep ? 2 * RISER + .02 : .02) && h.y - h.depth < feet + BODY)) return true;
     }
     const list = solidsNear(x, z);
-    return !!list && list.some(b => x + RADIUS > b.x0 && x - RADIUS < b.x1 && z + RADIUS > b.z0 && z - RADIUS < b.z1 && feet + BODY > b.y0 && feet < b.y1);
+    return !!list && list.some(b => feet + BODY > b.y0 && feet < b.y1 && overlapsRect(x,z,b.x0,b.x1,b.z0,b.z1));
   }
   // A ray marched across the mountain until it enters something solid.
   const bounds = new THREE.Box3(new THREE.Vector3(x0, BASE, z0), new THREE.Vector3(x1, M.h + 2, z1));

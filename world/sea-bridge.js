@@ -19,10 +19,10 @@ export function buildSeaBridge(B,obstacles,bakes=[]){
   // The top face meets the analytic driving surface at every ramp joint.
   function slab(x,a,ya,b,yb,w,t,look){
     const angle=Math.atan2(yb-ya,b-a);
-    B.box(x,(ya+yb)/2-t*Math.cos(angle)/2-t/2,(a+b)/2+t*Math.sin(angle)/2,w,t,Math.hypot(b-a,yb-ya),look,{rx:-angle});
+    B.box(x,(ya+yb)/2-t*Math.cos(angle)/2-t/2,(a+b)/2+t*Math.sin(angle)/2,w,t,Math.hypot(b-a,yb-ya),look,{rx:-angle,tag:'walkable'});
   }
   function beam(x,a,ya,b,yb,w,t,look){
-    B.box(x,(ya+yb)/2-t/2,(a+b)/2,w,t,Math.hypot(b-a,yb-ya),look,{rx:-Math.atan2(yb-ya,b-a)});
+    B.box(x,(ya+yb)/2-t/2,(a+b)/2,w,t,Math.hypot(b-a,yb-ya),look,{rx:-Math.atan2(yb-ya,b-a),tag:t<.035?'walkable':null});
   }
   for(const [a,b,ya,yb] of SPANS){
     const width=a>=150?18:10;
@@ -140,13 +140,27 @@ export function buildSeaBridge(B,obstacles,bakes=[]){
     levels(x,z,out){if(onBridge(x,z)||junction(x,z)||Math.abs(x-X)<1.05&&z>=END-.5&&z<=END+.15)out.push({y:bridgeHeight(z),site:'sea-bridge'});},
     obstructed(x,z,y){return onBridge(x,z)&&obstacles.some(o=>(o.dynamic||o.bridgeFixture)&&Math.abs((o.y||0)-y)<1&&x>o.x0-.28&&x<o.x1+.28&&z>o.z0-.28&&z<o.z1+.28);},
     route(x,z,tx,tz){
-      const lane=obstacles.some(o=>o.dynamic&&o.x0<X-3.4&&o.x1>X-4.6&&o.z1>=Math.min(z,tz)&&o.z0<=Math.max(z,tz))?X+4:X-4;
-      const pts=[{x:lane,y:bridgeHeight(z),z}];
-      const breaks=[30,62,118,150].filter(q=>q>Math.min(z,tz)&&q<Math.max(z,tz)).sort((a,b)=>tz>z?a-b:b-a);
+      // The bus shelters and lamp posts occupy the outer strips of deck.
+      const lane=obstacles.some(o=>o.dynamic&&o.x0<X+.5&&o.x1>X-.5&&o.z1>=Math.min(z,tz)&&o.z0<=Math.max(z,tz))?X+3:X;
+      // Cross behind the bus, then use the short aisle between it and the
+      // shelter. Both passengers can reach their own waiting positions.
+      function platform(px,pz,direction){
+        const stop = Math.abs(pz-29)<1.6 ? 29 : Math.abs(pz-86)<1.6 ? 86 : null;
+        if (!stop || Math.abs(Math.abs(px-X)-4.05)>.3) return null;
+        const side = X + Math.sign(px-X)*3.88;
+        const crossing=stop+direction*4;
+        return [{x:side,y:bridgeHeight(pz),z:pz},{x:side,y:bridgeHeight(crossing),z:crossing}];
+      }
+      const from=platform(x,z,1),to=platform(tx,tz,-1);
+      if(from)z=from.at(-1).z;
+      const endZ=to ? to.at(-1).z : tz;
+      const pts=[...(from||[]),{x:lane,y:bridgeHeight(z),z}];
+      const breaks=[30,62,118,150].filter(q=>q>Math.min(z,endZ)&&q<Math.max(z,endZ)).sort((a,b)=>endZ>z?a-b:b-a);
       if(z>167)pts.splice(0,1,{x,y:bridgeHeight(z),z},{x,y:0,z:167},{x:lane,y:0,z:167});
       for(const q of breaks)pts.push({x:lane,y:bridgeHeight(q),z:q});
       if(tz>167)pts.push({x:lane,y:0,z:167},{x:tx,y:0,z:167});
-      else pts.push({x:lane,y:bridgeHeight(tz),z:tz});
+      else pts.push({x:lane,y:bridgeHeight(endZ),z:endZ});
+      if(to)pts.push(...to.reverse());
       pts.push({x:tx,y:bridgeHeight(tz),z:tz});
       return pts;
     },

@@ -7,11 +7,12 @@ const FLOOR = 11;
 const TABLE = { x: -11, z: -1.5 };
 const MALE_SEAT = { x: -11, z: .45 };
 const FEMALE_SEAT = { x: -11, z: -3.45 };
-const KETTLE_SPOT = { x: -11.3, z: -.4 };
-const MALE_TO_KETTLE = { points: [MALE_SEAT, { x: -11, z: -.32 }, { x: -11.3, z: -.32 }, KETTLE_SPOT], length: 0 };
+const MALE_STAND = { x: -11, z: -.25 }, FEMALE_STAND = { x: -11, z: -2.75 };
+const KETTLE_SPOT = { x: -11.3, z: -.32 };
+const MALE_TO_KETTLE = { points: [MALE_STAND, KETTLE_SPOT], length: 0 };
 const MALE_FROM_KETTLE = { points: [...MALE_TO_KETTLE.points].reverse(), length: 0 };
-const MALE_TO_MEET = { points: [MALE_SEAT, { x: -11, z: -.35 }, { x: -13.1, z: -.35 }, { x: -14.65, z: -.35 }, { x: -14.65, z: -1.5 }, { x: -15.25, z: -1.5 }], length: 0 };
-const FEMALE_TO_MEET = { points: [FEMALE_SEAT, { x: -11, z: -2.65 }, { x: -13.1, z: -2.65 }, { x: -14.65, z: -2.65 }, { x: -14.65, z: -1.5 }, { x: -14.55, z: -1.5 }], length: 0 };
+const MALE_TO_MEET = { points: [MALE_STAND, { x: -15.25, z: MALE_STAND.z }, { x: -15.25, z: -1.5 }], length: 0 };
+const FEMALE_TO_MEET = { points: [FEMALE_STAND, { x: -14.55, z: FEMALE_STAND.z }, { x: -14.55, z: -1.5 }], length: 0 };
 const MALE_FROM_MEET = { points: [...MALE_TO_MEET.points].reverse(), length: 0 };
 const FEMALE_FROM_MEET = { points: [...FEMALE_TO_MEET.points].reverse(), length: 0 };
 const smooth = t => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
@@ -204,7 +205,7 @@ function makePerson(groups, nav, woman) {
     wristR: { x: .34, y: 1.08, z: .78 }, headYaw: 0, headPitch: 0, lean: 0, gait: 0,
   };
   person.collider = { x: person.x, y: FLOOR, z: person.z };
-  registerActor(nav, person.collider, .25, 1.88);
+  person.body = registerActor(nav, person.collider, .3, 1.88);
   return person;
 }
 
@@ -543,6 +544,14 @@ export function createTeaCouple(scene, nav) {
       if (progress > .85) { turnToward(male, Math.PI, (progress - .85) / .15); turnToward(female, 0, (progress - .85) / .15); }
     } else if (t >= 70 && t < 72) {
       male.seatBlend = female.seatBlend = smooth((t - 70) / 2); maleMode = femaleMode = 'chat';
+    }
+    // Stand in front of the chairs. Keep both performers on the same clock
+    // when a visitor is crossing either path.
+    if (maleMode === 'chat') male.z = THREE.MathUtils.lerp(MALE_STAND.z, MALE_SEAT.z, male.seatBlend);
+    if (femaleMode === 'chat') female.z = THREE.MathUtils.lerp(FEMALE_STAND.z, FEMALE_SEAT.z, female.seatBlend);
+    if (male.body.travel(male.x, FLOOR, male.z) < 1 || female.body.travel(female.x, FLOOR, female.z) < 1) {
+      elapsed -= dt;
+      return;
     }
     const maleGesture = configurePose(male, elapsed, maleMode, t);
     const femaleGesture = configurePose(female, elapsed, femaleMode, t);

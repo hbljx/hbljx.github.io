@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BODY_HEIGHT, BODY_RADIUS } from '@engine/world/actor-collision.js';
 import { BACKDOOR, BASEMENT, BASEMENT_SWIM_EXIT, ENTRANCE, HOUSE, HOUSE_ELEVATOR, LOFT_STAIR_DOOR, SEA_LEVEL } from './layout.js';
 import { buildPressureHatches } from './pressure-hatches.js';
 import { setActivityControl } from '../navigation/activity-icons.js';
@@ -170,7 +171,7 @@ export function buildSubmergedHome(batch, obstacles) {
 
   function solidAt(x, y, z, radius) {
     for (const b of barriers) {
-      if (y < b.y1 && y + 1.8 > b.y0 && x > b.x0 - radius && x < b.x1 + radius &&
+      if (y < b.y1 && y + BODY_HEIGHT > b.y0 && x > b.x0 - radius && x < b.x1 + radius &&
           z > b.z0 - radius && z < b.z1 + radius) return true;
     }
     return false;
@@ -188,7 +189,7 @@ export function buildSubmergedHome(batch, obstacles) {
       return false;
     },
     obstructed(x, z, y) { return solidAt(x, y, z, 0); },
-    collides(x, y, z) { return solidAt(x, y, z, .28); },
+    collides(x, y, z) { return solidAt(x, y, z, BODY_RADIUS); },
     viewBlock(origin, direction, far) {
       if (chamber.distanceToPoint(origin) > far) return Infinity;
       return viewRay.set(origin, direction).intersectBox(chamber, viewHit) ? viewHit.distanceTo(origin) : Infinity;
@@ -290,10 +291,12 @@ function mountAccess({ player, avatar, rig, sound }, locks, setDoor, available) 
   }
 
   function moveThrough(x, y, z, dt, swimming) {
-    player.moveAnchor(x, y, z, cycle.angle);
+    const clear = player.moveAnchor(x, y, z, cycle.angle);
     avatar.root.position.set(player.pos.x, player.y, player.pos.z);
     avatar.root.rotation.set(0, cycle.angle, 0);
     avatar.update(dt, swimming ? SWIM_POSE : WALK_POSE);
+    if (!clear) cycle.time = Math.max(0, cycle.time - dt);
+    return clear;
   }
 
   function update(dt) {
@@ -318,8 +321,8 @@ function mountAccess({ player, avatar, rig, sound }, locks, setDoor, available) 
         if (p === 1) next('enter', .85 + .25 * Math.abs(startZ - lock.center));
         break;
       case 'enter':
-        moveThrough(THREE.MathUtils.lerp(startX, lock.x, p), THREE.MathUtils.lerp(startY, floor, p),
-          THREE.MathUtils.lerp(startZ, lock.center, p), dt, atBasement && incoming);
+        if (!moveThrough(THREE.MathUtils.lerp(startX, lock.x, p), THREE.MathUtils.lerp(startY, floor, p),
+          THREE.MathUtils.lerp(startZ, lock.center, p), dt, atBasement && incoming)) break;
         if (p === 1) next('close-first', DOOR_TIME);
         break;
       case 'close-first':
@@ -337,7 +340,7 @@ function mountAccess({ player, avatar, rig, sound }, locks, setDoor, available) 
       case 'exit': {
         const z = incoming ? lock.dryZ : lock.wetZ;
         const swimming = atBasement && !incoming;
-        moveThrough(lock.x, floor + (swimming ? SWIM_EXIT_LIFT * p : 0), THREE.MathUtils.lerp(lock.center, z, p), dt, swimming);
+        if (!moveThrough(lock.x, floor + (swimming ? SWIM_EXIT_LIFT * p : 0), THREE.MathUtils.lerp(lock.center, z, p), dt, swimming)) break;
         if (p === 1) {
           if (incoming) player.restore(lock.x, floor, z, angle) ||
             player.restore(lock.x, floor, z - .72 * lock.direction, angle);

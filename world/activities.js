@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { actorsInVehicle, setVehicleBounds } from '@engine/world/actor-collision.js';
 import { COURT, RIM, ISLAND, HOUSE, LOFT, POOL, BED, floorAt } from './layout.js';
 import { createActivityVisuals, paintTV, paintCinema } from './activity-visuals.js';
 import { getSeats, SEATS } from './seats.js';
@@ -63,7 +64,7 @@ const IDLE = { speed: 0, fly: -1 };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 export function createActivities({ stage, world, player, avatar, nav, rig, sound }) {
-  const transit=createTransitRides({world,player,avatar,rig,sound});
+  const transit=createTransitRides({world,player,avatar,rig,sound,nav});
   const ui = document.createElement('aside'); ui.id = 'activity-ui'; ui.hidden = true;
   ui.setAttribute('aria-label', '场景互动');
   ui.innerHTML = `<div class="activity-heading"><strong></strong><button type="button" data-action="collapse" aria-label="收起操作面板">收起</button></div>
@@ -300,13 +301,19 @@ export function createActivities({ stage, world, player, avatar, nav, rig, sound
     drawGame();
   }
   function parkBounds() {
+    carObstacle.moving = null;
     const c = Math.abs(Math.cos(car.rotation.y)), s = Math.abs(Math.sin(car.rotation.y));
     const w = c * vehicle.halfLength + s * vehicle.halfWidth, d = s * vehicle.halfLength + c * vehicle.halfWidth;
     Object.assign(carObstacle, { x0: car.position.x - w, x1: car.position.x + w, z0: car.position.z - d, z1: car.position.z + d, y:car.position.y });
   }
   function hideCarObstacle() {
+    carObstacle.moving = vehicleBounds({}, car.position.x, car.position.y, car.position.z, car.rotation.y+Math.PI/2);
     Object.assign(carObstacle, { x0: 1e6, x1: 1e6 + 1, z0: 1e6, z1: 1e6 + 1 }); nav.rebuild();
   }
+  function vehicleBounds(bounds,x,y,z,heading,slope=0){
+    return setVehicleBounds(bounds,x,y,z,heading,vehicle.halfWidth*2,vehicle.halfLength*2,1.85,slope);
+  }
+  const nextBounds = {};
   function exitCar() {
     parkBounds(); nav.rebuild();
     for (const side of [-1, 1]) for (const along of [0, -vehicle.halfLength - .6, vehicle.halfLength + .6]) {
@@ -543,13 +550,6 @@ export function createActivities({ stage, world, player, avatar, nav, rig, sound
     if (player.flying) {
       runMode = false;
       player.stopFlying();
-      // The tunnel is a custom walkable surface. If the generic flight solver
-      // cannot classify its curved floor, snap to the nearest tunnel sample so
-      // cycling the movement mode always returns to walking.
-      if (player.flying && world.seaTunnel?.contains(player.pos.x, player.pos.z)) {
-        const floor = world.seaTunnel.path.near(player.pos.x, player.pos.z, {});
-        if (!player.restore(floor.x, floor.y, floor.z, player.heading)) player.anchor(floor.x, floor.y, floor.z, player.heading);
-      }
     }
     else if (runMode || player.swimming) { runMode = false; player.startFlying(); }
     else runMode = true;
@@ -717,6 +717,7 @@ export function createActivities({ stage, world, player, avatar, nav, rig, sound
     const c = Math.sin(heading), s = Math.cos(heading);
     const { halfLength: length, halfWidth: width } = vehicle;
     const y=driveHeight(x,z);
+    if (actorsInVehicle(nav,vehicleBounds(nextBounds,x,y,z,heading),[player.pos,vehicle.companion])) return false;
     if(world.carrier.blocksVehicle(x,z,heading,length,width))return false;
     if(world.submarine.blocksVehicle(x,z,heading,length,width))return false;
     // Separating-axis checks also catch thin furniture between grid samples.
@@ -801,6 +802,7 @@ export function createActivities({ stage, world, player, avatar, nav, rig, sound
     const ship=world.carrier.driveHeight(car.position.x,car.position.z),submarine=world.submarine.driveHeight(car.position.x,car.position.z);
     const slope=world.seaTunnel.contains(car.position.x,car.position.z)?world.seaTunnel.slope(car.position.x,car.position.z,carHeading):ship!==null?world.carrier.driveSlope(car.position.x,car.position.z,carHeading):submarine!==null?0:world.seaBridge.contains(car.position.x,car.position.z)?world.seaBridge.slope(car.position.z)*Math.cos(carHeading):0;
     car.rotation.set(0,carHeading-Math.PI/2,Math.atan(slope)); car.updateMatrix();
+    vehicleBounds(carObstacle.moving,car.position.x,car.position.y,car.position.z,carHeading,slope);
     player.anchor(car.position.x, car.position.y, car.position.z, carHeading);
     rememberDeckAttachment();
     sound.loop(active.id==='roadster'?'luxury-engine':'engine', Math.abs(carSpeed) / topSpeed);

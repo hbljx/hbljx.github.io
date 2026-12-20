@@ -209,7 +209,7 @@ async function boot() {
   // The mailbox and the portal add their footprints before the walkable grid is built.
   const mailbox = createMailbox({ stage, world });
   const portal = createPortal({ stage, world, onOpen: openPortal });
-  const nav = createNav(world.grid, world.obstacles);
+  const nav = createNav(world.grid, world.obstacles, world.ground);
   bootPhase = 'furniture-and-pets';
   const sound = createSound();
   // The skin's own face becomes the About icon once the PNG has loaded. A

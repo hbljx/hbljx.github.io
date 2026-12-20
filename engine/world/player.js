@@ -14,9 +14,9 @@
 import * as THREE from 'three';
 import * as L from '@world/layout.js';
 import { SWIM_PIVOT } from './avatar.js';
-import { registerActor } from './actor-collision.js';
+import { BODY_HEIGHT, BODY_RADIUS, hitsVoxels, registerActor } from './actor-collision.js';
 
-const WALK = 3.6, RUN = 6.2, FLY = 8.5, FLY_FAST = 16, CLIMB = 6, JUMP = 6.4, GRAVITY = 19, RADIUS = 0.3, SEA = -0.9;
+const WALK = 3.6, RUN = 6.2, FLY = 8.5, FLY_FAST = 16, CLIMB = 6, JUMP = 6.4, GRAVITY = 19, SEA = -0.9;
 // What the world has: stations, a spawn point, and optionally a house (left
 // and entered by its front door when flying) and a pool to swim in.
 const STATIONS = L.STATIONS || [], SPAWN = L.SPAWN || { x: 0, z: 0, heading: Math.PI }, ISLAND = L.ISLAND;
@@ -50,9 +50,7 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
   // `level` is the height of whatever the player is standing on.
   let mode = 'ground', island = null, level = 0, pilot = null, standing = null;
   const velocity = new THREE.Vector3();
-  // Character contact covers the shoulders and head. Terrain keeps its own
-  // narrower clearance so existing doors and stairs remain walkable.
-  const body = registerActor(nav, pos, .46, 1.88, () => y);
+  const body = registerActor(nav, pos, BODY_RADIUS, BODY_HEIGHT, () => y);
   const hitsActor = (x, feet, z) => body.travel(x, feet, z) < 1;
   const limitHeight = feet => y + (feet - y) * body.travel(pos.x, feet, pos.z);
   const solidAt = (x, y, z) => !!grid?.type(x, y, z);
@@ -96,7 +94,7 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
   function stepBy(dx, dz, guide = null) {
     function candidate(mx, mz) {
       const next = { x: pos.x, z: pos.z };
-      if (island) {
+      if (island || (ground && !nav.canStand(pos.x, pos.z, level))) {
         const reference = guide?.route ? { ...standing, route: guide.route, index: guide.index, y: level, expectedY: guide.y, guided: true } : standing;
         const here = ground.move(next, mx, mz, level, reference);
         return { ...next, level: here.y, island: here.site, standing: here };
@@ -108,10 +106,12 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
       return { ...next, level: nav.heightAt(next.x, next.z), island: null, standing: null };
     }
     let next = candidate(dx, dz);
-    if (hitsActor(next.x, y, next.z)) {
+    const obstructed = step => hitsActor(step.x, step.level, step.z) ||
+      (mode === 'air' && y > step.level && travel(step.x, y, step.z) < 1);
+    if (obstructed(next)) {
       const xOnly = candidate(dx, 0), zOnly = candidate(0, dz);
-      const xMoves = Math.hypot(xOnly.x - pos.x, xOnly.z - pos.z) > 0.001 && !hitsActor(xOnly.x, y, xOnly.z);
-      const zMoves = Math.hypot(zOnly.x - pos.x, zOnly.z - pos.z) > 0.001 && !hitsActor(zOnly.x, y, zOnly.z);
+      const xMoves = Math.hypot(xOnly.x - pos.x, xOnly.z - pos.z) > 0.001 && !obstructed(xOnly);
+      const zMoves = Math.hypot(zOnly.x - pos.x, zOnly.z - pos.z) > 0.001 && !obstructed(zOnly);
       next = xMoves ? xOnly : zMoves ? zOnly : { x: pos.x, z: pos.z, level, island, standing };
     }
     pos.x = next.x; pos.z = next.z;
@@ -123,7 +123,7 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
   function floorBelow(x, z, top) {
     let best = { y: top >= SEA ? SEA : -Infinity, island: null, landable: false };
     const bx = Math.floor(x), bz = Math.floor(z);
-    if (top >= -.01 && (!grid || solidAt(bx, -1, bz))) best = { y: 0, island: null, landable: false };
+    if (top >= -.01 && (!grid || solidAt(bx, -1, bz) || ground?.supportsGrid?.(x,z))) best = { y: 0, island: null, landable: false };
     const raised = nav.heightAt(x, z);
     // Stair treads are rendered furniture rather than voxel blocks. Keep their
     // analytic navigation height as a flight floor so descending over the stair
@@ -140,16 +140,43 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     return best;
   }
   // Would a body at (x, feet, z) overlap a block of the house or anything outside?
+  function terrainBlocked(x, feet, z) {
+    return (nav.hitsWall?.(x, feet, z) ?? hitsVoxels(grid, x, feet, z)) || !!ground?.collides(x, feet, z, mode === 'fly');
+  }
   function blocked(x, feet, z) {
-    if (hitsActor(x, feet, z)) return true;
-    for (const h of [0.15, 0.95, 1.7]) for (const [ox, oz] of [[0, 0], [RADIUS, 0], [-RADIUS, 0], [0, RADIUS], [0, -RADIUS]]) {
-      if (solidAt(Math.floor(x + ox), Math.floor(feet + h), Math.floor(z + oz))) return true;
+    return hitsActor(x, feet, z) || terrainBlocked(x, feet, z);
+  }
+  // Leaning forward and swimming horizontally extend the visible body
+  // beyond its standing footprint. Straighten up before reaching a wall.
+  function roomToLean(distance) {
+    const x = pos.x + Math.sin(heading) * distance, z = pos.z + Math.cos(heading) * distance;
+    return !blocked(x, y, z);
+  }
+  // Flight, jumps and the web can cover several walls in one slow frame.
+  // Sweep up to first actor contact, then refine the first terrain contact.
+  function travel(x, feet, z) {
+    const dx = x - pos.x, dy = feet - y, dz = z - pos.z;
+    const limit = body.travel(x, feet, z);
+    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dy, dz) * limit / .08));
+    let safe = 0;
+    for (let i = 1; i <= steps; i++) {
+      let t = i * limit / steps;
+      if (terrainBlocked(pos.x + dx*t, y + dy*t, pos.z + dz*t)) {
+        for (let j = 0; j < 7; j++) {
+          const mid = (safe + t) / 2;
+          if (terrainBlocked(pos.x + dx*mid, y + dy*mid, pos.z + dz*mid)) t = mid;
+          else safe = mid;
+        }
+        return safe;
+      }
+      safe = t;
     }
-    return !!ground?.collides(x, feet, z, mode === 'fly');
+    return limit;
   }
   // Is there a clear drop from the feet straight down to `to`?
   function clearDrop(to, x = pos.x, z = pos.z, from = y) {
-    for (let cy = Math.floor(from - 0.01); cy >= Math.floor(to + 0.01); cy--) if (solidAt(Math.floor(x), cy, Math.floor(z))) return false;
+    for (let cy = from; cy > to; cy -= .2) if (terrainBlocked(x, cy, z)) return false;
+    if (terrainBlocked(x, to, z)) return false;
     return true;
   }
 
@@ -412,6 +439,13 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
       const x = pos.x + dx / length * reach, z = pos.z + dz / length * reach;
       const shore = ground?.canStand(x, z, swim.water + 0.65);
       if (!shore || shore.y < swim.water || shore.y > swim.water + 1.35 || hitsActor(x, shore.y, z)) continue;
+      // Climb up before crossing the lip of the quay. Never vault through a wall.
+      if (!clearDrop(y, pos.x, pos.z, shore.y) || hitsActor(pos.x, shore.y, pos.z)) continue;
+      let clear = true;
+      for (let d = .1; d < reach; d += .1) {
+        if (blocked(pos.x + dx / length * d, shore.y, pos.z + dz / length * d)) { clear = false; break; }
+      }
+      if (!clear) continue;
       cancel(); leaveWater(0.4);
       pos.x = x; pos.z = z; y = level = shore.y;
       standing = shore; island = shore.site; mode = 'ground';
@@ -436,7 +470,8 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
   }
 
   function swimAt(x, height, z, angle = heading) {
-    if (!isWetAt(x, height + .75, z) || height < seaBed(x, z, height) - .1 || blocked(x, height, z)) return false;
+    if (!isWetAt(x, height + .75, z) || height < seaBed(x, z, height) - .1 ||
+        body.occupied(x, height, z) || terrainBlocked(x, height, z)) return false;
     cancel();
     pos.set(x, 0, z);
     heading = angle;
@@ -449,7 +484,7 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
   function swimCollision(x, feet, z) {
     return swim.ocean
       ? (floodedWorld ? ground?.isDry?.(x, feet + .8, z) : !seaAt(x, z))
-        || blocked(x, feet, z) || feet + PIVOT < oceanBedLevel(swim.pitch, x, z, feet) - 0.04
+        || travel(x, feet, z) < 1 || feet + PIVOT < oceanBedLevel(swim.pitch, x, z, feet) - 0.04
       : hitsActor(x, feet, z);
   }
 
@@ -478,8 +513,9 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     if (!s.wet) {
       s.vy -= GRAVITY * dt;
       const next = y + s.vy * dt;
-      y = limitHeight(next); s.c = y + PIVOT;
-      if (y !== next) s.vy = 0;
+      const fraction = s.ocean ? travel(pos.x, next, pos.z) : body.travel(pos.x, next, pos.z);
+      y += (next - y) * fraction; s.c = y + PIVOT;
+      if (fraction < 1) s.vy = 0;
       if (s.c < water + 0.5) {
         s.wet = true;
         onWater?.('splash', pos.x, water, pos.z, Math.min(1.2, 0.4 - s.vy / 9), s.ocean);
@@ -567,6 +603,9 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     const backstroke = s.ocean && atTop && sp > 0.35 && SEA_STROKES[seaStroke] === 'backstroke';
     s.roll += ((s.rest || backstroke ? Math.PI : 0) - s.roll) * (1 - Math.exp(-dt * (s.ocean ? 4 : 1.6)));
     if (sp > 0.25 && !s.rest) turnTowards(s.vx, s.vz, dt * 0.45);
+    if (s.ocean && Math.sin(s.pitch) > .18 && (!roomToLean(.78) || !roomToLean(-.78))) {
+      s.pitch = Math.min(s.pitch, .18);
+    }
 
     // Under water, a breath goes out now and then, slowly while lying still.
     y = s.c - PIVOT;
@@ -619,10 +658,14 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
         : end.y + (to.y - end.y) * u * u;
       landed = u >= 1;
     }
-    const fraction = body.travel(x, feet, z);
+    const fraction = travel(x, feet, z);
     pos.x += (x - pos.x) * fraction; pos.z += (z - pos.z) * fraction; y += (feet - y) * fraction;
     if (fraction < 1) { startFlying(); return; }
-    if (landed) { mode = 'ground'; island = to.island; y = level = to.y; zip = null; }
+    if (landed) {
+      const stand = floorBelow(pos.x, pos.z, to.y + .01);
+      if (!stand.landable || Math.abs(stand.y - to.y) > .05) { startFlying(); return; }
+      mode = 'ground'; island = stand.island; y = level = stand.y; zip = null;
+    }
   }
   // The web runs from their hand to the anchor; for the first instant it is
   // still shooting out.
@@ -817,7 +860,9 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
             return;
           }
         }
+        const x = pos.x, z = pos.z;
         stepBy(dx / length * step, dz / length * step, path?.[0]);
+        if (x === pos.x && z === pos.z) speed = 0;
       }
       turnTowards(dx, dz, dt);
     }
@@ -828,15 +873,10 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     if (mode !== 'air') return;
     vy -= GRAVITY * dt;
     const next = Math.max(level, y + vy * dt);
-    if (vy > 0 && solidAt(Math.floor(pos.x), Math.floor(next + 1.8), Math.floor(pos.z))) vy = 0;
-    else { y = limitHeight(next); if (y !== next) vy = 0; }
-    if (y <= level) { y = level; vy = 0; mode = 'ground'; }
-  }
-
-  function flightStepClear(x, z) {
-    // A boosted frame can cover more than the body's width.
-    const longStep = Math.hypot(x - pos.x, z - pos.z) > 2 * RADIUS;
-    return (!longStep || !blocked((x + pos.x) / 2, y, (z + pos.z) / 2)) && !blocked(x, y, z);
+    const fraction = travel(pos.x, next, pos.z);
+    y += (next - y) * fraction;
+    if (fraction < 1) vy = 0;
+    if (y <= level + 1e-6 && fraction === 1) { y = level; vy = 0; mode = 'ground'; }
   }
 
   function fly(dt, input, cameraYaw) {
@@ -853,12 +893,13 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
       fast = d > 25;
       const left = d + Math.abs(height - y);
       if (left < pilot.best - 0.2) { pilot.best = left; pilot.stuck = 0; } else if ((pilot.stuck += dt) > 2.5) pilot = null;
-      if (pilot && (leg.final ? d < 0.3 && Math.abs(y - leg.y) < 0.12 && !hitsActor(pos.x, leg.y, pos.z) : d < 0.5 && Math.abs(y - leg.y) < 0.6)) {
+      if (pilot && (leg.final ? d < 0.3 && Math.abs(y - leg.y) < 0.12 && travel(leg.x, leg.y, leg.z) === 1 : d < 0.5 && Math.abs(y - leg.y) < 0.6)) {
         pilot.legs.shift();
         if (!pilot.legs.length) {
           const { target, after } = pilot;
           pilot = null;
           if (target.water) { velocity.set(0, 0, 0); dropIn(target.water === 'sea'); after?.(); return; }
+          pos.x = target.x; pos.z = target.z;
           mode = 'ground'; island = target.island; y = level = target.y; velocity.set(0, 0, 0);
           after?.();
           return;
@@ -873,25 +914,33 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     velocity.z += (want.z * top - velocity.z) * k;
     velocity.y += (want.y * CLIMB - velocity.y) * k;
     const nx = pos.x + velocity.x * dt, nz = pos.z + velocity.z * dt, ny = y + velocity.y * dt;
-    if (flightStepClear(nx, pos.z)) pos.x = nx; else velocity.x = 0;
-    if (flightStepClear(pos.x, nz)) pos.z = nz; else velocity.z = 0;
-    const below = floorBelow(pos.x, pos.z, Math.max(y, ny));
+    if (nx !== pos.x) {
+      const fraction = travel(nx, y, pos.z);
+      pos.x += (nx - pos.x) * fraction;
+      if (fraction < 1) velocity.x = 0;
+    }
+    if (nz !== pos.z) {
+      const fraction = travel(pos.x, y, nz);
+      pos.z += (nz - pos.z) * fraction;
+      if (fraction < 1) velocity.z = 0;
+    }
+    const below = floorBelow(pos.x, pos.z, y);
     if (sea && !pilot && flewOut <= 0 && input.down && ny <= sea.water + 0.35
       && canDropIntoSea(pos.x, pos.z, y)) { dropIn(true); return; }
-    const feet = limitHeight(Math.max(ny, below.y));
-    if ((ny < below.y && feet === below.y) || !blocked(pos.x, feet, pos.z)) y = feet;
+    const feet = Math.max(ny, below.y);
+    if (feet !== y) y += (feet - y) * travel(pos.x, feet, pos.z);
     if (y !== ny) velocity.y = 0;
     // Flying down onto somewhere walkable lands, as in Minecraft. Down against
     // a wall or a piece of furniture, the player first edges over to the nearest place
     // to stand, so holding descend always brings them down onto their feet.
     if (!pilot && input.down && y - below.y < 0.05) {
-      if (below.landable && !hitsActor(pos.x, below.y, pos.z)) { mode = 'ground'; island = below.island; y = level = below.y; velocity.set(0, 0, 0); }
+      if (below.landable && !blocked(pos.x, below.y, pos.z)) { mode = 'ground'; island = below.island; y = level = below.y; velocity.set(0, 0, 0); }
       else if (below.y > SEA) {
         const s = below.island ? ground.nearestStand(pos.x, pos.z, below.y) : nav.nearestStand(pos.x, pos.z);
         const d = s ? Math.hypot(s.x - pos.x, s.z - pos.z) : Infinity;
         if (d < 1.6 && (below.island || nav.canStand(s.x, s.z))) {
           const k = Math.min(1, 2.5 * dt / Math.max(d, 1e-3)), nx = pos.x + (s.x - pos.x) * k, nz = pos.z + (s.z - pos.z) * k;
-          if (!blocked(nx, y, nz)) { pos.x = nx; pos.z = nz; }
+          if (travel(nx, y, nz) === 1) { pos.x = nx; pos.z = nz; }
         }
       }
     }
@@ -911,7 +960,7 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     else if (mode === 'air') fall(dt, input, cameraYaw);
     else {
       walk(dt, input, cameraYaw, false);
-      if (mode === 'ground') y = limitHeight(y + (level - y) * (1 - Math.exp(-dt * 18)));
+      if (mode === 'ground') y = limitHeight(level > y ? level : y + (level - y) * (1 - Math.exp(-dt * 18)));
     }
     // In first person the body faces the view, except lying on the pool's floor.
     if (firstPerson && mode !== 'ladder' && !(mode === 'swim' && swim.rest)) heading = cameraYaw + Math.PI;
@@ -933,10 +982,12 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     }
     avatar.root.position.set(pos.x, y, pos.z); avatar.root.rotation.y = heading;
     const flying = mode === 'fly', horizontal = flying ? Math.hypot(velocity.x, velocity.z) : speed;
+    const upright = flying && !roomToLean(.85);
     const running = !flying && speed > WALK + .15;
     avatar.update(dt, { speed: flying || mode === 'zip' ? 0 : speed / RUN * (running ? 1 : 1.6), run: running,
-      fly: flying ? Math.min(1, horizontal / FLY) : -1, air: mode === 'air', zip: mode === 'zip',
+      fly: flying ? (upright ? 0 : Math.min(1, horizontal / FLY)) : -1, air: mode === 'air', zip: mode === 'zip',
       ladder: mode === 'ladder' ? ladderHeight : undefined });
+    if (upright && avatar.body) avatar.body.rotation.x = 0;
     const below = floorBelow(pos.x, pos.z, y + 0.01), lift = y - below.y;
     avatar.blob.position.set(pos.x, below.y + 0.015, pos.z);
     if (avatar.blob.material) { avatar.blob.visible = below.y > SEA && lift < 8; avatar.blob.material.opacity = 0.32 * Math.max(0, 1 - lift / 8); }
@@ -975,7 +1026,7 @@ export function createPlayer({ avatar, nav, grid = null, ground = null, sea = nu
     // Return from a locked pose to its original walkable surface, including
     // the pier and mountain that live outside the house navigation grid.
     restore(x, height, z, angle) {
-      const outside = ground?.canStand(x, z, height);
+      const outside = ground?.canStand(x, z, height) || ground?.topAt(x, z, height);
       if (outside?.site && Math.abs(outside.y - height) < .7) {
         const stand = vacantStand(x, z, (x, z) => {
           const at = ground.canStand(x, z, height);

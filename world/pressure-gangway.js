@@ -70,11 +70,11 @@ export function buildPressureGangway(batch, name, xs, center, width, deckAt) {
       const ground = deckAt(x);
       return y >= ground - .2 && y < ground + CLEARANCE;
     },
-    collides(x, y, z) {
+    collides(x, y, z, radius = 0) {
       const side = Math.abs(z - center);
-      if (x < x0 || x > x1 || side > half + .09) return false;
+      if (x < x0 || x > x1 || side > half + .09 + radius) return false;
       const ground = deckAt(x), roof = ground + CLEARANCE;
-      return y + 1.8 > ground - .2 && y < roof + .07 && (side >= half - .09 || y + 1.8 > roof - .05);
+      return y + 1.88 > ground - .2 && y < roof + .07 && (side >= half - .09 - radius || y + 1.88 > roof - .05);
     },
   };
 }

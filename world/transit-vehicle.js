@@ -47,7 +47,7 @@ export function createTransitVehicle(layer,materials,{bus=false,index=0,color}={
       pane(doorX+side*.015,1.75,z,.51,1.24,side*Math.PI/2,0,slide);
       box(doorX+side*.055,1.28,z-direction*.18,.06,.28,.035,trim,slide);
     }
-    for(const z of [-2,.75]){
+    for(const z of [-2,.75,2.05]){
       box(side*.81,.78,z,.62,.14,.95,accent);box(side*1.08,.92,z,.12,.62,.95,accent);
       box(side*.8,.7,z,.12,.08,.55,dark);
     }
@@ -92,7 +92,8 @@ export function createTransitVehicle(layer,materials,{bus=false,index=0,color}={
   const skinColors=[0xf0c4a1,0xd99b78,0xf2d1b0,0xb97858,0xe5b18a,0xc88766];
   const passengerCount=bus?4:3;
   for(let i=0;i<passengerCount;i++){
-    const side=i%2?1:-1,z=-2.15+i*(bus?1.35:1.05),x=side*.67,c=passengerColors[(i+index*2+(bus?3:0))%passengerColors.length];
+    // Keep the sliding doors, central aisle and the two player seats free.
+    const side=i%2?1:-1,z=i<2?-2:2.05,x=side*.78,c=passengerColors[(i+index*2+(bus?3:0))%passengerColors.length];
     const style=(i+index*2+(bus?3:0))%passengerColors.length,hair=hairColors[style],detail=trimColors[style],skin=skinColors[style];
     box(x,1.24,z,.31,.48,.27,c);
     box(x,1.66,z,.14,.13,.14,skin);

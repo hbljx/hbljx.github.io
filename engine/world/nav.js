@@ -3,6 +3,7 @@
 // furniture is in the way. Routes use A* over that grid, then pull the string
 // straight. A world's floorAt gives the floor height under each point.
 import * as L from '@world/layout.js';
+import { hitsVoxels } from './actor-collision.js';
 
 const ISLAND = L.ISLAND, POOL = L.POOL || null, floorAt = L.floorAt || (() => 0);
 const inPool = POOL ? (x, z) => x >= POOL.x0 && x < POOL.x1 && z >= POOL.z0 && z < POOL.z1 : () => false;
@@ -14,7 +15,7 @@ export const SWIM_FLOOR = -1.12;
 export const isWet = h => h < -0.5;
 const STEP = 0.6;
 
-export function createNav(grid, obstacles) {
+export function createNav(grid, obstacles, ground = null) {
   const x0 = ISLAND.x0, z0 = ISLAND.z0;
   const cols = (ISLAND.x1 - ISLAND.x0) * RES, rows = (ISLAND.z1 - ISLAND.z0) * RES;
   const floor = new Float32Array(cols * rows);
@@ -31,12 +32,13 @@ export function createNav(grid, obstacles) {
     const k = i + j * cols;
     const x = x0 + (i + 0.5) / RES, z = z0 + (j + 0.5) / RES;
     const bx = Math.floor(x), bz = Math.floor(z);
-    // The pool is water: swimming (player.js) takes over there, not the walk grid.
-    if (inPool(x, z)) { floor[k] = 0; blocked[k] = 1; continue; }
+    // A deck over water can supply support without filling the water below.
+    const deck = ground?.supportsGrid(x,z);
+    if (inPool(x, z) && !deck) { floor[k] = 0; blocked[k] = 1; continue; }
     const f = floorAt(x, z);
     floor[k] = f;
     const by = Math.floor(f + 0.01);
-    if (!solid(bx, by - 1, bz) && f === 0) { blocked[k] = 1; continue; }
+    if (!deck && !solid(bx, by - 1, bz) && f === 0) { blocked[k] = 1; continue; }
     if (f % 1 === 0 && (solid(bx, by, bz) || solid(bx, by + 1, bz))) { blocked[k] = 1; continue; }
   }
   for (const o of obstacles) {
@@ -45,7 +47,7 @@ export function createNav(grid, obstacles) {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const k = i + j * cols;
       const upper = floor[k] >= 2;
-      if ((o.level === 1) === upper) blocked[k] = 1;
+      if (o.level === 1 ? upper : !upper && (o.level ?? 0) === 0) blocked[k] = 1;
     }
   }
   // Distance (in cells) to the nearest blocked cell, for route clearance.
@@ -74,14 +76,26 @@ export function createNav(grid, obstacles) {
     return i + j * cols;
   };
   const centre = k => ({ x: x0 + ((k % cols) + 0.5) / RES, z: z0 + (((k / cols) | 0) + 0.5) / RES });
-  const heightAt = (x, z) => { const k = cellOf(x, z); return k < 0 ? 0 : floor[k]; };
+  // Treads need their exact edge, even where it cuts through a grid cell.
+  const heightAt = (x, z) => {
+    const k = cellOf(x, z);
+    return k < 0 ? 0 : L.onStairs?.(x, z) ? floorAt(x, z) : floor[k];
+  };
+  function hitsWall(x, feet, z) {
+    // Allow the last riser underfoot, without shifting the head clearance.
+    const rise = L.onStairs?.(x, z) && feet >= floorAt(x, z) - .002
+      ? Math.max(0, Math.min(STEP, (L.LOFT?.y ?? feet) - feet)) : 0;
+    return hitsVoxels(grid, x, feet, z, rise);
+  }
   const isBlocked = (x, z) => { const k = cellOf(x, z); return k < 0 || blocked[k] === 1; };
 
-  // Can a body of RADIUS stand at (x, z), coming from floor height `from`?
+  // Feet need continuous support. Shoulders and head also need clearance
+  // against the actual geometry, independent of the coarser route cells.
   function canStand(x, z, from) {
     const k = cellOf(x, z);
     if (k < 0 || blocked[k]) return false;
-    const h = floor[k];
+    const h = heightAt(x, z);
+    if (ground?.blocksBody(x, h, z) || hitsWall(x, h, z)) return false;
     if (from !== undefined && Math.abs(h - from) > STEP) {
       // Dry rooms below the grid must reach it via a staircase or lift.
       const b = L.BASEMENT;
@@ -98,17 +112,11 @@ export function createNav(grid, obstacles) {
   }
 
   // Slide along obstacles: try the full step, then each axis on its own.
-  // Someone already overlapping an obstacle (say, just up from a sofa) may walk
-  // anywhere their centre is free, so they can always step back out.
   function move(pos, dx, dz) {
     const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.1));
     for (let s = 0; s < n; s++) {
       const from = heightAt(pos.x, pos.z);
       const sx = dx / n, sz = dz / n;
-      if (!canStand(pos.x, pos.z)) {
-        if (!isBlocked(pos.x + sx, pos.z + sz)) { pos.x += sx; pos.z += sz; }
-        continue;
-      }
       if (canStand(pos.x + sx, pos.z + sz, from)) { pos.x += sx; pos.z += sz; }
       else if (canStand(pos.x + sx, pos.z, from)) pos.x += sx;
       else if (canStand(pos.x, pos.z + sz, from)) pos.z += sz;
@@ -128,11 +136,16 @@ export function createNav(grid, obstacles) {
     return { x, z };
   }
 
+  // Many neighbours ask about the same cell during one search. Do not
+  // carry these answers across routes, since doors and vehicles move.
+  const fits = new Int8Array(cols * rows);
   const passable = (k, need = 2) => {
     if (k < 0 || blocked[k] || clearance[k] < need) return false;
-    if (need < 2 || clearance[k] >= 3) return true;
+    if (need < 2) return true;
+    if (fits[k]) return fits[k] > 0;
     const p = centre(k);
-    return canStand(p.x, p.z);
+    fits[k] = canStand(p.x, p.z) ? 1 : -1;
+    return fits[k] > 0;
   };
 
   function lineClear(a, b, need = 2) {
@@ -142,7 +155,7 @@ export function createNav(grid, obstacles) {
     for (let s = 0; s <= n; s++) {
       const t = s / n, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
       const k = cellOf(x, z);
-      if (!passable(k, need)) return false;
+      if (k < 0 || clearance[k] < need) return false;
       if (need >= 2 && !canStand(x, z)) return false;
       const h = floor[k];
       if (Math.abs(h - prev) > STEP && !isWet(h) && !isWet(prev)) return false;
@@ -170,11 +183,12 @@ export function createNav(grid, obstacles) {
   }
 
   function findPath(start, goal) {
+    fits.fill(0);
     let sk = nearestOpen(cellOf(start.x, start.z), 1);
     let gk = nearestOpen(cellOf(goal.x, goal.z));
     if (sk < 0 || gk < 0) return null;
     const end = centre(gk);
-    const target = passable(cellOf(goal.x, goal.z)) ? { x: goal.x, z: goal.z } : end;
+    const target = canStand(goal.x, goal.z) ? { x: goal.x, z: goal.z } : end;
     if (lineClear(start, target)) return [target];
     const g = new Float32Array(cols * rows).fill(Infinity);
     const parent = new Int32Array(cols * rows).fill(-1);
@@ -226,7 +240,7 @@ export function createNav(grid, obstacles) {
     return out;
   }
 
-  return { cols, rows, x0, z0, RES, floor, blocked, clearance, heightAt, isBlocked, canStand, move, nearestStand, findPath, cellOf, rebuild: build, pool: POOL };
+  return { cols, rows, x0, z0, RES, floor, blocked, clearance, heightAt, hitsWall, isBlocked, canStand, move, nearestStand, findPath, cellOf, rebuild: build, pool: POOL };
 }
 
 class Heap {

@@ -2,12 +2,36 @@ import * as THREE from 'three';
 import { SEA_BRIDGE, SEA_LEVEL, SUBMARINE_ACCESS, SUBMARINE_HOME, SUBMARINE_SCALE } from './layout.js';
 import { bridgeHeight } from './sea-bridge.js';
 import { canvasTexture } from '@engine/world/textures.js';
-import { registerLocalActor } from '@engine/world/actor-collision.js';
+import { BODY_HEIGHT, BODY_RADIUS, registerLocalActor } from '@engine/world/actor-collision.js';
 import { DEEP_LANDMARKS, seabedAt, installDeepSeaView } from './deep-sea.js';
 import { PATROL_BOUNDS, PATROL_LENGTH, samplePatrol, RETURN_ENTRY, RETURN_LENGTH, sampleReturn } from './submarine-path.js';
 import { buildPressureGangway } from './pressure-gangway.js';
 
 const HOME = { ...SUBMARINE_HOME, y: SEA_LEVEL + 1.08 }, MODEL_DECK = 4.4;
+const hullProfile = [[-65, .04], [-58, .55], [-48, 1], [30, 1], [47, .85], [56, .45], [61, .035]];
+const hullCross = [[-5, 8.2], [5, 8.2], [9, 4.8], [10, 0], [7.5, -6.3], [0, -8.2], [-7.5, -6.3], [-10, 0], [-9, 4.8]];
+
+// Interpolate the rendered rings in vessel coordinates. The old deck-only
+// test left swimmers free to enter the tapered bow, stern and lower hull.
+function hitsHull(x, y, z) {
+  const r = BODY_RADIUS / SUBMARINE_SCALE;
+  if (Math.abs(x) > 10 + r || z < -65 - r || z > 61 + r) return false;
+  const slice = THREE.MathUtils.clamp(z, -65, 61);
+  for (let i = 1; i < hullProfile.length; i++) {
+    const [a, sa] = hullProfile[i - 1], [b, sb] = hullProfile[i];
+    if (slice > b) continue;
+    const scale = sa + (sb - sa) * (slice - a) / (b - a);
+    const feet = (y / SUBMARINE_SCALE + 3.8) / scale;
+    const head = feet + BODY_HEIGHT / (SUBMARINE_SCALE * scale);
+    if (feet >= 8.2 - .001 || head <= -8.2) return false;
+    const height = Math.max(feet, Math.min(head, 0));
+    for (let j = 1; j <= 4; j++) {
+      const [w0, y0] = hullCross[j], [w1, y1] = hullCross[j + 1];
+      if (height >= y1) return Math.abs(x) < (w0 + (w1 - w0) * (height - y0) / (y1 - y0)) * scale + r;
+    }
+  }
+  return false;
+}
 const DECK = MODEL_DECK * SUBMARINE_SCALE, DECK_AT_BERTH = HOME.y + DECK, MAX_DEPTH = 320;
 // A clear aft-deck berth, ahead of the tail and away from the sail and hatch.
 const JET_PAD = { x: 0, y: MODEL_DECK, z: -40.4, heading: 0 };
@@ -193,8 +217,7 @@ function createSubmarineMesh() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3)); append(g, color);
   }
   const dark = 0x273941, steel = 0x526874, light = 0x91a8ac, gold = 0xd7b56b, glow = 0x8ae4dc;
-  const profile = [[-65, .04], [-58, .55], [-48, 1], [30, 1], [47, .85], [56, .45], [61, .035]];
-  const cross = [[-5, 8.2], [5, 8.2], [9, 4.8], [10, 0], [7.5, -6.3], [0, -8.2], [-7.5, -6.3], [-10, 0], [-9, 4.8]];
+  const profile = hullProfile, cross = hullCross;
   const rings = profile.map(([z, s]) => cross.map(([x, y]) => [x * s, -3.8 + y * s, z]));
   for (let i = 1; i < rings.length; i++) for (let j = 0; j < cross.length; j++) {
     const k = (j + 1) % cross.length;
@@ -353,10 +376,19 @@ export function buildSubmarine(B, planes) {
       const deck=driveHeight(x,z);
       if(deck!==null)out.push({y:deck,site:'submarine'});
     },
-    obstructed(x, z, y) { const p=toDeckLocal(x,z),localY=y-mesh.position.y;return pressure.collides(x,y,z)||localY+1.8>DECK&&localY<11.7*SUBMARINE_SCALE&&Math.abs(p.x)<2.65&&p.z>7.7&&p.z<24.3; },
+    obstructed(x, z, y, radius = 0) {
+      const p = toDeckLocal(x, z), localY = (y - mesh.position.y) / SUBMARINE_SCALE;
+      const head = localY + BODY_HEIGHT / SUBMARINE_SCALE;
+      const pad = radius / SUBMARINE_SCALE;
+      return pressure.collides(x, y, z, radius) ||
+        (head > MODEL_DECK && localY < 15.85 && Math.abs(p.x) < 2.65 + pad && p.z > 7.7 - pad && p.z < 24.3 + pad) ||
+        (head > 7.275 && localY < 7.725 && Math.abs(p.x) < 9 + pad && Math.abs(p.z - 18) < 1.7 + pad);
+    },
     collides(x, y, z) {
+      const p = toDeckLocal(x, z);
+      if (hitsHull(p.x, y - mesh.position.y, p.z)) return true;
       return onPier(x, z) && x >= PIER_OUTLET - (PIER_OUTLET - PIER.x0) * gangwayProgress &&
-        y < pierHeight(x) - .02 && y + 1.8 > pierHeight(x) - GANGWAY_THICKNESS || this.obstructed(x, z, y);
+        y < pierHeight(x) - .02 && y + BODY_HEIGHT > pierHeight(x) - GANGWAY_THICKNESS || this.obstructed(x, z, y, BODY_RADIUS);
     },
     pick(ray) {
       let best = null;

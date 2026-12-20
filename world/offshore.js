@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { BODY_HEIGHT, BODY_RADIUS } from '@engine/world/actor-collision.js';
 import { seabedAt } from './deep-sea.js';
 import { MOUNTAIN_SITE, SEA_LEVEL } from './layout.js';
 
-const SITE = 'offshore', BODY_RADIUS = .3, BODY_HEIGHT = 1.8;
+const SITE = 'offshore';
 
 // Intersect the body's projected vertical span with one blade section.
 function intersectsSection(x, y, dx, dy, x0, x1, y0, y1) {
@@ -29,11 +30,12 @@ export function buildOffshore() {
   const deckY = lift + deckTop, walkRadius = deckRadius * Math.cos(Math.PI / deckSides);
   const railRadius = 2.87, railLow = 3.72, railHigh = 4.23, railWidth = .055;
   const gateAngle = Math.asin(.67 / railRadius), gateSlope = Math.tan(gateAngle);
-  const ladderZ = -3.15, ladderHalfWidth = .49, rungDepth = .065;
+  const ladderZ = -3.15, ladderHalfWidth = BODY_RADIUS + .08, rungDepth = .065;
+  const climbZ = z + ladderZ - BODY_RADIUS - rungDepth / 2 - .02;
   const ladder = {
-    site: SITE, x, z: z + ladderZ - .36, bottom: SEA_LEVEL - 1.2, top: deckY + .55,
+    site: SITE, x, z: climbZ, bottom: SEA_LEVEL - 1.2, top: deckY + .55,
     mountY: deckY + .04, facing: { x: 0, z: 1 },
-    foot: { x, y: SEA_LEVEL - 1.2, z: z + ladderZ - .36, water: true },
+    foot: { x, y: SEA_LEVEL - 1.2, z: climbZ, water: true },
     exit: { x, y: deckY, z: z - 2.25, site: SITE },
   };
   const white = 0xe8eee9, edge = 0xb9c9cd, steel = 0x425c65;

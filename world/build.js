@@ -27,6 +27,7 @@ import { createBasementObservation } from './basement-observation.js';
 import { createTeaCouple } from './tea-couple.js';
 import { buildSubmergedHome } from './submerged-home.js';
 import { buildSubmergedTransit } from './submerged-transit.js';
+import { createSceneryCollision } from './scenery-collision.js';
 
 export function build({ grid, layer, materials, stage }) {
   // Flat glass panes need one two-sided pass rather than separate front/back
@@ -78,6 +79,7 @@ export function build({ grid, layer, materials, stage }) {
   shore.box(33.7, -1.6, 30.45, 1.8, 1.05, 1.45, shoreRock, { ry: .22, shadow: false });
   shore.box(35.25, -1.45, 31.05, 1.35, .85, 1.1, { ...shoreRock, tint: 0x718781 }, { ry: -.31, shadow: false });
   shore.box(36.55, -1.72, 30.62, 1.65, 1.2, 1.3, shoreRock, { ry: .18, shadow: false });
+  const scenery = createSceneryCollision(furn.batches, transit.stationGlass, furn.animated);
   const carrier = buildCarrier(layer, furn.batches.static);
   const submarine = buildSubmarine(furn.batches.static, furn.planes);
   stage.scene.add(submarine.crew.group, submarine.gangway, submarine.pressureRamp, carrier.pressureRamp);
@@ -95,7 +97,7 @@ export function build({ grid, layer, materials, stage }) {
   return {
     batches: furn.batches, planes: atlasPlanes(furn.planes), obstacles: furn.obstacles, lights: furn.lights, bakes: furn.lighting,
     hotspots: furn.hotspots, animated: furn.animated, surfaces: furn.surfaces,
-    sites: [basement, outer, mountain, furn.stairs, third.source, carrier, submarine, offshore, furn.partitions, seaBridge,transit.platform,transit.approach,transit.tunnel,habitat,roadCover], sitesAfter: [elevator],
+    sites: [scenery, basement, outer, mountain, furn.stairs, third.source, carrier, submarine, offshore, furn.partitions, seaBridge,transit.platform,transit.approach,transit.tunnel,habitat,roadCover], sitesAfter: [elevator],
     named: {
       basement, habitat, seaSwimming: { bedAt: oceanLife.bedAt }, seaBridge, transit, seaTunnel:transit.tunnel, drawTransitMap:transit.drawMap,
       travelLandscape(actor, world, nav, x, z, y, resume) {
@@ -139,6 +141,7 @@ export function setup(app) {
   world.submarine.maskWater(world.coast);
   world.carrier.crew.connectActors(app.nav);
   world.submarine.crew.connectActors(app.nav);
+  world.animated.musicPerformer?.connectActors(app.nav);
   const activities = createActivities(app);
   world.basement.installView(stage, app.player, world.coast);
   const teaCouple = createTeaCouple(world.groups.roof, app.nav);

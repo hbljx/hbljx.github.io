@@ -17,7 +17,7 @@ export function createFemaleRoutine({woman,avatar,activities,world,navigate,nav,
   const pose={activity:true,seated:false,left:0,right:0,speed:0};
   const bike=world.animated.motorcycle,bikeObstacle=world.animated.motorcycleObstacle;
   let otherReserved=()=>false;
-  const garage={x:14.5,y:0,z:1},savedObstacle={...bikeObstacle};let obstacleClock=0;
+  const garage={x:14.5,y:0,z:1},savedObstacle={y:0,...bikeObstacle};let obstacleClock=0;
   function parkBike(){
     if(bike.userData.rider!=='female')return;
     bike.position.set(garage.x,0,garage.z);bike.rotation.set(0,0,0);bike.userData.rider=null;bike.castShadow=true;
@@ -127,7 +127,8 @@ export function createFemaleRoutine({woman,avatar,activities,world,navigate,nav,
     let remaining=r.speed*Math.min(dt,.1);
     while(remaining>0&&r.index>=0&&r.index<r.points.length){
       const p=r.points[r.index],dx=p.x-woman.pos.x,dz=p.z-woman.pos.z,d=Math.hypot(dx,dz),step=Math.min(d,remaining),u=d<.001?1:step/d;
-      woman.anchor(woman.pos.x+dx*u,woman.y+(p.y-woman.y)*u,woman.pos.z+dz*u,d>.001?Math.atan2(dx,dz):woman.heading);remaining-=step;
+      if(!woman.moveAnchor(woman.pos.x+dx*u,woman.y+(p.y-woman.y)*u,woman.pos.z+dz*u,d>.001?Math.atan2(dx,dz):woman.heading))break;
+      remaining-=step;
       if(d<=step+.001)r.index+=r.back?-1:1;else break;
     }
     if(r.index>=r.points.length){r.stage='viewing';r.viewTime=0;}
@@ -136,7 +137,7 @@ export function createFemaleRoutine({woman,avatar,activities,world,navigate,nav,
     avatar.root.position.set(woman.pos.x,woman.y+.38,woman.pos.z);avatar.root.rotation.set(0,woman.heading,0);avatar.update(dt,pose);avatar.beginProps();avatar.endProps();
     bike.position.set(woman.pos.x,woman.y,woman.pos.z);bike.rotation.set(0,woman.heading-Math.PI/2,0);
     const c=Math.abs(Math.cos(bike.rotation.y)),s=Math.abs(Math.sin(bike.rotation.y)),w=c*1.25+s*.52,d=s*1.25+c*.52;
-    Object.assign(bikeObstacle,{x0:bike.position.x-w,x1:bike.position.x+w,z0:bike.position.z-d,z1:bike.position.z+d,level:woman.y>2?99:0});
+    Object.assign(bikeObstacle,{x0:bike.position.x-w,x1:bike.position.x+w,z0:bike.position.z-d,z1:bike.position.z+d,y:woman.y,level:woman.y>2?99:0});
     obstacleClock+=dt;if(obstacleClock>.5){obstacleClock=0;nav.rebuild();}
   }
   function update(dt){

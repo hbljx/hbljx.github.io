@@ -1,5 +1,6 @@
 // A sculpted concert performer with articulated hands and two stage outfits.
 import * as THREE from 'three';
+import { BODY_HEIGHT, registerActor } from '@engine/world/actor-collision.js';
 import { facetedProfileGeometry, pleatedSection, superellipseSection } from './faceted-character.js';
 import { softBoxGeometry } from './soft-box.js';
 import { MUSIC_FLOOR } from './music-hall.js';
@@ -375,7 +376,10 @@ export function createMusicPerformer() {
     const e = matrix.elements;
     return e[13] - .5 * (Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9]));
   }
+  const previous = new THREE.Vector3();
+  let body;
   function update(dt) {
+    const lastState = state, lastTime = stateTime, priorOutfit = outfit;
     phase += dt; stateTime += dt;
     let hops = 0;
     while (stateTime >= duration(state) && hops++ < 24) {
@@ -421,6 +425,12 @@ export function createMusicPerformer() {
         outfit = 1 - smooth(t); restBlend = 1; root.position.x = pianoX; root.position.z = homeZ; yaw = PIANIST.yaw; break;
       default:
         outfit = 0; root.position.x = pianoX; root.position.z = homeZ; yaw = PIANIST.yaw; break;
+    }
+    // Pause the choreography in the aisle until the visitor steps aside.
+    if (body && body.travel(root.position.x, MUSIC_FLOOR, root.position.z) < 1) {
+      root.position.copy(previous);
+      state = lastState; stateTime = lastTime; outfit = priorOutfit; phase -= dt;
+      return;
     }
     const atDrums = ['sitDrums', 'changeToDress', 'drums', 'standDrums'].includes(state);
     const seatLift = (atDrums ? .083 : 0) * (1 - walkBlend);
@@ -564,7 +574,14 @@ export function createMusicPerformer() {
       }
     }
     for (const mesh of meshes) mesh.instanceMatrix.needsUpdate = true;
+    previous.copy(root.position);
   }
   update(0);
-  return { group: root, update };
+  return {
+    group: root, update,
+    connectActors(nav) {
+      previous.copy(root.position);
+      body = registerActor(nav, previous, .4, BODY_HEIGHT, () => MUSIC_FLOOR);
+    },
+  };
 }

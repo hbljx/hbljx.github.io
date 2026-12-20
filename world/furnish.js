@@ -2,6 +2,8 @@
 // carries the atmosphere through wood panels, black structure and green marble.
 import * as THREE from 'three';
 import { BoxBatch } from '@engine/world/blocks.js';
+import { BODY_HEIGHT, overlapsRect } from '@engine/world/actor-collision.js';
+import { floorAt, onStairs } from './layout.js';
 import { canvasTexture } from '@engine/world/textures.js';
 import * as P from './paint.js';
 import { buildHarbourLantern, paintHarbourChart } from './tide-hall.js';
@@ -231,15 +233,15 @@ export function furnish({ layer, additionalDoors = [] }) {
   const stairWidth = STAIRS.x1 - STAIRS.x0 - .3;
   for (let i = 0; i < steps; i++) {
     const z = STAIRS.z1 - (i + 0.5) * run, y = (i + 1) * LOFT.y / steps;
-    B.box(stairX, 0, z, stairWidth - .05, y - 0.06, run, L.steel);
-    B.box(stairX, y - 0.06, z, stairWidth, 0.06, run, L.floor);
+    B.box(stairX, 0, z, stairWidth - .05, y - 0.06, run, L.steel, { tag: 'walkable' });
+    B.box(stairX, y - 0.06, z, stairWidth, 0.06, run, L.floor, { tag: 'walkable' });
     // Picking must follow the visible steps, which are not part of the voxel grid.
     stairTreads.push(new THREE.Box3(
       new THREE.Vector3(stairX - stairWidth / 2, 0, z - run / 2),
       new THREE.Vector3(stairX + stairWidth / 2, y, z + run / 2),
     ));
     // Recessed into each riser: the tread edge reads without a glaring rail.
-    B.box(stairX, y - .12, z + run / 2 + .012, stairWidth - .4, .035, .025, L.light(0xffdba6, .45));
+    B.box(stairX, y - .12, z + run / 2 + .012, stairWidth - .4, .035, .025, L.light(0xffdba6, .45), { tag: 'walkable' });
     if (i % 2 === 0) bake('stair-tread', stairX, y + .12, z + run / 2, .28, 2.2, [0, -1, 1]);
   }
   const length = Math.hypot(STAIRS.z1 - STAIRS.z0, LOFT.y), slope = Math.atan2(LOFT.y, STAIRS.z1 - STAIRS.z0);
@@ -471,7 +473,8 @@ export function furnish({ layer, additionalDoors = [] }) {
   B.box(17.5, 3.22, 8.5, 3.5, .09, .18, L.steel);
   B.box(17.5, 3.195, 8.5, 3.32, .025, .12, L.light(0xffe9c9));
   for (const x of [16.35, 17.5, 18.65]) bake('island-pendant', x, 3.18, 8.5, .9, 5, [0, -1, 0]);
-  planes.push(buildMusicHall(B, foot, bake));
+  animated.instruments = buildMusicHall(B, foot, bake);
+  planes.push(animated.instruments);
   animated.musicPerformer = createMusicPerformer();
   planes.push(animated.musicPerformer.group);
   for (const x of [16.6, 18.2]) {
@@ -641,11 +644,11 @@ export function furnish({ layer, additionalDoors = [] }) {
     // needs their boxes when checking a body moving through the stairwell.
     // A body standing on a tread is clear; only a tread above the feet blocks.
     collides(x, feet, z) {
-      for (const [ox, oz] of [[0, 0], [.3, .3], [.3, -.3], [-.3, .3], [-.3, -.3]]) {
-        if (stairTreads.some(t => t.max.y > feet + .02 && t.min.y < feet + 1.8 &&
-          x + ox >= t.min.x && x + ox <= t.max.x && z + oz >= t.min.z && z + oz <= t.max.z)) return true;
-      }
-      return false;
+      // On a step the toes can be over the next riser. Testing that higher
+      // step as a wall would pin a jump to the current tread.
+      if (onStairs(x, z)) return feet + .002 < floorAt(x, z) && feet + BODY_HEIGHT > 0;
+      return stairTreads.some(t => t.max.y > feet + .002 && t.min.y < feet + BODY_HEIGHT &&
+        overlapsRect(x, z, t.min.x, t.max.x, t.min.z, t.max.z));
     },
     pick(ray) {
       let nearest = null, distance = Infinity;

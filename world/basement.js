@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BODY_HEIGHT, BODY_RADIUS, overlapsRect } from '@engine/world/actor-collision.js';
 import { BASEMENT, BASEMENT_SWIM_EXIT, HOUSE_ELEVATOR, ISLAND } from './layout.js';
 import { addBasementDivePrep } from './basement-dive-prep.js';
 import { addBasementObservation } from './basement-observation.js';
@@ -125,8 +126,8 @@ export function buildBasement({ grid, B, planes, obstacles, lighting }) {
   // halfway and the basement opens straight ahead at the bottom.
   function tread(z0, z1, y, landing = false) {
     const width = stair.x1 - stair.x0;
-    if (y > r.y + .001) B.box(stairX, y - .045, (z0 + z1) / 2, width - .12, .045, z1 - z0 - .006, wood);
-    if (landing) B.box(stairX, y - .30, (z0 + z1) / 2, width - .04, .255, z1 - z0 - .008, stone);
+    if (y > r.y + .001) B.box(stairX, y - .045, (z0 + z1) / 2, width - .12, .045, z1 - z0 - .006, wood, { tag: 'walkable' });
+    if (landing) B.box(stairX, y - .30, (z0 + z1) / 2, width - .04, .255, z1 - z0 - .008, stone, { tag: 'walkable' });
     treads.push({
       y, box: new THREE.Box3(
         new THREE.Vector3(stair.x0, y - .12, z0),
@@ -147,7 +148,7 @@ export function buildBasement({ grid, B, planes, obstacles, lighting }) {
       shape.lineTo(Math.max(first, -z), y - .045);
       shape.lineTo(Math.min(last, -nextZ), y - .045);
       tread(nextZ, z, y);
-      if (i % 3 === 0) B.box(stairX, y + .006, z - .024, stair.x1 - stair.x0 - .55, .013, .015, glow);
+      if (i % 3 === 0) B.box(stairX, y + .006, z - .024, stair.x1 - stair.x0 - .55, .013, .015, glow, { tag: 'walkable' });
     }
     shape.lineTo(last, bottom - .32);
     shape.lineTo(first, startY - .32);
@@ -219,18 +220,21 @@ export function buildBasement({ grid, B, planes, obstacles, lighting }) {
     const step = onRun(x) && treadAt(z);
     if (step) out.push({ y: step.y, site: 'basement-stairs', tread: true, route: 'basement-stair' });
   }
-  function obstructed(x,z,y) {
-    if(inside(r,x,z)&&!inside(hole,x,z)&&y<-2&&y+1.8>-2.12)return true;
-    const inElevatorEntrance = x > r.x1 - .14 && z > elevatorEntrance.z0 && z < elevatorEntrance.z1 &&
-      y >= r.y - .1 && y + 1.8 <= elevatorEntrance.top;
-    const inSwimEntrance = z > r.z1 - .14 && x > swimExit.x0 && x < swimExit.x1 &&
-      y >= r.y - .1 && y + 1.8 <= swimExit.top;
-    if(y<-1.9&&y>r.y-.4&&inside(r,x,z,-.3)&&!inside(r,x,z,.13)&&!inElevatorEntrance&&!inSwimEntrance)return true;
+  function obstructed(x,z,y,radius=0) {
+    const head = y + BODY_HEIGHT;
+    if(inside(r,x,z,-radius)&&!inside(hole,x,z,radius)&&y<-2&&head>-2.12)return true;
+    const inElevatorEntrance = x > r.x1 - .14 - radius && z > elevatorEntrance.z0 + radius && z < elevatorEntrance.z1 - radius &&
+      y >= r.y - .1 && head <= elevatorEntrance.top;
+    const inSwimEntrance = z > r.z1 - .14 - radius && x > swimExit.x0 + radius && x < swimExit.x1 - radius &&
+      y >= r.y - .1 && head <= swimExit.top;
+    if(y<-1.9&&y>r.y-.4&&inside(r,x,z,-.3-radius)&&!inside(r,x,z,.13+radius)&&!inElevatorEntrance&&!inSwimEntrance)return true;
     const step = onRun(x) && treadAt(z);
-    if (step && y < step.y - .02 && y + 1.8 > step.y - .32) return true;
-    if (step && y < step.y + 1.05 && y + 1.8 > step.y - .12 &&
-        handrails.some(edge => Math.abs(x - edge) < .07)) return true;
-    return barriers.some(b=>x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1&&y<b.y1&&y+1.8>b.y0);
+    if (step && y < step.y - .02 && head > step.y - .32) return true;
+    if (step && y < step.y + 1.05 && head > step.y - .12 &&
+        handrails.some(edge => Math.abs(x - edge) < .07 + radius)) return true;
+    return barriers.some(b=>y<b.y1 && head>b.y0 && (radius
+      ? overlapsRect(x,z,b.x0,b.x1,b.z0,b.z1,radius)
+      : x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1));
   }
   const onStairs = (x, z, y) => {
     const step = onRun(x) && treadAt(z);
@@ -298,7 +302,7 @@ export function buildBasement({ grid, B, planes, obstacles, lighting }) {
   }
   return {foot,exit,glazing,points,room:r,route,levels,obstructed,viewBlock,
     dryContains(x,y,z){return inside(r,x,z)&&y>=r.y-.4&&y<2;},
-    collides(x,y,z){return obstructed(x,z,y)||inside(r,x,z)&&y<r.y&&y+1.8>r.y-.3;},
+    collides(x,y,z){return obstructed(x,z,y,BODY_RADIUS)||inside(r,x,z,-BODY_RADIUS)&&y<r.y&&y+BODY_HEIGHT>r.y-.3;},
     pick(ray){
       if(ray.direction.y>=0)return null;
       let best=null;

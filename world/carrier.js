@@ -6,6 +6,7 @@ import { createDeckCrew } from './carrier-crew.js';
 import { createCarrierWeapons } from './carrier-weapons.js';
 import { createCarrierWake } from './carrier-wake.js';
 import { buildPressureGangway } from './pressure-gangway.js';
+import { BODY_HEIGHT, BODY_RADIUS, overlapsRect } from '@engine/world/actor-collision.js';
 import { createSailingArea, SAIL_BOUNDS, CARRIER_PATROL, sampleCarrierPatrol } from './carrier-navigation.js';
 
 const DOCK_Z=CARRIER_ACCESS.z;
@@ -267,7 +268,15 @@ export function buildCarrier(layer,staticBatch){
       mesh.userData.cabinView.value=0;
     },
     levels(x,z,out){if(onGangway(x,z))out.push({y:gangwayHeight(x),site:'carrier'});const p=toLocal(x,z);if(onDeck(p.x,p.z))out.push({y:surfaceY(p.x,p.z),site:'carrier'});},
-    obstructed(x,z,y){const p=toLocal(x,z),localY=y-HOME.y;return pressure.collides(x,y,z)||planeObstacle(x,z,y)||localY>=DECK-.1&&localY<6.3&&obstacles.some(o=>p.x>o.x0-.05&&p.x<o.x1+.05&&p.z>o.z0-.05&&p.z<o.z1+.05)||localY>=6.3&&localY<8.4&&p.x>2.4&&p.x<6.9&&p.z>-3.4&&p.z<8.4;},
+    obstructed(x,z,y,pad=.05){
+      const p=toLocal(x,z),feet=y-mesh.position.y,head=feet+BODY_HEIGHT;
+      if(pressure.collides(x,y,z,pad)||planeObstacle(x,z,y))return true;
+      if(head<=DECK)return false;
+      if(feet<6.3 && obstacles.some(o=>overlapsRect(p.x,p.z,o.x0,o.x1,o.z0,o.z1,pad)))return true;
+      if(head>6.24 && feet<8.4 && overlapsRect(p.x,p.z,2.35,6.95,-3.55,8.45,pad))return true;
+      return head>8.2 && feet<12.1 && (overlapsRect(p.x,p.z,3.25,6.15,-.25,.65,pad) ||
+        overlapsRect(p.x,p.z,6.1,7.75,4.52,4.68,pad));
+    },
     collides(x,y,z){
       if (onGangway(x,z)) {
         const deck = gangwayHeight(x);
@@ -275,7 +284,8 @@ export function buildCarrier(layer,staticBatch){
         if (y < deck - .02 && y + 1.8 > deck - depth) return true;
       }
       const p=toLocal(x,z);
-      return onDeck(p.x,p.z)&&y<surfaceY(p.x,p.z)-.02&&y+1.8>HOME.y-2.8||this.obstructed(x,z,y);
+      return onDeck(p.x,p.z,-BODY_RADIUS)&&y<mesh.position.y+localSurfaceY(p.x,p.z)-.002&&
+        y+BODY_HEIGHT>mesh.position.y-2.8 || this.obstructed(x,z,y,BODY_RADIUS);
     },
     pick(ray){
       let best=null;const pickSpans=docked()?[...spans,[GANGWAY.fixedEnd,GANGWAY.x1]]:spans;for(const [a,b] of pickSpans){const slope=(gangwayHeight(b)-gangwayHeight(a))/(b-a),plane=new THREE.Plane(new THREE.Vector3(-slope,1,0),slope*a-gangwayHeight(a));if(ray.intersectPlane(plane,hit)&&hit.x>=a&&hit.x<=b&&onGangway(hit.x,hit.z)){const t=hit.distanceTo(ray.origin);if(!best||t<best.t)best={t,point:hit.clone(),site:'carrier'};}}

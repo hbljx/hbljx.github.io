@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { BODY_HEIGHT, BODY_RADIUS } from '@engine/world/actor-collision.js';
 import { BoxBatch } from '@engine/world/blocks.js';
 import { BASEMENT } from './basement.js';
 import { HOUSE, HOUSE_ELEVATOR as shaft, LOFT, LOFT_ELEVATOR_DOOR as loftDoor } from './layout.js';
@@ -251,9 +252,9 @@ export function buildHouseElevator(layer, materials) {
     }
     return nearest;
   }
-  const guardAt = (x, y, z) => y < hallHeight + 1.09 && y + 1.8 > hallHeight &&
-    guards.some(guard => inRect(guard, x, z));
-  const inShaft = (x, y, z, radius = 0) => y < top && y + 1.8 > bottom && inRect(shaft, x, z, radius);
+  const guardAt = (x, y, z, radius = 0) => y < hallHeight + 1.09 && y + BODY_HEIGHT > hallHeight &&
+    guards.some(guard => inRect(guard, x, z, radius));
+  const inShaft = (x, y, z, radius = 0) => y < top && y + BODY_HEIGHT > bottom && inRect(shaft, x, z, radius);
   return {
     group, stops, position, pick, exteriorLanding, cabX, cabZ: z,
     maskWater(coast) {
@@ -283,7 +284,7 @@ export function buildHouseElevator(layer, materials) {
       const basementHallWall = x >= BASEMENT.x1 && x <= galleryEast && Math.abs(z - center(shaft.z0, shaft.z1)) < 1.66 &&
         y < BASEMENT.y + 2.9 && y + 1.8 > BASEMENT.y - .18 &&
         (Math.abs(z - center(shaft.z0, shaft.z1)) > 1.1 || y + 1.8 > BASEMENT.y + 2.76 || y < BASEMENT.y - .02);
-      return inShaft(x, y, z, .3) || guardAt(x, y, z) || throughFloor || basementHallWall;
+      return inShaft(x, y, z, BODY_RADIUS) || guardAt(x, y, z, BODY_RADIUS) || throughFloor || basementHallWall;
     },
     dryContains(x, y, z) {
       return (inRect(shaft, x, z) && y >= bottom && y < top) ||

@@ -1,6 +1,8 @@
 // Scheduled, distance-based services. Waiting, boarding, riding and arrival
 // are separate phases: nobody is dropped on the water by E, Esc or a map tap.
-export function createTransitRides({world,player,avatar,rig,sound}){
+import * as THREE from 'three';
+
+export function createTransitRides({world,player,avatar,rig,sound,nav}){
   const network=world.transit,services=network.services,position={},seat={};
   const serviceList=Object.values(services);
   let session=null,completed=null;
@@ -22,12 +24,34 @@ export function createTransitRides({world,player,avatar,rig,sound}){
     const distance=(service.stops[service.next].s-service.s)*service.direction;
     return service.path.closed?(distance+service.path.length)%service.path.length:Math.max(0,distance);
   }
+  // Board through the actual opening at local z=-.85. The nearer passenger
+  // enters first and takes the opposite seat so the second can use the aisle.
+  const local = new THREE.Vector3();
+  function boardingPaths(s){
+    const car=s.service.cars[s.service.id==='metro'?1:0], root=car.root;
+    const from=pos=>root.worldToLocal(new THREE.Vector3(pos.x,s.fromStop.floor,pos.z));
+    const starts=[from(player.pos),from(s.companion??player.pos)];
+    const first=starts[0].z<=starts[1].z?0:1, side=Math.sign(starts[0].x);
+    s.paths=starts.map((start,i)=>{
+      const seatSide=i===first?-side:side;
+      return {delay:i===first?0:.45,seatSide,points:[
+        start,new THREE.Vector3(side*(car.width/2+.59),0,i===first?-1.08:-.85),
+        new THREE.Vector3(side*car.width/2,.67,-.85),new THREE.Vector3(0,.67,-.85),
+        new THREE.Vector3(i===first?0:seatSide*.23,.67,.4),new THREE.Vector3(seatSide*.78,i===1 ? .25 : .36,.75),
+      ]};
+    });
+  }
   function passenger(female=false,out=seat){
     const s=session,service=s.service,car=service.cars[service.id==='metro'?1:0].root;
-    const h=car.rotation.y,along=service.id==='metro'?.8:.65,side=female?-.78:.78;
-    out.x=car.position.x+Math.sin(h)*along+Math.cos(h)*side;
-    out.z=car.position.z+Math.cos(h)*along-Math.sin(h)*side;out.y=car.position.y+(female?.25:.36);
-    out.heading=h+(female?Math.PI/2:-Math.PI/2);return out;
+    const path=s.paths[Number(female)], points=path.points;
+    const t=Math.min(1,Math.max(0,(s.boarding-path.delay)/.55))*(points.length-1);
+    const index=Math.min(Math.floor(t),points.length-2);
+    const a=points[index],b=points[index+1];
+    local.lerpVectors(a,b,t-index).applyMatrix4(car.matrixWorld);
+    out.x=local.x;out.y=local.y;out.z=local.z;
+    out.seated=t>=points.length-1;
+    out.heading=car.rotation.y+(out.seated?-path.seatSide*Math.PI/2:Math.atan2(b.x-a.x,b.z-a.z));
+    return out;
   }
   function finish(stop,requested=false){
     session.phase='arrived';session.arrivalStop=stop;completed=requested?{x:stop.at[0],y:stop.floor,z:stop.at[1],heading:Math.PI}:null;
@@ -46,6 +70,8 @@ export function createTransitRides({world,player,avatar,rig,sound}){
         const left=remaining(service),target=Math.min(service.maxSpeed,Math.sqrt(2*service.accel*left));
         service.speed+=Math.max(-service.accel*dt,Math.min(service.accel*dt,target-service.speed));
         const step=Math.min(left,service.speed*dt);
+        const riders=session?.service===service&&session.phase==='riding' ? [player.pos,session.companion] : null;
+        if(!network.clearTrack(service,nav,step,riders)){service.speed=0;continue;}
         service.s+=step*service.direction;if(service.path.closed)service.s=(service.s+service.path.length)%service.path.length;
         if(left-step<.025){
           service.s=service.stops[service.next].s;service.index=service.next;service.speed=0;service.dwell=7;
@@ -57,11 +83,12 @@ export function createTransitRides({world,player,avatar,rig,sound}){
     }
     if(!session)return;
     const s=session,service=s.service;
-    if(s.phase==='waiting'&&s.companionReady&&service.dwell>0&&service.index===s.from){s.phase='boarding';s.boarding=0;sound.effect('start');}
+    if(s.phase==='waiting'&&s.companionReady&&service.dwell>0&&service.index===s.from){
+      boardingPaths(s);s.phase='boarding';s.boarding=0;sound.effect('start');
+    }
     if(s.phase==='boarding'){
-      s.boarding=Math.min(1,s.boarding+dt/1.5);passenger(false,position);
-      const t=s.boarding*s.boarding*(3-2*s.boarding),from=s.fromStop;
-      player.anchor(from.at[0]+(position.x-from.at[0])*t,from.floor+(position.y-from.floor)*t,from.at[1]+(position.z-from.at[1])*t,position.heading);
+      s.boarding=Math.min(1,s.boarding+dt/3.6);passenger(false,position);
+      player.anchor(position.x,position.y,position.z,position.heading);
       if(s.boarding===1){s.phase='riding';service.dwell=Math.max(service.dwell,1.2);rig.recenter(player,true);}
     }
     if(s.phase==='riding'||s.phase==='arrived'){passenger(false,position);player.anchor(position.x,position.y,position.z,position.heading);}
@@ -82,7 +109,7 @@ export function createTransitRides({world,player,avatar,rig,sound}){
   function pose(){
     if(!session)return;
     avatar.root.position.set(player.pos.x,player.y,player.pos.z);avatar.root.rotation.set(0,player.heading,0);
-    if(session.phase==='riding'||session.phase==='arrived'){avatar.legL.rotation.x=avatar.legR.rotation.x=-Math.PI/2;avatar.armL.rotation.x=avatar.armR.rotation.x=-.4;}
+    if(session.phase!=='waiting'&&position.seated){avatar.legL.rotation.x=avatar.legR.rotation.x=-Math.PI/2;avatar.armL.rotation.x=avatar.armR.rotation.x=-.4;}
   }
   function status(){
     if(!session)return null;

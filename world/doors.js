@@ -4,6 +4,7 @@ import { frontDoorGeometry, makeFrontDoorMaterial } from './front-door-finish.js
 import { HOUSE_COLORS as colors } from './house-palette.js';
 import { canvasTexture } from '@engine/world/textures.js';
 import { paintPressureDoor } from './pressure-finish.js';
+import { BODY_HEIGHT, BODY_RADIUS, overlapsRect } from '@engine/world/actor-collision.js';
 
 const CLOSE_HOUR = 18, OPEN_HOUR = 7, TRANSITION_SECONDS = 0.48;
 const APPROACH_DISTANCE = 2.8, AUTOMATIC_APPROACH_DISTANCE = 3.4, SHUTTER_APPROACH_DISTANCE = 4, JAMB_MARGIN = 0.45;
@@ -123,7 +124,7 @@ export function createIslandDoors(obstacles, additionalDoors = []) {
     else if (door.kind === 'sliding') door.root.position.x = door.originX + door.pose;
     else door.root.rotation.y = door.pose;
     door.elapsed = TRANSITION_SECONDS;
-    door.obstacle = { ...door.bounds, level: door.level };
+    door.obstacle = { ...door.bounds, level: door.interactY > LOFT.y ? 2 : door.level };
     door.blocking = !door.targetOpen;
     if (door.blocking) obstacles.push(door.obstacle);
     door.onBlockingChange?.(door.blocking, door.obstacle);
@@ -182,14 +183,43 @@ export function createIslandDoors(obstacles, additionalDoors = []) {
   }
 
   function setOpen(door, open) {
-    if (door.targetOpen === open) return false;
+    if (door.targetOpen === open) return;
     door.targetOpen = open;
     door.from = door.pose;
     door.to = open ? door.openPose : door.closedPose;
     door.elapsed = 0;
-    // Keep the stair doorway solid until the glass leaf has swung clear.
-    return setBlocking(door, door.automatic || !open);
   }
+
+  // The root is the hinge, not the centre. Transform into leaf coordinates
+  // to follow the mesh through the entire swing, even when fully open.
+  function touches(door, pose, x, y, z) {
+    const base = door.kind === 'shutter' ? 0 : door.root.position.y;
+    if (y + BODY_HEIGHT <= base || y >= base + door.height) return false;
+    const dz = z - door.root.position.z;
+    if (door.kind === 'shutter') {
+      const half = door.width / 2;
+      return pose < door.height && y + BODY_HEIGHT > pose &&
+        overlapsRect(x - door.root.position.x, dz, -.053, .053, -half, half);
+    }
+    const dx = x - door.originX;
+    if (door.kind === 'sliding') return overlapsRect(dx - pose, dz, 0, door.width, -.05, .05);
+    if (dx * dx + dz * dz > (door.width + BODY_RADIUS + .05) ** 2) return false;
+    const c = Math.cos(pose), s = Math.sin(pose);
+    return overlapsRect(dx*c - dz*s, dx*s + dz*c, 0, door.width, -.05, .05);
+  }
+  function occupied(door, pose, actors) {
+    if (!actors?.length) return false;
+    const travel = Math.abs(pose - door.pose) * (door.kind === 'hinged' ? door.width : 1);
+    const steps = Math.max(1, Math.ceil(travel / .08));
+    for (const actor of actors) {
+      const { x, z } = actor.pos;
+      for (let i = 1; i <= steps; i++) {
+        if (touches(door, door.pose + (pose - door.pose)*i/steps, x, actor.floorY, z)) return true;
+      }
+    }
+    return false;
+  }
+  let planning = false;
 
   function approaching(door, actor) {
     if (actor.mode !== 'ground' && actor.mode !== 'ladder') return false;
@@ -202,21 +232,35 @@ export function createIslandDoors(obstacles, additionalDoors = []) {
 
   return {
     roots: instanceMeshes,
+    collides(x, y, z) {
+      for (const door of doors) {
+        if (touches(door, planning ? door.openPose : door.pose, x, y, z)) return true;
+        // Hold approaching walkers outside the moving leaf until it passes.
+        if (planning || !door.targetOpen || door.elapsed >= TRANSITION_SECONDS || door.kind !== 'hinged') continue;
+        const angle = Math.atan2(door.root.position.z - z, x - door.originX);
+        const delta = Math.atan2(Math.sin(angle - door.pose), Math.cos(angle - door.pose));
+        const remaining = door.openPose - door.pose;
+        if (delta * remaining > 0 && Math.abs(delta) < Math.abs(remaining) && touches(door, angle, x, y, z)) return true;
+      }
+      return false;
+    },
     // Plan through doors that will open on approach, while keeping their
     // physical collision closed until the animated leaf has cleared the path.
     walkPath(player, x, z, nav) {
       const closed = doors.filter(door => door.blocking && Math.abs(player.floorY - door.interactY) < .85);
       if (!closed.length) return null;
       try {
+        planning = true;
         for (const door of closed) setBlocking(door, false);
         nav.rebuild();
         return nav.findPath(player.pos, { x, z });
       } finally {
+        planning = false;
         for (const door of closed) setBlocking(door, true);
         nav.rebuild();
       }
     },
-    interact(player, nav) {
+    interact(player) {
       if (player.mode !== 'ground') return false;
       const y = player.floorY;
       let nearest = null, distance = 3.1;
@@ -227,9 +271,7 @@ export function createIslandDoors(obstacles, additionalDoors = []) {
       }
       if (!nearest) return false;
       const open = !nearest.targetOpen;
-      let navChanged = false;
-      for (const door of nearest.group.doors) navChanged = setOpen(door, open) || navChanged;
-      if (navChanged) nav?.rebuild();
+      for (const door of nearest.group.doors) setOpen(door, open);
       return true;
     },
     update(dt, nav, actors) {
@@ -255,18 +297,22 @@ export function createIslandDoors(obstacles, additionalDoors = []) {
         // Scheduled doors open on entry so a manual close can hold until the next approach.
         if (group.automatic || scheduleChanged || (nearby && !group.nearby)) {
           const open = nearby || (!group.automatic && !closedBySchedule);
-          for (const door of group.doors) navChanged = setOpen(door, open) || navChanged;
+          for (const door of group.doors) setOpen(door, open);
         }
         if (actors) group.nearby = nearby;
       }
       for (const door of doors) {
         if (door.elapsed >= TRANSITION_SECONDS) continue;
-        door.elapsed = Math.min(TRANSITION_SECONDS, door.elapsed + dt);
-        const t = door.elapsed / TRANSITION_SECONDS, eased = t * t * (3 - 2 * t);
-        door.pose = door.from + (door.to - door.from) * eased;
+        const elapsed = Math.min(TRANSITION_SECONDS, door.elapsed + dt);
+        const t = elapsed / TRANSITION_SECONDS, eased = t * t * (3 - 2 * t);
+        const pose = door.from + (door.to - door.from) * eased;
+        if (occupied(door, pose, actors)) continue;
+        door.elapsed = elapsed;
+        door.pose = pose;
         if (door.kind === 'shutter') door.root.position.y = door.pose;
         else if (door.kind === 'sliding') door.root.position.x = door.originX + door.pose;
         else door.root.rotation.y = door.pose;
+        // Only change the routing grid once the leaf has cleared the doorway.
         if (door.elapsed === TRANSITION_SECONDS) {
           navChanged = setBlocking(door, !door.targetOpen) || navChanged;
         }

@@ -24,7 +24,9 @@ export const TUNNEL_POINTS = [
   // One continuous C-shaped bend connects the level approaches. Keep the
   // outer wall clear of the carrier berth without an oversized seaward loop.
   [TUNNEL_HOME.x,0,TUNNEL_HOME.z],[44,0,TUNNEL_HOME.z],
-  ...seaArc([52,TUNNEL_HOME.z],[72,158],1,-15,75),
+  // Leave the full 12 m clearance around the carrier berth, including
+  // its south-east corner. Keep both walkable portals in place.
+  ...seaArc([52,TUNNEL_HOME.z],[84,158],1,-15,75),
   [60,0,158],
 ];
 export const METRO_POINTS = [
