@@ -84,14 +84,19 @@ export function createFemaleRoutine({woman,avatar,activities,world,navigate,nav,
   function animate(dt){
     const id=activityId(target),t=elapsed,cycle=t%6;
     pose.activity=id!=='treadmill';pose.speed=id==='treadmill'?1.4:0;
-    pose.seated=id==='tv'||id==='gaming'||id==='reading';pose.left=pose.right=-.65;
-    if(id==='gaming'){pose.left=-1.2+Math.sin(t*13)*.12;pose.right=-1.2-Math.sin(t*13)*.12;}
+    pose.seated=target.seatHeight!=null;pose.left=pose.right=-.65;
+    pose.cycling=id==='gym-bike';
+    if(pose.cycling){pose.crank=t*5.5;activities.moveBikeCrank(pose.crank);pose.left=pose.right=-1.45;}
+    if(id==='gaming'){pose.left=-1.38+Math.sin(t*13)*.03;pose.right=-1.38-Math.sin(t*13)*.03;}
     if(id==='reading')pose.left=pose.right=-1.05;
     if(id==='coffee'){pose.left=-.25;pose.right=-.9-Math.max(0,Math.sin(t*1.1))*1.4;}
-    if(id==='cooking'){pose.left=-1.1+Math.sin(t*(t<8?10:5))*.22;pose.right=-.75;}
+    if(id==='cooking'){pose.left=-1.38+Math.sin(t*(t<8?10:5))*.16;pose.right=-.75;}
     if(id==='basketball')pose.left=pose.right=cycle>1.2&&cycle<2.2?-2.3:-.65;
     if(id==='roof-view')pose.left=pose.right=-.15;
-    avatar.root.position.set(woman.pos.x,woman.y+(pose.seated&&id!=='tv'?-.1:0),woman.pos.z);avatar.root.rotation.set(0,woman.heading,0);
+    let y=pose.seated ? target.seatHeight-.56 : woman.y;
+    if(id==='treadmill')y+=.026;
+    if(id==='gym-pullup')y+=.06;
+    avatar.root.position.set(woman.pos.x,y,woman.pos.z);avatar.root.rotation.set(0,woman.heading,0);
     avatar.update(dt,pose);avatar.beginProps();
     const box=avatar.prop;
     if(id==='coffee'){
@@ -133,7 +138,7 @@ export function createFemaleRoutine({woman,avatar,activities,world,navigate,nav,
     }
     if(r.index>=r.points.length){r.stage='viewing';r.viewTime=0;}
     if(r.index<0){completed++;leave();return;}
-    pose.activity=pose.seated=true;pose.speed=0;pose.left=pose.right=-1.1;
+    pose.activity=pose.seated=true;pose.cycling=false;pose.speed=0;pose.left=pose.right=-1.1;
     avatar.root.position.set(woman.pos.x,woman.y+.38,woman.pos.z);avatar.root.rotation.set(0,woman.heading,0);avatar.update(dt,pose);avatar.beginProps();avatar.endProps();
     bike.position.set(woman.pos.x,woman.y,woman.pos.z);bike.rotation.set(0,woman.heading-Math.PI/2,0);
     const c=Math.abs(Math.cos(bike.rotation.y)),s=Math.abs(Math.sin(bike.rotation.y)),w=c*1.25+s*.52,d=s*1.25+c*.52;

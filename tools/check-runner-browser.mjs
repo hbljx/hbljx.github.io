@@ -9,7 +9,8 @@ const rememberedURL = () => {
 };
 const url = process.argv[2] || rememberedURL();
 mkdirSync(out,{recursive:true});
-const browser = await chromium.launch({channel:'msedge'}).catch(() => chromium.launch());
+const args = ['--disable-webgl', '--mute-audio'];
+const browser = await chromium.launch({channel:'msedge',args}).catch(() => chromium.launch({args}));
 try {
  for (const width of [1440,768,390,320]) {
   const context = await browser.newContext({viewport:{width,height:900},isMobile:width<700,hasTouch:width<700});
@@ -18,6 +19,7 @@ try {
   await page.goto(url);
   await page.waitForSelector('.footer-runner');
   await page.locator('.home-footer').evaluate(el=>el.scrollIntoView({behavior:'instant',block:'end'}));
+  await page.waitForSelector('.runner-canvas');
   await page.waitForTimeout(400);
   await page.screenshot({path:`${out}/runner-${width}.png`});
   console.log(width, await page.locator('.footer-runner').boundingBox());
@@ -40,6 +42,11 @@ try {
   await page.keyboard.up('ArrowDown');
   assert.equal(await page.evaluate(()=>testRunner.duck),false);
   assert.equal(await page.evaluate(()=>scrollY),scroll,'game keys must not scroll');
+  if (width < 700) await page.locator('[data-dash]').tap();
+  else await page.keyboard.press('ArrowRight');
+  await page.waitForSelector('.footer-runner[data-boost]');
+  assert.ok(await page.evaluate(()=>testRunner.dashTime>0 && testRunner.energy===0),'dash on touch and keyboard');
+  await page.locator('.footer-runner').screenshot({path:`${out}/runner-dash-${width}.png`});
   const plaques = await page.evaluate(() => ['.footer-brand-plaque','.footer-icp','.footer-top'].map(selector => {
    const b=document.querySelector(selector).getBoundingClientRect();return {x:b.x,y:b.y,right:b.right,bottom:b.bottom};
   }));
@@ -66,7 +73,7 @@ try {
    await session.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
    assert.equal(await page.evaluate(()=>testRunner.jumpHeld),false,'touch cancel');
   }
-  await page.evaluate(()=>{testRunner.y=0;testRunner.vy=0;testRunner.score=710;testRunner.distance=28400;testRunner.nextSpawn=10000;});
+  await page.evaluate(()=>{testRunner.y=0;testRunner.vy=0;testRunner.dashTime=0;testRunner.score=710;testRunner.distance=28400;testRunner.nextSpawn=10000;});
   await page.waitForTimeout(50);
   await page.locator('.footer-runner').screenshot({path:`${out}/runner-night-${width}.png`});
   assert.equal(await page.locator('.footer-runner').getAttribute('data-night'),'true');
@@ -81,6 +88,7 @@ try {
   await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));await page.waitForTimeout(100);
   assert.equal(await page.locator('.footer-runner').getAttribute('data-state'),'paused','offscreen pause');
   await page.reload();await page.waitForSelector('.footer-runner');
+  await page.locator('.home-footer').evaluate(el=>el.scrollIntoView({behavior:'instant',block:'end'}));
   assert.ok(Number(await page.locator('[data-best]').textContent())>=710,'best score survives reload');
   assert.deepEqual(errors,[]);
   console.log('PASS browser input, touch, night, death/restart, pause and bounds',width);

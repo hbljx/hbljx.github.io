@@ -143,6 +143,67 @@ try {
     for(let i=0;i<65;i++)musicPerformer.update(.1);
     check('performer resumes',Math.abs(artist.z-11.45)<.02);
 
+    // Locked activities bypass the walking controller. Inspect the rendered
+    // limbs, including the extremes of typing, sipping and pedalling.
+    const {Box3,Vector3,Matrix4}=await import('three');
+    const {avatar}=window.__home, actions=extras.activities;
+    const arms=[avatar.armL,avatar.armR], legs=[avatar.legL,avatar.legR];
+    const bounds=limb=>new Box3().setFromObject(limb.children[0]);
+    const unit=new Box3(new Vector3(-.5,-.5,-.5),new Vector3(.5,.5,.5));
+    function instanceBounds(mesh,i){
+      const matrix=new Matrix4();
+      mesh.getMatrixAt(i,matrix);
+      return unit.clone().applyMatrix4(matrix.premultiply(mesh.matrixWorld));
+    }
+    const crank=avatar.root.parent.getObjectByName('gym-bike-crank');
+    function clearsBike(){
+      const rider=avatar.root.getObjectByName('cycling-legs');
+      if(!rider?.visible||legs.some(leg=>leg.visible))return false;
+      crank.updateMatrixWorld(true);
+      const obstacles=[
+        new Box3(new Vector3(-11.89,.9,12.565),new Vector3(-11.51,.98,12.655)),
+        new Box3(new Vector3(-11.805,.9,12.405),new Vector3(-11.595,.98,12.565)),
+        new Box3(new Vector3(-11.77,.22,11.625),new Vector3(-11.63,.77,12.175)),
+        ...Array.from({length:5},(_,i)=>instanceBounds(crank,i).expandByScalar(-.001)),
+      ];
+      for(let i=0;i<6;i++){
+        const part=instanceBounds(rider,i);
+        if(obstacles.some(b=>b.intersectsBox(part)))return false;
+        if(i%3===2){
+          const pedal=instanceBounds(crank,i===2?3:4);
+          if(Math.abs(part.min.y-pedal.max.y)>.001||!pedal.intersectsBox(part.clone().expandByScalar(.001)))return false;
+        }
+      }
+      return arms.every(arm=>bounds(arm).min.y>=1.22);
+    }
+    for(const id of ['cinema','library','gym-bench','reading','tv','gaming','seat-studio-side',
+      'seat-reading','tea','seat-tea-2','seat-island-1','seat-island-2','seat-terrace-west',
+      'seat-terrace-east','gym-bike','seat-exercise-bike']){
+      const spot=actions.spots.find(s=>s.id===id), [x,z]=spot.at;
+      const started=p.restore(x,spot.floor,z,0)&&actions.start(id);
+      let clear=started;
+      if(started&&id==='tea'){actions.keyDown({key:' '});actions.keyUp({key:' '});}
+      for(let i=0;i<48&&clear;i++){
+        actions.update(.05);
+        avatar.root.updateMatrixWorld(true);
+        if(id==='gym-bike'||id==='seat-exercise-bike'){
+          clear=clearsBike();
+          continue;
+        }
+        clear=legs.every(leg=>Math.abs(bounds(leg).min.y-spot.seatHeight)<.002);
+        if(id==='tea'||id.startsWith('seat-tea'))clear&&=arms.every(arm=>bounds(arm).min.y>=11.87);
+        if(id==='gaming'||id.startsWith('seat-studio'))clear&&=arms.every(arm=>bounds(arm).min.y>=1.051);
+        if(id==='seat-reading')clear&&=arms.every(arm=>bounds(arm).min.y>=6.76);
+        if(id.startsWith('seat-island'))clear&&=legs.every(leg=>bounds(leg).min.z>=9.175);
+        if(id.startsWith('seat-terrace'))clear&&=[...arms,...legs].every(limb=>{
+          const b=bounds(limb);return b.max.x<=-14.1||b.min.x>=-11.9;
+        });
+      }
+      check(id+' pose',clear);
+      if(started)actions.stop(true);
+    }
+    check('dismount restores walking legs',legs.every(leg=>leg.visible)&&!avatar.root.getObjectByName('cycling-legs')?.visible);
+
     // Sample both actors throughout boarding on both sides of the route.
     // A straight line to either seat would pass through a side window.
     const woman=household.woman;

@@ -274,20 +274,25 @@ html[data-site-style="business"] body { background: var(--b-page); color: var(--
 }
 .biz-header .biz-wrap { position: relative; height: var(--b-bar); }
 #business-shell .biz-brand {
-  gap: 13px;
+  gap: 10px;
   margin-right: clamp(34px, 4.4vw, 76px);
-  font-size: 25px;
-  font-weight: 750;
-  letter-spacing: .025em;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: .045em;
+  line-height: 1;
 }
+.biz-globe { width: 2.16em; height: 2em; overflow: visible; flex: none; }
 .biz-brand b {
-  color: var(--b-blue);
-  font: 1000 italic 45px/.95 Arial, sans-serif;
-  letter-spacing: -3.5px;
-  transform: skew(-4deg);
-  -webkit-text-stroke: 1px currentColor;
+  font: 750 1.52em/1 "Segoe UI", Arial, sans-serif;
+  letter-spacing: -.06em;
+  margin: -.08em 0 0 -.12em;
 }
-.biz-brand b span { display: inline-block; font-size: .82em; vertical-align: 3px; margin-left: 3px; }
+.biz-brand b span { color:var(--b-blue); font-size:.83em; vertical-align:.08em; margin-left:.06em; }
+.biz-orbit { stroke-dashoffset: 6; }
+@media (prefers-reduced-motion:no-preference) {
+  .biz-brand:is(:hover,:focus-visible) .biz-orbit {animation:biz-orbit 1.25s ease-in-out}
+  @keyframes biz-orbit {from {stroke-dashoffset:6} to {stroke-dashoffset:106}}
+}
 .biz-header nav {
   height: 100%;
   gap: clamp(22px, 2.65vw, 44px);
@@ -341,16 +346,21 @@ html[data-site-style="business"] body { background: var(--b-page); color: var(--
 }
 #biz-mobile :is(button, a):hover { background: var(--b-soft); }
 
-/* The horizon stays on the right of the search area, including ultra-wide monitors. */
+/* Each panorama is 2172 × 724. Reserve its full frame even before decode. */
 .biz-hero {
   position: relative;
   isolation: isolate;
   color: #fff;
   background: #0b2756;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 .biz-landscape {
-  position: absolute;
-  inset: 0;
+  grid-area: 1 / 1;
+  position: relative;
+  aspect-ratio: 3;
+  width: 100%;
+  align-self: center;
   z-index: -1;
   overflow: hidden;
 }
@@ -359,7 +369,7 @@ html[data-site-style="business"] body { background: var(--b-page); color: var(--
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
 }
 .biz-landscape::after {
   content: "";
@@ -367,8 +377,8 @@ html[data-site-style="business"] body { background: var(--b-page); color: var(--
 }
 [data-biz-theme="dark"] .biz-landscape { filter: brightness(.77) saturate(.92); }
 .biz-hero .biz-wrap {
+  grid-area: 1 / 1;
   position: relative;
-  min-height: clamp(270px, 35svh, 390px);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -731,8 +741,7 @@ html:has(#biz-catalog[open]) { overflow: hidden; }
 .biz-footer .biz-wrap { display: flex; align-items: start; flex-wrap: wrap; gap: 20px; padding-block: 30px; }
 .biz-footer details { margin-right: auto; max-width: 45%; }
 .biz-footer p { line-height: 1.9; padding: 12px 0; }
-.biz-footer button { display: flex; align-items: center; gap: 5px; }
-.biz-footer :is(a, button, summary):hover { color: var(--b-blue); }
+.biz-footer summary:hover { color: var(--b-blue); }
 #business-shell .biz-top {
   position: fixed;
   right: 16px;
@@ -853,7 +862,6 @@ html:has(#biz-cmdk[open]) { overflow: hidden; }
 @media (max-width: 590px) {
   html:not(.world-mode)[data-site-style="business"] { --b-gap: 16px; --b-bar: 68px; }
   #business-shell .biz-brand { font-size: 21px; gap: 9px; margin-right: 0; }
-  .biz-brand b { font-size: 36px; }
   .biz-header .biz-tools { gap: 6px; }
   #business-shell .biz-tools [data-switch-style] { font-size: 17px; height: 42px; gap: 5px; padding: 0 10px; }
   #business-shell .biz-tools [data-switch-style] .bi { width: 17px; }
@@ -926,7 +934,7 @@ html:has(#biz-cmdk[open]) { overflow: hidden; }
 .biz-options :is(a,button) { text-align: left; }
 @media (min-width:961px) and (max-height:800px) {
   .biz-now time { font-size: 47px; }
-  .biz-hero .biz-wrap { min-height:256px; padding-block:26px 34px; }
+  .biz-hero .biz-wrap { padding-block:26px 34px; }
 }
 @media (min-width:961px) and (max-width:1150px) {
   #business-shell .biz-brand { margin-right:24px; }
@@ -940,7 +948,10 @@ html:has(#biz-cmdk[open]) { overflow: hidden; }
 }
 @media (max-width:960px) {
   #biz-workspace { margin-top: 0; }
-  .biz-hero .biz-wrap { min-height: 310px; padding-block:32px 70px;gap:25px; }
+  .biz-hero .biz-wrap { grid-area:2 / 1; padding-block:18px 28px; gap:20px; }
+  .biz-landscape::after { background:linear-gradient(transparent 62%, #0b2756bb 91%, #0b2756); }
+  [data-biz-theme="dark"] .biz-landscape {filter:none}
+  .biz-carousel {bottom:calc(100% + 8px)}
   .biz-category-list .biz-topic:nth-child(3) { margin-bottom:0; padding-bottom:0; border:none; }
   .biz-categories .biz-category-list { padding-block: 11px; }
   .biz-content h2 { font-size:25px; }
@@ -955,7 +966,7 @@ html:has(#biz-cmdk[open]) { overflow: hidden; }
   [data-layout="compact"] .biz-card .biz-byline em { display:none; }
 }
 @media (max-width:620px) {
-  .biz-hero .biz-wrap { min-height:285px; gap:24px; padding-block:28px 64px; }
+  .biz-hero .biz-wrap { gap:18px; padding-block:14px 22px; }
   .biz-now time { font-size:44px; }
   .biz-list-head { flex-wrap:wrap; margin: 8px 0 18px; gap: 14px 10px; }
   .biz-list-head .biz-layout { margin-left:auto; }

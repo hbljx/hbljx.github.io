@@ -3,6 +3,7 @@ import { outfits } from './wardrobe.js';
 import { BED, HOUSE } from './layout.js';
 import { createPlayer } from '@engine/world/player.js';
 import { createFemaleRoutine } from './female-routine.js';
+import { createBikeLeg, leanOnBike } from './cycling.js';
 import { createSharedQuilt } from './quilt.js';
 import { createNpcNavigator } from './npc-navigation.js';
 import { createParents } from './parents.js';
@@ -36,14 +37,25 @@ function createWoman(){
     for(let i=0;i<parts.length;i++){const p=parts[i],hex=on?(p.color===pants||p.color===shirt&&p.limb?skin:p.color===shirt?0x49a9d1:p.color):p.color;mesh.setColorAt(i,color.setHex(hex));}
     mesh.instanceColor.needsUpdate=true;
   }
+  const bikeLeg=createBikeLeg(.19,.12,.67);
   function update(dt,pose={}){
     phase+=dt*9;const stride=Math.min(1,pose.speed||0)*.6;mesh.count=parts.length;
     const swim=pose.swim;
     if(swim){body.rotation.set(swim.pitch,swim.roll,0);body.position.set(0,1-Math.cos(swim.pitch),-Math.sin(swim.pitch));}
+    else if(pose.cycling){leanOnBike(body,.67);body.updateMatrix();inverse.copy(body.matrix).invert();}
     else {body.rotation.set(0,0,0);body.position.set(0,0,0);}
     for(let i=0;i<parts.length;i++){const p=parts[i];dummy.position.set(p.x,p.y,p.z);dummy.scale.set(p.w,(eyesClosed&&p.color===0x28232a) ? .012 : p.h,p.d);if(swimsuit&&p.color===0xe2d7c5)dummy.scale.set(0,0,0);dummy.rotation.set(0,0,0);dummy.updateMatrix();m.copy(dummy.matrix);
       if(p.limb){const leg=Math.abs(p.limb)===1,pivot=leg?.67:1.32;let angle=Math.sin(phase+(p.limb>0?0:Math.PI))*stride*(leg?1:-1);
         if(pose.activity)angle=leg?(pose.seated?-Math.PI/2:0):(p.limb>0?pose.right:pose.left);
+        if(leg&&pose.cycling){
+          bikeLeg.set(p.limb,pose.crank,root.position.y);
+          if(p.color===pants){
+            mesh.setMatrixAt(mesh.count,m.multiplyMatrices(inverse,bikeLeg.shin));
+            mesh.setColorAt(mesh.count++,color.setHex(pants));mesh.instanceColor.needsUpdate=true;
+          }
+          mesh.setMatrixAt(i,m.multiplyMatrices(inverse,p.color===pants?bikeLeg.thigh:bikeLeg.shoe));
+          continue;
+        }
         if(swim)angle=leg?Math.sin(phase*1.5+(p.limb>0?0:Math.PI))*.3:-1.5+Math.sin(phase*.65+(p.limb>0?0:Math.PI))*1.3;
         rot.makeTranslation(0,-pivot,0);m.premultiply(rot);rot.makeRotationX(angle);m.premultiply(rot);rot.makeTranslation(0,pivot,0);m.premultiply(rot);}
       mesh.setMatrixAt(i,m);
@@ -147,7 +159,7 @@ export function createHousehold({stage,world,player,avatar,nav,rig,sound},activi
     }
     activities.setSharedStatus(readArrived?'两个人正在一起看书':'女主正在前来，一起看书');
     if(!readArrived)return;
-    femaleAvatar.root.position.set(...LIBRARY.female);femaleAvatar.root.rotation.set(0,Math.PI,0);
+    femaleAvatar.root.position.set(...LIBRARY.female);femaleAvatar.root.position.y=LIBRARY.seatHeight-.56;femaleAvatar.root.rotation.set(0,Math.PI,0);
     pose.seated=true;pose.left=pose.right=-1.15;femaleAvatar.update(dt,pose);femaleAvatar.beginProps();
     femaleAvatar.prop(0,1.02,.43,.58,.035,.37,0x416754,false,.2);
     femaleAvatar.prop(0,1.05,.43,.54,.04,.34,0xf4e8ca,false,.2);
@@ -162,7 +174,7 @@ export function createHousehold({stage,world,player,avatar,nav,rig,sound},activi
     }
     activities.setSharedStatus(watchArrived?'两个人正在一起看电影':'女主正在前来，一起看电影');
     if(!watchArrived)return;
-    femaleAvatar.root.position.set(...CINEMA.female);femaleAvatar.root.rotation.set(0,Math.PI,0);
+    femaleAvatar.root.position.set(...CINEMA.female);femaleAvatar.root.position.y=CINEMA.seatHeight-.56;femaleAvatar.root.rotation.set(0,Math.PI,0);
     pose.seated=true;pose.left=pose.right=-.35;femaleAvatar.update(dt,pose);
   }
   let riding=null,boarding=null;

@@ -46,7 +46,27 @@ function storedIds(key) {
 function header() {
   return `<header class="biz-header">
     <div class="biz-wrap">
-      <button class="biz-brand" data-home aria-label="Li+ 世界观察首页"><b>Li<span>+</span></b>世界观察</button>
+      <button class="biz-brand" data-home aria-label="Li+ 世界观察首页">
+        <svg class="biz-globe" viewBox="0 0 52 48" aria-hidden="true" fill="none">
+          <defs>
+            <linearGradient id="biz-ocean" x1="0" y1="0" x2=".65" y2="1">
+              <stop stop-color="#47c5ff"/><stop offset=".58" stop-color="#2566ed"/><stop offset="1" stop-color="#133db4"/>
+            </linearGradient>
+          </defs>
+          <g transform="rotate(-23 26 24)">
+            <ellipse cx="26" cy="24" rx="26" ry="8.6" stroke="var(--b-blue)" stroke-width="1.8"/>
+            <circle cx="26" cy="24" r="19" fill="url(#biz-ocean)"/>
+            <g stroke="#fff" stroke-width="1.35">
+              <ellipse cx="26" cy="24" rx="9" ry="18.2" opacity=".9"/>
+              <path d="M10 14Q26 21 42 14M10 34Q26 41 42 34M7 24H45" opacity=".65"/>
+            </g>
+            <path d="M0 24a26 8.6 0 0 0 52 0" stroke="var(--b-panel)" stroke-width="4.8"/>
+            <path d="M0 24a26 8.6 0 0 0 52 0" stroke="var(--b-blue)" stroke-width="1.9"/>
+            <ellipse class="biz-orbit" cx="26" cy="24" rx="26" ry="8.6" pathLength="100" stroke="#4ddbef" stroke-width="3.6" stroke-linecap="round" stroke-dasharray="3 97"/>
+          </g>
+        </svg>
+        <b>Li<span>+</span></b><span>世界观察</span>
+      </button>
       <nav aria-label="主导航">
         <button data-home aria-current="page">首页</button>
         <button data-feature hidden>同题对读</button>
@@ -137,8 +157,6 @@ function extras() {
         <p>每天一个问题，六个领域。点击“换个世界”探索更多来源，优先显示近期没点过的内容。收藏、推荐和最近打开的时间只保存在本浏览器。专题中的日期标注资料时间。</p>
       </details>
       <span>鲁ICP备18009664号</span>
-      <a href="?view=3d">3D 家园</a>
-      <button data-top>回到顶部 ${icon('arrow-up')}</button>
     </div>
   </footer>
   <button class="biz-top" data-top hidden aria-label="返回顶部">${icon('arrow-up')}</button>

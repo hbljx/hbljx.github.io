@@ -37,13 +37,53 @@ assert.ok(game.collides(obstacle)); game.duck = true; assert.equal(game.collides
 obstacle.bottom = 3; assert.ok(game.collides(obstacle));
 obstacle.bottom = 65; game.duck = false; assert.equal(game.collides(obstacle), false);
 game.y = 80; obstacle.bottom = 3; assert.equal(game.collides(obstacle), false);
-game.start(); game.score = 449; game.spawn(); assert.equal(game.obstacles[0].kind, 'cactus');
+game.start(); game.score = 149; game.spawn(); assert.equal(game.obstacles[0].kind, 'cactus');
+game.start(); game.score = 150; game.spawn(); assert.equal(game.obstacles[0].kind, 'magma');
+game.start(); game.score = 449; game.spawn(); assert.equal(game.obstacles[0].kind, 'magma');
 game.start(); game.score = 450; game.spawn(); assert.equal(game.obstacles[0].kind, 'bird');
 for (const [score, night] of [[699, false], [700, true], [1399, true], [1400, false], [2100, true]]) {
   game.score = score; assert.equal(game.night, night);
 }
 game.state = 'paused'; const distance = game.distance; step(game, 10); assert.equal(game.distance, distance);
 console.log('PASS bird heights/unlock, day-night cycle and pause');
+
+const power = new Runner(() => .3);
+power.start();
+const hit = () => {
+  Object.assign(power.obstacles[0], { active: true, x: power.playerX + 20, kind: 'magma', width: 40, height: 40, bottom: 0 });
+  step(power, 1/120);
+};
+assert(power.dash()); hit();
+assert.equal(power.bonus, 80);
+assert.equal(power.energy, 0);
+assert.equal(power.obstacles[0].active, false);
+power.state = 'paused';
+const remaining = power.dashTime;
+step(power, 2);
+assert.equal(power.dashTime, remaining);
+power.state = 'running';
+step(power, .85);
+assert(!power.dash());
+step(power, 1.1);
+assert.equal(power.gems, 3);
+assert.equal(power.energy, 3);
+assert.equal(power.bonus, 110);
+function drop(x) {
+  Object.assign(power.crystals[0], { active: true, x: power.playerX + x, y: 16 });
+  step(power, 1/120);
+}
+drop(-10); assert.equal(power.combo, 0);
+for (let i = 0; i < 5; i++) drop(22);
+assert.equal(power.combo, 5);
+assert(power.shield);
+assert(power.dash()); hit(); assert(power.shield, 'dash protects the shield');
+step(power, .8); hit(); assert(!power.shield);
+assert.equal(power.state, 'running');
+hit(); assert.equal(power.state, 'over');
+assert(!power.dash());
+power.start(power.deadAt + 500);
+assert.deepEqual([power.gems, power.bonus, power.combo, power.dashTime, power.shield, power.energy], [0,0,0,0,false,3]);
+console.log('PASS crystal combo, dash, shield priority, expiry and restart');
 
 // Play seeded runs through maximum speed. This tests whole obstacle sequences,
 // not just individual rectangles, at both desktop and phone world widths.
@@ -61,6 +101,7 @@ for (const width of [480, 960, 1280]) {
         else if (next.kind !== 'bird' || next.level === 0) run.jump();
       }
       run.update(1 / 120, i * 1000 / 120);
+      run.shield = false; // Every sequence must also be passable without power-ups.
       assert.equal(run.state, 'running', `unfair sequence: width ${width}, seed ${seed}, time ${run.elapsed}, obstacle ${JSON.stringify(next)}`);
     }
     assert.equal(run.speed, 13);

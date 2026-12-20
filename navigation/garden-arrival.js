@@ -1,5 +1,3 @@
-import { mountFooterLandscape } from './footer-landscape.js';
-
 // The final chapter shares the garden terrain; the journal is always readable.
 export function mountGardenArrival() {
   const section = document.querySelector('#about-us');
@@ -59,5 +57,18 @@ export function mountGardenArrival() {
     }), {once:true,signal:initial.signal});
     requestAnimationFrame(restore);
   }
-  mountFooterLandscape();
+  // Reserve the track now, but only load the game when approaching the footer.
+  const footer = document.querySelector('.home-footer');
+  if (!footer || footer.querySelector('.footer-runner')) return;
+  const track = document.createElement('section');
+  track.className = 'footer-runner';
+  footer.classList.add('footer-landscape');
+  footer.prepend(track);
+  const nearby = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    nearby.disconnect();
+    import('./footer-landscape.js').then(({ mountFooterLandscape }) => mountFooterLandscape(track))
+      .catch(() => track.remove());
+  }, {rootMargin:'900px'});
+  nearby.observe(track);
 }

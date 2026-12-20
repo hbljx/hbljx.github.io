@@ -1,12 +1,11 @@
 import { getSiteStyle } from './style-switcher.js';
 
-// The focal heights accommodate the different skyline and mountain silhouettes.
 const landscapes = [
-  ['beijing', '北京 · 故宫角楼', '29%'],
-  ['taiwan', '台湾 · 台北 101', '23%'],
-  ['shenzhen', '深圳 · 福田天际线', '19%'],
-  ['xinjiang', '新疆 · 喀纳斯', '13%'],
-  ['tibet', '西藏 · 布达拉宫', '38%'],
+  ['beijing', '北京 · 故宫角楼'],
+  ['taiwan', '台湾 · 台北 101'],
+  ['shenzhen', '深圳 · 福田天际线'],
+  ['xinjiang', '新疆 · 喀纳斯'],
+  ['tibet', '西藏 · 布达拉宫'],
 ];
 const interval = 8000;
 
@@ -38,18 +37,17 @@ export function mountBusinessCarousel(hero, icon) {
 
   function load(index, priority) {
     if (prepared?.index === index) return prepared.ready;
-    const [id, , horizon] = landscapes[index];
+    const [id] = landscapes[index];
     const image = new Image();
     image.alt = '';
     image.fetchPriority = priority;
-    image.style.objectPosition = `73% ${horizon}`;
     image.src = `assets/ui/business/${id}.webp`;
     const ready = image.decode().then(() => image, () => null);
     prepared = { index, ready };
     return ready;
   }
 
-  // Freeze the countdown and the two CSS animations together, including off-screen time.
+  // Freeze the countdown and progress bar together, including off-screen time.
   function suspend() {
     clearTimeout(preloadTimer);
     clearTimeout(advanceTimer);

@@ -87,6 +87,8 @@ async function openPage(mobile) {
   assert.equal(await page.locator('#business-shell a[href*="directory.html"]').count(), 0);
   assert.equal(await page.locator('#business-shell :is(a,button)').filter({ hasText: /目录(与备份)?管理/ }).count(), 0);
   assert(await page.locator('.biz-header a[href*="view=3d"]').count());
+  assert.equal(await page.locator('.biz-footer :is([href*="view=3d"],[data-top])').count(), 0);
+  assert.equal(await page.locator('.biz-brand .biz-globe').count(), 1);
   assert.deepEqual(pixelResources, [], 'Business startup must not load pixel bookmarks or scenes');
   assert.equal(await page.locator('.biz-search :checked').inputValue(), 'baidu');
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), page.viewportSize().width);
@@ -112,6 +114,12 @@ async function checkToday(page) {
 }
 
 async function checkLayout(page, mobile = false) {
+  const frame = await page.locator('.biz-landscape img').last().evaluate(img => {
+    const r = img.getBoundingClientRect();
+    return Math.abs(r.height - r.width * img.naturalHeight / img.naturalWidth) < 1
+      && getComputedStyle(img).objectFit === 'contain' && getComputedStyle(img).transform === 'none';
+  });
+  assert(frame, 'Panorama must keep all four edges at every breakpoint');
   const cards = page.locator('.biz-card:visible');
   assert.equal(await cards.count(), 6);
   const bounds = await cards.evaluateAll(nodes => nodes.map(card => {

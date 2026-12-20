@@ -212,7 +212,9 @@ export function furnish({ layer, additionalDoors = [] }) {
     B.box(0, 0.12, 0, 0.09, 0.54, 0.8, frame, { rx: -0.15 });
     B.box(0, 0.22, -0.3, 0.14, 0.55, 0.55, pad);
     B.box(0, 0.4, 0.33, 0.055, 0.52, 0.055, frame);
-    B.box(0, 0.9, 0.33, 0.38, 0.08, 0.25, pad);
+    // The narrow saddle nose leaves room for both thighs to move down.
+    B.box(0, .9, .41, .38, .08, .09, pad);
+    B.box(0, .9, .285, .21, .08, .16, pad);
     B.box(0, 0.65, -0.4, 0.06, 0.52, 0.06, frame);
     B.box(0, 1.16, -0.4, 0.52, 0.06, 0.15, pad);
   }); foot(-11.7, 12.2, 0.85, 1.25);
@@ -600,7 +602,8 @@ export function furnish({ layer, additionalDoors = [] }) {
   for(const x of [-15,4,23])pendant(x,-22,6.5);
   // A quiet terrace and still pool outside. No games corner, string lights,
   // solar array or lawn lettering.
-  table(-13, 19, 2.8, 1.1);
+  // Both end seats need room for the full length of a seated leg.
+  table(-13, 19, 2.2, 1.1);
   for (const x of [-14.8, -11.2]) { B.box(x, 0, 19, 0.65, 0.45, 0.65, L.wood); foot(x, 19, 0.7, 0.7); }
   // A small shaded lamp warms the tea table and reads through the pavilion.
   roof.box(-12.3, 11.93, -1.5, .23, .045, .23, trim);

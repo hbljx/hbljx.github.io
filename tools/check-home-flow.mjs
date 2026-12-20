@@ -17,7 +17,7 @@ try {
     await page.locator(`.search-engines label:has(input[value="${provider}"])`).click();
     await page.locator('#home-query').fill('  像素世界 C++ & 资源?  ');
     const popupPromise=context.waitForEvent('page');
-    await page.locator('.site-search button').click();const popup=await popupPromise;
+    await page.locator('.site-search button[type="submit"]').click();const popup=await popupPromise;
     await popup.waitForLoadState();const url=new URL(popup.url());
     assert.equal(url.hostname,host);assert.equal(url.searchParams.get(param),'像素世界 C++ & 资源?');assert(!url.searchParams.has('engine'));
     assert.equal(await popup.evaluate(()=>window.opener),null);await popup.close();

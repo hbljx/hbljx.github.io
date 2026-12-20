@@ -279,7 +279,7 @@ export function createParentPerformance(avatar, activities) {
     // Start a fresh instance list, then place props and pose the same hands
     // that hold them. All prop coordinates are local to the articulated body.
     avatar.beginProps();
-    if (spot.seatHeight !== undefined) sit(spot.seatHeight, spot.floor, id === 'tv');
+    if (spot.seatHeight !== undefined && id !== 'gym-bike' && id !== 'gym-bench') sit(spot.seatHeight, spot.floor, id === 'tv');
     if (id === 'reading') book(t);
     else if (id === 'tv') tv(t, spot.id === 'tv');
     else if (id === 'gaming') game(t);

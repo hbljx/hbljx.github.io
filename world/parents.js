@@ -10,8 +10,8 @@ const ACTIVITIES = ['reading', 'treadmill', 'basketball', 'cooking', 'tv', 'gami
 const ACTIVITY_DURATION = 60;
 const SIDE_STEPS = [[.8, 0], [-.8, 0], [0, .8], [0, -.8]];
 const LIBRARY_SEATS = [
-  { id: 'library', activityId: 'reading', at: LIBRARY.at, floor: 0, anchor: LIBRARY.male, yaw: Math.PI, seatHeight: .58 },
-  { id: 'library-companion', activityId: 'reading', at: [LIBRARY.approach.x, LIBRARY.approach.z], floor: 0, anchor: LIBRARY.female, yaw: Math.PI, seatHeight: .58 },
+  { id: 'library', activityId: 'reading', at: LIBRARY.at, floor: 0, anchor: LIBRARY.male, yaw: Math.PI, seatHeight: LIBRARY.seatHeight },
+  { id: 'library-companion', activityId: 'reading', at: [LIBRARY.approach.x, LIBRARY.approach.z], floor: 0, anchor: LIBRARY.female, yaw: Math.PI, seatHeight: LIBRARY.seatHeight },
 ];
 
 function createParentAvatar(name, colors) {

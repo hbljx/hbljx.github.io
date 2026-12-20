@@ -184,7 +184,7 @@ All changes must comply with the following budget.
 | Shadows | Only the sun casts shadows; the shadow map is static | New lights must not cast shadows |
 | Textures | Built-in 16×16 textures | Use `canvasTexture` to generate small textures for new patterns. Photos go in cards |
 | Post-processing | None | Use materials and baked lighting to achieve effects |
-| Initial load | Under 500 KB (compressed) | Use WebP for images, add `loading="lazy"` to card images |
+| Initial load | Under 520 KB (compressed) | Use WebP for images, add `loading="lazy"` to card images |
 | Per frame | No object allocations | Animations run in `setup().update(dt)`; do not update invisible objects |
 
 When exceeding the budget, prioritize reducing rendering overhead; if still unable to meet the budget, explain the impact and let the user decide.

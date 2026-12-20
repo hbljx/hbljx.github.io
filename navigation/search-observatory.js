@@ -52,7 +52,7 @@ function initialEffect() {
   return choice;
 }
 
-export function mountSearchObservatory(environment) {
+export function mountSearchObservatory(environment, sound) {
   const stage = environment.closest('.hero-stage');
   const surface = environment.parentElement;
   const canvas = document.createElement('canvas');
@@ -173,15 +173,28 @@ export function mountSearchObservatory(environment) {
   }
 
   function resize() {
-    const { width, height } = canvas.getBoundingClientRect();
+    // The scroll transition scales the canvas down almost to zero. Its visual
+    // bounds change without a ResizeObserver callback when scrolling back up.
+    const width = canvas.clientWidth, height = canvas.clientHeight;
+    if (!width || !height) return;
     // Avoid rendering twice the native resolution of an already large canvas.
     const density = Math.min(Math.max(devicePixelRatio || 1, viewer?.density ?? 1), 2, Math.max(1, 1600 / width));
-    canvas.width = Math.round(width * density);
-    canvas.height = Math.round(height * density);
+    const w = Math.round(width * density), h = Math.round(height * density);
+    if (canvas.width === w && canvas.height === h) return;
+    canvas.width = w;
+    canvas.height = h;
     phase.compact = width < 400;
     draw();
   }
   new ResizeObserver(resize).observe(canvas);
+  // Browser zoom and moving between displays can change only the pixel ratio.
+  function watchDensity() {
+    matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => {
+      watchDensity();
+      resize();
+    }, { once: true });
+  }
+  watchDensity();
   const copy = stage?.querySelector('.hero-copy');
   if (copy) {
     const fitPortrait = new ResizeObserver(() => {
@@ -192,12 +205,15 @@ export function mountSearchObservatory(environment) {
   }
 
   function suspend() {
+    sound.visibility(false);
     environment.removeAttribute('data-effect-visible');
     viewer?.release();
     stop();
   }
   function resume() {
+    sound.visibility(active && visible && !document.hidden);
     environment.toggleAttribute('data-effect-visible', canDraw());
+    if (canDraw()) resize();
     startInitialEffect();
     start();
   }
@@ -216,6 +232,7 @@ export function mountSearchObservatory(environment) {
   });
   window.addEventListener('pagehide', suspend);
   window.addEventListener('pageshow', resume);
+  window.addEventListener('focus', () => { if (canDraw()) { resize(); start(); } });
   updateTheme(1);
   placeModel();
   resume();
@@ -260,16 +277,15 @@ export function mountSearchObservatory(environment) {
     requestedId = null;
     viewer?.release();
     current = entry;
+    sound.show(EFFECTS[entry.id].name);
     elapsed = 0;
     shownAt = null;
     canvas.dataset.effect = environment.dataset.effect = entry.id;
     canvas.toggleAttribute('data-interactive', !!entry.model);
     canvas.style.background = entry.poster ? `url("${entry.poster.src}") center/contain no-repeat` : '';
     if (entry.poster) viewer?.clear();
-    if (first) {
-      resize();
-      environment.setAttribute('data-effect-ready', '');
-    }
+    resize();
+    if (first) environment.setAttribute('data-effect-ready', '');
   }
 
   // Serialize just the shuffle, not network requests, when tabs open together.
@@ -309,6 +325,7 @@ export function mountSearchObservatory(environment) {
     },
     launch() { launchCharge = Math.max(phase.charge, targetCharge); launchAt = performance.now(); start(); },
     visibility(value) {
+      if (visible === value) return;
       visible = value;
       if (canDraw()) resume();
       else suspend();

@@ -1,4 +1,7 @@
 // Simulation uses seconds and world pixels; rendering and input stay in the adapter.
+export const DASH_COST = 3, SHIELD_EVERY = 8, LEVEL_POINTS = 350;
+export const REGIONS = ['翡翠山谷', '落日峡湾', '星光森林', '极光雪原'];
+
 export class Runner {
   constructor(random = Math.random) {
     this.random = random;
@@ -6,14 +9,24 @@ export class Runner {
     this.ground = 206;
     this.playerX = 72;
     this.obstacles = Array.from({ length: 8 }, () => ({ active: false }));
+    this.crystals = Array.from({ length: 24 }, () => ({ active: false }));
+    this.effect = () => {};
     this.state = 'ready';
-    this.speed = 6;
-    this.distance = this.score = this.elapsed = this.y = this.vy = 0;
-    this.jumpHeld = this.duck = false;
     this.deadAt = -Infinity;
+    this.reset();
+  }
+
+  reset() {
+    this.speed = 6;
+    this.distance = this.score = this.elapsed = this.y = this.vy = this.jumpAge = 0;
+    this.jumpHeld = this.duck = this.shield = false;
+    this.nextSpawn = this.bonus = this.gems = this.combo = this.dashTime = 0;
+    this.energy = DASH_COST;
     this.lastKind = '';
     this.streak = 0;
     this.lastVariant = this.variantStreak = 0;
+    for (const obstacle of this.obstacles) obstacle.active = false;
+    for (const crystal of this.crystals) crystal.active = false;
   }
 
   resize(width, ground) {
@@ -24,20 +37,23 @@ export class Runner {
     this.playerX = Math.min(96, width * .14);
     // Preserve reaction time when a phone rotates or a window changes size.
     for (const o of this.obstacles) if (o.active) o.x = this.playerX + (o.x - previousX) * ratio;
+    for (const c of this.crystals) if (c.active) c.x = this.playerX + (c.x - previousX) * ratio;
     if (Number.isFinite(this.nextSpawn)) this.nextSpawn *= ratio;
   }
 
   start(now = 0) {
     if (this.state === 'over' && now - this.deadAt < 500) return false;
+    this.reset();
     this.state = 'running';
-    this.speed = 6;
-    this.distance = this.score = this.elapsed = this.y = this.vy = this.jumpAge = 0;
-    this.jumpHeld = this.duck = false;
-    this.nextSpawn = 0;
-    this.lastKind = '';
-    this.streak = 0;
-    this.lastVariant = this.variantStreak = 0;
-    for (const obstacle of this.obstacles) obstacle.active = false;
+    this.trail(this.playerX + this.velocity * 1.6, false);
+    return true;
+  }
+
+  dash() {
+    if (this.state !== 'running' || this.dashTime > 0 || this.energy < DASH_COST) return false;
+    this.energy = 0;
+    this.dashTime = .74;
+    this.effect('dash', this.playerX + 24, this.y + 24);
     return true;
   }
 
@@ -53,12 +69,41 @@ export class Runner {
 
   get velocity() { return this.speed * 60 * Math.min(1, this.width / 720); }
   get night() { return Math.floor(this.score / 700) % 2 === 1; }
+  get region() { return Math.floor(this.score / LEVEL_POINTS) % REGIONS.length; }
+
+  // A trail is a cue for the safe route. The outside gems follow the jump
+  // arc, while a row below a glider can be collected without leaving the ground.
+  trail(center, high) {
+    const spacing = this.velocity * .16;
+    let index = -1;
+    for (const c of this.crystals) {
+      if (c.active) continue;
+      c.active = true;
+      c.x = center + spacing * index;
+      c.y = high ? (index === 0 ? 133 : 106) : 16;
+      if (++index > 1) break;
+    }
+  }
+
+  collect(c) {
+    c.active = false;
+    this.gems++;
+    this.energy = Math.min(DASH_COST, this.energy + 1);
+    this.combo = Math.min(5, this.combo + 1);
+    this.bonus += 5 * this.combo;
+    this.effect('gem', c.x, c.y, 5 * this.combo);
+    if (this.gems % SHIELD_EVERY === 0 && !this.shield) {
+      this.shield = true;
+      this.effect('shield', this.playerX + 22, this.y + 26);
+    }
+  }
 
   spawn() {
     const o = this.obstacles.find(item => !item.active);
     if (!o) return;
     const birds = this.score >= 450;
     let kind = birds && this.random() < .32 ? 'bird' : 'cactus';
+    if (kind === 'cactus' && this.score >= 150 && this.lastKind !== 'magma' && this.random() < .32) kind = 'magma';
     if (birds && this.streak >= 3 && kind === this.lastKind) kind = kind === 'bird' ? 'cactus' : 'bird';
     const previousBird = this.lastKind === 'bird';
     this.streak = kind === this.lastKind ? this.streak + 1 : 1;
@@ -72,6 +117,9 @@ export class Runner {
       o.width = 48;
       o.height = 20;
       o.count = 1;
+    } else if (kind === 'magma') {
+      o.width = o.height = 40;
+      o.bottom = 0;
     } else {
       o.count = 1 + Math.floor(this.random() * (this.width < 600 ? 2 : 3));
       o.height = this.random() < .45 ? 48 : 34;
@@ -85,6 +133,7 @@ export class Runner {
       o.width = o.count * 22;
       o.bottom = 0;
     }
+    this.trail(o.x + o.width / 2, kind !== 'bird' || o.level === 0);
     // Edge-to-edge spacing includes a full jump plus reaction time. Bird
     // transitions get extra room, including at maximum speed on narrow screens.
     this.nextSpawn = o.width + this.velocity * (1.15 + this.random() * .4 + (previousBird || kind === 'bird' ? .3 : 0));
@@ -109,9 +158,10 @@ export class Runner {
     if (this.state !== 'running') return;
     this.elapsed += dt;
     this.speed = Math.min(13, this.speed + .06 * dt);
-    const travel = this.velocity * dt;
+    const dashing = this.dashTime > 0;
+    this.dashTime = Math.max(0, this.dashTime - dt);
+    const travel = this.velocity * dt * (dashing ? 1.42 : 1);
     this.distance += travel;
-    this.score = Math.floor(this.distance * .025);
     if (this.y > 0) {
       this.jumpAge += dt;
       // A tap always clears a small cactus; holding adds height and airtime.
@@ -119,20 +169,46 @@ export class Runner {
       if (this.duck) this.vy = Math.max(300, this.vy);
       this.vy += (this.duck ? 3400 : this.jumpHeld && this.jumpAge < .18 ? 1050 : 2000) * dt;
       this.y = Math.max(0, this.y - this.vy * dt);
-      if (this.y === 0) this.vy = 0;
+      if (this.y === 0) {
+        this.vy = 0;
+        this.effect('land', this.playerX + 20, 0);
+      }
+    }
+    for (const c of this.crystals) {
+      if (!c.active) continue;
+      c.x -= travel;
+      if (c.x < this.playerX - 5) {
+        this.combo = 0;
+        c.active = false;
+      } else if (c.x <= this.playerX + 55 && c.y >= this.y - 10 && c.y <= this.y + 54) {
+        this.collect(c);
+      }
     }
     for (const o of this.obstacles) {
       if (!o.active) continue;
       o.x -= travel;
       if (o.x + o.width < 0) o.active = false;
       else if (this.collides(o)) {
+        if (dashing || this.shield) {
+          o.active = false;
+          if (dashing) {
+            const points = o.kind === 'magma' ? 80 : 30;
+            this.bonus += points;
+            this.effect('break', o.x + o.width / 2, o.bottom + o.height / 2, points);
+          } else {
+            this.shield = false;
+            this.effect('shatter', this.playerX + 24, 22 + this.y);
+          }
+          continue;
+        }
         this.state = 'over';
         this.deadAt = now;
         this.jumpHeld = this.duck = false;
-        return;
+        break;
       }
     }
-    if (this.elapsed >= 3) {
+    this.score = Math.floor(this.distance * .025) + this.bonus;
+    if (this.elapsed >= 3 && this.state === 'running') {
       this.nextSpawn -= travel;
       if (this.nextSpawn <= 0) this.spawn();
     }

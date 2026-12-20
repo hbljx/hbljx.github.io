@@ -1,7 +1,18 @@
+import { runnerEffects } from './runner-effects.js';
+
+// Sky, horizon, far ridge, near ridge, foliage, rim light and turf.
+const worlds = [
+  ['#26688a','#ffd592','#51788a','#305864','#2d6955','#82bb58','#a1d45e'],
+  ['#875272','#ffab68','#ae6061','#674455','#844249','#ee9346','#ffa459'],
+  ['#202755','#7855a1','#423e73','#233558','#204258','#519594','#6ed3c6'],
+  ['#113962','#40989b','#407498','#25496b','#2b5265','#9ddef2','#d7f6ff'],
+];
+
 // Original procedural pixel art. All scenery stays behind the collision plane.
 export function createRunnerRenderer(ctx, runner, reduced) {
   const pageGround = getComputedStyle(ctx.canvas.closest('.home-footer') || document.documentElement).backgroundColor;
-  let sky, soilFade, paintedHeight = 0, paintedNight = null;
+  let sky, soilFade, paintedHeight = 0, paintedRegion = -1;
+  const fx = runnerEffects(ctx, runner, reduced, rect, block);
   function rect(color, x, y, w, h) {
     ctx.fillStyle = color; ctx.fillRect(Math.round(x), Math.round(y), Math.ceil(w), Math.ceil(h));
   }
@@ -16,15 +27,27 @@ export function createRunnerRenderer(ctx, runner, reduced) {
     ctx.beginPath(); ctx.moveTo(x + w, y); ctx.lineTo(x + w + depth, y - depth);
     ctx.lineTo(x + w + depth, y + h - depth); ctx.lineTo(x + w, y + h); ctx.fill();
   }
-  function tree(x, y, size, night) {
+  function tree(x, y, size, palette) {
     rect('#162c24', x - 10 * size, y - 2, 29 * size, 3);
     block(x, y - 39 * size, 7 * size, 40 * size, '#534636', '#716044', '#342e26', 2 * size);
     rect('#776044', x + 2 * size, y - 28 * size, 2 * size, 21 * size);
-    block(x - 18 * size, y - 66 * size, 39 * size, 32 * size, night ? '#274a3c' : '#345a40', '#55764b', '#203d32', 5 * size);
-    block(x - 12 * size, y - 77 * size, 29 * size, 17 * size, night ? '#3b6147' : '#476d48', '#668652', '#2e513b', 4 * size);
-    rect('#587c4c', x - 14 * size, y - 60 * size, 8 * size, 8 * size);
-    rect('#294c37', x + 8 * size, y - 54 * size, 9 * size, 7 * size);
-    rect('#789254', x - 8 * size, y - 76 * size, 7 * size, 3 * size);
+    block(x - 18 * size, y - 66 * size, 39 * size, 32 * size, palette[4], palette[5], '#18363e', 5 * size);
+    block(x - 12 * size, y - 77 * size, 29 * size, 17 * size, palette[4], palette[6], '#274357', 4 * size);
+    rect(palette[5], x - 14 * size, y - 60 * size, 8 * size, 8 * size);
+    rect('#1324355c', x + 8 * size, y - 54 * size, 9 * size, 7 * size);
+    rect(palette[5], x - 8 * size, y - 76 * size, 7 * size, 3 * size);
+  }
+  function island(x, y, palette, clock) {
+    // Stepped rock with a tiny grove and a cascade trailing into the valley.
+    for (let i = 0; i < 4; i++) {
+      rect(palette[3], x + i * 9, y + i * 7, 72 - i * 19, 7);
+      rect(palette[2], x + i * 9, y + i * 7, 39 - i * 10, 7);
+    }
+    rect(palette[5], x, y - 4, 72, 5);
+    tree(x + 20, y - 4, .46, palette);
+    tree(x + 36, y - 4, .31, palette);
+    rect('#75dbef8c', x + 47, y - 4, 11, 60);
+    for (let i = 0; i < 6; i++) rect('#bcffffa6', x + 48 + i % 3 * 3, y + (i * 23 + clock * 47) % 49, 2, 7);
   }
   function portal(x, ground, night) {
     rect('#292a39', x, ground - 73, 44, 73);
@@ -105,46 +128,71 @@ export function createRunnerRenderer(ctx, runner, reduced) {
       }
     }
   }
-  return function paint(width, height) {
+  function paint(width, height) {
     const night = runner.night, ground = runner.ground, scroll = runner.distance;
+    const region = runner.region, palette = worlds[region];
+    const backgroundScroll = reduced.matches ? 0 : scroll;
+    const clock = reduced.matches ? 0 : runner.elapsed;
     // Both ends use the page's own background; day/night changes the interior.
-    if (height !== paintedHeight || night !== paintedNight) {
-      paintedHeight = height; paintedNight = night;
+    if (height !== paintedHeight || region !== paintedRegion) {
+      paintedHeight = height; paintedRegion = region;
       sky = ctx.createLinearGradient(0, 0, 0, height);
       sky.addColorStop(0, pageGround);
-      sky.addColorStop(.35, night ? '#263e52' : '#355c67');
-      sky.addColorStop(1, night ? '#304d59' : '#486e68');
+      sky.addColorStop(.32, palette[0]);
+      sky.addColorStop(.78, palette[1]);
       soilFade = ctx.createLinearGradient(0, height - 22, 0, height);
       soilFade.addColorStop(0, 'transparent'); soilFade.addColorStop(1, pageGround);
     }
     ctx.fillStyle = sky; ctx.fillRect(0, 0, width, height);
+    const sun = width * .81, skyY = ground * .36;
+    if (region === 3) for (let x = 0; x < width; x += 8) {
+      const wave = Math.sin(x * .018 + clock * .6);
+      rect('#44ffd62c', x, skyY + wave * 12 - 20, 8, 36 + wave * 15);
+      rect('#b0ffe734', x, skyY + wave * 27 + 16, 8, 4);
+    }
+    rect(night ? '#d4ffff0d' : '#ffe7a313', sun - 25, skyY - 25, 80, 80);
+    rect(night ? '#d4ffff1c' : '#ffe7a327', sun - 12, skyY - 12, 54, 54);
     if (night) {
-      for (let i = 0; i < 45; i++) rect('#8aab9b', ((i * 73 + 19) % 997) / 997 * width, 38 + (i * 23) % Math.max(40, ground - 130), 1, 1);
-      rect('#dce6b5', width * .82, 53, 21, 21); rect('#afc2a4', width * .82 + 5, 65, 7, 5);
+      for (let i = 0; i < 59; i++) rect('#eef3ff', ((i * 73 + 19) % 997) / 997 * width, 38 + (i * 23) % Math.max(40, ground - 110), i % 4 ? 1 : 2, 2);
+      rect('#dce6ff', sun, skyY, 30, 30); rect('#afc2d4', sun + 5, skyY + 17, 8, 6);
     } else {
-      rect('#91a887', width * .82, 53, 19, 19); rect('#c5cba0', width * .82, 53, 14, 14);
+      rect('#fff0af', sun, skyY, 30, 30); rect('#fff9d8', sun, skyY, 25, 25);
       for (let i = 0; i < 5; i++) {
         const x = ((i * 271 - (reduced.matches ? 0 : scroll * .08)) % (width + 120) + width + 120) % (width + 120) - 60;
-        rect('#263d3e', x, 63 + i % 2 * 30, 63, 9); rect('#263d3e', x + 14, 55 + i % 2 * 30, 32, 10);
+        const y = skyY - 15 + i % 3 * 22;
+        rect('#ffe9d055', x, y, 75, 7); rect('#fff4dc80', x + 14, y - 8, 32, 8);
+        rect('#fffad88c', x + 43, y + 9, 60, 3);
       }
     }
-    const backgroundScroll = reduced.matches ? 0 : scroll;
-    for (let x = -24; x < width + 24; x += 24) {
-      const sample = x + Math.floor(backgroundScroll * .12 / 24) * 24;
-      const farY = ground - 72 + Math.round((Math.sin(sample * .016) + Math.sin(sample * .039)) * 12 / 6) * 6;
-      rect(night ? '#203841' : '#24433f', x - backgroundScroll * .12 % 24, farY, 24, ground - farY);
-      const nearY = ground - 38 + Math.round(Math.sin(sample * .028 + 2) * 12 / 6) * 6;
-      rect(night ? '#28483f' : '#315440', x - backgroundScroll * .12 % 24, nearY, 24, ground - nearY);
+    for (let i = 0; i < Math.ceil(width / 590); i++) {
+      const x = (i * 590 + width * .21 - backgroundScroll * .055) % (width + 140);
+      island(x < -100 ? x + width + 140 : x, ground * .47 - i % 2 * 13, palette, clock);
+    }
+    for (let layer = 0; layer < 2; layer++) {
+      const drift = backgroundScroll * (layer ? .2 : .11);
+      for (let x = 0; x < width + 16; x += 16) {
+        const sample = x + Math.floor(drift / 16) * 16;
+        const ridge = Math.round((Math.sin(sample * .016 + layer * 4) + .65 * Math.sin(sample * .039)) * 4);
+        const y = ground - (layer ? 49 : 83) + ridge * (layer ? 4 : 6);
+        const left = x - drift % 16;
+        rect(palette[layer + 2], left, y, 16, ground - y);
+        if (ridge < -3) rect(region === 3 ? '#b7def9' : '#ffedc936', left, y, 16, 7);
+      }
     }
     for (let i = -1; i < Math.ceil(width / 360) + 1; i++) {
-      const x = i * 360 - backgroundScroll * .22 % 360;
-      tree(x + 44, ground, .78, night); tree(x + 252, ground, .48, night);
+      const x = i * 360 - backgroundScroll * .33 % 360;
+      tree(x + 44, ground, .78, palette); tree(x + 252, ground, .48, palette);
     }
-    const portalX = ((width * .68 - backgroundScroll * .16) % (width + 160) + width + 160) % (width + 160) - 60;
+    const portalX = ((width * .9 - backgroundScroll * .33) % (width + 160) + width + 160) % (width + 160) - 60;
     portal(portalX, ground, night);
+    for (let i = 0; i < 42; i++) {
+      const x = (i * 223 + 71 - backgroundScroll * .24) % width;
+      const y = (i * 97 + clock * (region === 3 ? 29 : -9)) % ground;
+      rect(region === 3 ? '#e0faffbf' : '#ffde886d', x < 0 ? width + x : x, y < 0 ? ground + y : y, 2, 2);
+    }
     rect(night ? '#37392f' : '#424336', 0, ground, width, height - ground);
     rect(night ? '#506c42' : '#60814a', 0, ground, width, 8);
-    rect(night ? '#829a59' : '#93ab62', 0, ground, width, 2);
+    rect(palette[6], 0, ground, width, 3);
     for (let x = -24; x < width + 24; x += 24) {
       const pos = x - scroll % 24;
       rect('#2c352c', pos + 3, ground + 15, 7, 5);
@@ -152,10 +200,19 @@ export function createRunnerRenderer(ctx, runner, reduced) {
       rect('#3c5634', pos + 12, ground + 5, 5, 6);
     }
     ctx.fillStyle = soilFade; ctx.fillRect(0, height - 22, width, 22);
+    if (runner.state === 'ready') {
+      for (let i = 0; i < 3; i++) fx.crystal(runner.playerX + 80 + i * 34, ground - 20 - i * 12, i);
+    }
+    for (let i = 0; i < runner.crystals.length; i++) {
+      const c = runner.crystals[i];
+      if (c.active && c.x < width + 12) fx.crystal(c.x, ground - c.y, i);
+    }
     for (const o of runner.obstacles) {
       if (!o.active) continue;
       const y = ground - o.height - o.bottom;
-      if (o.kind === 'cactus') {
+      if (o.kind === 'magma') {
+        fx.magma(o.x, y);
+      } else if (o.kind === 'cactus') {
         for (let j = 0; j < o.count; j++) {
           const x = o.x + j * 22;
           rect('#244c36', x + 6, y, 13, o.height);
@@ -163,6 +220,8 @@ export function createRunnerRenderer(ctx, runner, reduced) {
           rect('#97bc67', x + 7, y + 2, 3, o.height - 4);
           rect('#356843', x + 1, y + 12, 7, 13); rect('#356843', x + 16, y + 8, 6, 13);
           rect('#78a75b', x + 1, y + 12, 3, 8);
+          rect('#ff6851', x + 8, y - 4, 8, 6);
+          rect('#ffee8a', x + 10, y - 5, 4, 4);
           for (let k = 6; k < o.height; k += 10) rect('#254d35', x + 12, y + k, 3, 3);
         }
       } else {
@@ -176,6 +235,9 @@ export function createRunnerRenderer(ctx, runner, reduced) {
         rect('#665473', o.x, y + 7, 14, 5);
       }
     }
+    fx.trail();
     dinosaur();
-  };
+    fx.sparks();
+  }
+  return { paint, emit: fx.emit, reset: fx.reset };
 }

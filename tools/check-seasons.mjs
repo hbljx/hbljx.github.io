@@ -8,7 +8,7 @@ const base=process.argv[2] || readFileSync(new URL('.serve-url',import.meta.url)
 const out=fileURLToPath(new URL('.check/',import.meta.url));
 mkdirSync(out,{recursive:true});
 const names={a:'beijing',b:'washington',c:'castle',d:'rain'};
-const args=['--use-angle=swiftshader','--enable-unsafe-swiftshader'];
+const args=['--use-angle=swiftshader','--enable-unsafe-swiftshader','--mute-audio'];
 const browser=await chromium.launch({channel:'chrome',args}).catch(()=>chromium.launch({args}));
 try {
   const context=await browser.newContext({viewport:{width:1440,height:900}});
@@ -46,6 +46,21 @@ try {
     const bounds=await model.boundingBox();
     assert(bounds.width>100 && bounds.x>=-1 && bounds.x+bounds.width<=page.viewportSize().width+1);
     await page.screenshot({path:out+`season-${name}-${i<4?'desktop':'phone'}.png`});
+    if (i===0) {
+      // Resize while the scroll animation has the diorama scaled almost to
+      // zero, then return without a layout resize. Never reuse a tiny buffer.
+      await page.evaluate(()=>window.scrollTo({ top:550, behavior:'instant' }));
+      await page.waitForSelector('.hero-copy[aria-hidden="true"]',{state:'attached'});
+      await page.setViewportSize({width:1260,height:810});
+      await page.waitForFunction(()=> {
+        const el=document.querySelector('.search-observatory');
+        return el.clientWidth > 500 && el.getBoundingClientRect().width < el.clientWidth / 3;
+      });
+      await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+      await page.waitForFunction(()=>document.querySelector('.search-observatory').getBoundingClientRect().width>500);
+      assert(await model.evaluate(el=>el.width>=el.clientWidth*1.34 && el.height>=el.clientHeight*1.34));
+      await page.setViewportSize({width:1440,height:900});
+    }
     if(i>=4) {
       // With the weather frozen, a camera gesture must actually change the pixels.
       const before=await model.screenshot();
@@ -85,6 +100,12 @@ try {
   await page.clock.fastForward(displayMs+1000);
   assert.equal(await model.getAttribute('data-effect'),'d');
   await page.emulateMedia({reducedMotion:'no-preference'});
+  // Changing the media query moves the model out of normal document flow.
+  // Keep the viewport on the opening frame to exercise the visible-time clock.
+  await page.waitForSelector('.stage-art .search-environment',{state:'attached'});
+  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
+  await page.waitForFunction(()=>document.querySelector('.stage-art .search-environment[data-effect-visible]')
+    && document.querySelector('.hero-stage').style.getPropertyValue('--shrink') === '0');
   const nextFrame=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   await nextFrame();
   await page.clock.fastForward(displayMs/2+1000);

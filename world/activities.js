@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { actorsInVehicle, setVehicleBounds } from '@engine/world/actor-collision.js';
 import { COURT, RIM, ISLAND, HOUSE, LOFT, POOL, BED, floorAt } from './layout.js';
 import { createActivityVisuals, paintTV, paintCinema } from './activity-visuals.js';
-import { getSeats, SEATS } from './seats.js';
+import { activitySeat, getSeats } from './seats.js';
 import { LIFE_SPOTS, createLifeVisuals } from './life-visuals.js';
 import { createLifeActions } from './life-actions.js';
 import { setActivityControl } from '../navigation/activity-icons.js';
@@ -21,10 +21,6 @@ import { createTransitRides } from './transit-rides.js';
 import { createVertec } from './vertec.js';
 import { registerActor } from '@engine/world/actor-collision.js';
 
-const activitySeat = (id, seatId) => {
-  const { anchor, seatHeight, yaw } = SEATS.find(s => s.id === `seat-${seatId}`);
-  return { id, anchor, seatHeight, yaw };
-};
 const seatActivities = {
   'seat-studio-main': 'gaming', 'seat-studio-side': 'gaming-side', 'seat-reading': 'reading',
   'seat-sofa-1': 'tv-left', 'seat-sofa-2': 'tv', 'seat-sofa-3': 'tv-right',
@@ -34,13 +30,13 @@ const seatActivities = {
 export const ACTIVITY_SPOTS = [
   ...TRANSIT_STOPS.map(s=>({...s,title:s.name+' · 双人候车',radius:1.8})),
   ...LIFE_SPOTS,
-  {id:'library',title:'双人图书馆 · 一起看书',at:LIBRARY.at,floor:0,radius:1.8,anchor:LIBRARY.male,yaw:Math.PI,view:[-16,4.6,-17.8],look:[-20,1.1,-21.5]},
-  {id:'cinema',title:'家庭影院 · 一起看电影',at:CINEMA.at,floor:0,radius:2,anchor:CINEMA.male,yaw:Math.PI,view:[7.4,4.4,-18.65],look:[5,1.7,-24.4]},
+  {id:'library',title:'双人图书馆 · 一起看书',at:LIBRARY.at,floor:0,radius:1.8,anchor:LIBRARY.male,seatHeight:LIBRARY.seatHeight,yaw:Math.PI,view:[-16,4.6,-17.8],look:[-20,1.1,-21.5]},
+  {id:'cinema',title:'家庭影院 · 一起看电影',at:CINEMA.at,floor:0,radius:2,anchor:CINEMA.male,seatHeight:CINEMA.seatHeight,yaw:Math.PI,view:[7.4,4.4,-18.65],look:[5,1.7,-24.4]},
   {id:'bath',title:'浴室 · 睡前一起沐浴',at:[-8,-17.4],floor:0,radius:1.8},
   {id:'roadster',title:'劳斯莱斯 · 白色敞篷跑车',at:[24.2,-17],floor:0,radius:1.2},
   { id: 'carrier', title: '航母驾驶舱 · 海上巡航', at: [CARRIER_HOME.x + 4.65, CARRIER_HOME.z + 5.1], floor: 3.4, radius: 1.6 },
   { id: 'submarine', title: '领海一号 · 核潜艇', at: [SUBMARINE_HOME.x, SUBMARINE_HOME.z - 10 * SUBMARINE_SCALE], floor: 4.4 * SUBMARINE_SCALE, radius: 2.2 * SUBMARINE_SCALE },
-  { id: 'tea', title: '三楼茶室 · 泡茶', at: [-11, 2], floor: 11, radius: 1.5, anchor: [-8.3, 11, -1.5], yaw: -Math.PI / 2, view: [-6.3, 13.8, 3.8], look: [-11, 12, -1.5] },
+  { id: 'tea', title: '三楼茶室 · 泡茶', at: [-11, 2], floor: 11, radius: 1.5, anchor: [-8.3, 11, -1.5], seatHeight: 11.63, yaw: -Math.PI / 2, view: [-6.3, 13.8, 3.8], look: [-11, 12, -1.5] },
   { id: 'airplane', title: '领地飞机 · 驾驶飞机', at: [12, 4.2], floor: 11, radius: 1.6 },
   { id: 'basketball', title: '篮球场 · 投篮', at: [-12, 4], floor: 0, radius: 3, view: [-8, 6, 14], look: [-13.5, 1.5, 4] },
   { id: 'sleep', title: '卧室 · 睡觉', at: [BED.x + 2.2, BED.z + .35], floor: BED.y, radius: 2, anchor: [BED.x, BED.y, BED.z + .35], yaw: 0, view: [BED.x + 4, Math.min(BED.y + 4, HOUSE.height - .5), BED.z + 3.65], look: [BED.x, BED.y + .8, BED.z + .15] },
@@ -855,10 +851,13 @@ export function createActivities({ stage, world, player, avatar, nav, rig, sound
     const id = active.id;
     if (id === 'carrier') { const helm=world.carrier.helm();avatar.root.position.set(helm.x,helm.y,helm.z);avatar.armL.rotation.x = avatar.armR.rotation.x = -.65; return; }
     if (id === 'submarine') { avatar.legL.rotation.x = avatar.legR.rotation.x = -Math.PI / 2; avatar.armL.rotation.x = avatar.armR.rotation.x = -.65; return; }
-    if (active.kind === 'seat' || id === 'tea' || id === 'airplane' || isReading(id) || id === 'tv' || id === 'cinema' || id === 'gaming' || id === 'driving' || id === 'roadster') {
-      avatar.root.position.y = active.kind === 'seat' ? active.seatHeight - .5625 : player.y + (id === 'airplane' ? .92 : id === 'tea' ? .0675 : id === 'driving' ? -.12 : id === 'tv' ? -.0025 : .0075);
+    if (active.seatHeight != null || id === 'airplane' || id === 'driving' || id === 'roadster') {
+      // With the legs horizontal the underside is ten avatar pixels above the root.
+      if (active.seatHeight != null) avatar.root.position.y = active.seatHeight - .5625;
+      else avatar.root.position.y += id === 'airplane' ? .92 : -.12;
       avatar.legL.rotation.x = avatar.legR.rotation.x = -Math.PI / 2;
-      avatar.armL.rotation.x = avatar.armR.rotation.x = -.7;
+      const armrest = id === 'tea' || id.startsWith('seat-tea-') || id === 'seat-reading';
+      avatar.armL.rotation.x = avatar.armR.rotation.x = id.startsWith('seat-studio-') ? -1.47 : armrest ? -1.12 : -.7;
     }
     if (id === 'sleep') {
       avatar.root.position.set(BED.x + .76, BED.y + .78, BED.z + .75); avatar.body.rotation.x = -Math.PI / 2; avatar.body.position.y = Math.sin(time * 1.3) * .012;
@@ -869,10 +868,11 @@ export function createActivities({ stage, world, player, avatar, nav, rig, sound
     } else if (id === 'tv') avatar.head.rotation.y = Math.sin(time * .8) * .04;
     else if (id === 'cinema') avatar.head.rotation.y = Math.sin(time * .5) * .025;
     else if (id === 'coffee' || id === 'tea') {
-      sip = Math.max(0, sip - dt); const lift = Math.sin(sip / 1.8 * Math.PI);
-      avatar.armR.rotation.x = -.9 - lift * 1.3; avatar.armR.rotation.z = .3; avatar.head.rotation.x = -.1 * lift;
+      sip = Math.max(0, sip - dt); const lift = Math.sin(sip / (id === 'tea' ? 2.2 : 1.8) * Math.PI);
+      const rest = id === 'tea' ? 1.12 : .9;
+      avatar.armR.rotation.x = -rest - lift * (2.2 - rest); avatar.armR.rotation.z = .3; avatar.head.rotation.x = -.1 * lift;
     } else if (id === 'gaming') {
-      avatar.armL.rotation.x = -1.3 + Math.sin(time * 13) * .08; avatar.armR.rotation.x = -1.3 - Math.sin(time * 13) * .08; avatar.head.rotation.x = .1;
+      avatar.armL.rotation.x = -1.47 + Math.sin(time * 13) * .025; avatar.armR.rotation.x = -1.47 - Math.sin(time * 13) * .025; avatar.head.rotation.x = .1;
     } else if (id === 'roadster') {
       avatar.root.position.y=player.y+.08;avatar.root.position.x+=-Math.sin(player.heading)*.66+Math.cos(player.heading)*.48;avatar.root.position.z+=-Math.cos(player.heading)*.66-Math.sin(player.heading)*.48;
       avatar.armL.rotation.x=avatar.armR.rotation.x=-1.2;
@@ -894,15 +894,13 @@ export function createActivities({ stage, world, player, avatar, nav, rig, sound
     else if (id === 'cooking') {
       const c = life.cooking, motion = c.phase === 'ready' ? 0 : c.cooldown / .35;
       avatar.armR.rotation.x = -.7;
-      avatar.armL.rotation.x = c.phase === 'prep' ? -1.3 + Math.sin(motion * Math.PI) * .12 : c.phase === 'cooking' ? -1.62 + Math.sin(motion * Math.PI) * .12 : -.7;
+      avatar.armL.rotation.x = c.phase === 'prep' ? -1.46 + Math.sin(motion * Math.PI) * .12 : c.phase === 'cooking' ? -1.62 + Math.sin(motion * Math.PI) * .12 : -.7;
       avatar.armL.rotation.z = c.phase === 'prep' ? .4 : c.phase === 'cooking' ? -.2 : 0; avatar.head.rotation.x = .25;
       lifeVisuals.cooking(time, c.phase, Math.min(1, c.elapsed / 6));
-    } else if (id === 'gym-bike') {
-      const cadence = Math.sin(time * 8);
-      avatar.root.position.y += .18;
-      avatar.legL.rotation.x = cadence * .7; avatar.legR.rotation.x = -cadence * .7;
-      avatar.armL.rotation.x = avatar.armR.rotation.x = -.95;
-      avatar.body.rotation.x = .12;
+    } else if (id === 'gym-bike' || id === 'seat-exercise-bike') {
+      lifeVisuals.pedal(id === 'gym-bike' ? time * 5.5 : 0);
+      avatar.armL.rotation.x = avatar.armR.rotation.x = -1.51;
+      avatar.head.rotation.x = -.3;
     } else if (id === 'gym-pullup') {
       const pull = (Math.sin(time * 3.2) + 1) / 2;
       avatar.root.position.y += .12 + pull * .24;
@@ -911,10 +909,7 @@ export function createActivities({ stage, world, player, avatar, nav, rig, sound
       avatar.body.rotation.x = .12;
     } else if (id === 'gym-bench') {
       const press = (Math.sin(time * 3.4) + 1) / 2;
-      avatar.root.position.y -= .08;
-      avatar.legL.rotation.x = avatar.legR.rotation.x = -Math.PI / 2;
       avatar.armL.rotation.x = avatar.armR.rotation.x = -1.2 + press * .65;
-      avatar.body.rotation.x = -.12;
     } else if (id === 'gym-dumbbells') {
       const curl = Math.sin(time * 4);
       avatar.armL.rotation.x = -.5 - Math.max(0, curl) * .9;
@@ -922,12 +917,13 @@ export function createActivities({ stage, world, player, avatar, nav, rig, sound
       avatar.armL.rotation.z = -.12; avatar.armR.rotation.z = .12;
     } else if (id === 'gym-cable') {
       const pull = (Math.sin(time * 3.6) + 1) / 2;
+      avatar.root.position.y += .01;
       avatar.armL.rotation.x = avatar.armR.rotation.x = -.35 - pull * .9;
       avatar.armL.rotation.z = -.22; avatar.armR.rotation.z = .22;
       avatar.body.rotation.x = .08;
     } else if (id === 'gym-vertec') {
       const jump = Math.max(0, Math.sin(time * 3.2));
-      avatar.root.position.y += jump * .38;
+      avatar.root.position.y += .01 + jump * .38;
       avatar.armL.rotation.x = avatar.armR.rotation.x = -2.6;
       avatar.legL.rotation.x = avatar.legR.rotation.x = -.25;
     } else if (id === 'treadmill') {

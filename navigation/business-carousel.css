@@ -82,11 +82,6 @@
     transform-origin: left;
     animation: biz-slide-fill var(--biz-slide-duration) linear both paused;
   }
-  .biz-landscape img {
-    transform-origin: 73% 40%;
-    animation: biz-slide-push var(--biz-slide-duration) ease-out both paused;
-  }
-  [data-carousel-running] .biz-landscape img:last-child,
   [data-carousel-running] .biz-slides [aria-pressed="true"] .biz-slide-meter::before {
     animation-play-state: running;
   }
@@ -94,8 +89,4 @@
 @keyframes biz-slide-fill {
   from { transform: scaleX(.18); }
   to { transform: scaleX(1); }
-}
-@keyframes biz-slide-push {
-  from { transform: scale(1); }
-  to { transform: scale(1.045); }
 }

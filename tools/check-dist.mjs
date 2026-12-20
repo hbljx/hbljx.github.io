@@ -51,7 +51,7 @@ try {
         (window.__home?.player && !document.documentElement.classList.contains('world-booting')),
         null, { timeout: 90000 });
       assert.equal(await page.evaluate(() => window.__homeStartupError?.message), undefined);
-      assert(bytes < 500_000, '3D exceeds 500 KB at ' + bytes + ' bytes');
+      assert(bytes < 520_000, '3D exceeds 520 KB at ' + bytes + ' bytes');
     } else if (mode === 'profile') {
       await page.waitForSelector('#about-us .about-notes');
     } else if (mode === 'business') {

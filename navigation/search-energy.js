@@ -1,4 +1,5 @@
 import { mountSearchObservatory } from './search-observatory.js';
+import { mountSearchSound } from './search-sound.js';
 
 // Event-driven decoration around a native GET form. Search never waits for animation.
 export function mountSearchEnergy(form, query) {
@@ -27,11 +28,11 @@ export function mountSearchEnergy(form, query) {
   const burst = create('search-burst', form);
   burst.innerHTML = '<i></i><i></i>';
   const environment = create('search-environment', stage.querySelector('.stage-art') || stage);
-  const observatory = mountSearchObservatory(environment);
   const status = document.createElement('div');
   status.className = 'search-energy-status';
   status.innerHTML = '<span>搜索能量台 · 就绪</span><kbd>Enter ↵</kbd>';
   form.append(status);
+  const observatory = mountSearchObservatory(environment, mountSearchSound(stage, status));
   const message = status.firstElementChild;
   const live = document.createElement('span');
   live.className = 'visually-hidden';

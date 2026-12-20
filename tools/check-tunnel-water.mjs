@@ -13,8 +13,9 @@ try{
   await page.goto(worldPage(url));await page.waitForFunction(()=>window.__home?.world?.transit,null,{timeout:60000});
   const result=await page.evaluate(async()=>{
    const {tunnelCeiling,TUNNEL_RADIUS}=await import('/world/tunnel-glazing.js');
-   const {path,waterMask}=__home.world.transit.tunnel,{mask,bounds,waterY}=waterMask,{data,width,height}=mask.image;
-   const dry=(x,z)=>{
+   const tunnel=__home.world.transit.tunnel;
+   const {path,waterMask}=tunnel,{mask,bounds,waterY}=waterMask,{data,width,height}=mask.image;
+   const masked=(x,z)=>{
     const u=(x-bounds.x0)/(bounds.x1-bounds.x0),v=(z-bounds.z0)/(bounds.z1-bounds.z0);
     return u>=0&&u<1&&v>=0&&v<1&&data[Math.floor(v*height)*width+Math.floor(u*width)]>127;
    };
@@ -23,12 +24,21 @@ try{
     const p=path.sample(s,{}),h=waterY-p.y;
     for(let side=-5.1;side<=5.1;side+=.3){
      const x=p.x+Math.cos(p.heading)*side,z=p.z-Math.sin(p.heading)*side;
-     rampSamples[s<path.length/2?0:1]++;if(!dry(x,z))leaks.push({s,side,x,z});
-     if(h>tunnelCeiling(side)+1)overheadSamples++;
+     // The mask cuts the ocean surface only where it intersects the tube.
+     // Water must remain above a submerged roof, while the actual volume
+     // occupied by a walking character below it must stay dry.
+     rampSamples[s<path.length/2?0:1]++;
+     const roof=tunnelCeiling(side);
+     if(!tunnel.dryContains(x,p.y+.1,z)||!tunnel.dryContains(x,p.y+1.88,z))leaks.push({s,side,x,z,kind:'body'});
+     if(h>0&&h<roof-.25&&!masked(x,z))leaks.push({s,side,x,z,kind:'surface'});
+     if(h>roof+1){
+       overheadSamples++;
+       if(masked(x,z))lostOcean.push({s,side,kind:'above-roof'});
+     }
     }
     for(const side of [-TUNNEL_RADIUS-1,TUNNEL_RADIUS+1]){
      const x=p.x+Math.cos(p.heading)*side,z=p.z-Math.sin(p.heading)*side;
-     if(dry(x,z))lostOcean.push({s,side,kind:'outside-wall'});
+     if(masked(x,z))lostOcean.push({s,side,kind:'outside-wall'});
     }
    }
    return {rampSamples,overheadSamples,leakCount:leaks.length,leaks:leaks.slice(0,5),lostOceanCount:lostOcean.length,lostOcean:lostOcean.slice(0,5)};

@@ -24,7 +24,7 @@ export const SEATS = [
   ...[-13, -12, -11].map((x, i) =>
     makeSeat(`bed-bench-${i + 1}`, '卧室 · 床尾凳', x, BED.y, -11.625, BED.y + .49, 0, [x, -10.56], 1.25)),
   ...[16.6, 18.2].map((x, i) =>
-    makeSeat(`island-${i + 1}`, '厨房 · 吧台凳', x, 0, 9.8, .75, Math.PI, [x, 10.7], 1.25)),
+    makeSeat(`island-${i + 1}`, '厨房 · 吧台凳', x, 0, 9.88, .75, Math.PI, [x, 10.7], 1.25)),
   ...[15.45, 16.55].flatMap((x, i) => [
     makeSeat(`dining-north-${i + 1}`, '餐厅 · 餐椅', x, 0, 11.8, .51, 0, [x, 10.9], 1.15),
     makeSeat(`dining-south-${i + 1}`, '餐厅 · 餐椅', x, 0, 13.8, .51, Math.PI, [x, 14.75], 1.15),
@@ -34,6 +34,11 @@ export const SEATS = [
   makeSeat('gym-bench', '健身区 · 训练凳', -15.6, 0, 12.7, .54, Math.PI, [-15.6, 11.6], 1.5),
   makeSeat('exercise-bike', '健身区 · 单车坐垫', -11.7, 0, 12.53, .98, Math.PI, [-10.5, 12.3], 1.5),
 ];
+
+export function activitySeat(id, seatId) {
+  const { anchor, seatHeight, yaw } = SEATS.find(s => s.id === `seat-${seatId}`);
+  return { id, anchor, seatHeight, yaw };
+}
 
 // Mountain furniture is placed from procedural terrain heights, so its seat
 // coordinates are recorded when the matching bench geometry is created.

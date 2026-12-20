@@ -3,11 +3,11 @@ import { STUDIO_WALL_END } from './layout.js';
 import { HOUSE_COLORS as colors } from './house-palette.js';
 
 export const LIBRARY = {
-  at: [-21.5, -19.25], male: [-21.5, 0, -20.5], female: [-18.5, 0, -20.5],
+  at: [-21.5, -19.25], male: [-21.5, 0, -20.5], female: [-18.5, 0, -20.5], seatHeight: .58,
   approach: {x:-18.5,y:0,z:-19.25},
 };
 export const CINEMA = {
-  at: [7.4, -19.55], male: [4.15, 0, -22.1], female: [5.85, 0, -22.1],
+  at: [7.4, -19.55], male: [4.15, 0, -22.1], female: [5.85, 0, -22.1], seatHeight: .74,
   approach: { x: 7.4, y: 0, z: -20.15 }, screen: [5, 2.115, -26.04],
 };
 export const BATH = { male:{x:-10.7,y:0,z:-25.5}, female:{x:-7.2,y:0,z:-25.5}, duration:300000 };
@@ -93,7 +93,7 @@ export function buildSharedRooms(B, obstacles, lighting) {
   B.box(-20,.78,-22,5.8,.14,1.45,wood);foot(-20,-22,5.9,1.55);
   for(const x of [-22.45,-17.55]) B.box(x,0,-22,.14,.78,1.1,brass);
   for(const x of [-21.5,-18.5]){
-    B.box(x,.48,-20.5,.68,.1,.66,heather);B.box(x,.58,-20.16,.68,.65,.1,heather);
+    B.box(x,.48,-20.5,.68,LIBRARY.seatHeight-.48,.66,heather);B.box(x,LIBRARY.seatHeight,-20.16,.68,.65,.1,heather);
     for(const dx of [-.26,.26])for(const dz of [-.25,.25])B.box(x+dx,0,-20.5+dz,.055,.48,.055,wood);
     foot(x,-20.45,.75,.8);
     B.box(x,.925,-22,.76,.025,.5,green);B.box(x,.95,-22,.71,.035,.46,ivory);
@@ -197,7 +197,7 @@ export function buildSharedRooms(B, obstacles, lighting) {
   B.box(5,.39,-21.58,4.25,.55,.28,{tex:'velvet'});
   B.box(2.94,.38,-22.05,.28,.56,1.18,{tex:'velvet'});
   B.box(7.06,.38,-22.05,.28,.56,1.18,{tex:'velvet'});
-  for(const x of [4.08,5.92])B.box(x,.4,-22.05,1.68,.34,1.05,{tex:'paint',tint:0x526b67});
+  for(const x of [4.08,5.92])B.box(x,.4,-22.05,1.68,CINEMA.seatHeight-.4,1.05,{tex:'paint',tint:0x526b67});
   B.box(4.05,0,-25.05,.36,.12,.36,{tex:'paint',tint:0xffc766,emissive:1});
   B.box(5.95,0,-25.05,.36,.12,.36,{tex:'paint',tint:0x75c7c4,emissive:1});
   B.box(5,.015,-20.45,3.3,.04,.62,{tex:'paint',tint:0x364246});
