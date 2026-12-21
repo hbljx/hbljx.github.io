@@ -7,7 +7,9 @@ const landscapes = [
   ['xinjiang', '新疆 · 喀纳斯'],
   ['tibet', '西藏 · 布达拉宫'],
 ];
+const openingSlides = { panorama: 'beijing', split: 'shenzhen', dock: 'xinjiang' };
 const interval = 8000;
+const slideNumber = n => String(n).padStart(2, '0');
 
 export function mountBusinessCarousel(hero, icon) {
   const stage = hero.querySelector('.biz-landscape');
@@ -19,8 +21,14 @@ export function mountBusinessCarousel(hero, icon) {
         <span class="biz-slide-meter" aria-hidden="true"></span>
       </button>`
     ).join('')}</div>
-    <button type="button" data-playback></button>`;
+    <div class="biz-carousel-actions">
+      <button type="button" data-prev aria-label="上一张" title="上一张">${icon('chevron-right')}</button>
+      <span class="biz-slide-count"></span>
+      <button type="button" data-playback></button>
+      <button type="button" data-next aria-label="下一张" title="下一张">${icon('chevron-right')}</button>
+    </div>`;
   const label = controls.querySelector('.biz-location span');
+  const count = controls.querySelector('.biz-slide-count');
   const buttons = [...controls.querySelectorAll('[data-landscape]')];
   const playback = controls.querySelector('[data-playback]');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -95,6 +103,7 @@ export function mountBusinessCarousel(hero, icon) {
       current = index;
       remaining = interval;
       label.textContent = landscapes[index][1];
+      count.textContent = `${slideNumber(index + 1)} / ${slideNumber(landscapes.length)}`;
       buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === index)));
       break;
     }
@@ -114,6 +123,16 @@ export function mountBusinessCarousel(hero, icon) {
   }
 
   const wrap = index => (index + landscapes.length) % landscapes.length;
+  function step(direction) {
+    if (current >= 0) show(wrap(current + direction));
+  }
+  controls.querySelector('[data-prev]').addEventListener('click', () => step(-1));
+  controls.querySelector('[data-next]').addEventListener('click', () => step(1));
+  controls.querySelector('.biz-carousel-actions').addEventListener('keydown', event => {
+    if (event.altKey || event.ctrlKey || event.metaKey || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    step(event.key === 'ArrowRight' ? 1 : -1);
+  });
   buttons.forEach((button, i) => {
     button.addEventListener('click', () => show(i));
     button.addEventListener('keydown', event => {
@@ -139,7 +158,7 @@ export function mountBusinessCarousel(hero, icon) {
     if (!start || event.touches.length || current < 0 || Math.abs(window.scrollY - start.scrollY) > 5) return;
     const dx = event.changedTouches[0].clientX - start.clientX;
     const dy = event.changedTouches[0].clientY - start.clientY;
-    if (Math.abs(dx) >= 48 && Math.abs(dx) > 1.8 * Math.abs(dy)) show(wrap(current + (dx < 0 ? 1 : -1)));
+    if (Math.abs(dx) >= 48 && Math.abs(dx) > 1.8 * Math.abs(dy)) step(dx < 0 ? 1 : -1);
   }, { passive: true });
   playback.addEventListener('click', () => setPaused(!paused));
   reduced.addEventListener('change', () => setPaused(reduced.matches));
@@ -149,6 +168,12 @@ export function mountBusinessCarousel(hero, icon) {
   }).observe(hero);
   document.addEventListener('visibilitychange', schedule);
   window.addEventListener('li-style-change', schedule);
+  function resetCarousel() {
+    const opening = openingSlides[hero.dataset.heroLayout];
+    const index = landscapes.findIndex(([id]) => id === opening);
+    return show(index < 0 ? 0 : index);
+  }
   setPaused(paused);
-  show(0);
+  resetCarousel();
+  return resetCarousel;
 }

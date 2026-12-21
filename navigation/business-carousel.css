@@ -1,36 +1,282 @@
-/* Keep each hit target fixed while its dot expands into the countdown. */
-.biz-hero .biz-slides button {
+/* Shared geometry. The image area reserves its space before decode. */
+.biz-hero {
   position: relative;
-  width: 28px;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--b-panel);
+  color: var(--b-ink);
 }
-.biz-slides button::after { content: none; }
+.biz-hero .biz-wrap {
+  grid-area: 1 / 1;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(32px, 3.3vw, 56px);
+  padding-block: 32px;
+}
+.biz-landscape {
+  grid-area: 1 / 1;
+  position: relative;
+  z-index: -1;
+  overflow: hidden;
+  background: #0b2756;
+}
+.biz-landscape img, .biz-landscape::after {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 96% 15%;
+}
+.biz-landscape::after {
+  content: "";
+  background: linear-gradient(transparent 67%, #02152bac);
+}
+[data-biz-theme="dark"] .biz-landscape { filter: brightness(.77) saturate(.92); }
+[data-biz-theme="dark"] .biz-search label img {
+  background: white;
+  border-radius: 50%;
+  padding: .12em;
+}
+.biz-box:focus-within { box-shadow: 0 0 0 4px #8ec3ff85; }
+
+/* The same controls serve a progress strip or a numbered carousel. */
+.biz-carousel, .biz-location, .biz-slides, .biz-carousel-actions, .biz-carousel button {
+  display: flex;
+  align-items: center;
+}
+.biz-carousel {
+  position: absolute;
+  inset: auto 0 clamp(14px, 2vw, 34px);
+  justify-content: space-between;
+  color: #fff;
+  text-shadow: 0 1px 6px #001125eb;
+  font-size: clamp(16px, 1.32vw, 20px);
+}
+.biz-location { min-width: 0; gap: 8px; font-weight: 600; }
+.biz-location span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.biz-carousel-actions { flex: none; gap: 6px; }
+.biz-slide-count { padding-inline: 4px; font-variant-numeric: tabular-nums; }
+.biz-carousel button {
+  width: 40px;
+  height: 40px;
+  justify-content: center;
+  border-radius: 50%;
+}
+.biz-carousel-actions button:is(:hover,:focus-visible) { background: #ffffff36; }
+#business-shell .biz-carousel .bi { width: 24px; height: 24px; filter: drop-shadow(0 1px 3px #02173488); }
+#business-shell .biz-carousel [data-playback] .bi { width: 18px; height: 18px; fill: currentColor; }
+.biz-carousel [data-prev] .bi { transform: scaleX(-1); }
+.biz-slides, [data-hero-layout="panorama"] .biz-slide-count { display: none; }
+
+/* Panorama — centered clock, engine tabs and floating search field. */
+[data-hero-layout="panorama"] {
+  color: white;
+  background: #071e42;
+  text-shadow: 0 2px 10px #0015358c;
+}
+[data-hero-layout="panorama"] .biz-landscape { width: 100%; aspect-ratio: 3; align-self: start; }
+[data-hero-layout="panorama"] .biz-landscape img { object-fit: contain; }
+[data-hero-layout="panorama"] .biz-landscape::after {
+  background: linear-gradient(90deg, #001b4670, #04193952 53%, transparent 78%),
+    linear-gradient(0deg, #04153387, transparent 32%);
+}
+[data-hero-layout="panorama"] .biz-wrap {
+  align-items: center;
+  gap: clamp(33px, 2.55vw, 48px);
+  padding-block: 20px clamp(64px, 5.4vw, 112px);
+}
+[data-hero-layout="panorama"] .biz-now {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(4px, .65vw, 12px);
+}
+[data-hero-layout="panorama"] time { font-size: clamp(58px, 7vw, 118px); font-weight: 500; }
+#business-shell [data-hero-layout="panorama"] [data-calendar] {
+  position: relative;
+  font-size: clamp(18px, 1.6vw, 26px);
+}
+[data-hero-layout="panorama"] .biz-date { display: flex; gap: 1.15em; }
+[data-hero-layout="split"] .biz-date { display: grid; }
+[data-hero-layout="panorama"] [data-calendar] .bi { position: absolute; left: calc(100% + 5px); }
+[data-hero-layout="panorama"] .biz-search { width: min(100%, clamp(660px, 56vw, 940px)); }
+[data-hero-layout="panorama"] fieldset { width: min(100%, 634px); margin-inline: auto; }
+[data-hero-layout="panorama"] label span { font-size: clamp(18px, 1.58vw, 24px); }
+[data-hero-layout="panorama"] label img {
+  width: 1.42em;
+  height: 1.42em;
+  padding: .18em;
+  background: white;
+  border-radius: 50%;
+}
+[data-hero-layout="panorama"] .biz-box {
+  border-radius: 100px;
+  padding: 7px 9px;
+  text-shadow: none;
+  box-shadow: 0 6px 24px #04173733;
+}
+[data-hero-layout="panorama"] .biz-box:focus-within { box-shadow: 0 0 0 4px #9fcaffab, 0 8px 30px #02153166; }
+#business-shell [data-hero-layout="panorama"] .biz-box button { border-radius: 100px; }
+[data-hero-layout="panorama"] .biz-slides {
+  display: flex;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+@media (min-width: 961px) {
+  [data-hero-layout="panorama"] #biz-periods { --lift: 0px; }
+  [data-hero-layout="split"] .biz-wrap { padding-bottom: clamp(36px, 3.6vw, 58px); }
+}
+.biz-slides button { width: clamp(32px, 3.25vw, 52px); position: relative; }
 .biz-slide-meter {
-  display: block;
-  width: 6px;
-  height: 6px;
+  width: 76%;
+  height: 5px;
   overflow: hidden;
   border-radius: 99px;
-  background: #ffffffa8;
+  background: #ffffff63;
   box-shadow: 0 1px 4px #061e4538;
-  transition: width .32s cubic-bezier(.22,.76,.23,1), background-color .2s;
 }
-.biz-slides button:is(:hover, :focus-visible) .biz-slide-meter { background: #fff; }
-.biz-slides button[aria-pressed="true"] .biz-slide-meter {
-  width: calc(100% - 4px);
-  background: #fff;
+.biz-slides button:is(:hover, :focus-visible, [aria-pressed="true"]) .biz-slide-meter { background: #fff; }
+
+/* Split — a persistent reading surface to the left of the photo. */
+[data-hero-layout="split"] { min-height: clamp(340px, 33.333vw, 560px); }
+[data-hero-layout="split"] .biz-landscape { margin-left: 53%; }
+[data-hero-layout="split"] .biz-search { width: calc(50% + .6vw); }
+[data-hero-layout="split"] .biz-now { gap: clamp(16px, 2vw, 36px); }
+#business-shell [data-hero-layout="split"] [data-calendar] {
+  padding-left: clamp(16px, 1.8vw, 30px);
+  border-left: 1px solid var(--b-sub);
 }
-@media (min-width: 591px) {
-  .biz-hero .biz-carousel {
-    background: linear-gradient(110deg, #071c3f9e, #082040bf);
-    border-color: #ffffff4d;
-    box-shadow: 0 4px 16px #04163524, inset 0 1px 0 #ffffff14;
+[data-hero-layout="split"] .biz-box { border: 2px solid var(--engine); }
+[data-hero-layout="split"] fieldset { margin-bottom: clamp(20px, 2.2vw, 34px); }
+[data-hero-layout="split"] label span {
+  margin-left: 0;
+  width: 90%;
+  border: 0;
+  border-radius: 12px;
+}
+[data-hero-layout="split"] label :checked + span { background: var(--b-soft); color: var(--b-blue); }
+[data-hero-layout="split"] label:hover input:not(:checked) + span { background: var(--b-page); }
+[data-hero-layout="split"] .biz-carousel { left: calc(50% + 5.5vw); }
+[data-hero-layout="split"] :is([data-prev], [data-next]) { border: 1.5px solid #fff; }
+
+/* Dock — the image is uninterrupted above a raised, full-width search form. */
+[data-hero-layout="dock"] {
+  --teal: #007675;
+  --dock-padding: clamp(20px, 2.1vw, 36px);
+  background: var(--b-page);
+  min-height: clamp(354px, 31.4vw, 530px);
+}
+[data-hero-layout="dock"] .biz-landscape { margin-bottom: clamp(46px, 4.35vw, 68px); }
+[data-hero-layout="dock"] .biz-landscape::after { background: linear-gradient(transparent 42%, #00182677 75%, transparent); }
+[data-hero-layout="dock"] .biz-wrap { justify-content: end; gap: 15px; padding-block: 0; }
+[data-hero-layout="dock"] .biz-now { display: none; }
+[data-hero-layout="dock"] .biz-carousel {
+  position: static;
+  order: -1;
+  padding-inline: var(--dock-padding) calc(var(--dock-padding) - 10px);
+}
+[data-hero-layout="dock"] .biz-search {
+  padding: clamp(12px, 1vw, 18px) var(--dock-padding) clamp(18px, 1.55vw, 24px);
+  border-radius: clamp(16px, 1.35vw, 22px);
+  background: var(--b-panel);
+  box-shadow: 0 10px 28px #0c31561a;
+}
+[data-hero-layout="dock"] fieldset { margin-bottom: 12px; }
+[data-hero-layout="dock"] label :checked + span { color: var(--teal); }
+[data-biz-theme="dark"] [data-hero-layout="dock"] label :checked + span { color: #67e3ce; }
+[data-hero-layout="dock"] .biz-box {
+  --engine: var(--teal);
+  height: clamp(56px, 4vw, 66px);
+  padding: 0;
+  gap: 12px;
+  color: var(--b-ink);
+  color-scheme: inherit;
+  background: transparent;
+  box-shadow: none;
+}
+[data-hero-layout="dock"] .biz-entry {
+  background: var(--b-page);
+  border-radius: 12px;
+  padding-right: 14px;
+}
+[data-hero-layout="dock"] .biz-entry:focus-within { box-shadow: 0 0 0 2px var(--teal); }
+#business-shell [data-hero-layout="dock"] #biz-query::placeholder,
+#business-shell [data-hero-layout="dock"] .biz-entry :is(kbd,.bi) { color: var(--b-sub); }
+#business-shell [data-hero-layout="dock"] .biz-box button { padding-inline: clamp(32px, 3.2vw, 54px); }
+
+/* Stack the panorama and split layouts when the photograph cannot accommodate the controls. */
+@media (max-width: 960px) {
+  .biz-hero:not([data-hero-layout="dock"]) .biz-wrap {
+    grid-area: 2 / 1;
+    padding-block: 18px 26px;
+    gap: 32px;
   }
+  .biz-hero:not([data-hero-layout="dock"]) .biz-carousel {
+    left: 0;
+    bottom: calc(100% + 8px);
+  }
+  .biz-hero:not([data-hero-layout="dock"]) .biz-search { width: min(100%, 680px); }
+  [data-hero-layout="panorama"] .biz-landscape::after {
+    background: linear-gradient(transparent 47%, #071e429c 76%, #071e42);
+  }
+  [data-hero-layout="panorama"] #biz-periods::before { left: calc(50% - 7px); }
+  [data-hero-layout="split"] .biz-landscape { margin: 0; height: max(168px, 33.333vw); }
+  [data-hero-layout="split"] .biz-wrap { align-items: center; }
+  [data-hero-layout="split"] .biz-now { max-width: 680px; }
+  [data-hero-layout="split"] fieldset { margin-bottom: 14px; }
+  [data-hero-layout="dock"] .biz-wrap { padding-bottom: 10px; gap: 8px; }
+  [data-hero-layout="dock"] .biz-landscape { margin-bottom: 68px; }
+  [data-hero-layout="dock"] .biz-landscape::after { background: linear-gradient(transparent 30%, #00182688 70%, transparent); }
 }
-@media (max-width: 590px) {
-  .biz-hero .biz-slides button { width: 24px; }
-  .biz-location { min-width: 0; }
-  .biz-location span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .biz-hero .biz-slides, .biz-hero [data-playback], .biz-location .bi { flex: none; }
+@media (max-width: 680px) {
+  .biz-hero[data-hero-layout="panorama"] .biz-carousel { bottom: calc(100% + 20px); }
+  [data-hero-layout="panorama"] .biz-slides { top: calc(100% - 5px); }
+  .biz-slides button { height: 28px; }
+  .biz-slide-meter { height: 4px; }
+  [data-hero-layout="panorama"] .biz-landscape::after {
+    background: linear-gradient(transparent 30%, #071e42ad 70%, #071e42);
+  }
+  [data-hero-layout="dock"] { --dock-padding: 12px; min-height: 335px; }
+  [data-hero-layout="dock"] .biz-carousel { padding-inline: 0; }
+  [data-hero-layout="dock"] .biz-search { padding-block: 7px 13px; }
+  .biz-carousel-actions { gap: 0; }
+  .biz-carousel-actions button { width: 36px; height: 36px; }
+  .biz-slide-count { font-size: 15px; padding: 0; }
+  .biz-location { gap: 4px; }
+  #business-shell .biz-location .bi { width: 18px; height: 18px; }
+  .biz-now time { font-size: clamp(42px, 10vw, 55px); }
+  #business-shell [data-calendar] { gap: 4px; font-size: 16px; }
+  .biz-search label span, [data-hero-layout="panorama"] label span {
+    font-size: clamp(16px, 4.2vw, 18px);
+    gap: 4px;
+    min-width: 0;
+    height: 42px;
+  }
+  [data-hero-layout="split"] label span { width: 100%; }
+  .biz-search label img { width: 1.12em; height: 1.12em; }
+  .biz-box, [data-hero-layout="panorama"] .biz-box { height: 54px; padding: 4px; gap: 6px; }
+  .biz-entry, [data-hero-layout="dock"] .biz-entry { gap: 8px; padding-inline: 10px 0; }
+  [data-hero-layout="dock"] .biz-box { height: 48px; gap: 7px; }
+  #business-shell .biz-entry .bi { width: 20px; height: 20px; }
+  #business-shell #biz-query { font-size: 17px; }
+  #business-shell .biz-hero .biz-box button { padding-inline: 17px; font-size: 18px; }
+}
+@media (max-width: 380px) {
+  .biz-hero { --b-gap: 12px; }
+  [data-hero-layout="split"] .biz-now { gap: 10px; }
+  #business-shell [data-hero-layout="split"] [data-calendar] { padding-left: 10px; }
+  [data-hero-layout="dock"] { --dock-padding: 8px; }
+  [data-hero-layout="dock"] label span { gap: 2px; }
+  #business-shell .biz-location .bi { display: none; }
+  .biz-carousel-actions button { width: 32px; }
+  .biz-location { font-size: 15px; }
+  #business-shell #biz-query { font-size: 16px; }
+  #business-shell .biz-hero .biz-box button { padding-inline: 12px; }
 }
 
 /* Position names are also present in each button's accessible label. */

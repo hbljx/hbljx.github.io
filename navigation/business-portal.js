@@ -10,6 +10,8 @@ const STARRED_KEY = 'li-observe-stars-v1';
 const VISITS_KEY = 'li-observe-visits-v1';
 const EDITION_KEY = 'li-observe-edition-v1';
 const DENSITY_KEY = 'li-biz-density';
+const HERO_KEY = 'li-biz-hero-cycle';
+const heroLayouts = ['panorama', 'split', 'dock'];
 
 const layouts = [
   ['standard', 'layout-grid', '卡片视图'],
@@ -41,6 +43,23 @@ function storedJSON(key) {
 function storedIds(key) {
   const ids = storedJSON(key);
   return Array.isArray(ids) ? [...new Set(ids.filter(id => typeof id === 'string'))] : [];
+}
+
+// Draw each layout once per round. Keep the last draw across round boundaries.
+function nextHeroLayout() {
+  const saved = storedJSON(HERO_KEY) ?? history.state?.[HERO_KEY];
+  const round = Array.isArray(saved) ? [...new Set(saved.filter(id => heroLayouts.includes(id)))] : [];
+  const last = round[round.length - 1];
+  if (round.length === heroLayouts.length) round.length = 0;
+  const available = heroLayouts.filter(id => id !== last && !round.includes(id));
+  const next = last ? available[Math.floor(Math.random() * available.length)] : heroLayouts[0];
+  round.push(next);
+  try { localStorage.setItem(HERO_KEY, JSON.stringify(round)); }
+  catch {
+    // Even with site storage disabled, this history entry survives a refresh.
+    try { history.replaceState({ ...history.state, [HERO_KEY]: round }, ''); } catch {}
+  }
+  return next;
 }
 
 function header() {
@@ -104,13 +123,13 @@ function countdown() {
 }
 
 function hero() {
-  return `<section class="biz-hero" aria-label="时间与搜索">
+  return `<section class="biz-hero" data-hero-layout="${nextHeroLayout()}" aria-label="风景与搜索">
     <div class="biz-landscape" aria-hidden="true"></div>
     <div class="biz-wrap">
       <div class="biz-now">
         <time></time>
         <button data-calendar title="查看本周、本月和今年的剩余天数" aria-expanded="false" aria-controls="biz-periods">
-          <span></span>${icon('chevron-down')}
+          <span class="biz-date"><span></span> <span></span></span>${icon('chevron-down')}
         </button>
         <div id="biz-periods" hidden>${countdown()}</div>
       </div>
@@ -123,9 +142,11 @@ function hero() {
           </label>`).join('')}
         </fieldset>
         <div class="biz-box">
-          ${icon('search')}
-          <input type="search" id="biz-query" required autocomplete="off" aria-label="搜索关键词" maxlength="2000">
-          <kbd>/</kbd>
+          <div class="biz-entry">
+            ${icon('search')}
+            <input type="search" id="biz-query" required autocomplete="off" aria-label="搜索关键词" maxlength="2000">
+            <kbd>/</kbd>
+          </div>
           <button type="submit">搜索</button>
         </div>
       </form>
@@ -242,7 +263,8 @@ function createPortal() {
   const $ = selector => shell.querySelector(selector);
   const $$ = selector => shell.querySelectorAll(selector);
   const query = bindSearch($('.biz-search'));
-  mountBusinessCarousel($('.biz-hero'), icon);
+  const banner = $('.biz-hero');
+  const resetCarousel = mountBusinessCarousel(banner, icon);
   const filter = $('#biz-filter');
   const dialog = $('#biz-cmdk');
   const findInput = $('#biz-cmdk input');
@@ -277,7 +299,8 @@ function createPortal() {
     }
     const pad = n => String(n).padStart(2, '0');
     $('.biz-now time').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-    $('[data-calendar] span').innerHTML = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日<br>星期${'日一二三四五六'[now.getDay()]}`;
+    $('.biz-date span:first-child').textContent = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日`;
+    $('.biz-date span:last-child').textContent = `星期${'日一二三四五六'[now.getDay()]}`;
     const remaining = getCountdownPeriods(now);
     for (const period of periods.children) {
       const { days, percent } = remaining[period.dataset.period];
@@ -686,6 +709,10 @@ function createPortal() {
     topButton.hidden = window.scrollY < 480;
   }
   function styleChanged() {
+    if (getSiteStyle() === 'business') {
+      banner.dataset.heroLayout = nextHeroLayout();
+      resetCarousel();
+    }
     if (reader.dialog.open) reader.dialog.close();
     if (dialog.open) dialog.close();
     if (catalog.open) catalog.close();
@@ -712,7 +739,10 @@ function createPortal() {
     }
   });
   document.addEventListener('visibilitychange', clock);
-  window.addEventListener('pageshow', clock);
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) styleChanged();
+    else clock();
+  });
   updateLayout();
   updateTheme();
   updateTop();

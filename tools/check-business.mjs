@@ -207,6 +207,42 @@ async function selectedBanner(page, name) {
   assert.equal(await active.count(), 1);
 }
 
+// Reuse the desktop test's real style switch and reloads, with autoplay disabled.
+async function checkHeroLayout(page, history) {
+  const hero = page.locator('.biz-hero');
+  const opening = { panorama: 'beijing', split: 'shenzhen', dock: 'xinjiang' };
+  const layout = await hero.getAttribute('data-hero-layout');
+  assert(Object.hasOwn(opening, layout), 'Unknown hero layout: ' + layout);
+  assert.notEqual(layout, history.at(-1), 'Consecutive business visits must differ');
+  history.push(layout);
+  if (history.length === 3) assert.deepEqual(new Set(history), new Set(Object.keys(opening)));
+
+  const counter = hero.locator('.biz-slide-count');
+  const pad = n => String(n).padStart(2, '0');
+  async function checkSlide(index) {
+    await hero.locator('.biz-landscape img[src$="/' + landscapes[index] + '.webp"]').waitFor({ timeout: 5000 });
+    if (layout !== 'panorama') assert.equal(await counter.innerText(), `${pad(index + 1)} / ${pad(landscapes.length)}`);
+    assert.equal(await hero.getAttribute('data-hero-layout'), layout, 'Carousel changed the layout');
+  }
+  const index = landscapes.indexOf(opening[layout]);
+  await checkSlide(index);
+  assert.equal(await counter.isVisible(), layout !== 'panorama');
+  assert.equal(await hero.locator('.biz-now').isVisible(), layout !== 'dock');
+  assert.equal(await hero.locator('[data-landscape]:visible').count(), layout === 'panorama' ? landscapes.length : 0);
+  assert(await hero.locator('[data-playback]').isVisible());
+  await hero.locator('[data-prev]').click();
+  await checkSlide((index + landscapes.length - 1) % landscapes.length);
+  await hero.locator('[data-next]').click();
+  await checkSlide(index);
+
+  const viewport = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 720 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320, layout + ' overflows on mobile');
+  assert.equal(await hero.locator('.biz-search label:visible').count(), engines.length);
+  assert(await hero.locator('#biz-query').isVisible() && await hero.locator('.biz-box button').isVisible());
+  await page.setViewportSize(viewport);
+}
+
 async function openLink(page, locator) {
   const [popup, request] = await Promise.all([
     page.context().waitForEvent('page'),
@@ -234,6 +270,8 @@ async function switchStyle(page, style) {
 
 try {
   const page = await openPage(false);
+  const heroHistory = [];
+  await checkHeroLayout(page, heroHistory);
   for (const width of [320, 375, 590, 680, 820, 961, 1024, 1152, 1241, 1280]) {
     await page.setViewportSize({ width, height: 720 });
     await checkLayout(page, width <= 720);
@@ -266,16 +304,19 @@ try {
     assert.deepEqual([...url.searchParams], [[key, keyword]]);
     assert.equal(await page.inputValue('#biz-query'), '');
   }
+  assert.equal(await page.getAttribute('.biz-hero', 'data-hero-layout'), heroHistory.at(-1), 'Search changed the layout');
   await switchStyle(page, 'craft');
   await page.locator('.room-card a').first().waitFor({ state: 'attached' });
   assert.deepEqual(await page.locator('.room-card a').evaluateAll(links => links.map(a => a.href).sort()), pixelUrls);
   assert.equal(await page.locator('.site-search :checked').inputValue(), 'yuanbao');
   await page.locator('.site-search label:has(input[value=bing])').click();
   await switchStyle(page, 'business');
+  await checkHeroLayout(page, heroHistory);
   assert.equal(await page.locator('.biz-search :checked').inputValue(), 'bing');
   assert.equal(await page.evaluate(() => localStorage.getItem('li-site-style')), 'business');
   await page.locator('.biz-tools [data-theme]').click();
   assert.equal(await page.getAttribute('html', 'data-biz-theme'), 'dark');
+  assert.equal(await page.getAttribute('.biz-hero', 'data-hero-layout'), heroHistory.at(-1), 'Theme changed the layout');
 
   assert.equal(await page.locator('.biz-shelf, #biz-pins').count(), 0);
   assert.equal(await page.locator('#business-shell .biz-subcategories').count(), 0);
@@ -341,12 +382,14 @@ try {
   assert.deepEqual(await cardUrls(page), [target]);
   await page.reload();
   await page.locator('.biz-card').first().waitFor();
+  await checkHeroLayout(page, heroHistory);
   await favorites.click();
   assert.deepEqual(await cardUrls(page), [target], 'Favorites should survive a reload');
   await stars.click();
   assert.equal(await page.locator('.biz-card').count(), 0);
   await page.reload();
   await page.locator('.biz-card').first().waitFor();
+  await checkHeroLayout(page, heroHistory);
   await category(page, 'all').click();
   assert.equal(await stars.count(), 0, 'Removed favorites should stay removed');
   assert.equal(await page.getAttribute('html', 'data-biz-theme'), 'dark');
