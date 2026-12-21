@@ -72,6 +72,12 @@ async function openPage(mobile) {
     if (message.text().startsWith('Retired storage key:')) errors.push(message.text());
   });
   await page.addInitScript(() => {
+    window.styleEffects = [];
+    document.addEventListener('animationstart', event => {
+      if (event.pseudoElement === '::view-transition-new(root)') {
+        window.styleEffects.push(document.documentElement.dataset.styleEffect);
+      }
+    });
     for (const method of ['getItem', 'setItem', 'removeItem']) {
       const original = Storage.prototype[method];
       Storage.prototype[method] = function (key, ...args) {
@@ -303,7 +309,7 @@ async function switchStyle(page, style) {
   assert(rect && rect.x + rect.width <= width && rect.x + rect.width > width / 2 && rect.y >= 0 && rect.y < 100,
     'Switch to ' + style + ' should be visible at top right: ' + JSON.stringify(rect));
   await button.click();
-  await page.waitForSelector('html[data-site-style="' + style + '"]:not(.style-transitioning)');
+  await page.waitForSelector('html[data-site-style="' + style + '"]:not(.style-transitioning):not([data-style-effect])');
   assert.equal(await page.locator('#business-shell').isVisible(), style === 'business');
   assert.equal(await page.locator('#flat-home').isVisible(), style === 'craft');
 }
@@ -352,6 +358,7 @@ try {
   assert.equal(await page.locator('.site-search :checked').inputValue(), 'yuanbao');
   await page.locator('.site-search label:has(input[value=bing])').click();
   await switchStyle(page, 'business');
+  assert.deepEqual(await page.evaluate(() => window.styleEffects), [], 'Reduced motion should skip the transitions');
   await checkHeroLayout(page, heroHistory);
   assert.equal(await page.locator('.biz-search :checked').inputValue(), 'bing');
   assert.equal(await page.evaluate(() => localStorage.getItem('li-site-style')), 'business');
@@ -468,12 +475,17 @@ try {
   await phone.locator('#biz-catalog [data-category="' + topic.id + '"]').click();
   await phone.locator('#biz-catalog').waitFor({ state: 'hidden' });
   assert.deepEqual(await cardUrls(phone), urlsOf(topic.items));
-  await switchStyle(phone, 'craft');
-  await switchStyle(phone, 'business');
+  // Observe actual incoming animations across both directions and the cycle boundary.
+  for (let i = 0; i < 6; i++) await switchStyle(phone, i % 2 ? 'business' : 'craft');
+  const effects = await phone.evaluate(() => window.styleEffects);
+  assert.equal(effects.length, 6, 'Each switch should animate once');
+  for (const start of [0, 1]) {
+    assert.deepEqual(effects.slice(start, start + 5).sort(), ['blinds', 'fold', 'iris', 'pixels', 'ribbon']);
+  }
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth), phone.viewportSize().width);
   assert.deepEqual(errors, []);
   console.log('PASS business navigation:', expected.length, 'sources in', groups.length, 'topics,', pixelUrls.length,
-    'pixel links, daily picks, reader, comparison, carousel, search, four engines, visits, favorites, layouts and mobile switching');
+    'pixel links, daily picks, reader, comparison, carousel, search, four engines, visits, favorites, layouts and five style transitions');
 } finally {
   await browser.close();
 }
