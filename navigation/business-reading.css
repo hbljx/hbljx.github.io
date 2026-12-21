@@ -16,7 +16,7 @@ html[data-site-style="business"] .li-style-toast { font-size: 17px; }
   gap: 9px;
   border-radius: 12px;
 }
-#business-shell [data-shuffle]:hover, #business-shell [data-compare], #business-shell .biz-box button {
+#business-shell [data-shuffle]:hover, #business-shell [data-compare] {
   color: white;
   background: linear-gradient(115deg,#2468f4,#194ed0);
   box-shadow: 0 4px 14px #0d53d625;
@@ -187,7 +187,6 @@ html:has(#biz-reader[open]) { overflow:hidden; }
   .biz-tools [data-switch-style] .bi { display:none !important; }
   .biz-category-head { padding-inline:14px; }
   .biz-category-main { padding-inline:6px; }
-  #business-shell .biz-search fieldset { justify-content:space-between; gap:8px; }
 }
 @media (max-width:960px) {
   .biz-category-list .biz-topic:nth-child(3) { border:0; }
@@ -216,8 +215,6 @@ html:has(#biz-reader[open]) { overflow:hidden; }
   .biz-card .biz-art { width:110px; height:73px; opacity:.32; }
   .biz-card strong { font-size:22px; }
   #business-shell .biz-lead { font-size:20px; }
-  .biz-footer .biz-wrap { gap:20px; }
-  .biz-hero .biz-wrap { gap: 28px; }
 }
 @media (max-width:590px) {
   #business-shell .biz-brand { margin-right:0; font-size:20px; }
@@ -230,7 +227,6 @@ html:has(#biz-reader[open]) { overflow:hidden; }
   .biz-content h2 { font-size:24px; }
   .biz-layout button { width:34px; }
   .biz-now time { margin-right:14px; }
-  .biz-search label span { font-size:18px; }
   #business-shell #biz-reader { max-width:none; width:100%; max-height:92dvh; margin:auto 0 0; border-radius:22px 22px 0 0; }
   #biz-reader .biz-read-top { padding:9px 12px 9px 22px; }
   .biz-read-intro { padding:18px 21px; min-height:0; isolation:isolate; }
@@ -259,7 +255,6 @@ html:has(#biz-reader[open]) { overflow:hidden; }
   .biz-header .biz-tools { gap:0; }
   #business-shell .biz-brand { gap:5px; font-size:17px; letter-spacing:0; }
   #business-shell .biz-tools [data-switch-style] { font-size:16px; padding-inline:7px; }
-  .biz-search label span { font-size:17px; gap:3px; }
   #business-shell [data-calendar] { padding-left:10px; font-size:16px; }
 }
 
@@ -280,7 +275,7 @@ html:has(#biz-reader[open]) { overflow:hidden; }
   }
   .biz-tools [data-theme]:hover .bi { transform: rotate(-24deg) scale(1.12); }
   .biz-tools [data-theme] .bi { animation:biz-turn .34s ease-out; }
-  .biz-search label:hover img { transform:translateY(-3px); }
+  .biz-search label:hover input:not(:checked) + span img { transform:translateY(-2px); }
   .biz-box:focus-within { transform:translateY(-2px); }
   .biz-box:focus-within > .bi { transform:scale(1.1) rotate(-10deg); }
   .biz-header nav [aria-current]::after { animation:biz-underline .26s ease-out; }

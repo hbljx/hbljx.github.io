@@ -143,6 +143,21 @@ async function checkLayout(page, mobile = false) {
     return min < 16 ? [selector + ' is ' + min + 'px'] : [];
   }));
   assert.deepEqual(tooSmall, [], 'Primary business text must be at least 16px at width ' + width);
+
+  const calendar = page.locator('[data-calendar]');
+  const periods = page.locator('#biz-periods');
+  const engines = page.locator('.biz-search fieldset');
+  const time = await calendar.boundingBox();
+  assert((await engines.boundingBox()).y - time.y - time.height >= 32, 'Leave space below the date');
+  await calendar.click();
+  assert.equal(await periods.getByRole('progressbar').count(), 3);
+  const panel = await periods.boundingBox();
+  assert(panel.x >= 0 && panel.x + panel.width <= width, 'Countdown fits the viewport');
+  assert(panel.y + panel.height <= (await engines.boundingBox()).y, 'Countdown must not cover search');
+  await page.keyboard.press('Escape');
+  assert(await periods.isHidden());
+  const globe = await page.locator('.biz-horizon').boundingBox();
+  assert(Math.abs(globe.x + globe.width / 2 - width / 2) < 1, 'Center the footer globe');
 }
 
 async function checkReader(page) {
@@ -345,6 +360,8 @@ try {
 
   const phone = await openPage(true);
   await checkLayout(phone, true);
+  const days = phone.locator('#biz-periods strong');
+  assert.deepEqual(await days.allTextContents(), ['4', '31', '365']);
   const evening = await checkToday(phone);
   await phone.clock.runFor(8300);
   await selectedBanner(phone, 'taiwan');
@@ -352,6 +369,7 @@ try {
   await phone.clock.runFor(8300);
   await selectedBanner(phone, 'taiwan');
   const midnight = await checkToday(phone);
+  assert.deepEqual(await days.allTextContents(), ['3', '30', '364']);
   assert.notEqual(midnight.question, evening.question, 'Daily question must change at local midnight');
   assert.notDeepEqual(midnight.cards, evening.cards, 'Refresh the six picks on an open tab at midnight');
   await phone.locator('.biz-hero [data-playback]').click();

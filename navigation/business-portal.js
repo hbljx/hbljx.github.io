@@ -53,7 +53,7 @@ function header() {
               <stop stop-color="#47c5ff"/><stop offset=".58" stop-color="#2566ed"/><stop offset="1" stop-color="#133db4"/>
             </linearGradient>
           </defs>
-          <g transform="rotate(-23 26 24)">
+          <g id="biz-planet" transform="rotate(-23 26 24)">
             <ellipse cx="26" cy="24" rx="26" ry="8.6" stroke="var(--b-blue)" stroke-width="1.8"/>
             <circle cx="26" cy="24" r="19" fill="url(#biz-ocean)"/>
             <g stroke="#fff" stroke-width="1.35">
@@ -89,6 +89,20 @@ function header() {
   </header>`;
 }
 
+function countdown() {
+  return [['week', '本周', 'blue'], ['month', '本月', 'teal'], ['year', '今年', 'purple']].map(([id, label, color]) => `
+    <div class="biz-period" data-period="${id}" data-color="${color}" role="progressbar" aria-label="${label}剩余时间">
+      <span>${label}还剩</span>
+      <div class="biz-dial">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle cx="50" cy="50" r="45"/>
+          <circle cx="50" cy="50" r="45" pathLength="100" stroke-dasharray="100"/>
+        </svg>
+        <span><strong></strong> 天</span>
+      </div>
+    </div>`).join('');
+}
+
 function hero() {
   return `<section class="biz-hero" aria-label="时间与搜索">
     <div class="biz-landscape" aria-hidden="true"></div>
@@ -98,7 +112,7 @@ function hero() {
         <button data-calendar title="查看本周、本月和今年的剩余天数" aria-expanded="false" aria-controls="biz-periods">
           <span></span>${icon('chevron-down')}
         </button>
-        <div id="biz-periods" hidden></div>
+        <div id="biz-periods" hidden>${countdown()}</div>
       </div>
       <form class="biz-search" role="search" aria-label="网页搜索" method="get" target="_blank" rel="noopener noreferrer" autocomplete="off" data-placeholder="用{engine}搜索网页">
         <fieldset>
@@ -150,12 +164,44 @@ function directory() {
   </div>`;
 }
 
+function footerGlobe() {
+  return `<svg class="biz-horizon" viewBox="0 0 560 112" fill="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="biz-stream" x1="0" y1="0" x2="1" y2="0">
+        <stop stop-color="currentColor" stop-opacity="0"/>
+        <stop offset=".6" stop-color="currentColor" stop-opacity=".45"/>
+        <stop offset="1" stop-color="#28c7ed" stop-opacity=".8"/>
+      </linearGradient>
+      <path id="biz-wave" d="M0 55 C84 55 114 19 184 44 S257 77 280 56" pathLength="100"/>
+      <g id="biz-waves" stroke="url(#biz-stream)" stroke-width="1.4">
+        <use href="#biz-wave"/>
+        <path d="M0 55 C96 57 138 91 204 67 S252 34 280 56" opacity=".7"/>
+        <path d="M0 55 C118 50 149 78 202 40 S256 33 280 56" opacity=".5" stroke-dasharray="2 5"/>
+        <use class="biz-signal" href="#biz-wave" stroke-width="4" stroke-dasharray="3 97" stroke-linecap="round"/>
+        <circle cx="184" cy="44" r="3.5" fill="currentColor" stroke="none"/>
+      </g>
+    </defs>
+    <use href="#biz-waves"/>
+    <use href="#biz-waves" transform="translate(560 112) rotate(180)"/>
+    <g class="biz-core">
+      <circle class="biz-halo" cx="280" cy="56" r="35" fill="currentColor" opacity=".08"/>
+      <g transform="rotate(18 280 56)" stroke="currentColor">
+        <ellipse cx="280" cy="56" rx="74" ry="29" opacity=".32"/>
+        <ellipse class="biz-satellite" cx="280" cy="56" rx="74" ry="29" pathLength="100"
+          stroke-width="6" stroke-linecap="round" stroke-dasharray=".1 99.9"/>
+      </g>
+      <use href="#biz-planet" transform="translate(241 20) scale(1.5)"/>
+    </g>
+  </svg>`;
+}
+
 function extras() {
   return `<footer class="biz-footer">
     <div class="biz-wrap">
-      <details><summary>关于 Li+</summary>
+      <details><summary>关于 Li+ ${icon('chevron-down')}</summary>
         <p>每天一个问题，六个领域。点击“换个世界”探索更多来源，优先显示近期没点过的内容。收藏、推荐和最近打开的时间只保存在本浏览器。专题中的日期标注资料时间。</p>
       </details>
+      ${footerGlobe()}
       <span>鲁ICP备18009664号</span>
     </div>
   </footer>
@@ -233,10 +279,13 @@ function createPortal() {
     $('.biz-now time').textContent = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
     $('[data-calendar] span').innerHTML = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日<br>星期${'日一二三四五六'[now.getDay()]}`;
     const remaining = getCountdownPeriods(now);
-    periods.innerHTML = Object.entries({ week: '本周', month: '本月', year: '今年' }).map(([id, label]) => {
-      const { days, percent } = remaining[id];
-      return `<div>${label}<progress max="100" value="${percent}"></progress>还剩 ${days} 天</div>`;
-    }).join('');
+    for (const period of periods.children) {
+      const { days, percent } = remaining[period.dataset.period];
+      period.querySelector('strong').textContent = days;
+      period.querySelector('circle:last-child').setAttribute('stroke-dashoffset', 100 - percent);
+      period.setAttribute('aria-valuenow', percent.toFixed(2));
+      period.setAttribute('aria-valuetext', `还剩 ${days} 天`);
+    }
     timer = setTimeout(clock, 60000 - now.getTime() % 60000);
   }
 
