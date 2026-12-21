@@ -83,7 +83,9 @@ export function atmosphere(scene, parts, season, vents, lights) {
           float eddy=time*(1.4+seed.x)+seed.y*29.;
           p.x+=.31*sin(eddy)+.22*t+wind*(.36+1.7*t+.31*sin(2.*eddy));
           p.z+=.23*cos(time*.97+seed.x*25.)+.32*wind*sin(eddy);
-          float stopY=p.z<-1.9?3.3:abs(p.x)>3.3 && p.z<2.7?2.2:0.;
+          float stopY=p.z<-1.9?4.0:0.;
+          if(p.z>=-1.9 && p.x<-3.3 && p.z<3.44)stopY=2.97;
+          if(p.z>=-1.9 && p.x>3.3 && p.z<1.95)stopY=2.47;
           color.a*=smoothstep(stopY,stopY+.15,p.y)*(1.-smoothstep(5.45,7.78,p.y));
           color.a*=1.-smoothstep(5.62,6.13,max(abs(p.x),abs(p.z)));
           float light=max(0.,1.-length(p.xz-vec2(-4.55,4.78))*.51);

@@ -5,6 +5,7 @@ import { facing, knot, moonWindow } from './beijing-walls.js';
 const slate = 0x304168, ink = 0x242439, grey = 0x66799b, tile = 0x425677;
 const snow = 0xc2dbff, red = 0xb93131, wood = 0x72252a;
 const teal = 0x17797f, gold = 0xffb953, amber = 0xffbe58, lit = 0xffe999;
+export const northEave = 3.775, northRise = 1.278;
 
 // A shallow curved profile under the snow mantle; exposed clay barrel ends,
 // raised gable coping and turned ridge caps remain visible from either side.
@@ -185,7 +186,7 @@ function lattice({box,glow,panel},u,y,z,width,height,closed) {
 // The north room remains open through its central bay. Solid, translucent
 // looking paper panes alternate with open fretwork on the other walls.
 function hallInterior({box,rod,cone,glow,panel},parts) {
-  box(0,.27,-1.437,8.26,2.53,.02,0xffac57);
+  box(0,.27,-1.437,8.26,northEave-.45,.02,0xffac57);
   box(0,.27,-1.413,8.26,.59,.04,wood);
   for(const side of [-1,1]){
     const x = 2.86*side;
@@ -208,8 +209,9 @@ function hallInterior({box,rod,cone,glow,panel},parts) {
     box(side*1.394,1.19,-.79,.586,.077,.075,wood);
     box(side*1.394,.44,-.79,.16,.77,.065,red);
   }
-  box(0,.42,-1.328,1.38,1.992,.08,wood,true);
-  panel(0,1.43,-1.28,1.23,1.82,154,228,c=>{
+  const pictureY=(.27+northEave-.45)*.5;
+  box(0,pictureY-.996,-1.328,1.38,1.992,.08,wood,true);
+  panel(0,pictureY,-1.28,1.23,1.82,154,228,c=>{
     c.fillStyle='#ffe79e'; c.fillRect(0,0,154,228);
     c.fillStyle='#d45027'; c.beginPath(); c.arc(92,54,25,0,2*Math.PI); c.fill();
     for(let r=0;r<4;r++){
@@ -293,59 +295,63 @@ function northRoom(parts,lantern,icicles,fx) {
   const local=facing(parts,0,-3.76,0);
   const rear=facing(parts,0,-5.415,Math.PI);
   const {box,panel,rod,at,glow} = local;
+  const eave=northEave, lintel=eave-.58, sill=.79;
+  const windowY=(sill+lintel)*.5;
   box(0,.001,0,8.91,.248,3.73,grey,true);
   box(0,.247,0,8.69,.027,3.64,0x9b6557);
-  box(0,.261,-1.55,8.49,2.75,.21,grey);
-  for(let j=0;j<10;j++)box(0,.337+j*.24,-1.662,8.331,.018,.018,0x4c6180);
+  box(0,.261,-1.55,8.49,eave-.305,.21,grey);
+  for(let y=.337;y<eave-.36;y+=.24)box(0,y,-1.662,8.331,.018,.018,0x4c6180);
   for(const s of [-1,1]){
-    box(4.16*s,.27,0,.236,2.76,3.12,grey,true);
-    gable(facing(parts,4.278*s,-3.76,s*Math.PI/2),3.12,3.055,1.278,4.69-4.278);
-    for(let i=0;i<11;i++)box(4.281*s,.406+.234*i,0,.018,.017,3.105,slate);
+    box(4.16*s,.27,0,.236,eave-.295,3.12,grey,true);
+    gable(facing(parts,4.278*s,-3.76,s*Math.PI/2),3.12,eave,northRise,4.69-4.278);
+    for(let y=.406;y<eave-.25;y+=.234)box(4.281*s,y,0,.018,.017,3.105,slate);
     box(2.685*s,.27,1.274,2.99,.53,.147,wood,true);
     for(let i=0;i<6;i++) box((1.52+.457*i)*s,.326,1.357,.378,.391,.044,red);
-    for(let i=0;i<2;i++)lattice(local,s*(1.916+i*1.397),.79,1.276,1.39,1.687,i===1);
-    for(const x of [1.18,2.61,4.065]) box(s*x,.27,1.28,.113,2.73,.15,red);
-    box(1.076*s,.27,1.291,.188,2.22,.126,wood,true);
-    panel(s*1.076,1.404,1.368,.163,2.116,48,493,
+    for(let i=0;i<2;i++)lattice(local,s*(1.916+i*1.397),sill,1.276,1.39,lintel-sill,i===1);
+    for(const x of [1.18,2.61,4.065]) box(s*x,.27,1.28,.113,eave-.325,.15,red);
+    box(1.076*s,.27,1.291,.188,lintel-.255,.126,wood,true);
+    panel(s*1.076,(lintel+.333)*.5,1.368,.163,lintel-.359,48,660,
       calligraphy(s>0?'瑞雪迎春至':'红梅报喜来'));
-    box(3.99*s,.236,-1.66,.638,2.733,.07,slate);
-    knot(rear,1.25*s,2.739,.105,.956);
+    box(3.99*s,.236,-1.66,.638,eave-.322,.07,slate);
+    knot(rear,1.25*s,eave-.316,.105,.956);
     // Paper lanterns and broad porch columns frame the open hall.
-    for(const x of [1.632,3.42])lantern(...at(x*s,2.803,1.89),.295);
-    glow(2.45*s,1.88,1.56,3.39,0xff9e46,.19);
-    fx.light(...at(2.45*s,1.65,1.44),3.54,0xffb642);
+    for(const x of [1.632,3.42])lantern(...at(x*s,eave-.252,1.89),.295);
+    glow(2.45*s,windowY+.25,1.56,3.39,0xff9e46,.19);
+    fx.light(...at(2.45*s,windowY,1.44),3.54,0xffb642);
   }
-  rear.box(0,2.719,.033,8.623,.144,.156,wood);
-  rear.box(0,2.76,.119,8.623,.065,.026,teal);
-  for(const x of [-2.5,0,2.5])backWindow(rear,x,2.552,1.68,.926);
-  box(0,2.475,1.283,8.23,.55,.134,wood);
-  box(0,2.509,1.363,2.05,.196,.046,amber);
-  for(let j=-7;j<=7;j++)box(j*.136,2.509,1.397,.025,.196,.035,wood);
-  beam(local,8.86,2.717,1.68,[-4.13,-2.635,-1.18,1.18,2.635,4.13]);
-  box(0,2.446,1.831,1.635,.497,.111,0xe4a24a,true);
-  panel(0,2.696,1.899,1.544,.424,300,82,calligraphy('福满京华','#134657'));
+  rear.box(0,eave-.336,.033,8.623,.144,.156,wood);
+  rear.box(0,eave-.295,.119,8.623,.065,.026,teal);
+  for(const x of [-2.5,0,2.5])backWindow(rear,x,eave-.503,1.68,1.42);
+  box(0,lintel,1.283,8.23,.55,.134,wood);
+  box(0,lintel+.034,1.363,2.05,.196,.046,amber);
+  for(let j=-7;j<=7;j++)box(j*.136,lintel+.034,1.397,.025,.196,.035,wood);
+  beam(local,8.86,eave-.338,1.68,[-4.13,-2.635,-1.18,1.18,2.635,4.13]);
+  box(0,lintel-.029,1.831,1.635,.497,.111,0xe4a24a,true);
+  panel(0,lintel+.221,1.899,1.544,.424,300,82,calligraphy('福满京华','#134657'));
   for(let i=0;i<2;i++)box(0,i*.105+.004,2.097-i*.17,2.67-i*.166,.104,.48,grey,true);
   hallInterior(local,parts);
-  rod([0,2.94,.49],[0,2.236,.49],.021,wood);
-  local.cone(0,1.886,.49,.187,.324,.236,lit,8);
-  local.cone(0,2.12,.49,.325,.105,.122,red,8);
-  local.cone(0,1.832,.49,.111,.188,.059,gold,8);
-  fx.light(...at(0,1.916,.76),2.61,0xffbe59);
-  const perch=roof(local,9.38,4.087,3.055,1.278,icicles,-.68);
+  const lampY=lintel-.589;
+  rod([0,eave-.115,.49],[0,lampY+.35,.49],.021,wood);
+  local.cone(0,lampY,.49,.187,.324,.236,lit,8);
+  local.cone(0,lampY+.234,.49,.325,.105,.122,red,8);
+  local.cone(0,lampY-.054,.49,.111,.188,.059,gold,8);
+  fx.light(...at(0,lampY+.03,.76),2.61,0xffbe59);
+  const perch=roof(local,9.38,4.087,eave,northRise,icicles,-.68);
+  const ridge=eave+northRise;
   for(const x of [-3.41,3.64]){
     const z=-4.44;
-    parts.box(x,3.705,z,.439,1.206,.428,slate,0,true);
-    for(let i=0;i<6;i++)parts.box(x,4.174+.124*i,z,.453,.019,.444,grey);
-    parts.box(x,4.895,z,.566,.099,.543,ink);
-    parts.snow.box(x,4.994,z,.569,.08,.545,snow);
-    parts.box(x,4.989,z,.327,.099,.326,ink);
-    fx.smoke(x,5.089,z,2.07,.919,0xe2ecff,.32,true);
+    parts.box(x,ridge-.628,z,.439,1.206,.428,slate,0,true);
+    for(let i=0;i<6;i++)parts.box(x,ridge-.159+.124*i,z,.453,.019,.444,grey);
+    parts.box(x,ridge+.562,z,.566,.099,.543,ink);
+    parts.snow.box(x,ridge+.661,z,.569,.08,.545,snow);
+    parts.box(x,ridge+.656,z,.327,.099,.326,ink);
+    fx.smoke(x,ridge+.756,z,2.07,.919,0xe2ecff,.32,true);
   }
   return perch;
 }
 
-function wing(parts,side,lantern,icicles) {
-  const west = side<0, length=west?4.7:3.26, h=west?2.27:1.86;
+function wing(parts,side,lantern,icicles,fx) {
+  const west = side<0, length=west?4.7:3.26, h=west?2.84:2.34;
   const x=side*4.51, z=west?1.086:.32, rise=west?.872:.663;
   const local=facing(parts,x,z,-side*Math.PI/2);
   const rear=facing(parts,x+side*.9935,z,side*Math.PI/2);
@@ -357,8 +363,8 @@ function wing(parts,side,lantern,icicles) {
   knot(rear,0,h-.096,.105,.774);
   for(const s of [-1,1]) {
     box(s*(length*.5-.09),.191,0,.18,h-.178,1.845,grey,true);
-    for(let i=0;i<7;i++){
-      box(s*length*.5,.36+i*.21,0,.024,.018,1.89,0x475d7c);
+    for(let y=.36;y<h-.15;y+=.21){
+      box(s*length*.5,y,0,.024,.018,1.89,0x475d7c);
     }
     const u = s*(length-.976)*.25+s*.488;
     const width=(length-1.42)*.5;
@@ -384,6 +390,7 @@ function wing(parts,side,lantern,icicles) {
     box(end+side*.165,h*.55+j*.159,.002,.037,.031,2*d,wood);
   }
   glow(end+side*.194,h*.55,0,1.975,0xff7534,.31);
+  fx.light(...at(end+side*.194,h*.55,0),1.86,0xffb64f);
   box(0,.009,1.29,1.17,.092,.364,grey);
   beam(local,length+.084,h-.223,1.012,[-length/2+.105,-.893,.893,length/2-.105]);
   return roof(local,length+.411,2.694,h+.128,rise,icicles,west?.28:.17);
@@ -457,11 +464,8 @@ function gate(parts,lantern,icicles,fx) {
 
 export function houses(parts,lantern,icicles,fx) {
   const north=northRoom(parts,lantern,icicles,fx);
-  const west=wing(parts,-1,lantern,icicles);
-  const east=wing(parts,1,lantern,icicles);
+  const west=wing(parts,-1,lantern,icicles,fx);
+  const east=wing(parts,1,lantern,icicles,fx);
   gate(parts,lantern,icicles,fx);
-  for(const side of [-1,1]) {
-    fx.light(4.51*side,1.28,side<0?3.665:2.18,1.86,0xffb64f);
-  }
   return [north,east,west];
 }

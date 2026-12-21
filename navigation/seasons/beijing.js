@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { model } from '../rain-shop/model.js';
-import { houses } from './beijing-house.js';
+import { houses, northEave, northRise } from './beijing-house.js';
 import { gardenWalls, newYearPlaque } from './beijing-walls.js';
 import { rooftopMagpie } from './beijing-magpie.js';
 import { snowDepth, snowLayer } from './beijing-snow.js';
@@ -429,7 +429,7 @@ export function buildScene(scene,parts,fx) {
     if(i%3===0) fx.sparkle(-1.97+x*.83,1.315,4.13,.193);
     else {
       const level=t<.42?1-.53*t/.42:t<.77?.47-.32*(t-.42)/.35:.15*(1-t)/.23;
-      fx.sparkle(x,3.199+1.278*level,-3.76+2.044*t,.241);
+      fx.sparkle(x,northEave+.144+northRise*level,-3.76+2.044*t,.241);
     }
   }
   return phase=>{

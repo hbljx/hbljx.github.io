@@ -7,11 +7,11 @@ import { entrance } from './doors.js';
 
 const seasons = {
   beijing: {
-    view: { yaw: .31, pitch: .493, centre: 2.38, spanHeight: 6.18 },
+    view: { yaw: .31, pitch: .493, centre: 2.68, spanHeight: 6.9 },
     trim: [0x1d2946, 0x94b8da, 0x3b4e70, 0x708bb6], interval: [15, 25],
   },
   washington: {
-    view: { yaw: .35, pitch: .405, centre: 1.9, spanHeight: 6.9 },
+    view: { yaw: .35, pitch: .405, centre: 2.35, spanHeight: 7.8 },
     trim: [0x203944, 0xe4cf91, 0x516f61, 0x92b95a], interval: [10, 16],
   },
   castle: {

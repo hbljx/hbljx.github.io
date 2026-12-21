@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { model } from '../rain-shop/model.js';
-import { house } from './washington-house.js';
+import { house, terrace, balcony, cornice } from './washington-house.js';
 import { fountain } from './washington-fountain.js';
 
 const poolZ=3.12, cream=0xfff3d7, bronze=0x314e54;
@@ -283,7 +283,7 @@ function gardens(p,fx) {
     fx.sparkle(Math.cos(a)*1.03,.369,poolZ+Math.sin(a)*1.03,.318);
   }
   for(const side of [-1,1]) for(let i=2;i<=5;i++) {
-    fx.sparkle(.766*side*i+.09,(i%2?1.89:2.92),-.546,.221);
+    fx.sparkle(.766*side*i+.09,i%2?terrace+.97:balcony+.59,-.546,.221);
   }
   // Watering can, handle, spout and a trowel beside the left bench.
   p.cone(-4.28,.01,3.313,.131,.123,.191,0x297974);
@@ -313,13 +313,13 @@ export function buildScene(scene,parts,fx){
         #include <color_fragment>
         vec3 light=sunlight(wall);
         float radius=length(wall.xz+vec2(0.,.59));
-        float porch=(1.-smoothstep(1.25,1.58,radius))*(1.-step(3.54,wall.y));
+        float porch=(1.-smoothstep(1.25,1.58,radius))*(1.-step(${cornice},wall.y));
         float side=smoothstep(4.17,4.27,wall.x);
         float shadow=max(porch,side*.86);
         // Projecting cornice and the two horizontal stone courses.
-        float eaves=step(3.27,wall.y)*(1.-step(3.46,wall.y));
-        eaves+=step(2.39,wall.y)*(1.-step(2.475,wall.y));
-        eaves+=step(.81,wall.y)*(1.-step(.92,wall.y));
+        float eaves=step(-.27,wall.y-${cornice})*(1.-step(-.08,wall.y-${cornice}));
+        eaves+=step(-.06,wall.y-${balcony})*(1.-step(.025,wall.y-${balcony}));
+        eaves+=step(-.304,wall.y-${terrace})*(1.-step(-.194,wall.y-${terrace}));
         float behind=1.-smoothstep(-4.17,-4.09,wall.z);
         shadow=max(max(shadow,eaves*.69),behind*.76);
         light*=mix(vec3(1.),vec3(.64,.73,.89),shadow);
