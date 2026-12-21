@@ -1,0 +1,90 @@
+/* Keep the two page snapshots opaque, with the incoming page on top. */
+html.style-transitioning::view-transition { pointer-events: none; }
+html.style-transitioning::view-transition-group(root) { animation: none; }
+html.style-transitioning::view-transition-old(root),
+html.style-transitioning::view-transition-new(root) {
+  animation: none 560ms cubic-bezier(.65, 0, .25, 1) both;
+  mix-blend-mode: normal;
+}
+html.style-transitioning::view-transition-new(root) { z-index: 1; }
+
+/* Open from the pointer, or from the button centre for keyboard activation. */
+html[data-style-effect="iris"]::view-transition-new(root) {
+  animation: li-style-iris 540ms cubic-bezier(.22, .78, .28, 1) both;
+}
+@keyframes li-style-iris {
+  from { clip-path: circle(0px at var(--vt-origin)); }
+  to { clip-path: circle(var(--vt-radius) at var(--vt-origin)); }
+}
+
+/* Two opposite corners of each tile grow into a checkerboard. Stretch
+   the tile across the viewport and fix its midline for interlocking blinds. */
+@property --li-reveal {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+html:is([data-style-effect="pixels"], [data-style-effect="blinds"])::view-transition-new(root) {
+  --tile: clamp(72px, 10vmax, 144px);
+  --row: var(--li-reveal);
+  mask-image:
+    conic-gradient(from 270deg at var(--li-reveal) var(--row), #000 90deg, transparent 0),
+    conic-gradient(from 90deg at calc(100% - var(--li-reveal)) calc(100% - var(--row)), #000 90deg, transparent 0);
+  mask-size: var(--tile) var(--tile);
+  mask-position: center;
+  animation-name: li-style-reveal;
+}
+html[data-style-effect="pixels"]::view-transition-new(root) {
+  animation-timing-function: steps(16);
+  animation-duration: 480ms;
+}
+html[data-style-effect="blinds"]::view-transition-new(root) {
+  --row: 50%;
+  mask-size: 100% clamp(108px, 22vmin, 192px);
+}
+@keyframes li-style-reveal {
+  from { --li-reveal: 0%; }
+  to { --li-reveal: 100%; }
+}
+
+/* Both faces rotate around the same moving vertical edge. */
+html[data-style-effect="fold"]::view-transition-image-pair(root) { background: #101c2b; }
+html[data-style-effect="fold"]::view-transition-old(root) {
+  transform-origin: right center;
+  animation-name: li-style-fold-out;
+}
+html[data-style-effect="fold"]::view-transition-new(root) {
+  transform-origin: left center;
+  animation-name: li-style-fold-in;
+}
+@keyframes li-style-fold-out {
+  from { transform: perspective(150vw) translateX(0) rotateY(0deg); }
+  to { transform: perspective(150vw) translateX(-100%) rotateY(-90deg); opacity: .52; }
+}
+@keyframes li-style-fold-in {
+  from { transform: perspective(150vw) translateX(100%) rotateY(90deg); opacity: .52; }
+  to { transform: perspective(150vw) translateX(0) rotateY(0deg); }
+}
+
+/* Offset the cuts slightly to expose a ribbon in the destination palette. */
+html[data-style-effect="ribbon"]::view-transition-image-pair(root) {
+  background: linear-gradient(155deg, #fff4aa, #c7f776 42%, #3dc6a0);
+}
+html[data-style-effect="ribbon"][data-site-style="business"]::view-transition-image-pair(root) {
+  background: linear-gradient(155deg, #a6f6ff, #42abff 42%, #1558de);
+}
+html[data-style-effect="ribbon"]::view-transition-old(root) {
+  animation-name: li-style-cut-out;
+}
+html[data-style-effect="ribbon"]::view-transition-new(root) {
+  animation-name: li-style-cut-in;
+  animation-delay: 18ms;
+}
+@keyframes li-style-cut-out {
+  from { clip-path: polygon(0 0, 100% 0, calc(100% + 24vmin) 100%, 0 100%); }
+  to { clip-path: polygon(0 0, -24vmin 0, 0 100%, 0 100%); }
+}
+@keyframes li-style-cut-in {
+  from { clip-path: polygon(100% 0, 100% 0, 100% 100%, calc(100% + 24vmin) 100%); }
+  to { clip-path: polygon(-24vmin 0, 100% 0, 100% 100%, 0 100%); }
+}

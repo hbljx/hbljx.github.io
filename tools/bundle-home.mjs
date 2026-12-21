@@ -22,7 +22,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, minify: true, format: 'esm', charset: 'utf8',
   target: ['chrome89', 'firefox108', 'safari16.4'],
   // Load the viewer and its scenes on demand, outside the initial payload.
-  external: ['./diorama.js', './seasons/*', './search-effect-rain.js', './directory-installations.js', './scene-pointers.js', './footer-landscape.js'],
+  external: ['./diorama.js', './seasons/*', './search-effect-rain.js', './directory-installations.js', './scene-pointers.js', './footer-landscape.js', './business-globe.js'],
 });
 
 function update(path, content) {

@@ -1,5 +1,30 @@
 const STYLE_KEY = 'li-site-style';
 const BIZ_THEME_KEY = 'li-biz-theme';
+const EFFECT_KEY = 'li-style-effects';
+const EFFECTS = ['pixels', 'iris', 'fold', 'ribbon', 'blinds'];
+let effectOrder;
+let activeTransition;
+
+// Shuffle once per tab, then rotate so any five consecutive switches are distinct.
+function nextStyleEffect() {
+  if (!effectOrder) {
+    let saved;
+    try { saved = sessionStorage.getItem(EFFECT_KEY)?.split(','); } catch {}
+    if (saved?.length === EFFECTS.length && EFFECTS.every(id => saved.includes(id))) {
+      effectOrder = saved;
+    } else {
+      effectOrder = [...EFFECTS];
+      for (let i = effectOrder.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [effectOrder[i], effectOrder[j]] = [effectOrder[j], effectOrder[i]];
+      }
+    }
+  }
+  const effect = effectOrder.shift();
+  effectOrder.push(effect);
+  try { sessionStorage.setItem(EFFECT_KEY, effectOrder.join(',')); } catch {}
+  return effect;
+}
 
 const META = {
   craft: {
@@ -62,22 +87,29 @@ export function setBizTheme(nextTheme, { silent = false } = {}) {
   }
 }
 
-export function switchSiteStyle(targetStyle, triggerEvent = null) {
-  const next = targetStyle === 'business' ? 'business' : 'craft';
-  const current = getSiteStyle();
-  if (next === current) return;
-
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function setIrisOrigin(root, triggerEvent) {
   let originX = window.innerWidth - 64;
   let originY = 36;
+  const button = triggerEvent?.target?.closest?.('[data-switch-style]') ?? triggerEvent?.currentTarget;
   if (triggerEvent && typeof triggerEvent.clientX === 'number' && (triggerEvent.clientX || triggerEvent.clientY)) {
     originX = triggerEvent.clientX;
     originY = triggerEvent.clientY;
-  } else if (triggerEvent?.currentTarget instanceof Element) {
-    const rect = triggerEvent.currentTarget.getBoundingClientRect();
+  } else if (button instanceof Element) {
+    const rect = button.getBoundingClientRect();
     originX = rect.left + rect.width / 2;
     originY = rect.top + rect.height / 2;
   }
+  const radius = Math.hypot(
+    Math.max(originX, window.innerWidth - originX),
+    Math.max(originY, window.innerHeight - originY),
+  );
+  root.style.setProperty('--vt-origin', `${originX}px ${originY}px`);
+  root.style.setProperty('--vt-radius', `${Math.ceil(radius)}px`);
+}
+
+export function switchSiteStyle(targetStyle, triggerEvent = null) {
+  const next = targetStyle === 'business' ? 'business' : 'craft';
+  if (next === getSiteStyle()) return;
 
   const applyChange = () => {
     document.documentElement.dataset.siteStyle = next;
@@ -100,24 +132,28 @@ export function switchSiteStyle(targetStyle, triggerEvent = null) {
     });
   };
 
-  if (!reduced && typeof document.startViewTransition === 'function') {
-    const maxRadius = Math.hypot(
-      Math.max(originX, window.innerWidth - originX),
-      Math.max(originY, window.innerHeight - originY),
-    );
-    document.documentElement.style.setProperty('--vt-x', `${Math.round(originX)}px`);
-    document.documentElement.style.setProperty('--vt-y', `${Math.round(originY)}px`);
-    document.documentElement.style.setProperty('--vt-r', `${Math.ceil(maxRadius)}px`);
-    document.documentElement.classList.add('style-transitioning');
-    const transition = document.startViewTransition(() => {
-      applyChange();
-    });
-    transition.finished.finally(() => {
-      document.documentElement.classList.remove('style-transitioning');
-    });
-  } else {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || typeof document.startViewTransition !== 'function') {
     applyChange();
+    return;
   }
+
+  const root = document.documentElement;
+  const effect = nextStyleEffect();
+  if (effect === 'iris') setIrisOrigin(root, triggerEvent);
+  root.dataset.styleEffect = effect;
+  root.classList.add('style-transitioning');
+  const transition = document.startViewTransition(applyChange);
+  activeTransition = transition;
+  const cleanup = () => {
+    // A quick reverse click starts a new transition before this one finishes.
+    if (activeTransition !== transition) return;
+    activeTransition = null;
+    root.classList.remove('style-transitioning');
+    delete root.dataset.styleEffect;
+    root.style.removeProperty('--vt-origin');
+    root.style.removeProperty('--vt-radius');
+  };
+  transition.finished.then(cleanup, cleanup);
 }
 
 export function mountStyleSwitcher() {

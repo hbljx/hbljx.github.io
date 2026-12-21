@@ -1,6 +1,7 @@
 // Usage: node tools/check-business.mjs [local site URL]. External destinations are mocked.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { indexDirectory, picksForDay } from '../navigation/business-discovery.js';
 
@@ -160,6 +161,45 @@ async function checkLayout(page, mobile = false) {
   assert(Math.abs(globe.x + globe.width / 2 - width / 2) < 1, 'Center the footer globe');
 }
 
+async function checkFooter(page) {
+  const footer = page.locator('.biz-footer');
+  await footer.scrollIntoViewIfNeeded();
+  await footer.locator('canvas[data-ready]').waitFor({ timeout: 5000 });
+  // Offscreen rendering can pause. Accept any painted frame, including reduced motion.
+  await page.waitForFunction(() => {
+    const canvas = document.querySelector('.biz-footer canvas.biz-horizon[aria-hidden="true"]');
+    if (!canvas?.width || !canvas.height) return false;
+    const frame = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    const pixels = new Uint32Array(frame.data.buffer);
+    return pixels.some(color => color !== pixels[0]);
+  }, null, { polling: 100, timeout: 5000 });
+  assert(await footer.locator('.biz-record').filter({ hasText: '鲁ICP备18009664号' }).isVisible());
+  const mobile = page.viewportSize().width < 600;
+  const path = new URL('.check/business-footer-' + (mobile ? 'phone' : 'desktop') + '.png', import.meta.url);
+  await footer.screenshot({ path: fileURLToPath(path) });
+  const cities = footer.locator('.biz-city');
+  assert.equal(await cities.count(), 4);
+  const city = cities.filter({ hasText: '纽约' });
+  if (mobile) await city.tap();
+  else await city.click();
+  assert.equal(await city.getAttribute('aria-pressed'), 'true');
+  assert.match(await city.locator('time').innerText(), /^\d\d:\d\d$/);
+  await footer.getByRole('button', { name: '恢复地球自转' }).click();
+  assert.equal(await city.getAttribute('aria-pressed'), 'false');
+  await footer.getByRole('button', { name: '暂停地球自转' }).click();
+  assert(await footer.getByRole('button', { name: '恢复地球自转' }).isVisible());
+  const about = footer.locator('details summary').filter({ hasText: '关于 Li+' });
+  const open = footer.locator('details[open]');
+  assert.equal(await open.count(), 0);
+  await about.click();
+  assert(await open.isVisible());
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), page.viewportSize().width);
+  await about.click();
+  assert.equal(await open.count(), 0);
+  await page.locator('#business-shell [data-top]').click();
+  await page.waitForFunction(() => window.scrollY === 0);
+}
+
 async function checkReader(page) {
   const reader = page.locator('dialog#biz-reader');
   const hrefs = locator => locator.locator('a').evaluateAll(links => links.map(a => a.href));
@@ -277,6 +317,7 @@ try {
     await checkLayout(page, width <= 720);
   }
   await page.setViewportSize({ width: 1440, height: 900 });
+  await checkFooter(page);
   const initial = await cardUrls(page);
   await page.locator('button[data-shuffle]').click();
   await checkToday(page);
@@ -422,6 +463,7 @@ try {
   await phone.reload();
   await phone.locator('.biz-card').first().waitFor();
   assert.deepEqual(await checkToday(phone), midnight, 'Reload must preserve the daily question and ordered cards');
+  await checkFooter(phone);
   await phone.locator('.biz-categories [data-catalog]').click();
   await phone.locator('#biz-catalog [data-category="' + topic.id + '"]').click();
   await phone.locator('#biz-catalog').waitFor({ state: 'hidden' });

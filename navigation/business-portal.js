@@ -185,45 +185,39 @@ function directory() {
   </div>`;
 }
 
-function footerGlobe() {
-  return `<svg class="biz-horizon" viewBox="0 0 560 112" fill="none" aria-hidden="true">
-    <defs>
-      <linearGradient id="biz-stream" x1="0" y1="0" x2="1" y2="0">
-        <stop stop-color="currentColor" stop-opacity="0"/>
-        <stop offset=".6" stop-color="currentColor" stop-opacity=".45"/>
-        <stop offset="1" stop-color="#28c7ed" stop-opacity=".8"/>
-      </linearGradient>
-      <path id="biz-wave" d="M0 55 C84 55 114 19 184 44 S257 77 280 56" pathLength="100"/>
-      <g id="biz-waves" stroke="url(#biz-stream)" stroke-width="1.4">
-        <use href="#biz-wave"/>
-        <path d="M0 55 C96 57 138 91 204 67 S252 34 280 56" opacity=".7"/>
-        <path d="M0 55 C118 50 149 78 202 40 S256 33 280 56" opacity=".5" stroke-dasharray="2 5"/>
-        <use class="biz-signal" href="#biz-wave" stroke-width="4" stroke-dasharray="3 97" stroke-linecap="round"/>
-        <circle cx="184" cy="44" r="3.5" fill="currentColor" stroke="none"/>
-      </g>
-    </defs>
-    <use href="#biz-waves"/>
-    <use href="#biz-waves" transform="translate(560 112) rotate(180)"/>
-    <g class="biz-core">
-      <circle class="biz-halo" cx="280" cy="56" r="35" fill="currentColor" opacity=".08"/>
-      <g transform="rotate(18 280 56)" stroke="currentColor">
-        <ellipse cx="280" cy="56" rx="74" ry="29" opacity=".32"/>
-        <ellipse class="biz-satellite" cx="280" cy="56" rx="74" ry="29" pathLength="100"
-          stroke-width="6" stroke-linecap="round" stroke-dasharray=".1 99.9"/>
-      </g>
-      <use href="#biz-planet" transform="translate(241 20) scale(1.5)"/>
-    </g>
-  </svg>`;
+function mountFooter(footer) {
+  const about = footer.querySelector('details');
+  document.addEventListener('click', event => {
+    if (about.open && !about.contains(event.target)) about.open = false;
+  });
+  footer.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && about.open) {
+      about.open = false;
+      about.querySelector('summary').focus({ preventScroll: true });
+    }
+  });
+
+  // Load the globe only when a reader approaches the footer.
+  const observer = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    observer.disconnect();
+    import('./business-globe.js').then(({ mountGlobe }) => mountGlobe(footer))
+      .catch(() => {}); // Keep the brand mark and links usable if the decoration is unavailable.
+  }, { rootMargin: '280px' });
+  observer.observe(footer);
 }
 
 function extras() {
   return `<footer class="biz-footer">
+    <div class="biz-sky">
+      <svg class="biz-globe-fallback" aria-hidden="true" viewBox="0 0 52 48"><use href="#biz-planet"/></svg>
+      <canvas class="biz-horizon" aria-hidden="true"></canvas>
+    </div>
     <div class="biz-wrap">
-      <details><summary>关于 Li+ ${icon('chevron-down')}</summary>
+      <details><summary>${icon('info')} 关于 Li+ ${icon('chevron-down')}</summary>
         <p>每天一个问题，六个领域。点击“换个世界”探索更多来源，优先显示近期没点过的内容。收藏、推荐和最近打开的时间只保存在本浏览器。专题中的日期标注资料时间。</p>
       </details>
-      ${footerGlobe()}
-      <span>鲁ICP备18009664号</span>
+      <a class="biz-record" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer">${icon('file-text')}鲁ICP备18009664号</a>
     </div>
   </footer>
   <button class="biz-top" data-top hidden aria-label="返回顶部">${icon('arrow-up')}</button>
@@ -262,6 +256,7 @@ function createPortal() {
 
   const $ = selector => shell.querySelector(selector);
   const $$ = selector => shell.querySelectorAll(selector);
+  mountFooter($('.biz-footer'));
   const query = bindSearch($('.biz-search'));
   const banner = $('.biz-hero');
   const resetCarousel = mountBusinessCarousel(banner, icon);

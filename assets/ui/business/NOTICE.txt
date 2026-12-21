@@ -42,3 +42,8 @@ SOFTWARE.
 
 gmail and github — SVG Logos (https://github.com/gilbarbara/logos) via Iconify, CC0 1.0.
 Trademarks belong to their respective owners.
+
+land.webp — Made with Natural Earth. Public domain.
+Equirectangular land mask derived from Natural Earth 1:50m Land.
+https://www.naturalearthdata.com/downloads/50m-physical-vectors/50m-land/
+https://www.naturalearthdata.com/about/terms-of-use/
