@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import sharp from 'sharp';
 import { indexDirectory, picksForDay } from '../navigation/business-discovery.js';
 
 const base = (process.argv[2] || readFileSync(new URL('.serve-url', import.meta.url), 'utf8').trim()).replace(/\/$/, '');
@@ -167,6 +168,35 @@ async function checkLayout(page, mobile = false) {
   assert(Math.abs(globe.x + globe.width / 2 - width / 2) < 1, 'Center the footer globe');
 }
 
+// Hold the texture back so the loading frame can be checked even on localhost.
+async function checkGlobeStartup() {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  await page.route(url => url.origin !== origin, route => route.abort());
+  let release;
+  const delay = new Promise(resolve => { release = resolve; });
+  await page.route('**/land.webp', route => delay.then(() => route.continue()));
+  const poster = page.waitForResponse('**/globe.webp');
+  await page.goto(base + '/?style=business', { waitUntil: 'domcontentloaded' });
+  await page.locator('.biz-card').first().waitFor();
+  assert((await poster).ok(), 'Globe poster must be available');
+  const sky = page.locator('.biz-sky');
+  const canvas = sky.locator('canvas');
+  await sky.scrollIntoViewIfNeeded();
+  assert.equal(await canvas.getAttribute('data-ready'), null);
+  // The old enlarged logo had a black fill across the middle of the globe.
+  const frame = sharp(await sky.screenshot());
+  const { width, height } = await frame.metadata();
+  const blue = await frame.extract({ left: Math.floor(width / 2) - 60, top: Math.floor(height / 2) - 40,
+    width: 120, height: 80 }).extractChannel('blue').raw().toBuffer();
+  assert(Math.min(...blue) > 40 && Math.max(...blue) > 180, 'Loading globe should be blue and detailed');
+
+  await sky.evaluate(el => window.scrollBy(0, el.getBoundingClientRect().top - innerHeight - 100));
+  release();
+  await sky.locator('canvas[data-ready]').waitFor({ timeout: 5000 });
+  assert((await sky.boundingBox()).y > page.viewportSize().height, 'Paint the first frame before scrolling into view');
+  await page.close();
+}
+
 async function checkFooter(page) {
   const footer = page.locator('.biz-footer');
   await footer.scrollIntoViewIfNeeded();
@@ -315,6 +345,7 @@ async function switchStyle(page, style) {
 }
 
 try {
+  await checkGlobeStartup();
   const page = await openPage(false);
   const heroHistory = [];
   await checkHeroLayout(page, heroHistory);

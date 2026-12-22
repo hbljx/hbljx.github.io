@@ -756,7 +756,7 @@ html:has(#biz-catalog[open]) { overflow: hidden; }
   margin-inline: auto;
   overflow: hidden;
 }
-.biz-horizon, .biz-globe-fallback {
+.biz-horizon {
   position: absolute;
   display: block;
   inset: 0;
@@ -765,8 +765,12 @@ html:has(#biz-catalog[open]) { overflow: hidden; }
   height: 100%;
   pointer-events: none;
 }
-.biz-globe-fallback { width: min(38%, 230px); height: 70%; }
-.biz-horizon:not([data-ready]) { opacity: 0; }
+.biz-horizon:not([data-ready]) {
+  /* Match the opening frame in business-globe.js. The poster spans 2.5 globe diameters. */
+  --diameter: min(41.4%, var(--sky-height) * .78);
+  background: url("../assets/ui/business/globe.webp") center / calc(var(--diameter) * 2.5) auto no-repeat,
+    radial-gradient(circle closest-side, #003a8b, transparent);
+}
 .biz-footer .biz-wrap {
   position: absolute;
   inset: 0;

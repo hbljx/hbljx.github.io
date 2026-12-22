@@ -342,9 +342,9 @@ export async function mountGlobe(footer) {
     stars = Array.from({ length: Math.floor(w * h / 2900) }, () => ({
       x: Math.random() * w, y: Math.random() * h, phase: Math.random() * tau,
     }));
-    // Replacing the backing buffer clears it. Paint at the new size before
-    // the next composite, and keep the previous frame while off screen.
-    if (visible && !document.hidden) {
+    // Paint one complete frame even just outside the viewport. Only wake()
+    // schedules subsequent animation frames, and only while visible.
+    if (!document.hidden) {
       cancelAnimationFrame(frame);
       previous = 0;
       draw(performance.now());
@@ -356,7 +356,7 @@ export async function mountGlobe(footer) {
   }
   function draw(now) {
     frame = 0;
-    if (!visible || document.hidden || !w || !h) return;
+    if (document.hidden || !w || !h) return;
     const dt = previous ? Math.min(.06, (now - previous) / 1000) : 0;
     const animate = !reduced.matches && !paused;
     if (!paused && dt && dt < 1 / 34 && !drag) return wake();

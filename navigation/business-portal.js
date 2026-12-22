@@ -72,7 +72,7 @@ function header() {
               <stop stop-color="#47c5ff"/><stop offset=".58" stop-color="#2566ed"/><stop offset="1" stop-color="#133db4"/>
             </linearGradient>
           </defs>
-          <g id="biz-planet" transform="rotate(-23 26 24)">
+          <g transform="rotate(-23 26 24)">
             <ellipse cx="26" cy="24" rx="26" ry="8.6" stroke="var(--b-blue)" stroke-width="1.8"/>
             <circle cx="26" cy="24" r="19" fill="url(#biz-ocean)"/>
             <g stroke="#fff" stroke-width="1.35">
@@ -202,15 +202,14 @@ function mountFooter(footer) {
     if (!entry.isIntersecting) return;
     observer.disconnect();
     import('./business-globe.js').then(({ mountGlobe }) => mountGlobe(footer))
-      .catch(() => {}); // Keep the brand mark and links usable if the decoration is unavailable.
-  }, { rootMargin: '280px' });
+      .catch(() => {}); // The static globe and footer links still work without the animation.
+  }, { rootMargin: '600px 0px' });
   observer.observe(footer);
 }
 
 function extras() {
   return `<footer class="biz-footer">
     <div class="biz-sky">
-      <svg class="biz-globe-fallback" aria-hidden="true" viewBox="0 0 52 48"><use href="#biz-planet"/></svg>
       <canvas class="biz-horizon" aria-hidden="true"></canvas>
     </div>
     <div class="biz-wrap">
