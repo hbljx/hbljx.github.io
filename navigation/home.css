@@ -197,8 +197,8 @@ html:not(.world-mode) :is(input[type=search],input[type=text],input[type=url],te
 @media(max-width:700px){:root{--header:116px}.site-header{display:grid;grid-template-rows:58px 58px;gap:0 12px}.site-header #scene-links{justify-content:flex-start}.site-header nav{gap:16px}.hero-copy{bottom:90px}.about-us{padding-block:56px}}
 @media(prefers-reduced-motion:reduce){.scroll-link>span{animation:none}.site-search,.scroll-link,#scene-links a,.site-search button{transition:none;transform:none!important}}
 /* Keep all primary destinations on one continuous row. */
-:root{--header:78px}
-.site-header{--nav-gap:clamp(20px,2.5vw,40px);--nav-font-size:16px;display:flex;flex-wrap:nowrap;gap:var(--nav-gap);height:var(--header);padding-inline:20px;overflow-x:auto;scrollbar-width:thin}
+:root{--header:78px;--header-inset:20px}
+.site-header{--nav-gap:clamp(20px,2.5vw,40px);--nav-font-size:16px;display:flex;flex-wrap:nowrap;gap:var(--nav-gap);height:var(--header);padding-inline:var(--header-inset);overflow-x:auto;scrollbar-width:thin}
 .site-header>*{flex-shrink:0}
 .site-header #scene-links{display:flex;width:auto;overflow:visible;gap:var(--nav-gap);padding:0;margin-inline:auto}
 .site-header :is(nav a,.about-nav){font-size:var(--nav-font-size);font-weight:600}
@@ -208,7 +208,7 @@ html:not(.world-mode) :is(input[type=search],input[type=text],input[type=url],te
 .site-header #scene-links img,.site-header .about-nav img{width:20px;height:20px;object-fit:contain;image-rendering:pixelated;flex-shrink:0}
 .site-header .about-nav{display:inline-flex;align-items:center;gap:7px;white-space:nowrap;color:#c5cec1}
 .site-header .world-link{padding-inline:10px}
-@media(max-width:700px){:root{--header:70px}.site-header{--nav-gap:20px;--nav-font-size:13px;display:flex;padding-inline:12px}.site-header #scene-links{justify-content:flex-start}.site-header #scene-links a{padding:8px 10px}.site-header .brand b{font-size:21px}}
+@media(max-width:700px){:root{--header:70px;--header-inset:12px}.site-header{--nav-gap:20px;--nav-font-size:13px;display:flex}.site-header #scene-links{justify-content:flex-start}.site-header #scene-links a{padding:8px 10px}.site-header .brand b{font-size:21px}}
 @media(max-width:380px){.site-header{--nav-font-size:12px}}
 @media(max-width:700px){.site-header nav a[href="#home"]{padding-inline:calc(1em + 23.5px)}}
 /* Center the navigation destinations as one evenly spaced group. */

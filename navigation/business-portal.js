@@ -95,8 +95,8 @@ function header() {
       <div class="biz-tools">
         <button data-find aria-label="站内查找" title="站内查找 (Ctrl K)">${icon('search')}<span>站内查找</span><kbd>Ctrl K</kbd></button>
         <button data-theme></button>
-        <button data-switch-style="craft" aria-label="切换为我的世界像素风格">${icon('box')}像素风格</button>
         <button data-menu aria-expanded="false" aria-controls="biz-mobile" aria-label="导航菜单">${icon('menu')}</button>
+        <button data-switch-style="craft" aria-label="切换为我的世界像素风格">${icon('box')}像素风格</button>
       </div>
       <div id="biz-mobile" hidden>
         <button data-feature hidden>${icon('columns-3')}同题对读</button>

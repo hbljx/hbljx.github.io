@@ -142,6 +142,8 @@ export function switchSiteStyle(targetStyle, triggerEvent = null) {
   if (effect === 'iris') setIrisOrigin(root, triggerEvent);
   root.dataset.styleEffect = effect;
   root.classList.add('style-transitioning');
+  // Reversing before the first snapshot is ready aborts its ready promise.
+  activeTransition?.ready.catch(() => {});
   const transition = document.startViewTransition(applyChange);
   activeTransition = transition;
   const cleanup = () => {
@@ -159,8 +161,18 @@ export function switchSiteStyle(targetStyle, triggerEvent = null) {
 export function mountStyleSwitcher() {
   syncDocumentMeta(getSiteStyle(), getBizTheme());
 
-  document.addEventListener('click', event => {
-    const btn = event.target instanceof Element ? event.target.closest('[data-switch-style]') : null;
+  document.addEventListener('click', async event => {
+    let btn = event.target instanceof Element ? event.target.closest('[data-switch-style]') : null;
+    // During a view transition the browser can send a second click to <html>.
+    // Resolve it against the incoming header only, leaving the rest of the snapshot inert.
+    const headerClick = event.detail > 0 && btn?.closest('header');
+    if (activeTransition && (event.target === document.documentElement || headerClick)) {
+      await activeTransition.updateCallbackDone;
+      btn = [...document.querySelectorAll('header [data-switch-style]')].find(button => {
+        const { left, top, right, bottom } = button.getBoundingClientRect();
+        return event.clientX >= left && event.clientX < right && event.clientY >= top && event.clientY < bottom;
+      });
+    }
     if (!btn) return;
     event.preventDefault();
     const desired = btn.getAttribute('data-switch-style');

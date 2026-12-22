@@ -340,6 +340,8 @@ async function switchStyle(page, style) {
     'Switch to ' + style + ' should be visible at top right: ' + JSON.stringify(rect));
   await button.click();
   await page.waitForSelector('html[data-site-style="' + style + '"]:not(.style-transitioning):not([data-style-effect])');
+  assert.deepEqual(await page.locator('header [data-switch-style]:visible').boundingBox(), rect,
+    'The reverse switch should occupy the same click target at width ' + width);
   assert.equal(await page.locator('#business-shell').isVisible(), style === 'business');
   assert.equal(await page.locator('#flat-home').isVisible(), style === 'craft');
 }
@@ -513,6 +515,15 @@ try {
   for (const start of [0, 1]) {
     assert.deepEqual(effects.slice(start, start + 5).sort(), ['blinds', 'fold', 'iris', 'pixels', 'ribbon']);
   }
+  // Click again at the same point as soon as the incoming page is active.
+  const rect = await phone.locator('.biz-header [data-switch-style]').boundingBox();
+  await phone.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
+  for (const style of ['craft', 'business']) {
+    await phone.mouse.down();
+    await phone.mouse.up();
+    await phone.waitForSelector(`html[data-site-style="${style}"]`);
+  }
+  await phone.waitForSelector('html:not(.style-transitioning)');
   assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth), phone.viewportSize().width);
   assert.deepEqual(errors, []);
   console.log('PASS business navigation:', expected.length, 'sources in', groups.length, 'topics,', pixelUrls.length,
