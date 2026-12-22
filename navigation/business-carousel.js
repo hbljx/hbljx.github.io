@@ -32,6 +32,7 @@ export function mountBusinessCarousel(hero, icon) {
   const buttons = [...controls.querySelectorAll('[data-landscape]')];
   const playback = controls.querySelector('[data-playback]');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const fadeOpening = document.documentElement.classList.contains('style-transitioning');
   let paused = reduced.matches;
   let visible = false;
   let current = -1;
@@ -93,13 +94,11 @@ export function mountBusinessCarousel(hero, icon) {
       prepared = null;
       const previous = stage.lastElementChild;
       stage.append(image);
-      if (previous) {
-        if (reduced.matches || !visible || document.hidden) previous.remove();
-        else {
-          const fade = image.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 850, easing: 'ease-in-out' });
-          fade.finished.then(() => previous.remove(), () => previous.remove());
-        }
-      }
+      // A slow opening slide can arrive after the style transition has finished.
+      if ((previous || fadeOpening) && !reduced.matches && visible && !document.hidden) {
+        const fade = image.animate([{ opacity: 0 }, { opacity: 1 }], { duration: previous ? 850 : 280, easing: 'ease-in-out' });
+        if (previous) fade.finished.then(() => previous.remove(), () => previous.remove());
+      } else previous?.remove();
       current = index;
       remaining = interval;
       label.textContent = landscapes[index][1];

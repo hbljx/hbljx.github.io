@@ -113,5 +113,12 @@ new IntersectionObserver(([entry]) => {
 document.addEventListener('visibilitychange',start);
 window.addEventListener('scroll',start,{passive:true});
 reduced.addEventListener('change',resize);
-window.addEventListener('li-style-change',resize);
+window.addEventListener('li-style-change', ({ detail }) => {
+  if (detail.style !== 'craft') return;
+  // The switch has scrolled to the top. Reset the scene before the snapshot,
+  // while IntersectionObserver still considers the hidden hero offscreen.
+  progress = reduced.matches ? 1 : 0;
+  updateScene();
+  resize();
+});
 resize();
