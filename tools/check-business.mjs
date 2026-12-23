@@ -333,14 +333,19 @@ async function openLink(page, locator) {
 }
 
 async function switchStyle(page, style) {
-  const button = page.locator(style === 'craft' ? '.biz-header [data-switch-style]' : '.site-header [data-switch-style]');
+  const button = page.locator(style === 'craft'
+    ? '.biz-header [data-switch-style="craft"]'
+    : '.site-header [data-switch-style="business"]');
   const rect = await button.boundingBox();
   const width = page.viewportSize().width;
   assert(rect && rect.x + rect.width <= width && rect.x + rect.width > width / 2 && rect.y >= 0 && rect.y < 100,
     'Switch to ' + style + ' should be visible at top right: ' + JSON.stringify(rect));
   await button.click();
   await page.waitForSelector('html[data-site-style="' + style + '"]:not(.style-transitioning):not([data-style-effect])');
-  assert.deepEqual(await page.locator('header [data-switch-style]:visible').boundingBox(), rect,
+  const reverse = style === 'craft'
+    ? '.site-header [data-switch-style="business"]:visible'
+    : '.biz-header [data-switch-style="craft"]:visible';
+  assert.deepEqual(await page.locator(reverse).boundingBox(), rect,
     'The reverse switch should occupy the same click target at width ' + width);
   assert.equal(await page.locator('#business-shell').isVisible(), style === 'business');
   assert.equal(await page.locator('#flat-home').isVisible(), style === 'craft');
@@ -386,6 +391,21 @@ try {
   }
   assert.equal(await page.getAttribute('.biz-hero', 'data-hero-layout'), heroHistory.at(-1), 'Search changed the layout');
   await switchStyle(page, 'craft');
+  {
+    const worldBox = await page.locator('.site-header .world-link').boundingBox();
+    const liquidBox = await page.locator('.site-header [data-switch-style="liquid"]').boundingBox();
+    const bizBox = await page.locator('.site-header [data-switch-style="business"]').boundingBox();
+    assert(worldBox && liquidBox && bizBox, 'All three right-side craft header controls should be visible');
+    assert(worldBox.x + worldBox.width <= liquidBox.x + 1 && liquidBox.x + liquidBox.width <= bizBox.x + 1,
+      'Liquid style button must sit between Enter 3D World and Business Style');
+    await page.locator('.site-header [data-switch-style="liquid"]').click();
+    await page.waitForSelector('html[data-site-style="liquid"]:not(.style-transitioning)');
+    assert.equal(await page.locator('#liquid-shell').isVisible(), true);
+    const liquidFrame = page.frameLocator('#liquid-shell iframe.liquid-frame');
+    await liquidFrame.locator('.tabos-root .desktop-workspace').waitFor();
+    await liquidFrame.locator('.tabos-style-switcher [data-switch-style="craft"]').click();
+    await page.waitForSelector('html[data-site-style="craft"]:not(.style-transitioning)');
+  }
   await page.locator('.room-card a').first().waitFor({ state: 'attached' });
   assert.deepEqual(await page.locator('.room-card a').evaluateAll(links => links.map(a => a.href).sort()), pixelUrls);
   assert.equal(await page.locator('.site-search :checked').inputValue(), 'yuanbao');
@@ -516,7 +536,7 @@ try {
     assert.deepEqual(effects.slice(start, start + 5).sort(), ['blinds', 'fold', 'iris', 'pixels', 'ribbon']);
   }
   // Click again at the same point as soon as the incoming page is active.
-  const rect = await phone.locator('.biz-header [data-switch-style]').boundingBox();
+  const rect = await phone.locator('.biz-header [data-switch-style="craft"]').boundingBox();
   await phone.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
   for (const style of ['craft', 'business']) {
     await phone.mouse.down();

@@ -162,9 +162,9 @@ export function mountScenes() {
       for(const {list} of roomStats.values())list.textContent='网址暂时无法加载，请刷新重试。';
     }
   }
-  // A business-only visit does not need the pixel directory or its bookmarks.
+  // A non-pixel visit does not need the pixel directory or its bookmarks.
   function startDirectory() {
-    if (document.documentElement.dataset.siteStyle === 'business') return;
+    if (document.documentElement.dataset.siteStyle !== 'craft') return;
     window.removeEventListener('li-style-change', startDirectory);
     void loadDirectory();
   }
@@ -191,7 +191,7 @@ export function mountScenes() {
   let frame = 0, lastTime = 0, needsMeasure = true;
   function updateScenes(time) {
     frame = 0;
-    if (document.hidden || document.documentElement.dataset.siteStyle === 'business') return;
+    if (document.hidden || document.documentElement.dataset.siteStyle !== 'craft') return;
     const height = window.innerHeight;
     const staticView = reduced.matches || compact.matches;
     // Measure as a batch before writing styles, including after a directory filter changes height.

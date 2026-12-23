@@ -1,0 +1,961 @@
+/* ==========================================================================
+   TabOS Pixel-Calibrated Widgets, Crystal Folders, Window Chrome & Apps CSS
+   ========================================================================== */
+
+.widget-card {
+  width: 100%;
+  height: 100%;
+  border-radius: var(--desk-widget-radius);
+  box-shadow: var(--shadow-widget);
+  overflow: hidden;
+  position: relative;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.widget-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.24);
+}
+
+/* 1. Music Widget (4x2 Blurred Album Backdrop + Unified Left Pill Group) */
+.widget-music {
+  background: linear-gradient(135deg, #1b222c 0%, #2d323a 55%, #4a4d54 100%);
+  color: #ffffff;
+}
+
+.wm-backdrop {
+  position: absolute;
+  inset: -18px;
+  background-size: cover;
+  background-position: center;
+  filter: blur(22px) saturate(135%) brightness(0.68);
+  z-index: 0;
+}
+
+.wm-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(18, 20, 26, 0.36);
+  z-index: 1;
+}
+
+.wm-inner {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  padding: 12px 15px 11px;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) 20px 36px;
+  gap: 3px;
+}
+
+.wm-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.wm-cover {
+  width: 48px;
+  height: 48px;
+  border-radius: 9px;
+  background: radial-gradient(circle at 35% 30%, #60a5fa, #0f172a 75%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.38);
+  flex-shrink: 0;
+}
+.wm-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.wm-meta {
+  min-width: 0;
+}
+.wm-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wm-artist {
+  font-size: 12.5px;
+  color: rgba(255, 255, 255, 0.64);
+  margin-top: 2px;
+}
+
+.wm-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.wm-time {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.65);
+  font-variant-numeric: tabular-nums;
+}
+.wm-bar-track {
+  flex: 1;
+  height: 3.5px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.22);
+  overflow: hidden;
+}
+.wm-bar-fill {
+  height: 100%;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 2px;
+}
+
+.wm-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.wm-control-group {
+  height: 28px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  display: inline-flex;
+  align-items: center;
+}
+.wm-group-btn {
+  width: 30px;
+  height: 26px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.9);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s;
+}
+.wm-group-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+.wm-group-sep {
+  width: 1px;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.22);
+}
+
+.wm-transport {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.wm-plain-btn {
+  width: 28px;
+  height: 28px;
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.92;
+  transition: transform 0.12s, opacity 0.12s;
+}
+.wm-plain-btn:hover {
+  opacity: 1;
+  transform: scale(1.08);
+}
+.wm-play-circle {
+  width: 35px;
+  height: 35px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s, transform 0.12s;
+}
+.wm-play-circle:hover {
+  background: rgba(255, 255, 255, 0.28);
+  transform: scale(1.06);
+}
+
+.wm-lyric-circle {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 12px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.wm-lyric-circle.is-active-lyric {
+  background: var(--accent-blue);
+  color: #ffffff;
+}
+
+/* 2. Weather Widget (4x2 Real Photographic Cloud Sky & 3D Weather Icons) */
+.widget-weather {
+  background-size: cover;
+  background-position: center;
+  padding: 11px 15px 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+}
+.ww-top-icon {
+  position: absolute;
+  top: 8px;
+  right: 13px;
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+.ww-city {
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.ww-main-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.ww-temp {
+  font-size: 36px;
+  font-weight: 400;
+  line-height: 1;
+}
+.ww-deg {
+  font-size: 22px;
+  vertical-align: top;
+}
+.ww-sub-badges {
+  flex: 1;
+  min-width: 0;
+}
+.ww-aqi {
+  display: inline-block;
+  padding: 1.5px 5px;
+  border-radius: 3.5px;
+  background: rgb(63, 185, 80);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-shadow: none;
+}
+.ww-feel {
+  font-size: 11px;
+  opacity: 0.94;
+  margin-top: 2px;
+  white-space: nowrap;
+}
+.ww-cond {
+  font-size: 13.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  margin-left: auto;
+}
+.ww-forecast-grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  text-align: center;
+  gap: 2px;
+}
+.ww-fc-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.ww-fc-lbl { font-size: 10.5px; font-weight: 500; opacity: 0.9; }
+.ww-fc-img { width: 21px; height: 21px; object-fit: contain; }
+.ww-fc-val { font-size: 11.5px; font-weight: 600; }
+
+/* 3. Analog Clock Widget (2x2 Apple Watch / iOS Dark Dial) */
+.widget-clock {
+  background: #1c1c1e;
+  padding: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.wc-svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* 4. Notes Widget (2x2 Charcoal Ruled Memo Pad) */
+.widget-notes {
+  background: #27272a;
+  display: flex;
+  flex-direction: column;
+}
+.wn-header {
+  height: 25%;
+  padding: 0 11px;
+  background: #36363a;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.wn-eye {
+  color: rgba(255, 255, 255, 0.8);
+  display: inline-flex;
+  align-items: center;
+}
+.wn-dots {
+  height: 7px;
+  background-color: #2c2c30;
+  background-image: radial-gradient(circle, rgba(0, 0, 0, 0.48) 1.8px, transparent 2px);
+  background-size: 9px 7px;
+}
+.wn-body {
+  flex: 1;
+  padding: 8px 12px;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 26px,
+    rgba(255, 255, 255, 0.075) 27px
+  );
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  transition: filter 0.2s;
+}
+.wn-body.is-masked {
+  filter: blur(6px);
+}
+.wn-empty {
+  text-align: center;
+  color: rgba(255, 255, 255, 0.46);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.wn-note-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.92);
+  margin-bottom: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wn-note-line {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.68);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 3px;
+}
+
+/* 5. Wallet Widget (3x2 Exact #b52625 Silk Crimson + Calico Lucky Cat) */
+.widget-wallet {
+  background: #b52625;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 10px;
+  color: #fff9e8;
+}
+.wwl-cat {
+  width: 102px;
+  height: 92px;
+}
+.wwl-cat svg {
+  width: 100%;
+  height: 100%;
+}
+.wwl-caption {
+  margin-top: 2px;
+  font-size: 15.5px;
+  font-weight: 600;
+  color: #fff9e8;
+  letter-spacing: 0.4px;
+}
+
+/* 6. Calendar + Todo Widget (4x2 #37373cd9 Split Card, NO vertical divider) */
+.widget-calendar {
+  background: rgba(55, 55, 60, 0.86);
+  backdrop-filter: blur(18px);
+  padding: 12px 14px;
+  display: flex;
+  gap: 8px;
+  color: #ffffff;
+}
+.wcal-left {
+  width: 36%;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.wcal-ym { font-size: 12.5px; font-weight: 600; color: rgba(255, 255, 255, 0.9); white-space: nowrap; }
+.wcal-day { font-size: 46px; font-weight: 400; line-height: 1; color: #ff453a; }
+.wcal-lunar { font-size: 11.5px; font-weight: 500; white-space: nowrap; }
+.wcal-weeknum { font-size: 10px; color: rgba(255, 255, 255, 0.56); white-space: nowrap; }
+
+.wcal-right {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.wcal-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.wcal-tabs {
+  display: inline-flex;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  padding: 2px;
+}
+.wcal-tabs button {
+  padding: 2.5px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.62);
+}
+.wcal-tabs button.active {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-weight: 600;
+}
+.wcal-actions {
+  display: flex;
+  gap: 5px;
+}
+.wcal-circle-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.wcal-circle-btn.active {
+  background: var(--accent-blue);
+  color: #fff;
+}
+.wcal-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.wcal-quick-form {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.wcal-quick-form input {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(0, 0, 0, 0.3);
+  color: #fff;
+  font-size: 12px;
+  outline: none;
+}
+.wcal-quick-form button {
+  padding: 0 10px;
+  border-radius: 7px;
+  background: var(--accent-blue);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.wcal-todo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  overflow-y: auto;
+}
+.wcal-todo-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.wcal-todo-item span.done {
+  text-decoration: line-through;
+  opacity: 0.5;
+}
+
+/* 7. Calculator Widget (2x1 Exact #FD8501 Brand Orange + app_jsq.png Watermark) */
+.widget-calculator {
+  background: #FD8501;
+  box-shadow: 0 8px 18px rgba(253, 133, 1, 0.34);
+  padding: 0 12px 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #ffffff;
+}
+.wcalc-glyph {
+  width: 38px;
+  height: 38px;
+  object-fit: contain;
+  flex-shrink: 0;
+  z-index: 2;
+}
+.wcalc-label {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  z-index: 2;
+}
+.wcalc-watermark {
+  position: absolute;
+  right: -4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  opacity: 0.16;
+  pointer-events: none;
+}
+
+/* 8. Crystal Low-Blur Refractive Folder Widgets (2x2 & 2x1, blur 3px) */
+.widget-folder {
+  background: rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(calc(var(--blur-folders-radius) * var(--blur-folders-enabled) * var(--blur-enabled))) saturate(var(--liquid-saturation)) url(#tabos-liquid-square);
+  -webkit-backdrop-filter: blur(calc(var(--blur-folders-radius) * var(--blur-folders-enabled) * var(--blur-enabled))) saturate(var(--liquid-saturation));
+  border: var(--folder-liquid-glass-border-width) solid rgba(255, 255, 255, 0.44);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.5),
+    var(--shadow-widget);
+}
+.folder-2x2 {
+  padding: 10px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  gap: 8px;
+}
+.folder-2x1 {
+  padding: 8px 10px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-items: center;
+  gap: 7px;
+}
+.folder-mini-icon {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.folder-mini-icon svg,
+.folder-mini-icon img {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 11px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);
+}
+
+/* Folder Popup Modal */
+.folder-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 850;
+  background: rgba(0, 0, 0, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.folder-modal {
+  width: min(680px, 92vw);
+  min-height: 320px;
+  max-height: 78vh;
+  padding: 22px 26px 26px;
+  border-radius: 28px;
+  display: flex;
+  flex-direction: column;
+  animation: tabos-window-in 0.24s cubic-bezier(0.2, 0.9, 0.25, 1);
+}
+.folder-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.folder-title-input {
+  background: transparent;
+  border: none;
+  outline: none;
+  color: #ffffff;
+  font-size: 22px;
+  font-weight: 700;
+}
+.folder-add-btn {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+  font-size: 12.5px;
+}
+.folder-add-form {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.folder-add-form input {
+  flex: 1;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(0, 0, 0, 0.28);
+  color: #fff;
+  outline: none;
+}
+.folder-add-form button {
+  padding: 0 16px;
+  border-radius: 10px;
+  background: var(--accent-blue);
+  color: #fff;
+  font-weight: 600;
+}
+.folder-children-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 18px 14px;
+  overflow-y: auto;
+}
+.folder-child-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+.folder-child-icon {
+  width: 64px;
+  height: 64px;
+  transition: transform 0.16s;
+}
+.folder-child-item:hover .folder-child-icon {
+  transform: scale(1.07);
+}
+.folder-child-icon svg,
+.folder-child-icon img {
+  width: 100%;
+  height: 100%;
+  border-radius: 15px;
+}
+.folder-child-label {
+  font-size: 12.5px;
+  color: #ffffff;
+  text-align: center;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Context Menu */
+.context-menu {
+  position: fixed;
+  width: 218px;
+  padding: 6px;
+  border-radius: 14px;
+  z-index: 1500;
+}
+.size-chip-btn {
+  padding: 4px 7px;
+  border-radius: 7px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  font-size: 11.5px;
+  color: var(--text-primary);
+}
+.size-chip-btn.active,
+.size-chip-btn:hover {
+  background: var(--accent-blue);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+/* ==========================================================================
+   macOS 26 / 27 Liquid Glass Floating Window Chrome & Shared App Layouts
+   ========================================================================== */
+.app-window {
+  position: fixed;
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.app-window.is-maximized {
+  border-radius: 0;
+}
+
+.win-titlebar {
+  height: 44px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+  cursor: grab;
+  z-index: 3;
+}
+.win-titlebar:active {
+  cursor: grabbing;
+}
+
+.win-traffic-lights {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tl-btn {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 9px;
+  font-weight: 900;
+  color: transparent;
+  transition: color 0.12s, transform 0.12s;
+}
+.win-traffic-lights:hover .tl-btn {
+  color: rgba(0, 0, 0, 0.65);
+}
+.tl-close { background: #ff5f57; }
+.tl-min { background: #febc2e; }
+.tl-max { background: #28c840; }
+
+.win-title-text {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.win-content {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+  z-index: 3;
+}
+
+.win-resize-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 18px;
+  height: 18px;
+  cursor: nwse-resize;
+  z-index: 10;
+}
+
+.app-split-layout {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  overflow: hidden;
+}
+
+.app-sidebar {
+  width: 215px;
+  flex-shrink: 0;
+  background: var(--surface-sidebar);
+  backdrop-filter: blur(var(--blur-sidebar-radius));
+  padding: 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-y: auto;
+}
+
+html[data-window-style="mac26"] .app-sidebar {
+  margin: 8px 0 8px 8px;
+  border-radius: 13px;
+  border: 0.5px solid var(--border-subtle);
+}
+
+html[data-window-style="mac27"] .app-sidebar {
+  border-right: 1px solid var(--border-subtle);
+}
+
+.sidebar-group-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  padding: 8px 10px 3px;
+  text-transform: uppercase;
+}
+
+.sidebar-nav-btn {
+  width: 100%;
+  padding: 8px 11px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  color: var(--text-primary);
+  text-align: left;
+  transition: background 0.14s;
+}
+.sidebar-nav-btn:hover {
+  background: var(--surface-card-hover);
+}
+.sidebar-nav-btn.active {
+  background: var(--accent-blue);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.app-main-pane {
+  flex: 1;
+  min-width: 0;
+  padding: 18px 22px;
+  overflow-y: auto;
+}
+
+.glass-panel-card {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 13px;
+  padding: 14px 16px;
+  margin-bottom: 12px;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.setting-row:last-child {
+  border-bottom: none;
+}
+
+.apple-btn {
+  padding: 7px 14px;
+  border-radius: 9px;
+  background: var(--accent-blue);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  transition: filter 0.15s, transform 0.1s;
+}
+.apple-btn:hover { filter: brightness(1.1); }
+.apple-btn:active { transform: scale(0.97); }
+.apple-btn.secondary {
+  background: var(--surface-card-hover);
+  color: var(--text-primary);
+  border: 1px solid var(--border-subtle);
+}
+.apple-btn.danger {
+  background: var(--accent-red);
+}
+
+.apple-input {
+  height: 35px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-input);
+  color: var(--text-primary);
+  font-size: 13px;
+  outline: none;
+}
+.apple-input:focus {
+  border-color: var(--accent-blue);
+}
+
+.apple-switch {
+  position: relative;
+  width: 42px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(140, 145, 155, 0.35);
+  transition: background 0.2s;
+  flex-shrink: 0;
+}
+.apple-switch.on {
+  background: var(--accent-green);
+}
+.apple-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  transition: transform 0.2s;
+}
+.apple-switch.on::after {
+  transform: translateX(18px);
+}
+
+.pill-tabs {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--surface-input);
+}
+.pill-tabs button {
+  padding: 5px 12px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+.pill-tabs button.active {
+  background: var(--accent-blue);
+  color: #ffffff;
+  font-weight: 600;
+}

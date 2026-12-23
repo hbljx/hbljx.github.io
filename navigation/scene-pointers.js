@@ -17,7 +17,7 @@ export function mountScenePointers() {
  function size(){const dpr=Math.min(devicePixelRatio||1,2);canvas.width=Math.round(innerWidth*dpr);canvas.height=Math.round(innerHeight*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);}
  function clear(){cancelAnimationFrame(frame);frame=0;mode='';canvas.dataset.mode='';delete document.documentElement.dataset.aboutPointer;aboutEffects.reset();atlasEffects.reset();trail=[];particles=[];ctx.clearRect(0,0,innerWidth,innerHeight);}
  function choose(el){
-  if(document.documentElement.classList.contains('world-mode')||document.documentElement.dataset.siteStyle==='business'||!fine.matches||reduced.matches||document.hidden||!el||el.closest('dialog,.site-header,#business-shell'))return '';
+  if(document.documentElement.classList.contains('world-mode')||document.documentElement.dataset.siteStyle!=='craft'||!fine.matches||reduced.matches||document.hidden||!el||el.closest('dialog,.site-header,#business-shell,#liquid-shell'))return '';
   if(el.closest('.hero-stage.explore-ready'))return 'atlas';
   if(aboutSurface?.contains(el)&&projects)return y<projects.getBoundingClientRect().top?'journal':'clockwork';
   const scene=el.closest('.scene');return scene?modes[scene.dataset.room]||'':'';

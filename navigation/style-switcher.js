@@ -1,9 +1,12 @@
+import { prepareLiquidPortal, clearLiquidWarming } from './liquid-portal.js';
+
 const STYLE_KEY = 'li-site-style';
 const BIZ_THEME_KEY = 'li-biz-theme';
 const EFFECT_KEY = 'li-style-effects';
 const EFFECTS = ['pixels', 'iris', 'fold', 'ribbon', 'blinds'];
 let effectOrder;
 let activeTransition;
+let switchSeq = 0;
 
 // Shuffle once per tab, then rotate so any five consecutive switches are distinct.
 function nextStyleEffect() {
@@ -37,10 +40,19 @@ const META = {
     themeLight: '#ffffff',
     themeDark: '#101a2d',
   },
+  liquid: {
+    title: 'Li+ 液璃导航',
+    themeLight: '#0f172a',
+    themeDark: '#0f172a',
+  },
 };
 
+function normalizeStyle(value) {
+  return value === 'business' || value === 'liquid' ? value : 'craft';
+}
+
 export function getSiteStyle() {
-  return document.documentElement.dataset.siteStyle === 'business' ? 'business' : 'craft';
+  return normalizeStyle(document.documentElement.dataset.siteStyle);
 }
 
 export function getBizTheme() {
@@ -108,12 +120,14 @@ function setIrisOrigin(root, triggerEvent) {
 }
 
 export function switchSiteStyle(targetStyle, triggerEvent = null) {
-  const next = targetStyle === 'business' ? 'business' : 'craft';
+  const next = normalizeStyle(targetStyle);
   if (next === getSiteStyle()) return;
+  const seq = ++switchSeq;
 
   const applyChange = () => {
+    clearLiquidWarming();
     document.documentElement.dataset.siteStyle = next;
-    if (next === 'business') {
+    if (next !== 'craft') {
       delete document.documentElement.dataset.aboutPointer;
     }
     try { localStorage.setItem(STYLE_KEY, next); } catch {}
@@ -132,34 +146,57 @@ export function switchSiteStyle(targetStyle, triggerEvent = null) {
     });
   };
 
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || typeof document.startViewTransition !== 'function') {
-    applyChange();
-    return;
-  }
+  const runTransition = () => {
+    if (seq !== switchSeq) {
+      clearLiquidWarming();
+      return;
+    }
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches || typeof document.startViewTransition !== 'function') {
+      applyChange();
+      return;
+    }
 
-  const root = document.documentElement;
-  const effect = nextStyleEffect();
-  if (effect === 'iris') setIrisOrigin(root, triggerEvent);
-  root.dataset.styleEffect = effect;
-  root.classList.add('style-transitioning');
-  // Reversing before the first snapshot is ready aborts its ready promise.
-  activeTransition?.ready.catch(() => {});
-  const transition = document.startViewTransition(applyChange);
-  activeTransition = transition;
-  const cleanup = () => {
-    // A quick reverse click starts a new transition before this one finishes.
-    if (activeTransition !== transition) return;
-    activeTransition = null;
-    root.classList.remove('style-transitioning');
-    delete root.dataset.styleEffect;
-    root.style.removeProperty('--vt-origin');
-    root.style.removeProperty('--vt-radius');
+    const root = document.documentElement;
+    const effect = nextStyleEffect();
+    if (effect === 'iris') setIrisOrigin(root, triggerEvent);
+    root.dataset.styleEffect = effect;
+    root.classList.add('style-transitioning');
+    // Reversing before the first snapshot is ready aborts its ready promise.
+    activeTransition?.ready.catch(() => {});
+    const transition = document.startViewTransition(applyChange);
+    activeTransition = transition;
+    const cleanup = () => {
+      // A quick reverse click starts a new transition before this one finishes.
+      if (activeTransition !== transition) return;
+      activeTransition = null;
+      root.classList.remove('style-transitioning');
+      delete root.dataset.styleEffect;
+      root.style.removeProperty('--vt-origin');
+      root.style.removeProperty('--vt-radius');
+    };
+    transition.finished.then(cleanup, cleanup);
   };
-  transition.finished.then(cleanup, cleanup);
+
+  if (next === 'liquid') {
+    prepareLiquidPortal().then(runTransition, runTransition);
+  } else {
+    runTransition();
+  }
 }
 
 export function mountStyleSwitcher() {
   syncDocumentMeta(getSiteStyle(), getBizTheme());
+  window.__liSwitchSiteStyle = (style, coords) => switchSiteStyle(style, coords);
+
+  window.addEventListener('message', event => {
+    if (event.origin !== location.origin) return;
+    if (event.data?.type === 'li-switch-style' && event.data.style) {
+      switchSiteStyle(event.data.style, {
+        clientX: Number(event.data.clientX) || 0,
+        clientY: Number(event.data.clientY) || 0,
+      });
+    }
+  });
 
   document.addEventListener('click', async event => {
     let btn = event.target instanceof Element ? event.target.closest('[data-switch-style]') : null;

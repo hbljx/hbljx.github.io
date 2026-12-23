@@ -75,6 +75,9 @@ html[data-style-effect="ribbon"]::view-transition-image-pair(root) {
 html[data-style-effect="ribbon"][data-site-style="business"]::view-transition-image-pair(root) {
   background: linear-gradient(155deg, #a6f6ff, #42abff 42%, #1558de);
 }
+html[data-style-effect="ribbon"][data-site-style="liquid"]::view-transition-image-pair(root) {
+  background: linear-gradient(155deg, #d8f3ff, #60a5fa 42%, #8b5cf6);
+}
 html[data-style-effect="ribbon"]::view-transition-old(root) {
   animation-name: li-style-cut-out;
 }

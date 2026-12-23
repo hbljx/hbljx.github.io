@@ -1,0 +1,399 @@
+/**
+ * DesktopGrid Component:
+ * - 16x4 Dense Responsive Grid (Desktop Mode), Card Grid (Tabs Mode), Minimal Mode
+ * - HTML5 Drag-and-Drop Tile Reordering
+ * - Right-Click Context Menus (Desktop Wallpaper & Tile Layout Resize 1x1 | 1x2 | 2x1 | 2x2 | 2x3 | 2x4)
+ * - Folder Glass Popup Modal (2x2 游戏 & 2x1 杂七杂八)
+ */
+import { ref, computed } from '../../vendor/vue.esm-browser.prod.js';
+import {
+  state,
+  openApp,
+  handleDesktopItemClick,
+  moveItemToTrash,
+  savePages,
+  notify
+} from '../store/state.js';
+import { resolveIconSvg } from '../data/icons.js';
+import {
+  MusicWidget,
+  WeatherWidget,
+  ClockWidget,
+  NotesWidget,
+  WalletWidget,
+  CalendarWidget,
+  CalculatorWidget,
+  FolderWidget
+} from './Widgets.js';
+
+export const DesktopGrid = {
+  components: {
+    MusicWidget,
+    WeatherWidget,
+    ClockWidget,
+    NotesWidget,
+    WalletWidget,
+    CalendarWidget,
+    CalculatorWidget,
+    FolderWidget
+  },
+  setup() {
+    const draggingId = ref(null);
+    const folderNewTitle = ref('');
+    const folderNewUrl = ref('https://');
+    const showFolderAdd = ref(false);
+
+    const currentPage = computed(() =>
+      state.pages.find((p) => p.id === state.currentPageId) || state.pages[0]
+    );
+
+    function tileGridStyle(item) {
+      const w = item.w || 1;
+      const h = item.h || 1;
+      return {
+        gridColumn: `span ${w}`,
+        gridRow: `span ${h}`
+      };
+    }
+
+    /* Drag & Drop Reordering */
+    function onDragStart(e, item) {
+      if (state.settings.lockDesktop) {
+        e.preventDefault();
+        return;
+      }
+      draggingId.value = item.id;
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData(
+        'application/x-tabos-item',
+        JSON.stringify({ item, pageId: currentPage.value.id })
+      );
+    }
+
+    async function onDropOnTile(e, targetItem) {
+      e.preventDefault();
+      if (!draggingId.value || draggingId.value === targetItem.id) return;
+      const list = currentPage.value.items;
+      const fromIdx = list.findIndex((i) => i.id === draggingId.value);
+      const toIdx = list.findIndex((i) => i.id === targetItem.id);
+      if (fromIdx === -1 || toIdx === -1) return;
+      const [moved] = list.splice(fromIdx, 1);
+      list.splice(toIdx, 0, moved);
+      draggingId.value = null;
+      await savePages();
+    }
+
+    /* Context Menus */
+    function onDesktopContextMenu(e) {
+      e.preventDefault();
+      state.contextMenu.targetType = 'desktop';
+      state.contextMenu.targetItem = null;
+      positionContextMenu(e.clientX, e.clientY, 210, 340);
+    }
+
+    function onTileContextMenu(e, item) {
+      e.preventDefault();
+      e.stopPropagation();
+      state.contextMenu.targetType = 'item';
+      state.contextMenu.targetItem = item;
+      positionContextMenu(e.clientX, e.clientY, 220, 320);
+    }
+
+    function positionContextMenu(cx, cy, mw, mh) {
+      state.contextMenu.x = Math.min(cx, window.innerWidth - mw - 12);
+      state.contextMenu.y = Math.min(cy, window.innerHeight - mh - 12);
+      state.contextMenu.visible = true;
+    }
+
+    async function resizeItem(w, h) {
+      const item = state.contextMenu.targetItem;
+      if (!item) return;
+      item.w = w;
+      item.h = h;
+      if (item.kind === 'folder') {
+        item.folderStyle = w >= 2 && h === 1 ? '2x1' : '2x2';
+      }
+      state.contextMenu.visible = false;
+      await savePages();
+      notify('已更新网格尺寸', `${item.title} -> ${w}×${h}`);
+    }
+
+    async function moveItemToPage(destPageId) {
+      const item = state.contextMenu.targetItem;
+      state.contextMenu.visible = false;
+      if (!item || destPageId === currentPage.value.id) return;
+      const list = currentPage.value.items;
+      const idx = list.findIndex((i) => i.id === item.id);
+      if (idx === -1) return;
+      const [removed] = list.splice(idx, 1);
+      const dest = state.pages.find((p) => p.id === destPageId);
+      if (dest) dest.items.push(removed);
+      await savePages();
+      notify('已移动图标', `「${item.title}」已移至 ${dest?.name}`);
+    }
+
+    function openAddDialog(mode) {
+      state.contextMenu.visible = false;
+      state.addBookmarkModal.mode = mode;
+      state.addBookmarkModal.title = '';
+      state.addBookmarkModal.url = 'https://';
+      state.addBookmarkModal.glyph = '';
+      state.addBookmarkModal.visible = true;
+    }
+
+    function toggleFullscreen() {
+      state.contextMenu.visible = false;
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    }
+
+    async function addBookmarkToActiveFolder() {
+      const folder = state.activeFolder;
+      const title = folderNewTitle.value.trim();
+      const url = folderNewUrl.value.trim();
+      if (!folder || !title || !url) return;
+      folder.children = folder.children || [];
+      folder.children.push({
+        id: 'fc-' + Date.now(),
+        title,
+        kind: 'link',
+        url: /^https?:\/\//i.test(url) ? url : 'https://' + url,
+        color1: '#0a84ff',
+        color2: '#2563eb',
+        glyph: Array.from(title)[0]
+      });
+      folderNewTitle.value = '';
+      folderNewUrl.value = 'https://';
+      showFolderAdd.value = false;
+      await savePages();
+      notify('已添加到文件夹', title);
+    }
+
+    function onFolderChildClick(child) {
+      state.activeFolder = null;
+      handleDesktopItemClick(child);
+    }
+
+    function openExternal(url) {
+      if (url) window.open(url, '_blank', 'noopener');
+    }
+
+    return {
+      state,
+      currentPage,
+      showFolderAdd,
+      folderNewTitle,
+      folderNewUrl,
+      tileGridStyle,
+      resolveIconSvg,
+      handleDesktopItemClick,
+      moveItemToTrash,
+      onDragStart,
+      onDropOnTile,
+      onDesktopContextMenu,
+      onTileContextMenu,
+      resizeItem,
+      moveItemToPage,
+      openAddDialog,
+      toggleFullscreen,
+      addBookmarkToActiveFolder,
+      onFolderChildClick,
+      openExternal,
+      openApp
+    };
+  },
+  template: `
+    <div style="width:100%;flex:1;display:flex;flex-direction:column;align-items:center;" @contextmenu="onDesktopContextMenu">
+      <!-- Mode 1: Apple 16x4 Dense Widget & Icon Grid -->
+      <div v-if="state.settings.desktopMode === 'desktop'" class="desk-grid">
+        <div
+          v-for="item in currentPage.items"
+          :key="item.id"
+          class="desk-tile"
+          :class="{
+            'is-jiggling': state.editJiggleMode,
+            'is-widget-interactive': item.kind === 'widget'
+          }"
+          :style="tileGridStyle(item)"
+          draggable="true"
+          @dragstart="onDragStart($event, item)"
+          @dragover.prevent
+          @drop="onDropOnTile($event, item)"
+          @contextmenu="onTileContextMenu($event, item)"
+        >
+          <button
+            v-if="state.editJiggleMode && item.appId !== 'settings'"
+            class="tile-delete-btn"
+            @click.stop="moveItemToTrash(item)"
+            title="移入废纸篓"
+          >−</button>
+
+          <div class="tile-body">
+            <!-- Widgets -->
+            <MusicWidget v-if="item.kind === 'widget' && item.widgetType === 'music'" />
+            <WeatherWidget v-else-if="item.kind === 'widget' && item.widgetType === 'weather'" />
+            <ClockWidget v-else-if="item.kind === 'widget' && item.widgetType === 'clock'" />
+            <NotesWidget v-else-if="item.kind === 'widget' && item.widgetType === 'notes'" />
+            <WalletWidget v-else-if="item.kind === 'widget' && item.widgetType === 'wallet'" />
+            <CalendarWidget v-else-if="item.kind === 'widget' && item.widgetType === 'calendar'" />
+            <CalculatorWidget v-else-if="item.kind === 'widget' && item.widgetType === 'calculator'" />
+
+            <!-- Folders (2x2 & 2x1) -->
+            <FolderWidget
+              v-else-if="item.kind === 'folder'"
+              :item="item"
+              @click="handleDesktopItemClick(item)"
+            />
+
+            <!-- 1x1 or Resized App / Bookmark Squircle Icon -->
+            <div
+              v-else
+              class="app-icon-box"
+              :style="state.settings.iconBgEnabled ? 'background:rgba(255,255,255,0.14);padding:5px;' : ''"
+              @click="handleDesktopItemClick(item)"
+            >
+              <div v-html="resolveIconSvg(item)" style="width:100%;height:100%;"></div>
+              <span v-if="item.badge" class="icon-badge">{{ item.badge }}</span>
+            </div>
+          </div>
+
+          <div class="tile-caption">{{ item.title }}</div>
+        </div>
+      </div>
+
+      <!-- Mode 2: Clean Bookmark Cards (标签模式) -->
+      <div v-else-if="state.settings.desktopMode === 'tabs'" class="tabs-mode-grid">
+        <div
+          v-for="item in currentPage.items"
+          :key="item.id"
+          class="tab-mode-card liquid-glass"
+          @click="handleDesktopItemClick(item)"
+          @contextmenu="onTileContextMenu($event, item)"
+        >
+          <div class="tab-mode-icon" v-html="resolveIconSvg(item)"></div>
+          <div style="min-width:0;">
+            <div style="font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ item.title }}</div>
+            <div style="font-size:11.5px;color:var(--text-secondary);">
+              {{ item.kind === 'folder' ? (item.children?.length + ' 个收纳项') : (item.url ? '外部网站 ↗' : '系统应用') }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mode 3: Minimal Mode (简洁模式 — clean wallpaper + clock + search only) -->
+      <div v-else style="margin-top:16px;font-size:12.5px;color:rgba(255,255,255,0.72);text-shadow:0 1px 4px rgba(0,0,0,0.4);">
+        当前为简洁模式 · 点击上方时间或通过顶栏「显示」切回桌面模式
+      </div>
+    </div>
+
+    <!-- Folder Popup Overlay (2x2 游戏 & 2x1 杂七杂八) -->
+    <div v-if="state.activeFolder" class="folder-overlay" @click="state.activeFolder = null; showFolderAdd = false">
+      <div class="folder-modal folder-popup-glass" @click.stop>
+        <div class="folder-modal-header">
+          <input
+            v-model="state.activeFolder.title"
+            @change="savePages()"
+            class="folder-title-input"
+            title="点击可重命名文件夹"
+          />
+          <button class="folder-add-btn" @click="showFolderAdd = !showFolderAdd">＋ 添加网址</button>
+        </div>
+
+        <form v-if="showFolderAdd" class="folder-add-form" @submit.prevent="addBookmarkToActiveFolder">
+          <input v-model="folderNewTitle" placeholder="网站名称" required />
+          <input v-model="folderNewUrl" placeholder="https://example.com" required />
+          <button type="submit">添加</button>
+        </form>
+
+        <div class="folder-children-grid">
+          <div
+            v-for="child in state.activeFolder.children"
+            :key="child.id"
+            class="folder-child-item"
+            @click="onFolderChildClick(child)"
+          >
+            <div class="folder-child-icon" v-html="resolveIconSvg(child)"></div>
+            <span class="folder-child-label">{{ child.title }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right-Click Context Menu -->
+    <div
+      v-if="state.contextMenu.visible"
+      class="context-menu menu-dropdown-glass"
+      :style="{ left: state.contextMenu.x + 'px', top: state.contextMenu.y + 'px' }"
+      @click.stop
+    >
+      <!-- Empty Wallpaper Context Menu -->
+      <template v-if="state.contextMenu.targetType === 'desktop'">
+        <button class="menu-item" @click="state.contextMenu.visible=false; openApp('files')"><span>打开访达</span></button>
+        <button class="menu-item" @click="openAddDialog('bookmark')"><span>添加标签 (自定义网址)…</span></button>
+        <button class="menu-item" @click="openAddDialog('folder')"><span>新建文件夹…</span></button>
+        <div class="menu-divider"></div>
+        <button class="menu-item" @click="state.contextMenu.visible=false; state.displayGridModal=true"><span>显示与网格…</span></button>
+        <button class="menu-item" @click="state.contextMenu.visible=false; openApp('wallpaper')"><span>更换壁纸…</span></button>
+        <button class="menu-item" @click="state.contextMenu.visible=false; openApp('taskmgr')"><span>任务管理器</span></button>
+        <button class="menu-item" @click="toggleFullscreen"><span>全屏显示</span></button>
+        <div class="menu-divider"></div>
+        <button class="menu-item" @click="state.contextMenu.visible=false; state.editJiggleMode=!state.editJiggleMode">
+          <span>{{ state.editJiggleMode ? '完成图标整理' : '整理图标 (抖动编辑)' }}</span>
+        </button>
+        <button class="menu-item" @click="state.contextMenu.visible=false; state.settings.desktopMode = state.settings.desktopMode === 'minimal' ? 'desktop' : 'minimal'">
+          <span>{{ state.settings.desktopMode === 'minimal' ? '退出简洁模式' : '简洁模式' }}</span>
+        </button>
+      </template>
+
+      <!-- App Icon / Widget / Folder Context Menu -->
+      <template v-else-if="state.contextMenu.targetItem">
+        <div style="padding:5px 11px;font-size:11.5px;font-weight:700;color:var(--text-secondary);">
+          {{ state.contextMenu.targetItem.title }}
+        </div>
+        <button class="menu-item" @click="handleDesktopItemClick(state.contextMenu.targetItem); state.contextMenu.visible=false">
+          <span>打开</span>
+        </button>
+        <button
+          v-if="state.contextMenu.targetItem.url"
+          class="menu-item"
+          @click="openExternal(state.contextMenu.targetItem.url); state.contextMenu.visible=false"
+        >
+          <span>新窗口打开 ↗</span>
+        </button>
+        <div class="menu-divider"></div>
+        <div style="padding:4px 11px;font-size:11px;color:var(--text-muted);">网格尺寸布局</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px 8px 6px;">
+          <button
+            v-for="sz in [[1,1],[2,1],[2,2],[3,2],[4,2],[1,2]]"
+            :key="sz.join('x')"
+            class="size-chip-btn"
+            :class="{ active: (state.contextMenu.targetItem.w||1)===sz[0] && (state.contextMenu.targetItem.h||1)===sz[1] }"
+            @click="resizeItem(sz[0], sz[1])"
+          >{{ sz[0] }}×{{ sz[1] }}</button>
+        </div>
+        <div class="menu-divider"></div>
+        <div style="padding:4px 11px;font-size:11px;color:var(--text-muted);">移动到页面</div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px;padding:2px 8px 6px;">
+          <button
+            v-for="pg in state.pages"
+            :key="pg.id"
+            class="size-chip-btn"
+            :class="{ active: pg.id === state.currentPageId }"
+            @click="moveItemToPage(pg.id)"
+          >{{ pg.name }}</button>
+        </div>
+        <div class="menu-divider"></div>
+        <button
+          class="menu-item"
+          style="color:#ff453a;"
+          @click="moveItemToTrash(state.contextMenu.targetItem); state.contextMenu.visible=false"
+        >
+          <span>移入废纸篓</span>
+        </button>
+      </template>
+    </div>
+  `
+};

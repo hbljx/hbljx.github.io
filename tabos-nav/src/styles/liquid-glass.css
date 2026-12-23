@@ -1,0 +1,116 @@
+/* ==========================================================================
+   TabOS Apple Liquid Glass Material Engine (Exact ios.25pan.com Calibration)
+   ========================================================================== */
+
+.liquid-glass {
+  position: relative;
+  backdrop-filter: blur(calc(var(--blur-window-radius) * var(--blur-enabled))) saturate(var(--liquid-saturation));
+  -webkit-backdrop-filter: blur(calc(var(--blur-window-radius) * var(--blur-enabled))) saturate(var(--liquid-saturation));
+  background: var(--surface-window);
+  border: 0.5px solid var(--border-subtle);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, calc(var(--liquid-highlight-opacity) * 0.85)),
+    inset 1px 0 0 0 rgba(255, 255, 255, calc(var(--liquid-highlight-opacity) * 0.32)),
+    inset 0 -1px 0 0 rgba(255, 255, 255, 0.08),
+    var(--shadow-window);
+}
+
+html[data-liquid-glass="refractive"] .liquid-glass::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, calc(var(--liquid-highlight-opacity) * 0.92)) 0%,
+    rgba(255, 255, 255, 0.1) 34%,
+    rgba(255, 255, 255, 0.02) 66%,
+    rgba(255, 255, 255, calc(var(--liquid-highlight-opacity) * 0.42)) 100%
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  z-index: 2;
+}
+
+html[data-glass-disabled="true"] .liquid-glass,
+html[data-glass-disabled="true"] .dock-glass-surface,
+html[data-glass-disabled="true"] .menu-dropdown-glass,
+html[data-glass-disabled="true"] .folder-popup-glass {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--surface-window-solid) !important;
+}
+
+/* Crystal Low-Blur Refractive Dock (matches .web-liquid-glass--dock: blur 2px, tintWeight 0.42) */
+.dock-glass-surface {
+  position: relative;
+  background: rgba(255, 255, 255, calc(var(--dock-opacity) * 0.42));
+  backdrop-filter: blur(calc(var(--blur-dock-radius) * var(--blur-dock-enabled) * var(--blur-enabled))) saturate(var(--liquid-saturation)) url(#tabos-liquid-bar);
+  -webkit-backdrop-filter: blur(calc(var(--blur-dock-radius) * var(--blur-dock-enabled) * var(--blur-enabled))) saturate(var(--liquid-saturation));
+  border: var(--dock-liquid-glass-border-width) solid rgba(255, 255, 255, 0.46);
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.58),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.14),
+    0 12px 30px rgba(0, 0, 0, 0.24),
+    0 2px 8px rgba(0, 0, 0, 0.14);
+}
+
+.menu-dropdown-glass {
+  background: var(--surface-menu);
+  backdrop-filter: blur(calc(var(--blur-menu-radius) * var(--blur-enabled))) saturate(var(--liquid-saturation));
+  -webkit-backdrop-filter: blur(calc(var(--blur-menu-radius) * var(--blur-enabled))) saturate(var(--liquid-saturation));
+  border: 0.5px solid var(--border-subtle);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    0 18px 46px rgba(0, 0, 0, 0.38),
+    0 2px 8px rgba(0, 0, 0, 0.2);
+}
+
+.folder-popup-glass {
+  background: rgba(38, 40, 46, 0.66);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border: 0.5px solid rgba(255, 255, 255, 0.32);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.32),
+    0 28px 70px rgba(0, 0, 0, 0.46);
+}
+
+@keyframes tabos-window-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.86) translateY(24px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes tabos-genie-minimize {
+  0% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.18, 0.08) translateY(420px);
+  }
+}
+
+.window-anim-enter {
+  animation: tabos-window-in var(--window-genie-duration) cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+.window-anim-minimizing {
+  animation: tabos-genie-minimize var(--window-genie-duration) cubic-bezier(0.4, 0, 0.7, 0.95) forwards;
+  pointer-events: none;
+}
+
+html[data-reduce-motion="true"] * {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}

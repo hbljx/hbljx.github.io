@@ -72,6 +72,50 @@ for (const name of ['data', 'business-sources', 'portal-worlds', 'music-playlist
   data.set(path, emit(path, JSON.stringify(JSON.parse(read(path)))));
 }
 
+// Build standalone TabOS liquid-glass desktop assets into dist/tabos-nav/.
+{
+  const tabosCssSource = [
+    'tabos-nav/vendor/leaflet.css',
+    'tabos-nav/src/styles/variables.css',
+    'tabos-nav/src/styles/liquid-glass.css',
+    'tabos-nav/src/styles/desktop.css',
+    'tabos-nav/src/styles/apps.css',
+  ].map(read).join('\n');
+  const { code: minTabosCss } = await transform(tabosCssSource, { loader: 'css', minify: true, charset: 'utf8', target });
+  const tabosCssUrl = './' + emit('tabos-nav/tabos.bundle.css', minTabosCss).slice('tabos-nav/'.length);
+
+  const hash8 = content => createHash('sha256').update(content).digest('hex').slice(0, 8).toUpperCase();
+  const { code: minLunar } = await transform(read('tabos-nav/vendor/lunar.js'), { loader: 'js', minify: true, charset: 'utf8', target });
+  const lunarFile = `vendor/lunar-${hash8(minLunar)}.js`;
+  emit('tabos-nav/' + lunarFile, minLunar);
+
+  const leafletSrc = read('tabos-nav/vendor/leaflet.js');
+  const leafletFile = `vendor/leaflet-${hash8(leafletSrc)}.js`;
+  emit('tabos-nav/' + leafletFile, leafletSrc);
+
+  const tabosJs = await build({
+    entryPoints: ['tabos-nav/src/main.js'],
+    outdir: 'dist/tabos-nav',
+    entryNames: '[name]-[hash]',
+    bundle: true,
+    format: 'esm',
+    minify: true,
+    charset: 'utf8',
+    target,
+    metafile: true,
+  });
+  const tabosMain = Object.keys(tabosJs.metafile.outputs)
+    .find(path => path.endsWith('.js'))
+    .slice('dist/tabos-nav/'.length);
+
+  const tabosHtml = read('tabos-nav/index.html')
+    .replace(/(?:\s*<link rel="stylesheet" href="\.\/[^"]+" \/>)+/, `\n  <link rel="stylesheet" href="${tabosCssUrl}" />`)
+    .replace('./vendor/lunar.js', './' + lunarFile)
+    .replace('./vendor/leaflet.js', './' + leafletFile)
+    .replace('./src/main.js', './' + tabosMain);
+  data.set('tabos-nav/index.html', emit('tabos-nav/index.html', tabosHtml));
+}
+
 let index = read('index.html');
 // The 3D entry shares index.html but never uses the flat homepage's profile
 // or footer. Ship them with the existing home entry, without another request.

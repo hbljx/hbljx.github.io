@@ -1,0 +1,180 @@
+:root {
+  --app-viewport-width: 100vw;
+  --app-viewport-height: 100vh;
+  --app-window-viewport-top: 28px;
+  --font-family-system: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  --font-family-rounded: "SF Pro Rounded", "Nunito", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-family-serif: "New York", "Songti SC", "STSong", "Noto Serif SC", Georgia, serif;
+  --font-family-mono: "SF Mono", "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+  --font-family-current: var(--font-family-system);
+
+  /* Desktop Grid & Squircle Geometry (calibrated to ios.25pan.com) */
+  --grid-cols: 16;
+  --cell-size: clamp(66px, 5.05vw, 80px);
+  --grid-gap-x: clamp(5px, 0.45vw, 8px);
+  --grid-gap-y: clamp(10px, 1.05vh, 14px);
+  --desk-icon-squircle-percent: 22.5%;
+  --desk-icon-radius: 22.5%;
+  --desk-widget-radius: 19px;
+  --desk-label-font-size: 11.5px;
+  --desk-icon-background-enabled: 0;
+
+  /* Wallpaper Filters */
+  --wallpaper-blur: 0px;
+  --wallpaper-brightness: 1;
+  --wallpaper-saturate: 1;
+  --wallpaper-scale: 1;
+  --screen-brightness: 1;
+  --eyecare-opacity: 0;
+
+  /* Exact TabOS 1.0.6 Opacities */
+  --window-opacity: 0.65;
+  --sidebar-opacity: 0.65;
+  --dock-opacity: 0.5;
+  --dialog-opacity: 0.9;
+  --menu-opacity: 0.65;
+
+  /* Exact TabOS 1.0.6 Blur & Border Radii (low-blur high-refraction crystal!) */
+  --blur-enabled: 1;
+  --blur-dock-enabled: 1;
+  --blur-dock-radius: 2px;
+  --dock-liquid-glass-border-width: 0.5px;
+  --blur-folders-enabled: 1;
+  --blur-folders-radius: 3px;
+  --folder-liquid-glass-border-width: 0.5px;
+  --blur-search-enabled: 1;
+  --blur-search-radius: 3px;
+  --blur-window-radius: 20px;
+  --blur-sidebar-radius: 40px;
+  --blur-dialog-radius: 20px;
+  --blur-menu-radius: 20px;
+
+  /* Liquid Glass Material Parameters */
+  --liquid-refraction-strength: 24;
+  --liquid-saturation: 135%;
+  --liquid-highlight-opacity: 0.46;
+  --window-genie-duration: 350ms;
+
+  /* Dark Theme Semantic Tokens */
+  --surface-window: rgba(32, 34, 40, var(--window-opacity));
+  --surface-window-solid: #1e2026;
+  --surface-sidebar: rgba(52, 52, 55, var(--sidebar-opacity));
+  --surface-card: rgba(255, 255, 255, 0.07);
+  --surface-card-hover: rgba(255, 255, 255, 0.12);
+  --surface-input: rgba(0, 0, 0, 0.25);
+  --surface-menu: rgba(34, 36, 42, var(--menu-opacity));
+  --surface-dialog: rgba(32, 34, 40, var(--dialog-opacity));
+  --text-primary: rgba(255, 255, 255, 0.95);
+  --text-secondary: rgba(255, 255, 255, 0.68);
+  --text-muted: rgba(255, 255, 255, 0.45);
+  --border-subtle: rgba(255, 255, 255, 0.14);
+  --border-highlight: rgba(255, 255, 255, 0.36);
+  --accent-blue: #0a84ff;
+  --accent-green: #30d158;
+  --accent-red: #ff453a;
+  --accent-orange: #ff9f0a;
+  --accent-purple: #bf5af2;
+  --shadow-window: 0 26px 70px rgba(0, 0, 0, 0.46), 0 4px 18px rgba(0, 0, 0, 0.22);
+  --shadow-widget: 0 6px 18px rgba(0, 0, 0, 0.18), 0 1px 4px rgba(0, 0, 0, 0.12);
+
+  /* Custom macOS-style Crisp SVG Cursors */
+  --tabos-cursor-default: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M4 2.5v16.2l4.1-3.9 2.7 5.8 2.3-1.1-2.7-5.7 5.6-.4z' fill='%23111' stroke='%23fff' stroke-width='1.5' stroke-linejoin='round'/%3E%3C/svg%3E") 4 2, default;
+  --tabos-cursor-pointer: pointer;
+}
+
+html[data-theme="light"] {
+  --surface-window: rgba(246, 247, 251, var(--window-opacity));
+  --surface-window-solid: #f4f5f8;
+  --surface-sidebar: rgba(235, 237, 244, var(--sidebar-opacity));
+  --surface-card: rgba(0, 0, 0, 0.045);
+  --surface-card-hover: rgba(0, 0, 0, 0.08);
+  --surface-input: rgba(0, 0, 0, 0.06);
+  --surface-menu: rgba(248, 249, 252, var(--menu-opacity));
+  --surface-dialog: rgba(248, 249, 252, var(--dialog-opacity));
+  --text-primary: rgba(18, 20, 26, 0.94);
+  --text-secondary: rgba(28, 30, 38, 0.66);
+  --text-muted: rgba(28, 30, 38, 0.44);
+  --border-subtle: rgba(0, 0, 0, 0.1);
+  --border-highlight: rgba(255, 255, 255, 0.72);
+  --shadow-window: 0 24px 64px rgba(0, 0, 0, 0.22), 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+
+html[data-cursor="mac"] body {
+  cursor: var(--tabos-cursor-default);
+}
+
+html[data-color-mode="vivid"] #app {
+  filter: saturate(1.18) contrast(1.03);
+}
+html[data-color-mode="soft"] #app {
+  filter: saturate(0.86) contrast(0.97);
+}
+html[data-color-mode="natural"] #app {
+  filter: sepia(0.06) saturate(0.96);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body, #app {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--font-family-current);
+  color: var(--text-primary);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+input, textarea, [contenteditable="true"], .selectable-text {
+  user-select: text;
+}
+
+button, input, select, textarea {
+  font-family: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(150, 155, 165, 0.32);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(150, 155, 165, 0.55);
+}
+
+@media (max-width: 1180px) {
+  :root {
+    --grid-cols: 12;
+    --cell-size: clamp(64px, 6.4vw, 76px);
+  }
+}
+@media (max-width: 860px) {
+  :root {
+    --grid-cols: 8;
+    --cell-size: clamp(62px, 9.5vw, 74px);
+  }
+}
+@media (max-width: 560px) {
+  :root {
+    --grid-cols: 4;
+    --cell-size: clamp(66px, 19vw, 78px);
+  }
+}

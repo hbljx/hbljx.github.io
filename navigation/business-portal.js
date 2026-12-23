@@ -96,12 +96,14 @@ function header() {
         <button data-find aria-label="站内查找" title="站内查找 (Ctrl K)">${icon('search')}<span>站内查找</span><kbd>Ctrl K</kbd></button>
         <button data-theme></button>
         <button data-menu aria-expanded="false" aria-controls="biz-mobile" aria-label="导航菜单">${icon('menu')}</button>
+        <button data-switch-style="liquid" aria-label="切换为液璃风格">${icon('sparkles')}液璃风格</button>
         <button data-switch-style="craft" aria-label="切换为我的世界像素风格">${icon('box')}像素风格</button>
       </div>
       <div id="biz-mobile" hidden>
         <button data-feature hidden>${icon('columns-3')}同题对读</button>
         <button data-category="starred">${icon('star')}我的收藏</button>
         <a href="?view=3d">${icon('box')}3D 家园</a>
+        <button data-switch-style="liquid">${icon('sparkles')}液璃风格</button>
         <button data-theme></button>
       </div>
     </div>
@@ -561,6 +563,7 @@ function createPortal() {
       ...Array.from(choices.values(), cat => [cat.title, cat.icon, `data-category="${escape(cat.id)}"`]),
       ['我的收藏', 'star', 'data-category="starred"'],
       [getBizTheme() === 'dark' ? '浅色模式' : '深色模式', 'moon', 'data-theme-toggle'],
+      ['切换到液璃风格', 'sparkles', 'data-switch-style="liquid"'],
       ['切换到像素风格', 'box', 'data-switch-style="craft"'],
       ['3D 家园', 'box', 'href="?view=3d"'],
       ...layouts.map(([id, symbol, label]) => [label, symbol, `data-layout="${id}"`]),

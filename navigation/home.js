@@ -13,6 +13,7 @@ import { mountIslandMap } from './island-map.js';
 import { mountMusicPlayer } from './music-player.js';
 import { mountStyleSwitcher } from './style-switcher.js';
 import { mountBusinessPortal } from './business-portal.js';
+import { mountLiquidPortal } from './liquid-portal.js';
 
 const backToTop = document.querySelector('#back-to-top');
 const footerTop = document.querySelector('.home-footer .footer-top');
@@ -58,6 +59,7 @@ mountIslandMap();
 mountMusicPlayer(document.querySelector('#flat-home'));
 mountStyleSwitcher();
 mountBusinessPortal();
+mountLiquidPortal();
 
 const hero = document.querySelector('.hero');
 const stage = document.querySelector('.hero-stage');
@@ -88,7 +90,7 @@ function updateScene() {
 }
 function render() {
   frame = 0;
-  if (!visible || document.hidden || document.documentElement.dataset.siteStyle === 'business') return;
+  if (!visible || document.hidden || document.documentElement.dataset.siteStyle !== 'craft') return;
   const next = reduced.matches ? 1 : clamp(scrollY / scrollRange);
   if (next !== progress) {
     progress = next;

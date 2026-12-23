@@ -21,6 +21,7 @@ const browser = await chromium.launch({ channel: 'chrome', args })
 try {
   for (const [mode, path, width] of [
     ['home', '/', 1280], ['business', '/project/?style=business', 1280],
+    ['liquid', '/project/?style=liquid', 1280],
     ['profile', '/project/about.html', 390], ['directory', '/project/directory.html?zone=blog', 390],
     ['3D', '/project/?view=3d', 390],
   ]) {
@@ -31,8 +32,12 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     await page.route('**/*', async route => {
       const url = route.request().url();
+      if (mode === 'liquid' && !url.startsWith('http://127.0.0.1')) return route.abort();
       const name = url.startsWith(base) && decodeURIComponent(url.slice(base.length).split('?')[0] || 'index.html');
       if (mode === 'business' && name === 'navigation/data.json') errors.push('Unexpected pixel directory request ' + url);
+      if (mode === 'liquid' && (name === 'navigation/data.json' || name === 'navigation/business-sources.json')) {
+        errors.push('Unexpected non-liquid directory request ' + url);
+      }
       const file = name && resolve(root, name);
       if (!file || !file.startsWith(resolve(root) + sep) || !statSync(file, { throwIfNoEntry: false })?.isFile()) {
         errors.push('Unexpected request ' + url);
@@ -58,6 +63,11 @@ try {
       const cards = page.locator('#business-shell .biz-card:visible');
       await cards.first().waitFor();
       assert.equal(await cards.count(), 6, 'The Pages project subpath must load six business cards');
+    } else if (mode === 'liquid') {
+      const frame = page.frameLocator('#liquid-shell iframe.liquid-frame');
+      await frame.locator('.tabos-root .desktop-workspace').waitFor();
+      assert.equal(await frame.locator('.tabos-style-switcher [data-switch-style]').count(), 2);
+      assert(!scripts.some(name => name.includes('/main-L') || name.includes('world-entry')), 'Liquid loaded the 3D world');
     } else if (mode === 'directory') {
       await page.waitForSelector('body[data-ready="true"] .site-card');
     } else {

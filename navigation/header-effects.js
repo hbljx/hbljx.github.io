@@ -27,7 +27,7 @@ export function mountHeaderEffects() {
 
   function render() {
     frame = 0;
-    if (document.hidden || document.documentElement.dataset.siteStyle === 'business') return;
+    if (document.hidden || document.documentElement.dataset.siteStyle !== 'craft') return;
     header.classList.toggle('is-scrolled', scrollY > 40);
     const bounds = header.getBoundingClientRect();
     if (!bounds.width) return;

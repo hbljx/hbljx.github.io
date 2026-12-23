@@ -25,7 +25,7 @@
   <link rel="stylesheet" blocking="render" href="navigation/home.base.bundle.css?v=baf1b424f5d3">
   <link rel="stylesheet" blocking="render" href="navigation/home.scenes.bundle.css?v=e4fdacf56d02">
   <link rel="stylesheet" blocking="render" href="navigation/home.effects.bundle.css?v=e2f649bd5c37">
-  <link rel="stylesheet" blocking="render" href="navigation/home.theme.bundle.css?v=9e9105ecb981">
+  <link rel="stylesheet" blocking="render" href="navigation/home.theme.bundle.css?v=b1c04cd4d058">
 </noscript>
 <style>
   html.world-mode{background:#7fb2e8}
@@ -50,7 +50,7 @@
   }
   // Start downloads before CSS or the body can block discovery. Execute after parsing.
   const isWorld = document.documentElement.classList.contains('world-mode');
-  const homeEntry = isWorld ? './navigation/world-entry.js' : './navigation/home.bundle.js?v=328386b39fb9';
+  const homeEntry = isWorld ? './navigation/world-entry.js' : './navigation/home.bundle.js?v=6df59c1c7102';
   let worldStyles, heroImage;
   if (location.protocol !== 'file:') {
     const modules = [homeEntry];
@@ -101,8 +101,8 @@
       }
     }
     let s = params.get('style'), t;
-    try { s = s === 'business' || s === 'craft' ? s : localStorage.getItem('li-site-style'); t = localStorage.getItem('li-biz-theme'); } catch {}
-    document.documentElement.dataset.siteStyle = s === 'business' ? 'business' : 'craft';
+    try { s = s === 'business' || s === 'liquid' || s === 'craft' ? s : localStorage.getItem('li-site-style'); t = localStorage.getItem('li-biz-theme'); } catch {}
+    document.documentElement.dataset.siteStyle = s === 'business' || s === 'liquid' ? s : 'craft';
     document.documentElement.dataset.bizTheme = t === 'dark' ? 'dark' : 'light';
     // Choose before first paint. Each tab starts randomly, then alternates on homepage loads.
     const headerKey = 'li-home-header';
@@ -202,6 +202,7 @@
     <a class="about-nav" href="#scene-about-us"><img loading="lazy" src="assets/bookmark-icons/heart.webp" alt="" width="20" height="20">关于我们</a>
     <a class="world-link" href="?view=3d"><span class="cube-mark" aria-hidden="true"></span><span>进入3D世界</span><span aria-hidden="true">↗</span></a>
   </div>
+  <button type="button" class="style-switch-craft style-switch-liquid" data-switch-style="liquid" aria-label="切换为液璃风格"><span class="liquid-mark-icon" aria-hidden="true"></span><span>液璃风格</span></button>
   <button type="button" class="style-switch-craft" data-switch-style="business" aria-label="切换为商务风格"><span class="biz-mark-icon" aria-hidden="true"></span><span>商务风格</span></button>
 </header>
 <main id="flat-home">
