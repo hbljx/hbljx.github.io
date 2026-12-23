@@ -26,12 +26,11 @@ export const TopMenuBar = {
     });
 
     const menuConfigs = computed(() => ({
-      tabos: {
+      system: {
         left: 14,
         items: [
           { label: '设置…', shortcut: '⌘,', action: () => openApp('settings', { settingsTab: 'wallpaper' }) },
-          { label: '锁屏', shortcut: '⌃⌘Q', action: () => { state.isScreenLocked = true; } },
-          { label: '登录 TabOS 账号', action: () => { state.showAuthModal = true; } },
+          { label: '锁屏', action: () => openApp('lockscreen') },
           { divider: true },
           { label: '任务管理器', action: () => openApp('taskmgr') },
           { label: state.editJiggleMode ? '完成图标整理' : '整理图标', action: () => { state.editJiggleMode = !state.editJiggleMode; } },
@@ -96,7 +95,7 @@ export const TopMenuBar = {
       help: {
         left: 296,
         items: [
-          { label: '系统公告 & 赞助说明', action: () => { state.showAnnouncement = true; } },
+          { label: '系统说明', action: () => { state.showAnnouncement = true; } },
           { label: '桌面交互引导', action: () => { state.showOobeGuide = true; } }
         ]
       }
@@ -156,22 +155,13 @@ export const TopMenuBar = {
       window.location.href = new URL('../?view=3d', window.location.href).href;
     }
 
-    function switchSiteStyle(targetStyle, event = null) {
-      state.activeTopMenu = null;
-      const btn = event?.currentTarget;
-      const rect = btn?.getBoundingClientRect?.();
-      const clientX = typeof event?.clientX === 'number' && (event.clientX || event.clientY)
-        ? event.clientX
-        : rect ? rect.left + rect.width / 2 : window.innerWidth - 64;
-      const clientY = typeof event?.clientY === 'number' && (event.clientX || event.clientY)
-        ? event.clientY
-        : rect ? rect.top + rect.height / 2 : 14;
+    function switchSiteStyle(targetStyle) {
       try {
         if (window.parent && window.parent !== window) {
           if (typeof window.parent.__liSwitchSiteStyle === 'function') {
-            window.parent.__liSwitchSiteStyle(targetStyle, { clientX, clientY });
+            window.parent.__liSwitchSiteStyle(targetStyle);
           } else {
-            window.parent.postMessage({ type: 'li-switch-style', style: targetStyle, clientX, clientY }, window.location.origin);
+            window.parent.postMessage({ type: 'li-switch-style', style: targetStyle }, window.location.origin);
           }
           return;
         }
@@ -192,15 +182,13 @@ export const TopMenuBar = {
       toggleAiIsland,
       toggleControlCenter,
       toggleBattery,
-      enter3DWorld,
-      switchSiteStyle,
       openApp
     };
   },
   template: `
     <header class="top-menubar" @click.stop>
       <div class="menubar-left">
-        <button class="menubar-btn" style="padding:0 6px;" :class="{ 'is-active': state.activeTopMenu === 'tabos' }" @click="toggleMenu('tabos')" title="TabOS 系统菜单">
+        <button class="menubar-btn" style="padding:0 6px;" :class="{ 'is-active': state.activeTopMenu === 'system' }" @click="toggleMenu('system')" title="Mac OS 系统菜单">
           <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
             <path fill="currentColor" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
           </svg>
@@ -215,31 +203,6 @@ export const TopMenuBar = {
       </div>
 
       <div class="menubar-right">
-        <div class="tabos-style-switcher" role="group" aria-label="网站风格与3D世界切换">
-          <button type="button" class="tabos-style-pill is-world" data-world-link @click="enter3DWorld" title="进入 Minecraft 3D 家园">
-            <span>进入3D世界</span><span aria-hidden="true">↗</span>
-          </button>
-          <button type="button" class="tabos-style-pill is-craft" data-switch-style="craft" @click="switchSiteStyle('craft', $event)" title="切换为像素风格">
-            <span>像素风格</span>
-          </button>
-          <button type="button" class="tabos-style-pill is-business" data-switch-style="business" @click="switchSiteStyle('business', $event)" title="切换为商务风格">
-            <span>商务风格</span>
-          </button>
-        </div>
-
-        <button
-          type="button"
-          class="menubar-btn tabos-style-compact-btn"
-          :class="{ 'is-active': state.activeTopMenu === 'styles' }"
-          @click="toggleMenu('styles')"
-          aria-label="切换网站风格"
-          title="切换网站风格"
-        >
-          <span>风格 ▾</span>
-        </button>
-
-        <span class="menubar-divider" aria-hidden="true"></span>
-
         <button class="menubar-btn menubar-status-extra" @click="openApp('settings', { settingsTab: 'wlan' })" title="无线局域网">
           <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
             <path d="M12 6c3.537 0 6.837 1.353 9.293 3.809l1.414-1.414C19.874 5.561 16.071 4 12 4 7.929 4.001 4.126 5.561 1.293 8.395l1.414 1.414C5.163 7.353 8.463 6 12 6zM17.671 14.307c-3.074-3.074-8.268-3.074-11.342 0l1.414 1.414c2.307-2.307 6.207-2.307 8.514 0L17.671 14.307z"/>
@@ -273,7 +236,7 @@ export const TopMenuBar = {
           </svg>
         </button>
 
-        <button class="menubar-btn" :class="{ 'is-active': state.showControlCenter }" @click="toggleControlCenter" title="控制中心">
+        <button class="menubar-btn menubar-control-center" :class="{ 'is-active': state.showControlCenter }" @click="toggleControlCenter" title="控制中心">
           <svg viewBox="0 0 18 13" width="16" height="12" aria-hidden="true">
             <path fill="currentColor" fill-rule="evenodd" d="M2.8 0.4h12.4a2.6 2.6 0 1 1 0 5.2H2.8a2.6 2.6 0 1 1 0-5.2ZM3.5 3a1.8 1.8 0 1 0 3.6 0 1.8 1.8 0 1 0-3.6 0ZM2.8 7.4h12.4a2.6 2.6 0 1 1 0 5.2H2.8a2.6 2.6 0 1 1 0-5.2ZM10.9 10a1.8 1.8 0 1 0 3.6 0 1.8 1.8 0 1 0-3.6 0Z"/>
           </svg>
@@ -281,24 +244,6 @@ export const TopMenuBar = {
 
         <button class="menubar-btn menubar-datetime-btn" style="padding:0 6px;" @click="openApp('calendar')" title="打开日历">
           <span>{{ formattedTopDateTime }}</span>
-        </button>
-      </div>
-
-      <!-- Mobile / Compact Style Switcher Dropdown -->
-      <div
-        v-if="state.activeTopMenu === 'styles'"
-        class="menubar-dropdown menu-dropdown-glass"
-        style="right: 12px; min-width: 168px;"
-      >
-        <button class="menu-item" data-world-link @click="enter3DWorld">
-          <span>进入3D世界</span><span class="menu-shortcut">↗</span>
-        </button>
-        <div class="menu-divider"></div>
-        <button class="menu-item" data-switch-style="craft" @click="switchSiteStyle('craft', $event)">
-          <span>像素风格</span>
-        </button>
-        <button class="menu-item" data-switch-style="business" @click="switchSiteStyle('business', $event)">
-          <span>商务风格</span>
         </button>
       </div>
 

@@ -1,7 +1,7 @@
 /**
- * TabOS Main Application Entry (Vue 3 Root Component & Keyboard Shortcuts)
+ * Mac OS desktop entry
  */
-import { createApp, computed, onMounted, onBeforeUnmount } from '../vendor/vue.esm-browser.prod.js';
+import { createApp, computed, onMounted, onBeforeUnmount, ref, watch } from '../vendor/vue.esm-browser.prod.js';
 import { state, initTabOSStore, togglePlayMusic } from './store/state.js';
 import { PRESET_WALLPAPERS } from './data/defaults.js';
 import { TopMenuBar } from './components/TopMenuBar.js';
@@ -51,6 +51,73 @@ const App = {
       }
     }
 
+    const workspace = ref(null);
+    let swipe = null;
+    let ignoreClick = false;
+    let wheelDistance = 0;
+    let wheelTime = 0;
+    const swipeThreshold = 56;
+
+    watch(() => state.currentPageId, () => {
+      workspace.value.scrollTop = 0;
+    });
+
+    function changePage(step) {
+      const pages = state.pages;
+      if (pages.length < 2) return;
+      const index = pages.findIndex(p => p.id === state.currentPageId);
+      workspace.value.style.setProperty('--slide-offset', (step * 40) + 'px');
+      state.currentPageId = pages[(index + step + pages.length) % pages.length].id;
+      onGlobalClick();
+    }
+
+    function canSwipe(e) {
+      return !state.isScreenLocked && !state.editJiggleMode && !state.activeFolder &&
+        e.target.closest('.desktop-workspace, .wallpaper-layer') &&
+        !e.target.closest('.context-menu, .hero-search-container, button:not(.app-icon-box), input, textarea, select, a:not(.app-icon-box)');
+    }
+
+    function startSwipe(e) {
+      ignoreClick = false;
+      swipe = null;
+      if (!e.isPrimary || e.button !== 0 || !canSwipe(e)) return;
+      // Leave mouse drags on icons and widgets to the desktop's native drag-and-drop.
+      if (e.pointerType === 'mouse' && e.target.closest('.app-icon-box, .widget-card')) return;
+      swipe = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      e.target.setPointerCapture(e.pointerId);
+      if (e.pointerType === 'mouse') e.preventDefault();
+    }
+
+    function endSwipe(e) {
+      if (swipe?.id !== e.pointerId) return;
+      const dx = e.clientX - swipe.x;
+      const dy = e.clientY - swipe.y;
+      swipe = null;
+      if (e.type === 'pointercancel' || Math.abs(dx) < swipeThreshold || Math.abs(dx) <= Math.abs(dy) * 1.5) return;
+      ignoreClick = true;
+      changePage(dx < 0 ? 1 : -1);
+    }
+
+    function onWorkspaceClick(e) {
+      if (!ignoreClick || !e.detail) return;
+      ignoreClick = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }
+
+    function onWorkspaceWheel(e) {
+      if (!canSwipe(e) || e.ctrlKey || e.metaKey) return;
+      const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
+      if (!dx || (!e.shiftKey && Math.abs(dx) <= Math.abs(e.deltaY) * 1.5)) return;
+      e.preventDefault();
+      // Accumulate small trackpad deltas but switch only once per gesture.
+      if (e.timeStamp - wheelTime > 180 || dx * wheelDistance < 0) wheelDistance = 0;
+      wheelTime = e.timeStamp;
+      if (Math.abs(wheelDistance) >= swipeThreshold) return;
+      wheelDistance += dx * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerWidth : 1);
+      if (Math.abs(wheelDistance) >= swipeThreshold) changePage(Math.sign(wheelDistance));
+    }
+
     function onGlobalKeydown(e) {
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'k') {
         e.preventDefault();
@@ -98,10 +165,22 @@ const App = {
       state.contextMenu.visible = true;
     }
 
-    return { state, activeWallpaper, wallpaperStyle, onGlobalClick, onRootContextMenu };
+    return {
+      state, activeWallpaper, wallpaperStyle, onGlobalClick, onRootContextMenu,
+      workspace, startSwipe, endSwipe, onWorkspaceClick, onWorkspaceWheel
+    };
   },
   template: `
-    <div class="tabos-root" @click="onGlobalClick" @contextmenu="onRootContextMenu">
+    <div
+      class="tabos-root"
+      @click="onGlobalClick"
+      @contextmenu="onRootContextMenu"
+      @pointerdown="startSwipe"
+      @pointerup="endSwipe"
+      @pointercancel="endSwipe"
+      @click.capture="onWorkspaceClick"
+      @wheel="onWorkspaceWheel"
+    >
       <!-- Wallpaper Background Layer -->
       <div
         class="wallpaper-layer"
@@ -118,8 +197,11 @@ const App = {
       <TopMenuBar />
       <DynamicIsland />
 
-      <!-- Main Desktop Workspace (Clock, Lunar, Search & 16x4 Widget/Icon Grid) -->
-      <main class="desktop-workspace">
+      <main
+        ref="workspace"
+        class="desktop-workspace"
+        :class="{ 'has-dock': state.settings.showDock }"
+      >
         <HeroClockSearch />
         <DesktopGrid />
       </main>
@@ -146,7 +228,7 @@ const App = {
         </svg>
       </button>
 
-      <!-- Control Center, Lock Screen, Auth, Modals & Toasts -->
+      <!-- Control Center, Lock Screen, Modals & Toasts -->
       <SystemOverlays />
     </div>
   `

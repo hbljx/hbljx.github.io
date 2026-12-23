@@ -34,6 +34,9 @@ export const MusicApp = {
       if (activeTab.value === 'local') {
         return state.music.tracks.filter((t) => t.isLocal);
       }
+      if (activeTab.value === 'jukebox') {
+        return state.music.tracks.filter((t) => !t.isLocal);
+      }
       return state.music.tracks;
     });
 
@@ -48,7 +51,7 @@ export const MusicApp = {
           title: cleanName,
           artist: '本地音频导入',
           album: '本地音乐库',
-          duration: 210,
+          duration: 0,
           isLocal: true,
           audioUrl: url,
           coverColor1: '#0f766e',
@@ -56,6 +59,7 @@ export const MusicApp = {
           lyrics: [{ time: 0, text: `正在播放本地音频：${cleanName}` }]
         });
       }
+      activeTab.value = 'local';
       selectTrack(0);
       notify('导入成功', `已添加 ${files.length} 首本地音乐并开始播放`);
       e.target.value = '';
@@ -90,17 +94,15 @@ export const MusicApp = {
     };
   },
   template: `
-    <div class="app-split-layout">
+    <div class="music-app"><div class="app-split-layout">
       <aside class="app-sidebar">
         <div class="sidebar-group-title">资料库</div>
-        <button class="sidebar-nav-btn" :class="{ active: activeTab === 'all' }" @click="activeTab = 'all'">🎵 推荐与热歌</button>
+        <button class="sidebar-nav-btn" :class="{ active: activeTab === 'all' }" @click="activeTab = 'all'">🎵 全部歌曲</button>
         <button class="sidebar-nav-btn" :class="{ active: activeTab === 'liked' }" @click="activeTab = 'liked'">❤️ 我喜欢的音乐 ({{ state.music.likedIds.length }})</button>
         <button class="sidebar-nav-btn" :class="{ active: activeTab === 'local' }" @click="activeTab = 'local'">💿 本地音乐</button>
 
-        <div class="sidebar-group-title" style="margin-top:10px;">精选电台</div>
-        <button class="sidebar-nav-btn" @click="activeTab = 'all'; selectTrack(0)">🫧 汽水热歌榜</button>
-        <button class="sidebar-nav-btn" @click="activeTab = 'all'; selectTrack(1)">🪭 东方国风馆</button>
-        <button class="sidebar-nav-btn" @click="activeTab = 'all'; selectTrack(3)">☕ 厦门海风 Lo-Fi</button>
+        <div class="sidebar-group-title" style="margin-top:10px;">共享歌单</div>
+        <button class="sidebar-nav-btn" :class="{ active: activeTab === 'jukebox' }" @click="activeTab = 'jukebox'">🎶 像素唱片机</button>
 
         <div style="margin-top:auto;padding:8px;">
           <label class="apple-btn" style="display:block;text-align:center;cursor:pointer;">
@@ -113,13 +115,12 @@ export const MusicApp = {
       <main class="app-main-pane" style="display:flex;flex-direction:column;gap:16px;">
         <!-- Hero Now Playing Banner -->
         <div class="glass-panel-card" style="display:flex;gap:20px;align-items:center;padding:18px 20px;">
-          <div
+          <div class="music-cover"
             :style="{
               width: '112px',
               height: '112px',
               borderRadius: '20px',
               background: 'linear-gradient(135deg,' + (tr?.coverColor1||'#1e293b') + ',' + (tr?.coverColor2||'#3b82f6') + ')',
-              display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
               fontSize: '38px',
@@ -127,7 +128,10 @@ export const MusicApp = {
               boxShadow: '0 12px 28px rgba(0,0,0,0.35)',
               flexShrink: 0
             }"
-          >♫</div>
+          >
+            <img v-if="tr?.coverUrl" :src="tr.coverUrl" width="94" height="94" alt="" />
+            <span v-else>♫</span>
+          </div>
 
           <div style="flex:1;min-width:0;">
             <div style="font-size:21px;font-weight:700;">{{ tr?.title }}</div>
@@ -144,7 +148,7 @@ export const MusicApp = {
               <span style="font-size:12px;color:var(--text-muted);">{{ fmtTime(tr?.duration) }}</span>
             </div>
 
-            <div style="display:flex;align-items:center;gap:10px;margin-top:12px;">
+            <div style="display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap;">
               <button class="apple-btn secondary" @click="prevTrack">⏮ 上一首</button>
               <button class="apple-btn" @click="togglePlayMusic()">{{ state.music.playing ? '⏸ 暂停' : '▶ 立即播放' }}</button>
               <button class="apple-btn secondary" @click="nextTrack">下一首 ⏭</button>
@@ -161,7 +165,7 @@ export const MusicApp = {
         <div class="glass-panel-card" style="flex:1;overflow-y:auto;">
           <div style="font-weight:700;margin-bottom:10px;">播放列表 ({{ filteredTracks.length }})</div>
           <div v-if="!filteredTracks.length" style="padding:28px;text-align:center;color:var(--text-muted);">
-            当前列表为空，可点击左下角「导入本地歌曲」添加 MP3 / FLAC / WAV 音频
+            {{ activeTab === 'liked' ? '点击歌曲旁的爱心即可收藏' : activeTab === 'jukebox' ? '暂无共享歌曲' : '可点击「导入本地歌曲」添加音频' }}
           </div>
           <div
             v-for="(item, idx) in filteredTracks"
@@ -189,7 +193,7 @@ export const MusicApp = {
           </div>
         </div>
       </main>
-    </div>
+    </div></div>
   `
 };
 

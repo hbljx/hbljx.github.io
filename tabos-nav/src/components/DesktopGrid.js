@@ -3,7 +3,7 @@
  * - 16x4 Dense Responsive Grid (Desktop Mode), Card Grid (Tabs Mode), Minimal Mode
  * - HTML5 Drag-and-Drop Tile Reordering
  * - Right-Click Context Menus (Desktop Wallpaper & Tile Layout Resize 1x1 | 1x2 | 2x1 | 2x2 | 2x3 | 2x4)
- * - Folder Glass Popup Modal (2x2 游戏 & 2x1 杂七杂八)
+ * - Folder Glass Popup Modal
  */
 import { ref, computed } from '../../vendor/vue.esm-browser.prod.js';
 import {
@@ -189,6 +189,7 @@ export const DesktopGrid = {
       folderNewUrl,
       tileGridStyle,
       resolveIconSvg,
+      savePages,
       handleDesktopItemClick,
       moveItemToTrash,
       onDragStart,
@@ -206,13 +207,14 @@ export const DesktopGrid = {
     };
   },
   template: `
-    <div style="width:100%;flex:1;display:flex;flex-direction:column;align-items:center;" @contextmenu="onDesktopContextMenu">
-      <!-- Mode 1: Apple 16x4 Dense Widget & Icon Grid -->
-      <div v-if="state.settings.desktopMode === 'desktop'" class="desk-grid">
+    <div class="workspace-grid" :key="currentPage.id" @contextmenu="onDesktopContextMenu">
+      <!-- Desktop widgets and bookmark grid -->
+      <div v-if="state.settings.desktopMode === 'desktop'" class="desk-grid" :class="{ 'is-directory': currentPage.id !== 'home' }">
         <div
           v-for="item in currentPage.items"
           :key="item.id"
           class="desk-tile"
+          :title="item.title"
           :class="{
             'is-jiggling': state.editJiggleMode,
             'is-widget-interactive': item.kind === 'widget'
@@ -249,18 +251,21 @@ export const DesktopGrid = {
             />
 
             <!-- 1x1 or Resized App / Bookmark Squircle Icon -->
-            <div
+            <component
               v-else
+              :is="item.kind === 'link' ? 'a' : 'button'"
               class="app-icon-box"
+              v-bind="item.kind === 'link' ? {href: state.editJiggleMode ? null : item.url, target: '_blank', rel: 'noopener noreferrer'} : {type: 'button'}"
+              :aria-label="item.title"
+              draggable="false"
               :style="state.settings.iconBgEnabled ? 'background:rgba(255,255,255,0.14);padding:5px;' : ''"
-              @click="handleDesktopItemClick(item)"
+              @click="item.kind !== 'link' && handleDesktopItemClick(item)"
             >
               <div v-html="resolveIconSvg(item)" style="width:100%;height:100%;"></div>
-              <span v-if="item.badge" class="icon-badge">{{ item.badge }}</span>
-            </div>
+            </component>
           </div>
 
-          <div class="tile-caption">{{ item.title }}</div>
+          <div class="tile-caption" :class="{ 'site-caption': item.kind === 'link' }">{{ item.title }}</div>
         </div>
       </div>
 
@@ -270,6 +275,7 @@ export const DesktopGrid = {
           v-for="item in currentPage.items"
           :key="item.id"
           class="tab-mode-card liquid-glass"
+          :title="item.title"
           @click="handleDesktopItemClick(item)"
           @contextmenu="onTileContextMenu($event, item)"
         >
@@ -289,7 +295,7 @@ export const DesktopGrid = {
       </div>
     </div>
 
-    <!-- Folder Popup Overlay (2x2 游戏 & 2x1 杂七杂八) -->
+    <!-- Folder Popup Overlay -->
     <div v-if="state.activeFolder" class="folder-overlay" @click="state.activeFolder = null; showFolderAdd = false">
       <div class="folder-modal folder-popup-glass" @click.stop>
         <div class="folder-modal-header">
@@ -313,6 +319,7 @@ export const DesktopGrid = {
             v-for="child in state.activeFolder.children"
             :key="child.id"
             class="folder-child-item"
+            :title="child.title"
             @click="onFolderChildClick(child)"
           >
             <div class="folder-child-icon" v-html="resolveIconSvg(child)"></div>

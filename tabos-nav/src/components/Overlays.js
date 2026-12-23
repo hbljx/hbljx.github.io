@@ -1,13 +1,13 @@
 /**
  * System Overlays:
  * - Control Center (控制中心)
- * - Sonoma Lock Screen (锁屏界面) & TabOS Auth Modal (登录 TabOS)
+ * - Sonoma Lock Screen (锁屏界面)
  * - Add Custom Bookmark / Folder Modal
  * - Display & Grid Quick Modal
  * - System Announcement & OOBE Guide
  * - Desktop Floating Lyrics Pill & Sonner Toast Notifications
  */
-import { ref, computed } from '../../vendor/vue.esm-browser.prod.js';
+import { ref, computed, watch } from '../../vendor/vue.esm-browser.prod.js';
 import {
   state,
   openApp,
@@ -23,9 +23,9 @@ import { makeBrandIcon } from '../data/icons.js';
 
 export const SystemOverlays = {
   setup() {
-    const authUser = ref('');
-    const authPass = ref('');
-    const lockPin = ref('');
+    const lockDialog = ref(null);
+    // A native modal keeps keyboard focus on the unlock control.
+    watch(lockDialog, (dialog) => dialog?.showModal(), { flush: 'post' });
 
     const lockTime = computed(() => {
       const d = state.now;
@@ -46,14 +46,6 @@ export const SystemOverlays = {
         state.addBookmarkModal.glyph
       )
     );
-
-    function submitAuth() {
-      const name = authUser.value.trim() || 'TabOS 极客';
-      state.user.loggedIn = true;
-      state.user.username = name;
-      state.showAuthModal = false;
-      notify('欢迎回来', `${name} · 本地账户与数字钱包已激活`);
-    }
 
     async function submitAddBookmark() {
       const m = state.addBookmarkModal;
@@ -94,9 +86,7 @@ export const SystemOverlays = {
 
     return {
       state,
-      authUser,
-      authPass,
-      lockPin,
+      lockDialog,
       lockTime,
       lockDate,
       previewCustomSvg,
@@ -105,7 +95,6 @@ export const SystemOverlays = {
       togglePlayMusic,
       nextTrack,
       prevTrack,
-      submitAuth,
       submitAddBookmark,
       openApp
     };
@@ -115,7 +104,7 @@ export const SystemOverlays = {
     <div
       v-if="state.showControlCenter"
       class="menu-dropdown-glass"
-      style="position:fixed;top:34px;right:14px;width:316px;padding:14px;border-radius:20px;z-index:1300;"
+      style="position:fixed;top:34px;right:14px;width:min(316px,calc(100% - 28px));max-height:calc(100% - 48px);overflow:auto;padding:14px;border-radius:20px;z-index:1300;"
       @click.stop
     >
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
@@ -143,7 +132,7 @@ export const SystemOverlays = {
       <!-- Mini Music Player -->
       <div class="glass-panel-card" style="margin:0 0 10px;display:flex;align-items:center;justify-content:space-between;padding:10px 12px;">
         <div style="min-width:0;cursor:pointer;" @click="openApp('music'); state.showControlCenter=false">
-          <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ currentTrack()?.title }}</div>
+          <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ currentTrack()?.title || '唱片机歌单' }}</div>
           <div style="font-size:11px;color:var(--text-secondary);">{{ currentTrack()?.artist }}</div>
         </div>
         <div style="display:flex;gap:6px;">
@@ -176,25 +165,7 @@ export const SystemOverlays = {
       <button style="font-size:12px;opacity:0.7;" @click="state.music.showDesktopLyrics = false">✕</button>
     </div>
 
-    <!-- 3. TabOS Login Modal (Matches screenshot's 登录 TabOS) -->
-    <div v-if="state.showAuthModal" class="folder-overlay" @click="state.showAuthModal = false">
-      <div class="menu-dropdown-glass" style="width:min(380px,92vw);padding:26px;border-radius:22px;" @click.stop>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-          <div style="font-size:20px;font-weight:800;">登录 TabOS</div>
-          <button @click="state.showAuthModal = false" style="opacity:0.65;">✕</button>
-        </div>
-        <form @submit.prevent="submitAuth" style="display:flex;flex-direction:column;gap:12px;">
-          <input v-model="authUser" class="apple-input" placeholder="输入昵称或邮箱 (本地离线账号)" required />
-          <input type="password" v-model="authPass" class="apple-input" placeholder="任意密码即可激活本地数据空间" />
-          <button type="submit" class="apple-btn" style="height:38px;">立即登录 / 激活钱包</button>
-          <button type="button" class="apple-btn secondary" @click="state.showAuthModal = false; state.isScreenLocked = true">
-            🔒 直接进入沉浸锁屏画面
-          </button>
-        </form>
-      </div>
-    </div>
-
-    <!-- 4. Add Custom Bookmark / Folder Modal -->
+    <!-- 3. Add Custom Bookmark / Folder Modal -->
     <div v-if="state.addBookmarkModal.visible" class="folder-overlay" @click="state.addBookmarkModal.visible = false">
       <div class="menu-dropdown-glass" style="width:min(420px,92vw);padding:24px;border-radius:22px;" @click.stop>
         <div style="font-size:18px;font-weight:800;margin-bottom:14px;">
@@ -221,7 +192,7 @@ export const SystemOverlays = {
       </div>
     </div>
 
-    <!-- 5. Display & Grid Quick Modal -->
+    <!-- 4. Display & Grid Quick Modal -->
     <div v-if="state.displayGridModal" class="folder-overlay" @click="state.displayGridModal = false">
       <div class="menu-dropdown-glass" style="width:min(400px,92vw);padding:22px;border-radius:22px;" @click.stop>
         <div style="display:flex;justify-content:space-between;margin-bottom:14px;">
@@ -247,19 +218,19 @@ export const SystemOverlays = {
       </div>
     </div>
 
-    <!-- 6. System Announcement & OOBE Guide -->
+    <!-- 5. System Announcement & OOBE Guide -->
     <div v-if="state.showAnnouncement || state.showOobeGuide" class="folder-overlay" @click="state.showAnnouncement = false; state.showOobeGuide = false">
       <div class="menu-dropdown-glass" style="width:min(440px,92vw);padding:24px;border-radius:22px;line-height:1.7;" @click.stop>
         <div style="font-size:18px;font-weight:800;margin-bottom:8px;">
-          {{ state.showOobeGuide ? '🧭 TabOS 桌面交互快速引导' : '❄️ 系统说明 · TabOS 1.0.6' }}
+          {{ state.showOobeGuide ? '🧭 Mac OS 桌面交互快速引导' : '❄️ 系统说明 · Mac OS 1.0.6' }}
         </div>
         <div v-if="state.showOobeGuide" style="font-size:13.5px;color:var(--text-secondary);">
-          <p>1. <b>灵动岛交互</b>：左键切换 5 个桌面分页，右键展开 6 合 1 实时总览，点顶栏星标唤起 AI 助手。</p>
-          <p>2. <b>全自由网格</b>：支持直接拖拽图标换位；右键任意图标可切换 <code>1×1</code> / <code>2×1</code> / <code>2×2</code> / <code>4×2</code> 尺寸。</p>
-          <p>3. <b>液态毛玻璃定制</b>：进入「设置 → 显示与亮度 → 液态玻璃」可实时调节折射率与毛玻璃通透度。</p>
+          <p>1. 在桌面空白处按住鼠标左右拖动，或点击顶部灵动岛选择<b>工作区</b>。</p>
+          <p>2. 拖动<b>图标</b>可以调整顺序，右键点击可以更改大小或移动到其他工作区。</p>
+          <p>3. 在「设置 → 显示与亮度 → 液态玻璃」中调整<b>玻璃效果</b>。</p>
         </div>
         <div v-else style="font-size:13.5px;color:var(--text-secondary);">
-          本源码完整复刻苹果 macOS 26 / iOS 液态玻璃云桌面导航交互，纯前端模块化架构 + 本地 IndexedDB 数据库，双击或静态部署即可永久免费自用。
+          Mac OS 是一款液态玻璃风格的网页导航桌面。桌面布局、个性化设置和备忘录保存在当前浏览器中。
         </div>
         <div style="text-align:right;margin-top:16px;">
           <button class="apple-btn" @click="state.showAnnouncement = false; state.showOobeGuide = false">我知道了</button>
@@ -267,35 +238,30 @@ export const SystemOverlays = {
       </div>
     </div>
 
-    <!-- 7. macOS Sonoma Fullscreen Lock Screen -->
-    <div
+    <!-- 6. Fullscreen Lock Screen -->
+    <dialog
       v-if="state.isScreenLocked"
-      style="position:fixed;inset:0;z-index:5000;backdrop-filter:blur(22px) brightness(0.82);background:rgba(0,0,0,0.32);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:72px 24px 56px;color:#fff;"
+      ref="lockDialog"
+      aria-label="Mac OS 桌面已锁定"
+      style="position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;backdrop-filter:blur(22px) brightness(0.82);background:rgba(0,0,0,0.32);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:min(9vh,72px) 24px min(7vh,56px);color:#fff;"
+      @cancel.prevent
+      @keydown.stop
+      @contextmenu.stop.prevent
       @click.stop
     >
       <div style="text-align:center;">
         <div style="font-size:18px;font-weight:600;opacity:0.9;">{{ lockDate }}</div>
-        <div style="font-size:88px;font-weight:300;line-height:1.05;letter-spacing:2px;margin-top:4px;">{{ lockTime }}</div>
+        <div style="font-size:min(88px,22vw,24vh);font-weight:300;line-height:1.05;letter-spacing:2px;margin-top:4px;">{{ lockTime }}</div>
       </div>
 
-      <form @submit.prevent="state.isScreenLocked = false; lockPin = ''" style="display:flex;flex-direction:column;align-items:center;gap:12px;">
-        <div style="width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,0.2);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;font-size:28px;">
-          🔒
-        </div>
-        <div style="font-weight:600;">{{ state.user.loggedIn ? state.user.username : 'TabOS 桌面已锁定' }}</div>
-        <div style="display:flex;gap:8px;">
-          <input
-            type="password"
-            v-model="lockPin"
-            placeholder="输入任意密码或直接点击解锁"
-            style="height:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,0.35);background:rgba(255,255,255,0.18);color:#fff;outline:none;text-align:center;"
-          />
-          <button type="submit" class="apple-btn" style="border-radius:999px;">解锁进入</button>
-        </div>
-      </form>
-    </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:12px;">
+        <div style="width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,0.2);display:grid;place-items:center;font-size:28px;" aria-hidden="true">🔒</div>
+        <div style="font-weight:600;">Mac OS 桌面已锁定</div>
+        <button type="button" class="apple-btn" style="border-radius:999px;" @click="state.isScreenLocked = false">解锁进入</button>
+      </div>
+    </dialog>
 
-    <!-- 8. Sonner-Style Liquid Glass Toast Stack -->
+    <!-- 7. Sonner-Style Liquid Glass Toast Stack -->
     <div style="position:fixed;bottom:96px;right:18px;z-index:6000;display:flex;flex-direction:column;gap:8px;pointer-events:none;">
       <div
         v-for="t in state.toasts"

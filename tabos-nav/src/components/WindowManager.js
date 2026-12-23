@@ -12,11 +12,10 @@ import {
 
 import { MusicApp, NotesApp } from '../apps/MusicNotesApps.js';
 import { CalendarApp, ClockApp, WeatherApp } from '../apps/CalendarClockWeatherApps.js';
-import { CalculatorApp, RecorderApp, CameraApp, PhotosApp, TvApp, GameCenterApp } from '../apps/MediaGameApps.js';
+import { CalculatorApp, RecorderApp, CameraApp, PhotosApp } from '../apps/MediaGameApps.js';
 import { BrowserApp, FilesApp, OfficeApp, MailApp } from '../apps/ProductivityApps.js';
 import {
   StoreApp,
-  RankingApp,
   WalletApp,
   AiAssistantApp,
   MessagesApp,
@@ -39,14 +38,11 @@ const APP_COMPONENTS = {
   recorder: RecorderApp,
   camera: CameraApp,
   photos: PhotosApp,
-  tv: TvApp,
-  game: GameCenterApp,
   browser: BrowserApp,
   files: FilesApp,
   office: OfficeApp,
   mail: MailApp,
   store: StoreApp,
-  ranking: RankingApp,
   wallet: WalletApp,
   ai: AiAssistantApp,
   messages: MessagesApp,
@@ -67,12 +63,11 @@ export const WindowManager = {
       focusWindow(win.id);
       const startX = e.clientX;
       const startY = e.clientY;
-      const origX = win.x;
-      const origY = win.y;
+      const { left: origX, top: origY, width, height } = e.currentTarget.parentElement.getBoundingClientRect();
 
       function onMove(ev) {
-        win.x = Math.max(-win.w + 120, Math.min(window.innerWidth - 120, origX + (ev.clientX - startX)));
-        win.y = Math.max(28, Math.min(window.innerHeight - 60, origY + (ev.clientY - startY)));
+        win.x = Math.max(0, Math.min(window.innerWidth - width, origX + ev.clientX - startX));
+        win.y = Math.max(28, Math.min(window.innerHeight - height, origY + ev.clientY - startY));
       }
       function onUp() {
         window.removeEventListener('mousemove', onMove);
@@ -88,12 +83,11 @@ export const WindowManager = {
       focusWindow(win.id);
       const startX = e.clientX;
       const startY = e.clientY;
-      const origW = win.w;
-      const origH = win.h;
+      const { width: origW, height: origH, left, top } = e.currentTarget.parentElement.getBoundingClientRect();
 
       function onMove(ev) {
-        win.w = Math.max(340, origW + (ev.clientX - startX));
-        win.h = Math.max(300, origH + (ev.clientY - startY));
+        win.w = Math.min(window.innerWidth - left, Math.max(340, origW + ev.clientX - startX));
+        win.h = Math.min(window.innerHeight - top, Math.max(300, origH + ev.clientY - startY));
       }
       function onUp() {
         window.removeEventListener('mousemove', onMove);
@@ -124,10 +118,10 @@ export const WindowManager = {
           'window-anim-minimizing': win.minimizing
         }"
         :style="{
-          left: win.x + 'px',
-          top: win.y + 'px',
-          width: win.w + 'px',
-          height: win.h + 'px',
+          left: win.maximized ? '0' : 'clamp(0px, ' + win.x + 'px, 100vw - ' + win.w + 'px)',
+          top: win.maximized ? '28px' : 'clamp(28px, ' + win.y + 'px, 100vh - ' + win.h + 'px)',
+          width: win.maximized ? '100vw' : 'min(100vw, ' + win.w + 'px)',
+          height: win.maximized ? 'calc(100vh - 28px)' : 'min(100vh - 28px, ' + win.h + 'px)',
           zIndex: win.zIndex
         }"
         @mousedown="focusWindow(win.id)"

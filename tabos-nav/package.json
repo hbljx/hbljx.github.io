@@ -1,12 +1,12 @@
 {
-  "name": "tabos-apple-liquid-glass-nav",
+  "name": "mac-os-liquid-glass-nav",
   "version": "1.0.6",
-  "description": "1:1 Apple macOS 26 / iOS Liquid Glass Desktop Navigation System (Vue 3 + IndexedDB)",
+  "description": "Mac OS 液态玻璃导航桌面",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --port 8680",
-    "serve": "npx serve . -l 8680"
+    "dev": "vite .. --port 8680 --open /tabos-nav/",
+    "serve": "npx serve .. -l 8680"
   },
   "devDependencies": {
     "vite": "^6.0.0"

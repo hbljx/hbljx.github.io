@@ -56,7 +56,7 @@ mountHeaderEffects();
 mountCraftDetails();
 mountFooterEffects();
 mountIslandMap();
-mountMusicPlayer(document.querySelector('#flat-home'));
+const musicPlayer = mountMusicPlayer(document.querySelector('#flat-home'));
 mountStyleSwitcher();
 mountBusinessPortal();
 mountLiquidPortal();
@@ -116,6 +116,7 @@ document.addEventListener('visibilitychange',start);
 window.addEventListener('scroll',start,{passive:true});
 reduced.addEventListener('change',resize);
 window.addEventListener('li-style-change', ({ detail }) => {
+  if (detail.style === 'liquid') musicPlayer?.pause();
   if (detail.style !== 'craft') return;
   // The switch has scrolled to the top. Reset the scene before the snapshot,
   // while IntersectionObserver still considers the hidden hero offscreen.

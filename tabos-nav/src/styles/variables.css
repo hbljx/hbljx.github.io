@@ -8,9 +8,9 @@
   --font-family-mono: "SF Mono", "JetBrains Mono", "Cascadia Code", Consolas, monospace;
   --font-family-current: var(--font-family-system);
 
-  /* Desktop Grid & Squircle Geometry (calibrated to ios.25pan.com) */
+  /* Size the grid for four desktop rows without squeezing the widget contents. */
   --grid-cols: 16;
-  --cell-size: clamp(66px, 5.05vw, 80px);
+  --cell-size: clamp(62px, min(5.05vw, 25vh - 121px), 80px);
   --grid-gap-x: clamp(5px, 0.45vw, 8px);
   --grid-gap-y: clamp(10px, 1.05vh, 14px);
   --desk-icon-squircle-percent: 22.5%;
@@ -18,6 +18,9 @@
   --desk-widget-radius: 19px;
   --desk-label-font-size: 11.5px;
   --desk-icon-background-enabled: 0;
+  --dock-icon-size: clamp(34px, 11vw, 56px);
+  --dock-height: calc(var(--dock-icon-size) + 22px);
+  --dock-bottom: max(14px, env(safe-area-inset-bottom));
 
   /* Wallpaper Filters */
   --wallpaper-blur: 0px;
@@ -27,14 +30,14 @@
   --screen-brightness: 1;
   --eyecare-opacity: 0;
 
-  /* Exact TabOS 1.0.6 Opacities */
+  /* Glass opacity */
   --window-opacity: 0.65;
   --sidebar-opacity: 0.65;
   --dock-opacity: 0.5;
   --dialog-opacity: 0.9;
   --menu-opacity: 0.65;
 
-  /* Exact TabOS 1.0.6 Blur & Border Radii (low-blur high-refraction crystal!) */
+  /* Blur and refraction */
   --blur-enabled: 1;
   --blur-dock-enabled: 1;
   --blur-dock-radius: 2px;
@@ -163,7 +166,7 @@ button {
 @media (max-width: 1180px) {
   :root {
     --grid-cols: 12;
-    --cell-size: clamp(64px, 6.4vw, 76px);
+    --cell-size: clamp(62px, min(6.4vw, 20vh - 101px), 76px);
   }
 }
 @media (max-width: 860px) {
@@ -175,6 +178,6 @@ button {
 @media (max-width: 560px) {
   :root {
     --grid-cols: 4;
-    --cell-size: clamp(66px, 19vw, 78px);
+    --cell-size: clamp(62px, 19vw, 78px);
   }
 }

@@ -1,11 +1,12 @@
 /* ==========================================================================
-   TabOS Desktop Layout: Exact Metrics & Typography Matching ios.25pan.com
+   Mac OS Desktop Layout
    ========================================================================== */
 
 .tabos-root {
   position: relative;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   filter: brightness(var(--screen-brightness));
 }
@@ -23,6 +24,7 @@
 /* Wallpaper Layer */
 .wallpaper-layer {
   position: fixed;
+  touch-action: pan-y pinch-zoom;
   inset: 0;
   background-size: cover;
   background-position: center;
@@ -124,100 +126,30 @@
   padding: 0 4px;
 }
 
-.tabos-style-switcher {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.tabos-style-pill {
-  height: 22px;
-  padding: 0 10px;
-  border-radius: 999px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-  color: #ffffff;
-  background: rgba(20, 24, 34, 0.56);
-  backdrop-filter: blur(14px) saturate(150%);
-  -webkit-backdrop-filter: blur(14px) saturate(150%);
-  border: 0.5px solid rgba(255, 255, 255, 0.42);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 2px 6px rgba(0, 0, 0, 0.24);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease, box-shadow 0.15s ease;
-  white-space: nowrap;
-}
-
-.tabos-style-pill.is-world {
-  background: linear-gradient(135deg, rgba(109, 40, 217, 0.68), rgba(49, 46, 129, 0.66));
-  border-color: rgba(221, 214, 254, 0.58);
-}
-
-.tabos-style-pill.is-craft {
-  background: linear-gradient(135deg, rgba(21, 128, 61, 0.68), rgba(15, 118, 110, 0.66));
-  border-color: rgba(167, 243, 208, 0.58);
-}
-
-.tabos-style-pill.is-business {
-  background: linear-gradient(135deg, rgba(3, 105, 161, 0.7), rgba(30, 64, 175, 0.68));
-  border-color: rgba(186, 230, 253, 0.58);
-}
-
-.tabos-style-pill:hover {
-  filter: brightness(1.14);
-  border-color: rgba(255, 255, 255, 0.82);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48), 0 3px 10px rgba(0, 0, 0, 0.3);
-  transform: translateY(-0.5px);
-}
-
-.menubar-divider {
-  width: 1px;
-  height: 13px;
-  background: rgba(255, 255, 255, 0.34);
-  box-shadow: 0 0 2px rgba(0, 0, 0, 0.28);
-  margin: 0 1px;
-}
-
-.tabos-style-compact-btn {
-  display: none;
-  height: 22px;
-  padding: 0 9px !important;
-  border-radius: 999px;
-  color: #ffffff;
-  background: rgba(20, 24, 34, 0.62);
-  backdrop-filter: blur(14px) saturate(150%);
-  -webkit-backdrop-filter: blur(14px) saturate(150%);
-  border: 0.5px solid rgba(255, 255, 255, 0.44);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 2px 6px rgba(0, 0, 0, 0.24);
-  font-size: 12px;
-  font-weight: 600;
-}
-
-@media (max-width: 1240px) {
+@media (max-width: 1040px) {
   .menubar-datetime-btn {
     display: none;
   }
 }
 
-@media (max-width: 1040px) {
-  .tabos-style-switcher,
-  .menubar-divider,
-  .menubar-status-extra {
+@media (max-width: 900px) {
+  .menubar-left .menubar-btn:not(:first-child),
+  .menubar-app-name {
     display: none;
-  }
-  .tabos-style-compact-btn {
-    display: inline-flex;
   }
 }
 
-@media (max-width: 820px) {
-  .menubar-left .menubar-btn:not(:first-child),
-  .menubar-app-name,
-  .menubar-right .menubar-btn:not(.tabos-style-compact-btn) {
+@media (max-width: 640px) {
+  .menubar-status-extra {
+    display: none;
+  }
+}
+
+@media (max-width: 460px) {
+  .top-menubar {
+    padding: 0 8px;
+  }
+  .menubar-right .menubar-btn:not(.menubar-control-center) {
     display: none;
   }
 }
@@ -228,6 +160,10 @@
 }
 
 .menubar-app-name {
+  max-width: 85px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-weight: 500;
   padding: 0 8px;
   line-height: 28px;
@@ -460,16 +396,27 @@
    Hero Clock (68px weight 600), Lunar Date (16px) & Search Bar (680x48px)
    ========================================================================== */
 .desktop-workspace {
-  position: relative;
+  position: absolute;
+  inset: 36px 0 0;
   z-index: 10;
-  width: 100%;
-  height: 100%;
-  padding: 54px 24px 96px;
+  padding: 18px 12px 8px;
   display: flex;
   flex-direction: column;
   align-items: center;
   overflow-y: auto;
   overflow-x: hidden;
+  overscroll-behavior-x: none;
+  touch-action: pan-y pinch-zoom;
+}
+
+/* Keep the scrolling viewport above the dock, including its magnified icons and labels. */
+.desktop-workspace.has-dock {
+  bottom: calc(var(--dock-bottom) + var(--dock-height) + 54px);
+}
+@media (max-width: 519px), (hover: none) {
+  .desktop-workspace.has-dock {
+    bottom: calc(var(--dock-bottom) + var(--dock-height) + 18px);
+  }
 }
 
 .hero-clock-wrap {
@@ -479,7 +426,7 @@
 }
 
 .hero-clock-time {
-  font-size: clamp(44px, 5.4vw, 68px);
+  font-size: clamp(44px, min(5.4vw, 8vh), 68px);
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.04em;
@@ -502,13 +449,13 @@
 .hero-search-container {
   position: relative;
   width: min(680px, calc(100vw - 80px));
-  margin-bottom: clamp(20px, 2.8vh, 32px);
+  margin-bottom: clamp(16px, 2.5vh, 32px);
   z-index: 90;
 }
 
 .hero-search-pill {
   width: 100%;
-  height: 48px;
+  height: clamp(38px, 6.2vh, 48px);
   padding: 0 18px;
   border-radius: 24px;
   display: flex;
@@ -529,6 +476,7 @@
 
 .hero-search-input {
   flex: 1;
+  min-width: 0;
   height: 32px;
   background: transparent;
   border: none;
@@ -570,9 +518,33 @@
   background: rgba(10, 132, 255, 0.24);
 }
 
-/* ==========================================================================
-   16x4 Dense Desktop Widget & App Grid
-   ========================================================================== */
+@media (max-height: 715px), (min-width: 861px) and (max-width: 1180px) and (max-height: 820px) {
+  .desktop-workspace { padding-top: 8px; }
+  .hero-clock-wrap { margin-bottom: 8px; }
+  .hero-clock-time { font-size: 44px; }
+  .hero-clock-lunar { margin-top: 4px; font-size: 13px; }
+  .hero-search-container { margin-bottom: 14px; }
+  .hero-search-pill { height: 38px; }
+}
+
+/* Dense Desktop Widget & App Grid */
+.workspace-grid {
+  width: 100%;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-grid {
+    animation: workspace-in 220ms ease-out;
+  }
+}
+@keyframes workspace-in {
+  from { opacity: 0.5; transform: translateX(var(--slide-offset, 0)); }
+}
+
 .desk-grid {
   display: grid;
   grid-template-columns: repeat(var(--grid-cols), var(--cell-size));
@@ -580,7 +552,14 @@
   grid-auto-flow: dense;
   gap: var(--grid-gap-y) var(--grid-gap-x);
   justify-content: center;
-  padding-bottom: 48px;
+}
+
+/* Allow longer website names to wrap without increasing the height of the grid. */
+@media (min-width: 1181px) {
+  .desk-grid.is-directory {
+    width: min(100%, calc(16 * var(--cell-size) + 15 * var(--grid-gap-x)));
+    grid-template-columns: repeat(14, minmax(0, 1fr));
+  }
 }
 
 .desk-tile {
@@ -637,8 +616,8 @@
 
 .app-icon-box {
   position: relative;
-  width: calc(var(--cell-size) * 0.76);
-  height: calc(var(--cell-size) * 0.76);
+  width: calc(var(--cell-size) * 0.69);
+  height: calc(var(--cell-size) * 0.69);
   border-radius: var(--desk-icon-radius);
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.18));
   transition: transform 0.18s ease, filter 0.18s ease;
@@ -648,41 +627,32 @@
   transform: translateY(-2px) scale(1.04);
   filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.26));
 }
+.site-icon,
 .app-icon-box svg,
-.app-icon-box img {
+.app-icon-box img,
+.site-icon svg,
+.site-icon img {
+  position: relative;
+  display: block;
   width: 100%;
   height: 100%;
-  display: block;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: var(--desk-icon-radius);
 }
-
-.icon-badge {
+.site-icon img {
   position: absolute;
-  top: -4px;
-  right: -4px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 9px;
-  background: rgb(255, 59, 48);
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 600;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1.5px solid rgba(45, 45, 45, 0.85);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
-  z-index: 6;
+  inset: 0;
+  background: #fff;
+  padding: 12%;
 }
+.site-icon img[hidden] { display: none; }
 
 .tile-caption {
   margin-top: 4px;
   height: 15px;
   line-height: 1.2;
-  max-width: 132px;
-  padding: 0 4px;
+  max-width: 100%;
+  padding: 0 1px;
   font-size: var(--desk-label-font-size);
   font-weight: 500;
   color: #ffffff;
@@ -691,6 +661,16 @@
   overflow: hidden;
   text-overflow: ellipsis;
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.78), 0 0 7px rgba(0, 0, 0, 0.35);
+}
+
+.is-directory .site-caption {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  height: 28px;
+  white-space: normal;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 /* Right-Edge Peeking Mascot Quick Button */
@@ -737,24 +717,25 @@
   transform: translateY(-2px);
 }
 .tab-mode-icon {
-  width: 42px;
-  height: 42px;
+  width: 38px;
+  height: 38px;
   flex-shrink: 0;
 }
 
 /* ==========================================================================
-   Bottom Liquid Glass Dock (.dock-container: 80px height, 56x56 icons, 16px gap)
+   Bottom Liquid Glass Dock
    ========================================================================== */
 .dock-wrapper {
   position: fixed;
-  bottom: 14px;
+  bottom: var(--dock-bottom);
   left: 50%;
+  width: max-content;
   transform: translateX(-50%);
   z-index: 250;
 }
 
 .dock-bar {
-  height: 78px;
+  height: var(--dock-height);
   padding: 0 14px;
   border-radius: 22.4px;
   display: flex;
@@ -762,8 +743,22 @@
   gap: 14px;
 }
 
+.dock-bar.is-compact {
+  max-width: calc(100vw - 24px);
+  padding: 0 10px;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.dock-bar.is-compact .dock-tooltip {
+  display: none;
+}
+
 .dock-item {
   position: relative;
+  width: var(--dock-icon-size);
+  min-width: 34px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -775,8 +770,8 @@
 
 .dock-icon-inner {
   position: relative;
-  width: 56px;
-  height: 56px;
+  width: 100%;
+  aspect-ratio: 1;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.22));
 }
 .dock-icon-inner svg,
@@ -790,8 +785,8 @@
 
 .dock-tooltip {
   position: absolute;
-  top: -34px;
-  padding: 4px 10px;
+  top: -27px;
+  padding: 3px 8px;
   border-radius: 8px;
   background: rgba(24, 26, 32, 0.82);
   backdrop-filter: blur(12px);
@@ -821,8 +816,9 @@
 }
 
 .dock-divider {
+  flex-shrink: 0;
   width: 1.5px;
-  height: 44.8px;
+  height: calc(var(--dock-icon-size) * 0.8);
   margin: 0 2px;
   background: rgba(255, 255, 255, 0.4);
   border-radius: 1px;

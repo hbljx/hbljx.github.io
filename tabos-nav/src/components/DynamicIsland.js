@@ -83,13 +83,17 @@ export const DynamicIsland = {
       const q = (state.islandAssistantInput || '').trim();
       if (!q) return;
 
-      if (q.includes('播放') || q.includes('放歌') || q.includes('音乐') || q.includes('汽水')) {
-        togglePlayMusic(true);
-        const tr = currentTrack();
-        state.islandAssistantReply = `已为你开始播放《${tr.title}》— ${tr.artist}`;
-      } else if (q.includes('暂停') || q.includes('停止播放')) {
+      if (q.includes('暂停') || q.includes('停止播放')) {
         togglePlayMusic(false);
         state.islandAssistantReply = '已暂停音乐播放。';
+      } else if (q.includes('播放') || q.includes('放歌') || q.includes('音乐')) {
+        const tr = currentTrack();
+        if (tr) {
+          togglePlayMusic(true);
+          state.islandAssistantReply = `正在播放《${tr.title}》${tr.artist ? ' · ' + tr.artist : ''}`;
+        } else {
+          state.islandAssistantReply = '歌单中暂无可播放的歌曲。';
+        }
       } else if (q.includes('计时') || q.includes('倒计时')) {
         const m = q.match(/(\d+)/);
         const mins = m ? Number(m[1]) : 5;
@@ -178,7 +182,7 @@ export const DynamicIsland = {
         <!-- Mode 2: 6-Module Expanded Overview (580px) -->
         <div v-else-if="state.islandMode === 'overview'" class="di-overview">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;font-size:12px;">
-            <span style="font-weight:700;color:#93c5fd;">✦ TabOS 灵动岛实时总览</span>
+            <span style="font-weight:700;color:#93c5fd;">✦ Mac OS 灵动岛实时总览</span>
             <button style="color:rgba(255,255,255,0.65);font-size:12px;" @click="state.islandMode='collapsed'">收起 ▲</button>
           </div>
           <div class="di-overview-grid">
@@ -227,14 +231,14 @@ export const DynamicIsland = {
           <form @submit.prevent="submitAiIslandCommand" style="display:flex;gap:8px;margin-bottom:10px;">
             <input
               v-model="state.islandAssistantInput"
-              placeholder="输入指令，如：播放汽水推荐 / 开一个 5 分钟计时器 / 换壁纸…"
+              placeholder="播放音乐 / 开一个 5 分钟计时器 / 换壁纸…"
               style="flex:1;height:34px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.1);color:#fff;font-size:13px;outline:none;"
             />
             <button type="submit" style="padding:0 14px;border-radius:10px;background:#0a84ff;color:#fff;font-size:12.5px;font-weight:600;">执行</button>
           </form>
           <div style="display:flex;flex-wrap:wrap;gap:6px;">
             <button
-              v-for="chip in ['播放汽水推荐', '打开日历', '开一个 5 分钟计时器', '怎么换壁纸', '切换浅色模式']"
+              v-for="chip in ['播放音乐', '打开日历', '开一个 5 分钟计时器', '怎么换壁纸', '切换浅色模式']"
               :key="chip"
               @click="runAiQuickCommand(chip)"
               style="padding:4px 10px;border-radius:999px;background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.86);font-size:11.5px;"

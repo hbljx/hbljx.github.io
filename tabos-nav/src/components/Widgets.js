@@ -110,7 +110,7 @@ export const MusicWidget = {
             </svg>
           </div>
           <div class="wm-meta">
-            <div class="wm-title">{{ tr?.title }}</div>
+            <div class="wm-title">{{ tr?.title || '唱片机歌单' }}</div>
             <div class="wm-artist">{{ tr?.artist }}</div>
           </div>
         </div>
@@ -120,7 +120,7 @@ export const MusicWidget = {
           <div class="wm-bar-track">
             <div class="wm-bar-fill" :style="{ width: progressPct + '%' }"></div>
           </div>
-          <span class="wm-time">{{ formatSec(tr?.duration || 207) }}</span>
+          <span class="wm-time">{{ formatSec(tr?.duration || 0) }}</span>
         </div>
 
         <div class="wm-controls" @click.stop>
@@ -385,8 +385,7 @@ export const WalletWidget = {
   template: `
     <div class="widget-card widget-wallet" @click="onWalletClick">
       <div class="wwl-cat" v-html="LUCKY_CAT_SVG"></div>
-      <div v-if="!state.user.loggedIn" class="wwl-caption">请先登录</div>
-      <div v-else class="wwl-caption">¥{{ state.user.balance.toFixed(2) }} · {{ state.user.points }} 积分</div>
+      <div class="wwl-caption">¥{{ state.user.balance.toFixed(2) }} · {{ state.user.points }} 积分</div>
     </div>
   `
 };

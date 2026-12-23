@@ -98,7 +98,7 @@ export const FilesApp = {
         type: '文档',
         folder: section.value === 'favorites' ? 'favorites' : 'disk',
         updatedAt: new Date().toLocaleString('zh-CN'),
-        content: `# ${name}\n\n创建于 TabOS 本地访达磁盘。`
+        content: `# ${name}\n\n创建于 Mac OS 本地访达磁盘。`
       };
       state.files.unshift(f);
       await storePut('files', f);
@@ -129,6 +129,7 @@ export const FilesApp = {
       resolveIconSvg,
       createTextFile,
       deleteFile,
+      notify,
       restoreFromTrash,
       emptyTrash
     };
@@ -175,7 +176,7 @@ export const FilesApp = {
               <input class="apple-input" placeholder="https://nas.example.com:5244/dav" />
               <input class="apple-input" placeholder="用户名" />
               <input type="password" class="apple-input" placeholder="应用密码" />
-              <button class="apple-btn" @click="state.showAuthModal = false">测试连接 (本地演示)</button>
+              <button class="apple-btn" @click="notify('WebDAV 本地演示', '未连接外部服务器')">测试连接 (本地演示)</button>
             </div>
           </div>
         </template>
@@ -211,7 +212,7 @@ export const FilesApp = {
 export const OfficeApp = {
   setup() {
     const tab = ref('word');
-    const wordHtml = ref('<h2>Word 在线文档演示.docx</h2><p>欢迎使用 TabOS 内置 <b>Office 轻量办公套件</b>！你可以直接在此编辑排版正文内容。</p><ul><li>支持本地实时编辑</li><li>支持 Excel 数值自动求和</li><li>支持 PPT 幻灯片切换演示</li></ul>');
+    const wordHtml = ref('<h2>Word 在线文档演示.docx</h2><p>欢迎使用 Mac OS 内置 <b>Office 轻量办公套件</b>！你可以直接在此编辑排版正文内容。</p><ul><li>支持本地实时编辑</li><li>支持 Excel 数值自动求和</li><li>支持 PPT 幻灯片切换演示</li></ul>');
     const grid = reactive([
       ['项目名称', '一季度', '二季度', '三季度'],
       ['云桌面流量', '1200', '1850', '2400'],
@@ -220,8 +221,8 @@ export const OfficeApp = {
     ]);
     const slideIdx = ref(0);
     const slides = [
-      { title: 'TabOS 1.0.6 产品架构汇报', sub: 'Apple Liquid Glass × Vue 3 云桌面导航系统' },
-      { title: '核心体验亮点', sub: '16×4 响应式小组件栅格 · 三态灵动岛 · IndexedDB 离线优先' },
+      { title: 'Mac OS 1.0.6 产品架构汇报', sub: 'Apple Liquid Glass × Vue 3 云桌面导航系统' },
+      { title: '核心体验亮点', sub: '响应式小组件布局 · 三态灵动岛 · IndexedDB 离线优先' },
       { title: '高度可定制光学材质', sub: '折射强度 · 玻璃饱和度 · 窗口毛玻璃模糊半径实时可调' }
     ];
 

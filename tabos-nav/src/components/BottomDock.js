@@ -1,7 +1,7 @@
 /**
- * Bottom Crystal Refractive Dock (Exact 56x56 icons, 2px blur + SVG lens refraction, original recycle.png)
+ * Bottom Crystal Refractive Dock
  */
-import { ref, computed } from '../../vendor/vue.esm-browser.prod.js';
+import { ref, computed, onMounted, onBeforeUnmount } from '../../vendor/vue.esm-browser.prod.js';
 import { state, openApp, focusWindow, moveItemToTrash, APP_META } from '../store/state.js';
 import { resolveIconSvg } from '../data/icons.js';
 
@@ -13,20 +13,14 @@ export const BottomDock = {
     const pinnedLeft = computed(() => [
       { id: 'dock-phone', appId: 'phone', title: '电话', iconHtml: resolveIconSvg({ iconKey: 'phone' }) },
       { id: 'dock-mail', appId: 'mail', title: '邮箱', iconHtml: resolveIconSvg({ iconKey: 'mail' }) },
-      {
-        id: 'dock-messages',
-        appId: 'messages',
-        title: '信息',
-        iconHtml: resolveIconSvg({ iconKey: 'messages' }),
-        badge: state.messages.reduce((sum, m) => sum + (m.unread || 0), 0)
-      },
+      { id: 'dock-messages', appId: 'messages', title: '信息', iconHtml: resolveIconSvg({ iconKey: 'messages' }) },
       { id: 'dock-lock', appId: 'lockscreen', title: '锁屏', iconHtml: resolveIconSvg({ iconKey: 'lockscreen' }) }
     ]);
 
     const rightItems = computed(() => {
       const pinnedIds = new Set(['phone', 'mail', 'messages', 'lockscreen', 'settings']);
       const list = [
-        { id: 'dock-settings', appId: 'settings', title: '设置', iconHtml: resolveIconSvg({ iconKey: 'settings' }), badge: 1 }
+        { id: 'dock-settings', appId: 'settings', title: '设置', iconHtml: resolveIconSvg({ iconKey: 'settings' }) }
       ];
       for (const win of state.windows) {
         if (!pinnedIds.has(win.appId) && !list.some((x) => x.appId === win.appId)) {
@@ -42,6 +36,15 @@ export const BottomDock = {
       }
       return list;
     });
+
+    // Allow horizontal scrolling instead of clipping items on small screens or with many windows open.
+    const viewportWidth = ref(window.innerWidth);
+    const updateWidth = () => { viewportWidth.value = window.innerWidth; };
+    onMounted(() => window.addEventListener('resize', updateWidth));
+    onBeforeUnmount(() => window.removeEventListener('resize', updateWidth));
+    const compact = computed(() =>
+      viewportWidth.value < (pinnedLeft.value.length + rightItems.value.length + 1) * 70 + 100
+    );
 
     const trashIconHtml = computed(() =>
       resolveIconSvg({ iconKey: state.trash.length ? 'trashFull' : 'trashEmpty' })
@@ -75,7 +78,7 @@ export const BottomDock = {
     }
 
     function getScaleStyle(index, totalLeft) {
-      if (mouseX.value === null || !dockRef.value || !state.settings.dockMagnification) {
+      if (compact.value || mouseX.value === null || !dockRef.value || !state.settings.dockMagnification) {
         return {};
       }
       const rect = dockRef.value.getBoundingClientRect();
@@ -84,8 +87,8 @@ export const BottomDock = {
       const maxDist = 140;
       if (dist >= maxDist) return {};
       const ratio = Math.cos((dist / maxDist) * (Math.PI / 2));
-      const scale = 1 + 0.55 * ratio;
-      const lift = -12 * ratio;
+      const scale = 1 + 0.35 * ratio;
+      const lift = -7 * ratio;
       return {
         transform: `translateY(${lift.toFixed(1)}px) scale(${scale.toFixed(3)})`,
         margin: `0 ${(10 * ratio).toFixed(1)}px`
@@ -105,6 +108,7 @@ export const BottomDock = {
     return {
       state,
       dockRef,
+      compact,
       pinnedLeft,
       rightItems,
       trashIconHtml,
@@ -122,6 +126,7 @@ export const BottomDock = {
       <div
         ref="dockRef"
         class="dock-bar dock-glass-surface"
+        :class="{ 'is-compact': compact }"
         @mousemove="onDockMouseMove"
         @mouseleave="onDockMouseLeave"
       >
@@ -129,13 +134,13 @@ export const BottomDock = {
           v-for="(item, idx) in pinnedLeft"
           :key="item.id"
           class="dock-item"
+          :title="compact ? item.title : null"
           :style="getScaleStyle(idx, pinnedLeft.length)"
           @click="clickDockApp(item)"
         >
           <span class="dock-tooltip">{{ item.title }}</span>
           <div class="dock-icon-inner">
             <div v-html="item.iconHtml" style="width:100%;height:100%;"></div>
-            <span v-if="item.badge" class="icon-badge">{{ item.badge }}</span>
           </div>
           <span v-if="isRunning(item.appId)" class="dock-running-dot"></span>
         </div>
@@ -146,26 +151,27 @@ export const BottomDock = {
           v-for="(item, rIdx) in rightItems"
           :key="item.id"
           class="dock-item"
+          :title="compact ? item.title : null"
           :style="getScaleStyle(pinnedLeft.length + rIdx, pinnedLeft.length)"
           @click="clickDockApp(item)"
         >
           <span class="dock-tooltip">{{ item.title }}</span>
           <div class="dock-icon-inner">
             <div v-html="item.iconHtml" style="width:100%;height:100%;"></div>
-            <span v-if="item.badge" class="icon-badge">{{ item.badge }}</span>
           </div>
           <span v-if="isRunning(item.appId)" class="dock-running-dot"></span>
         </div>
 
         <div
           class="dock-item"
+          :title="compact ? '废纸篓' : null"
           :style="getScaleStyle(pinnedLeft.length + rightItems.length, pinnedLeft.length)"
           @click="openTrash"
           @dragover.prevent
           @drop="onTrashDrop"
         >
           <span class="dock-tooltip">废纸篓 ({{ state.trash.length }})</span>
-          <div class="dock-icon-inner" style="width:58px;height:58px;">
+          <div class="dock-icon-inner">
             <div v-html="trashIconHtml" style="width:100%;height:100%;"></div>
           </div>
         </div>

@@ -1,6 +1,6 @@
 /**
  * Built-in Social, Store, AI, Map & System Utility Apps:
- * StoreApp, RankingApp, WalletApp, AiAssistantApp, MessagesApp, PhoneApp, ContactsApp, MapsApp, TaskManagerApp
+ * StoreApp, WalletApp, AiAssistantApp, MessagesApp, PhoneApp, ContactsApp, MapsApp, TaskManagerApp
  */
 import { ref, reactive, computed, onMounted, onBeforeUnmount } from '../../vendor/vue.esm-browser.prod.js';
 import { marked } from '../../vendor/marked.esm.js';
@@ -15,7 +15,7 @@ import {
   notify
 } from '../store/state.js';
 import { storePut, storeDelete } from '../store/db.js';
-import { STORE_CATALOG, DEFAULT_LEADERBOARD } from '../data/defaults.js';
+import { STORE_CATALOG } from '../data/defaults.js';
 import { resolveIconSvg } from '../data/icons.js';
 
 export const StoreApp = {
@@ -111,88 +111,14 @@ export const StoreApp = {
   `
 };
 
-export const RankingApp = {
-  setup() {
-    const tab = ref('score');
-    const checkedToday = computed(() => state.user.lastCheckInDate === new Date().toLocaleDateString('zh-CN'));
-
-    function dailySignIn() {
-      if (!state.user.loggedIn) {
-        state.showAuthModal = true;
-        return;
-      }
-      if (checkedToday.value) {
-        notify('今日已签到', '明天再来领取连签奖励吧');
-        return;
-      }
-      state.user.lastCheckInDate = new Date().toLocaleDateString('zh-CN');
-      state.user.checkInStreak++;
-      state.user.points += 100;
-      state.user.balance += 1.88;
-      state.user.transactions.unshift({
-        id: 'tx-' + Date.now(),
-        type: 'points',
-        title: `赛季每日签到 (连签 ${state.user.checkInStreak} 天)`,
-        amount: '+100 积分 / +¥1.88',
-        time: new Date().toLocaleString('zh-CN')
-      });
-      notify('签到成功！', '已获得 +100 积分与 ¥1.88 体验金，可前往钱包查看');
-    }
-
-    return { state, tab, DEFAULT_LEADERBOARD, checkedToday, dailySignIn };
-  },
-  template: `
-    <div class="app-main-pane">
-      <div style="border-radius:16px;padding:20px 24px;background:linear-gradient(135deg,#dc2626,#991b1b);color:#fff;display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-        <div>
-          <div style="font-size:12px;opacity:0.85;">TabOS 企业赛季中心 · S1 赛季</div>
-          <div style="font-size:22px;font-weight:800;margin-top:3px;">感谢支持一段插曲 #1 · 全服荣耀排行榜</div>
-          <div style="font-size:12.5px;opacity:0.85;margin-top:4px;">当前连签：{{ state.user.checkInStreak }} 天 · 我的积分：{{ state.user.points }}</div>
-        </div>
-        <button class="apple-btn" style="background:#fbbf24;color:#451a03;font-weight:800;" @click="dailySignIn">
-          {{ checkedToday ? '✓ 今日已签到' : '✨ 每日签到领积分' }}
-        </button>
-      </div>
-
-      <div class="pill-tabs" style="margin-bottom:14px;">
-        <button :class="{ active: tab === 'score' }" @click="tab = 'score'">🏆 综合榜</button>
-        <button :class="{ active: tab === 'streak' }" @click="tab = 'streak'">🔥 连续签到</button>
-        <button :class="{ active: tab === 'hours' }" @click="tab = 'hours'">⏱ 在线时长</button>
-        <button :class="{ active: tab === 'songs' }" @click="tab = 'songs'">🎵 听歌榜</button>
-      </div>
-
-      <div class="glass-panel-card">
-        <div v-for="row in DEFAULT_LEADERBOARD" :key="row.rank" class="setting-row">
-          <div style="display:flex;align-items:center;gap:14px;">
-            <span style="width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;background:var(--surface-input);">
-              {{ row.rank }}
-            </span>
-            <div>
-              <div style="font-weight:700;">{{ row.name }} <span style="font-size:11.5px;color:var(--accent-blue);">{{ row.level }}</span></div>
-              <div style="font-size:11.5px;color:var(--text-secondary);">{{ row.badge }}</div>
-            </div>
-          </div>
-          <div style="font-weight:700;font-size:14.5px;">
-            <span v-if="tab === 'score'">{{ row.score }} 分</span>
-            <span v-else-if="tab === 'streak'">连签 {{ row.streak }} 天</span>
-            <span v-else-if="tab === 'hours'">{{ row.hours }}</span>
-            <span v-else>累计 {{ row.songs }} 首</span>
-          </div>
-        </div>
-      </div>
-    </div>
-  `
-};
-
 export const WalletApp = {
   setup() {
     const tab = ref('assets');
     const mask = ref(false);
 
     function exchangeGift(title, cost) {
-      if (!state.user.loggedIn) { state.showAuthModal = true; return; }
       if (state.user.points < cost) {
-        notify('积分不足', `还需要 ${cost - state.user.points} 积分，可前往排行榜每日签到获取`, 'warn');
+        notify('积分不足', `还需要 ${cost - state.user.points} 积分`, 'warn');
         return;
       }
       state.user.points -= cost;
@@ -210,72 +136,62 @@ export const WalletApp = {
   },
   template: `
     <div class="app-main-pane">
-      <div v-if="!state.user.loggedIn" class="glass-panel-card" style="text-align:center;padding:32px;">
-        <div style="font-size:38px;margin-bottom:8px;">🐱</div>
-        <div style="font-size:18px;font-weight:700;margin-bottom:6px;">登录本地 TabOS 账号解锁数字钱包</div>
-        <div style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;">纯本地账号存储于浏览器 IndexedDB，无需绑定任何真实手机号或外部服务器</div>
-        <button class="apple-btn" @click="state.showAuthModal = true">立即一键登录 / 注册</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+        <div class="pill-tabs">
+          <button :class="{ active: tab === 'assets' }" @click="tab = 'assets'">💳 资产概览</button>
+          <button :class="{ active: tab === 'shop' }" @click="tab = 'shop'">🎁 积分商城</button>
+        </div>
+        <button class="apple-btn secondary" @click="mask = !mask">{{ mask ? '👁 显示金额' : '🙈 隐藏金额' }}</button>
       </div>
 
-      <template v-else>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-          <div class="pill-tabs">
-            <button :class="{ active: tab === 'assets' }" @click="tab = 'assets'">💳 资产概览</button>
-            <button :class="{ active: tab === 'shop' }" @click="tab = 'shop'">🎁 积分商城</button>
+      <template v-if="tab === 'assets'">
+        <div style="border-radius:18px;padding:22px 26px;background:linear-gradient(135deg,#1e293b,#334155,#0f172a);color:#fff;margin-bottom:14px;border:1px solid rgba(255,255,255,0.18);">
+          <div style="display:flex;justify-content:space-between;font-size:12.5px;opacity:0.78;">
+            <span>Mac OS 虚拟体验卡</span>
+            <span>有效期 12/99</span>
           </div>
-          <button class="apple-btn secondary" @click="mask = !mask">{{ mask ? '👁 显示金额' : '🙈 隐藏金额' }}</button>
+          <div style="font-size:21px;letter-spacing:3px;margin:16px 0;font-family:var(--font-family-mono);">
+            ••••  ••••  ••••  2580
+          </div>
+          <div style="display:flex;gap:36px;">
+            <div>
+              <div style="font-size:11.5px;opacity:0.7;">体验金余额</div>
+              <div style="font-size:24px;font-weight:700;">{{ mask ? '¥ ****' : ('¥ ' + state.user.balance.toFixed(2)) }}</div>
+            </div>
+            <div>
+              <div style="font-size:11.5px;opacity:0.7;">可用积分</div>
+              <div style="font-size:24px;font-weight:700;color:#fbbf24;">{{ mask ? '****' : state.user.points }}</div>
+            </div>
+          </div>
         </div>
 
-        <template v-if="tab === 'assets'">
-          <div style="border-radius:18px;padding:22px 26px;background:linear-gradient(135deg,#1e293b,#334155,#0f172a);color:#fff;margin-bottom:14px;border:1px solid rgba(255,255,255,0.18);">
-            <div style="display:flex;justify-content:space-between;font-size:12.5px;opacity:0.78;">
-              <span>TabOS Virtual Titanium Card · 保障中</span>
-              <span>有效期 12/99</span>
+        <div class="glass-panel-card">
+          <div style="font-weight:700;margin-bottom:8px;">资产流水明细</div>
+          <div v-for="tx in state.user.transactions" :key="tx.id" class="setting-row">
+            <div>
+              <div style="font-weight:600;">{{ tx.title }}</div>
+              <div style="font-size:11.5px;color:var(--text-muted);">{{ tx.time }}</div>
             </div>
-            <div style="font-size:21px;letter-spacing:3px;margin:16px 0;font-family:var(--font-family-mono);">
-              ••••  ••••  ••••  2580
-            </div>
-            <div style="display:flex;gap:36px;">
-              <div>
-                <div style="font-size:11.5px;opacity:0.7;">体验金余额</div>
-                <div style="font-size:24px;font-weight:700;">{{ mask ? '¥ ****' : ('¥ ' + state.user.balance.toFixed(2)) }}</div>
-              </div>
-              <div>
-                <div style="font-size:11.5px;opacity:0.7;">赛季积分</div>
-                <div style="font-size:24px;font-weight:700;color:#fbbf24;">{{ mask ? '****' : state.user.points }}</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="glass-panel-card">
-            <div style="font-weight:700;margin-bottom:8px;">资产流水明细</div>
-            <div v-for="tx in state.user.transactions" :key="tx.id" class="setting-row">
-              <div>
-                <div style="font-weight:600;">{{ tx.title }}</div>
-                <div style="font-size:11.5px;color:var(--text-muted);">{{ tx.time }}</div>
-              </div>
-              <span style="font-weight:700;color:var(--accent-green);">{{ tx.amount }}</span>
-            </div>
-          </div>
-        </template>
-
-        <div v-else style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;">
-          <div
-            v-for="g in [
-              { title: 'SVIP 钻石纪念勋章', cost: 300, desc: '点亮个人主页专属钻石徽章' },
-              { title: '液态极光限定主题包', cost: 500, desc: '解锁全套动态流体壁纸特效' },
-              { title: '神龙进化双倍积分卡', cost: 200, desc: '内置小游戏赛季荣誉加成' }
-            ]"
-            :key="g.title"
-            class="glass-panel-card"
-            style="margin:0;"
-          >
-            <div style="font-weight:700;font-size:15px;">{{ g.title }}</div>
-            <div style="font-size:12px;color:var(--text-secondary);margin:6px 0 12px;">{{ g.desc }}</div>
-            <button class="apple-btn" @click="exchangeGift(g.title, g.cost)">{{ g.cost }} 积分兑换</button>
+            <span style="font-weight:700;color:var(--accent-green);">{{ tx.amount }}</span>
           </div>
         </div>
       </template>
+
+      <div v-else style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;">
+        <div
+          v-for="g in [
+            { title: 'SVIP 钻石纪念勋章', cost: 300, desc: '点亮个人主页专属钻石徽章' },
+            { title: '液态极光限定主题包', cost: 500, desc: '解锁全套动态流体壁纸特效' }
+          ]"
+          :key="g.title"
+          class="glass-panel-card"
+          style="margin:0;"
+        >
+          <div style="font-weight:700;font-size:15px;">{{ g.title }}</div>
+          <div style="font-size:12px;color:var(--text-secondary);margin:6px 0 12px;">{{ g.desc }}</div>
+          <button class="apple-btn" @click="exchangeGift(g.title, g.cost)">{{ g.cost }} 积分兑换</button>
+        </div>
+      </div>
     </div>
   `
 };
@@ -288,7 +204,7 @@ export const AiAssistantApp = {
     const history = reactive([
       {
         role: 'assistant',
-        content: '你好！我是 **TabOS 内置 AI 助手**。\n\n你可以直接让我帮你操控桌面（如：`打开设置`、`播放音乐`、`切换浅色主题`），或者在左侧 **API 配置** 中填入任何兼容 OpenAI 格式的接口（如 DeepSeek / 通义千问 / OpenAI）开启真实大模型对话！'
+        content: '你好！我是 **Mac OS 内置 AI 助手**。\n\n你可以直接让我帮你操控桌面（如：`打开设置`、`播放音乐`、`切换浅色主题`），或者在左侧 **API 配置** 中填入任何兼容 OpenAI 格式的接口（如 DeepSeek / 通义千问 / OpenAI）开启真实大模型对话！'
       }
     ]);
 
@@ -333,7 +249,7 @@ export const AiAssistantApp = {
       if (text.includes('代码') || text.toLowerCase().includes('vue')) {
         reply = '这是一段 **Vue 3 + Liquid Glass** 毛玻璃卡片示例：\n```css\n.glass-card {\n  background: rgba(255, 255, 255, 0.12);\n  backdrop-filter: blur(24px) saturate(145%);\n  border: 1px solid rgba(255, 255, 255, 0.28);\n  border-radius: 22px;\n}\n```';
       } else if (text.includes('玩法') || text.includes('功能')) {
-        reply = '### TabOS 隐藏高效玩法\n1. **右键桌面任意图标**：可实时把图标调整为 `1×1`、`2×1`、`2×2` 等不同网格卡片。\n2. **顶部灵动岛**：左键快速切 5 个工作区分页，右键展开 6 合 1 概览。\n3. **显示与亮度 → 玻璃**：可无级微调液态玻璃折射强度与饱和度。';
+        reply = '### Mac OS 隐藏高效玩法\n1. **右键桌面任意图标**：可实时把图标调整为 `1×1`、`2×1`、`2×2` 等不同网格卡片。\n2. **顶部灵动岛**：点击可选择工作区，右键展开总览。也可以在桌面空白处按住鼠标左右拖动，切换工作区。\n3. **显示与亮度 → 玻璃**：可无级微调液态玻璃折射强度与饱和度。';
       } else {
         reply = `已收到你的指令：**“${text}”**\n\n当前处于本地离线智能模式。如需连接云端大模型，可在左侧「⚙️ API 配置」中填入 DeepSeek / OpenAI 兼容接口密钥。`;
       }
@@ -395,11 +311,6 @@ export const MessagesApp = {
     const activeConv = ref(state.messages[0]);
     const text = ref('');
 
-    function selectConv(c) {
-      activeConv.value = c;
-      c.unread = 0;
-    }
-
     function sendMsg() {
       const t = text.value.trim();
       if (!t || !activeConv.value) return;
@@ -411,7 +322,7 @@ export const MessagesApp = {
       text.value = '';
     }
 
-    return { state, activeConv, text, selectConv, sendMsg };
+    return { state, activeConv, text, sendMsg };
   },
   template: `
     <div class="app-split-layout">
@@ -422,11 +333,9 @@ export const MessagesApp = {
           :key="c.id"
           class="sidebar-nav-btn"
           :class="{ active: activeConv?.id === c.id }"
-          style="justify-content:space-between;"
-          @click="selectConv(c)"
+          @click="activeConv = c"
         >
           <span>💬 {{ c.sender }}</span>
-          <span v-if="c.unread" style="padding:1px 7px;border-radius:999px;background:#ff3b30;color:#fff;font-size:11px;">{{ c.unread }}</span>
         </button>
       </aside>
 

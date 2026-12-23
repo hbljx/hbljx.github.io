@@ -1,9 +1,10 @@
 /**
- * TabOS 1:1 Apple Squircle Icons, Original Asset Bindings & Multi-Layer Vector Artwork
+ * Mac OS 1:1 Apple Squircle Icons, Original Asset Bindings & Multi-Layer Vector Artwork
  */
 
+import { localSiteIcon } from '../../../navigation/category-icons.js';
+
 const ORIG_ICON_URLS = {
-  ranking: 'https://ios.25pan.com/icons/app_ranking.png',
   office: 'https://ios.25pan.com/icons/office.svg',
   lockscreen: 'https://ios.25pan.com/icons/lock.png',
   ai: 'https://ios.25pan.com/icons/AI.png',
@@ -12,15 +13,6 @@ const ORIG_ICON_URLS = {
 };
 
 export const APP_ICONS = {
-  ranking: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-    <defs><linearGradient id="ic-rank" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f5362c"/><stop offset="100%" stop-color="#c91914"/></linearGradient></defs>
-    <rect width="80" height="80" rx="18" fill="url(#ic-rank)"/>
-    <rect x="16" y="42" width="9.5" height="21" rx="2.5" fill="#fff"/>
-    <rect x="30" y="30" width="9.5" height="33" rx="2.5" fill="#fff"/>
-    <rect x="44" y="45" width="8.5" height="18" rx="2.5" fill="rgba(255,255,255,0.9)"/>
-    <rect x="56" y="19" width="9.5" height="44" rx="2.5" fill="#fff"/>
-  </svg>`,
-
   settings: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <linearGradient id="ic-set-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#b8bcc3"/><stop offset="100%" stop-color="#767b83"/></linearGradient>
@@ -193,11 +185,10 @@ export const APP_ICONS = {
     </g>
   </svg>`,
 
-  tv: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-    <defs><linearGradient id="ic-tv" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2c2e33"/><stop offset="45%" stop-color="#131417"/><stop offset="100%" stop-color="#090a0c"/></linearGradient></defs>
-    <rect width="80" height="80" rx="18" fill="url(#ic-tv)"/>
-    <path d="M25.2,27.5 C26.6,27.5 27.9,26.4 28.1,25 C26.7,25.1 25.3,26 25.2,27.5 Z M28.7,35.6 C28.7,33.2 30.6,32 30.7,31.9 C29.6,30.3 27.9,30 27.3,30 C25.8,29.8 24.4,30.8 23.6,30.8 C22.9,30.8 21.8,30 20.5,30 C18.9,30 17.4,31 16.6,32.4 C14.9,35.3 16.2,39.6 17.8,41.9 C18.6,43.1 19.5,44.4 20.8,44.3 C22,44.2 22.4,43.5 23.9,43.5 C25.3,43.5 25.7,44.3 27,44.3 C28.3,44.3 29.1,43.1 29.9,42 C30.8,40.7 31.2,39.4 31.2,39.3 C31.2,39.2 28.7,38.3 28.7,35.6 Z" fill="#ffffff"/>
-    <text x="34" y="44" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,sans-serif" font-size="22" font-weight="700" letter-spacing="-0.8">tv</text>
+  youtube: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+    <rect width="80" height="80" rx="18" fill="#fff"/>
+    <path fill="#ff0033" d="M40 20c-7 0-18 0-22 1.3-3 .8-5.4 3.3-6.2 6.3C11 31 11 37 11 40s0 9 .8 12.4a9 9 0 0 0 6.2 6.3C22 60 33 60 40 60s18 0 22-1.3a9 9 0 0 0 6.2-6.3C69 49 69 43 69 40s0-9-.8-12.4a9 9 0 0 0-6.2-6.3C58 20 47 20 40 20Z"/>
+    <path fill="#fff" d="M34 31v18l16-9Z"/>
   </svg>`,
 
   music: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
@@ -267,7 +258,7 @@ export const APP_ICONS = {
   </svg>`
 };
 
-/* Exact Calico & Ginger Lucky Cat SVG (viewBox 0 0 200 180 matching TabOS .lucky-cat palette) */
+/* Exact Calico & Ginger Lucky Cat SVG (viewBox 0 0 200 180 matching Mac OS .lucky-cat palette) */
 export const LUCKY_CAT_SVG = `<svg viewBox="0 0 200 180" xmlns="http://www.w3.org/2000/svg">
   <defs>
     <radialGradient id="lc-halo" cx="50%" cy="50%" r="50%">
@@ -320,47 +311,6 @@ export const LUCKY_CAT_SVG = `<svg viewBox="0 0 200 180" xmlns="http://www.w3.or
 
 /* Folder Mini-Tile SVGs matching screenshot details */
 export const FOLDER_MINI_ICONS = {
-  gameCar: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-    <defs><linearGradient id="gc-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#abb2bc"/><stop offset="65%" stop-color="#dfe4ec"/><stop offset="100%" stop-color="#9ca3af"/></linearGradient></defs>
-    <rect width="64" height="64" rx="14" fill="url(#gc-bg)"/>
-    <path d="M5,26 L23,14 L18,22 Z" fill="#f8fafc" stroke="#475569" stroke-width="1.4"/>
-    <path d="M59,26 L41,14 L46,22 Z" fill="#f8fafc" stroke="#475569" stroke-width="1.4"/>
-    <ellipse cx="32" cy="49" rx="22" ry="4" fill="rgba(0,0,0,0.32)"/>
-    <rect x="13" y="25" width="38" height="22" rx="7" fill="#ffffff" stroke="#334155" stroke-width="1.6"/>
-    <path d="M18,27 L46,27 L43,34 L21,34 Z" fill="#1e293b"/>
-    <rect x="16" y="37" width="8" height="3.5" rx="1.5" fill="#0f172a"/>
-    <rect x="40" y="37" width="8" height="3.5" rx="1.5" fill="#0f172a"/>
-    <rect x="25" y="40" width="14" height="3" rx="1.2" fill="#1e293b"/>
-  </svg>`,
-  gameCats: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-    <rect width="64" height="64" rx="14" fill="#f87171"/>
-    <!-- Top Black & White Cat -->
-    <polygon points="21,17 24,7 31,14" fill="#18181b"/><polygon points="45,17 42,7 35,14" fill="#18181b"/>
-    <circle cx="33" cy="21" r="12" fill="#18181b"/>
-    <ellipse cx="33" cy="24" rx="9" ry="7" fill="#ffffff"/>
-    <circle cx="29" cy="20" r="1.7" fill="#111"/><circle cx="37" cy="20" r="1.7" fill="#111"/>
-    <!-- Bottom Orange Shiba Inu -->
-    <polygon points="17,39 19,28 27,35" fill="#ea580c"/><polygon points="47,39 45,28 37,35" fill="#ea580c"/>
-    <ellipse cx="32" cy="46" rx="16" ry="13" fill="#f97316"/>
-    <ellipse cx="32" cy="49" rx="12" ry="9" fill="#ffffff"/>
-    <circle cx="27" cy="43" r="2" fill="#111"/><circle cx="37" cy="43" r="2" fill="#111"/>
-    <path d="M29,48 Q32,52 35,48" fill="#ef4444"/>
-  </svg>`,
-  gameDragon: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-    <rect width="64" height="64" rx="14" fill="#67e8f9"/>
-    <circle cx="13" cy="15" r="9" fill="#22c55e"/><circle cx="52" cy="48" r="10" fill="#16a34a"/>
-    <path d="M12,52 C24,46 34,30 48,14" fill="none" stroke="#eab308" stroke-width="7.5" stroke-linecap="round"/>
-    <path d="M12,52 C24,46 34,30 48,14" fill="none" stroke="#ef4444" stroke-width="3" stroke-dasharray="3 4" stroke-linecap="round"/>
-    <circle cx="49" cy="13" r="5.5" fill="#dc2626"/>
-  </svg>`,
-  gameBadminton: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-    <defs><linearGradient id="gb-bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0369a1"/></linearGradient></defs>
-    <rect width="64" height="64" rx="14" fill="url(#gb-bg)"/>
-    <ellipse cx="37" cy="36" rx="17" ry="12" transform="rotate(-38 37 36)" fill="rgba(255,255,255,0.15)" stroke="#e0f2fe" stroke-width="3"/>
-    <line x1="12" y1="53" x2="25" y2="44" stroke="#facc15" stroke-width="4" stroke-linecap="round"/>
-    <polygon points="19,17 34,23 25,33" fill="#ffffff"/>
-    <circle cx="17" cy="16" r="4.5" fill="#ef4444"/>
-  </svg>`,
   miscLinuxDo: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
     <rect width="64" height="64" rx="14" fill="#ffffff"/>
     <circle cx="32" cy="32" r="19" fill="#1c1c1e"/>
@@ -410,10 +360,17 @@ function escapeXml(str) {
 
 export function resolveIconSvg(item) {
   if (item.customSvg) return item.customSvg;
+  if (item.siteIcon !== undefined) {
+    const path = localSiteIcon(item.siteIcon);
+    const hue = Math.abs(hashCode(item.id)) % 360;
+    const fallback = makeBrandIcon(item.title, `hsl(${hue} 72% 58%)`, `hsl(${hue + 22} 77% 36%)`);
+    if (!path) return fallback;
+    return `<span class="site-icon">${fallback}<img src="../${escapeXml(path)}" alt="" draggable="false" onerror="this.hidden=true" /></span>`;
+  }
   const key = item.iconKey;
   if (key && ORIG_ICON_URLS[key]) {
     const fallbackDataUri =
-      'data:image/svg+xml;utf8,' + encodeURIComponent(APP_ICONS[key] || '');
+      'data:image/svg+xml;utf8,' + encodeURIComponent(APP_ICONS[key] || '').replaceAll("'", '%27');
     const extraStyle =
       key === 'office'
         ? 'background:#ffffff;padding:12%;border-radius:22.5%;'

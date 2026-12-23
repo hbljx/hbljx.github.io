@@ -12,7 +12,7 @@ function ensureShell() {
   shell.id = 'liquid-shell';
   frame = document.createElement('iframe');
   frame.className = 'liquid-frame';
-  frame.title = 'Li+ 液璃导航';
+  frame.title = 'Mac OS · 液态玻璃导航';
   frame.setAttribute('allow', 'autoplay; clipboard-read; clipboard-write; fullscreen');
   readyPromise = new Promise(resolve => {
     let settled = false;

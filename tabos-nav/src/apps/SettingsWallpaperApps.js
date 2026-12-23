@@ -1,15 +1,18 @@
 /**
- * SettingsApp (设置 — complete TabOS 1.0.6 system preferences with 5-tab Liquid Glass tuning)
+ * SettingsApp (设置 — Mac OS system preferences with 5-tab Liquid Glass tuning)
  * & WallpaperApp (壁纸中心 — dynamic/static themes, custom URL & local image upload)
  */
 import { ref, computed, onMounted } from '../../vendor/vue.esm-browser.prod.js';
-import { state, notify, savePages } from '../store/state.js';
+import { state, notify, resetDesktopPages } from '../store/state.js';
 import { getStorageQuotaInfo } from '../store/db.js';
-import { PRESET_WALLPAPERS, DEFAULT_PAGES } from '../data/defaults.js';
+import { PRESET_WALLPAPERS } from '../data/defaults.js';
 
 export const SettingsApp = {
   setup() {
-    const tab = ref(state.settingsInitialTab || 'about');
+    const tab = computed({
+      get: () => state.settingsInitialTab || 'about',
+      set: (value) => { state.settingsInitialTab = value; }
+    });
     const displaySubTab = ref('glass'); // 'general' | 'window' | 'desktop' | 'glass' | 'perf'
     const storageInfo = ref({ usedMB: '11.2', quotaGB: '132.1', availGB: '132.1' });
 
@@ -39,14 +42,12 @@ export const SettingsApp = {
         glassDisabled: false,
         liquidGlass: 'refractive'
       });
-      notify('已重置材质参数', '恢复为 TabOS 1.0.6 液态玻璃默认光学配置');
+      notify('已重置材质参数', '已恢复 Mac OS 默认的液态玻璃效果');
     }
 
     async function resetDefaultDesktop() {
-      state.pages = JSON.parse(JSON.stringify(DEFAULT_PAGES));
-      state.currentPageId = 'home';
-      await savePages();
-      notify('桌面布局已恢复', '已还原默认 27 项小组件与 5 个工作区');
+      await resetDesktopPages();
+      notify('桌面布局已恢复', '已还原默认工作区和桌面图标');
     }
 
     const platformName = window.navigator?.platform || 'Windows / Desktop Web';
@@ -66,22 +67,22 @@ export const SettingsApp = {
     };
   },
   template: `
-    <div class="app-split-layout">
+    <div class="app-split-layout settings-layout">
       <aside class="app-sidebar">
         <!-- User Profile Card -->
-        <div
+        <button
           class="glass-panel-card"
-          style="margin:0 0 8px;padding:10px;display:flex;align-items:center;gap:10px;cursor:pointer;"
-          @click="state.user.loggedIn ? (tab = 'about') : (state.showAuthModal = true)"
+          style="margin:0;padding:10px;display:flex;align-items:center;gap:10px;text-align:left;flex-shrink:0;"
+          @click="tab = 'about'"
         >
-          <div style="width:36px;height:36px;border-radius:50%;background:var(--accent-blue);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;">
-            {{ state.user.loggedIn ? Array.from(state.user.username)[0] : '👤' }}
-          </div>
-          <div style="min-width:0;">
-            <div style="font-weight:700;font-size:13px;">{{ state.user.loggedIn ? state.user.username : '未登录' }}</div>
-            <div style="font-size:11px;color:var(--text-secondary);">{{ state.user.loggedIn ? '本地数据已同步' : '点击登录本地账号' }}</div>
-          </div>
-        </div>
+          <span aria-hidden="true" style="width:36px;height:36px;border-radius:50%;background:var(--accent-blue);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;">
+            {{ state.user.username[0] }}
+          </span>
+          <span style="display:grid;gap:2px;">
+            <span style="font-weight:700;font-size:13px;">{{ state.user.username }}</span>
+            <span style="font-size:11px;color:var(--text-secondary);">Mac OS</span>
+          </span>
+        </button>
 
         <div class="sidebar-group-title">网络</div>
         <button class="sidebar-nav-btn" :class="{ active: tab === 'wlan' }" @click="tab = 'wlan'">📶 WLAN 无线网络</button>
@@ -101,32 +102,31 @@ export const SettingsApp = {
       </aside>
 
       <main class="app-main-pane">
-        <!-- 1. 关于本机 (Matches TabOS 1.0.6 screenshot!) -->
+        <!-- 1. 关于本机 -->
         <template v-if="tab === 'about'">
-          <div class="glass-panel-card" style="text-align:center;padding:24px;position:relative;overflow:hidden;">
-            <div style="position:absolute;top:14px;right:-28px;background:#ef4444;color:#fff;font-size:11px;font-weight:800;padding:3px 34px;transform:rotate(38deg);">本地完整版</div>
+          <div class="glass-panel-card" style="text-align:center;padding:24px;">
             <div style="width:96px;height:62px;margin:0 auto 10px;border-radius:8px;border:3px solid #cbd5e1;background:linear-gradient(180deg,#38bdf8,#1e3a8a);display:flex;align-items:center;justify-content:center;font-size:24px;">🏔️</div>
-            <div style="font-size:22px;font-weight:800;">TabOS 1.0.6</div>
-            <div style="font-size:12.5px;color:var(--text-secondary);margin-top:4px;">Apple Liquid Glass 本地开源复刻版</div>
+            <div style="font-size:22px;font-weight:800;">Mac OS</div>
+            <div style="font-size:12.5px;color:var(--text-secondary);margin-top:4px;">液态玻璃导航桌面 · 版本 1.0.6</div>
           </div>
 
           <div class="glass-panel-card">
             <div style="font-weight:700;margin-bottom:8px;">设备与系统信息</div>
-            <div class="setting-row"><span>框架引擎</span><span>Vue 3.5 + Native ES Modules + IndexedDB</span></div>
+            <div class="setting-row"><span>页面框架</span><span>Vue 3.5</span></div>
             <div class="setting-row"><span>操作系统平台</span><span>{{ platformName }}</span></div>
             <div class="setting-row"><span>逻辑处理器核心</span><span>{{ cpuCores }} 核</span></div>
-            <div class="setting-row"><span>版本号</span><span>2026.06.06.1057 (Channel: stable)</span></div>
+            <div class="setting-row"><span>构建版本</span><span>2026.06.06.1057</span></div>
           </div>
 
           <div class="glass-panel-card">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700;margin-bottom:8px;flex-wrap:wrap;">
-              <span style="white-space:nowrap;">💽 浏览器本地存储空间 (IndexedDB)</span>
-              <span style="white-space:nowrap;">已使用 {{ storageInfo.usedMB }} MB / 共 {{ storageInfo.quotaGB }} GB</span>
+              <span>浏览器本地存储空间</span>
+              <span>已使用 {{ storageInfo.usedMB }} MB / 共 {{ storageInfo.quotaGB }} GB</span>
             </div>
             <div style="height:8px;border-radius:999px;background:var(--surface-input);overflow:hidden;">
-              <div style="width:6%;height:100%;background:var(--accent-blue);border-radius:999px;"></div>
+              <div :style="{width: (storageInfo.usedMB / (storageInfo.quotaGB * 1024) * 100) + '%'}" style="height:100%;background:var(--accent-blue);border-radius:999px;"></div>
             </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;">
               <span style="font-size:12px;color:var(--text-secondary);">可用空间 {{ storageInfo.availGB }} GB</span>
               <button class="apple-btn secondary" @click="resetDefaultDesktop">恢复默认桌面图标布局</button>
             </div>
@@ -329,7 +329,7 @@ export const SettingsApp = {
         <template v-else>
           <div class="glass-panel-card">
             <div class="setting-row">
-              <span>无线局域网 (WLAN · TabOS_5G_Pro)</span>
+              <span>无线局域网 (WLAN · Mac OS 5G)</span>
               <button class="apple-switch" :class="{ on: state.settings.wifiEnabled }" @click="state.settings.wifiEnabled = !state.settings.wifiEnabled"></button>
             </div>
             <div class="setting-row">

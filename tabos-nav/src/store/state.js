@@ -1,12 +1,13 @@
 /**
- * TabOS Central Reactive Store, Window Manager, Web Audio Engine & Settings Sync
+ * Mac OS Central Reactive Store, Window Manager, Web Audio Engine & Settings Sync
  */
 import { reactive, watch } from '../../vendor/vue.esm-browser.prod.js';
 import { kvGet, kvSet, storeGetAll, storePut, storeDelete } from './db.js';
+import { loadMusicPlaylist, loadLyrics } from '../data/music.js';
+import { indexAt } from '../../../navigation/music-lyrics.js';
+import { defaultPages, loadDirectory, migrateLegacyItems, syncDirectory } from '../data/workspaces.js';
 import {
-  DEFAULT_PAGES,
   PRESET_WALLPAPERS,
-  DEFAULT_TRACKS,
   DEFAULT_WEATHER_CITIES,
   DEFAULT_MESSAGES,
   DEFAULT_EMAILS
@@ -18,7 +19,6 @@ export const APP_META = {
   weather: { title: '天气', width: 820, height: 580, iconKey: 'weather' },
   clock: { title: '时钟', width: 760, height: 560, iconKey: 'clock' },
   notes: { title: '备忘录', width: 1000, height: 660, iconKey: 'notes' },
-  ranking: { title: '排行榜', width: 980, height: 650, iconKey: 'ranking' },
   recorder: { title: '录音机', width: 420, height: 640, iconKey: 'recorder' },
   browser: { title: '浏览器', width: 1020, height: 660, iconKey: 'browser' },
   camera: { title: '相机', width: 460, height: 660, iconKey: 'camera' },
@@ -36,8 +36,6 @@ export const APP_META = {
   messages: { title: '信息', width: 880, height: 610, iconKey: 'messages' },
   ai: { title: 'AI 助手', width: 1040, height: 670, iconKey: 'ai' },
   photos: { title: '图片', width: 920, height: 630, iconKey: 'photos' },
-  tv: { title: '影视TV', width: 1020, height: 660, iconKey: 'tv' },
-  game: { title: '游戏中心', width: 620, height: 650, iconKey: 'gameDragon' },
   taskmgr: { title: '任务管理器', width: 640, height: 480, iconKey: 'settings' }
 };
 
@@ -46,7 +44,7 @@ export const state = reactive({
   now: new Date(),
 
   /* Workspace Pages & Desktop Modes */
-  pages: JSON.parse(JSON.stringify(DEFAULT_PAGES)),
+  pages: defaultPages(),
   currentPageId: 'home',
   editJiggleMode: false,
   notesPrivacyMask: false,
@@ -74,7 +72,7 @@ export const state = reactive({
     reduceMotion: false,
     genieDuration: 320,
 
-    /* Fine-grained Liquid Glass Sliders (TabOS 1.0.6 exact defaults) */
+    /* Fine-grained Liquid Glass Sliders (default values) */
     windowOpacity: 0.65,
     sidebarOpacity: 0.65,
     dialogOpacity: 0.9,
@@ -101,19 +99,12 @@ export const state = reactive({
     aiModel: 'Qwen2.5-7B 极高'
   },
 
-  /* User Profile & Wallet */
+  /* Local wallet */
   user: {
-    loggedIn: false,
-    username: '',
-    email: '',
+    username: '践行',
     balance: 128.50,
     points: 1560,
-    checkInStreak: 3,
-    lastCheckInDate: '',
-    transactions: [
-      { id: 'tx-1', type: 'points', title: '初次体验 TabOS 奖励', amount: '+1000 积分', time: '2026-12-22 10:00' },
-      { id: 'tx-2', type: 'points', title: '每日签到奖励', amount: '+560 积分', time: '2026-12-22 18:30' }
-    ]
+    transactions: []
   },
 
   /* Dynamic Island & Popovers */
@@ -125,10 +116,8 @@ export const state = reactive({
   showBatteryPopover: false,
   showAnnouncement: false,
   showOobeGuide: false,
-  showAuthModal: false,
   isScreenLocked: false,
   activeFolder: null,             // folder item currently popped open
-  activeGameKey: 'snake',
   settingsInitialTab: 'about',
   filesInitialSection: 'disk',
   browserInitialUrl: '',
@@ -158,7 +147,7 @@ export const state = reactive({
 
   /* Music & Audio State */
   music: {
-    tracks: JSON.parse(JSON.stringify(DEFAULT_TRACKS)),
+    tracks: [],
     currentIndex: 0,
     playing: false,
     currentTime: 0,
@@ -270,18 +259,13 @@ export function openApp(appId, options = {}) {
   state.activeFolder = null;
 
   if (appId === 'lockscreen') {
-    if (options.forceLock || state.user.loggedIn) {
-      state.isScreenLocked = true;
-    } else {
-      state.showAuthModal = true;
-    }
+    state.isScreenLocked = true;
     return;
   }
 
   if (options.settingsTab) state.settingsInitialTab = options.settingsTab;
   if (options.filesSection) state.filesInitialSection = options.filesSection;
   if (options.url) state.browserInitialUrl = options.url;
-  if (options.gameKey) state.activeGameKey = options.gameKey;
 
   const existing = state.windows.find((w) => w.appId === appId);
   if (existing) {
@@ -362,10 +346,6 @@ export function handleDesktopItemClick(item) {
     state.activeFolder = item;
     return;
   }
-  if (item.kind === 'game') {
-    openApp('game', { gameKey: item.gameKey || '2048', title: item.title });
-    return;
-  }
   if (item.kind === 'link' && item.url) {
     window.open(item.url, '_blank', 'noopener');
     return;
@@ -376,114 +356,70 @@ export function handleDesktopItemClick(item) {
 }
 
 /* ==========================================================================
-   Music Player Engine (HTML5 Audio for Local Uploads + Gentle Web Audio Synth)
+   Shared jukebox and local audio files
    ========================================================================== */
 let audioCtx = null;
 let htmlAudio = null;
-let synthTimer = null;
-let progressTimer = null;
-let noteStep = 0;
 
 function ensureHtmlAudio() {
-  if (!htmlAudio) {
-    htmlAudio = new Audio();
-    htmlAudio.addEventListener('timeupdate', () => {
-      const cur = currentTrack();
-      if (cur && cur.audioUrl) {
-        state.music.currentTime = Math.floor(htmlAudio.currentTime);
-        if (htmlAudio.duration && !Number.isNaN(htmlAudio.duration)) {
-          cur.duration = Math.floor(htmlAudio.duration);
-        }
-      }
-    });
-    htmlAudio.addEventListener('ended', () => nextTrack());
-  }
-  return htmlAudio;
+  if (htmlAudio) return htmlAudio;
+  const audio = new Audio();
+  audio.addEventListener('loadedmetadata', () => {
+    const track = currentTrack();
+    if (track?.audioUrl === audio.currentSrc && Number.isFinite(audio.duration)) {
+      track.duration = audio.duration;
+    }
+  });
+  audio.addEventListener('timeupdate', () => {
+    if (audio.currentSrc === currentTrack()?.audioUrl) state.music.currentTime = audio.currentTime;
+  });
+  audio.addEventListener('pause', () => {
+    if (audio.paused && !audio.ended) state.music.playing = false;
+  });
+  audio.addEventListener('ended', nextTrack);
+  htmlAudio = audio;
+  return audio;
 }
 
 export function currentTrack() {
-  return state.music.tracks[state.music.currentIndex] || state.music.tracks[0];
+  return state.music.tracks[state.music.currentIndex];
 }
 
 export function currentLyricLine() {
-  const tr = currentTrack();
-  if (!tr || !tr.lyrics || !tr.lyrics.length) return '纯音乐，请欣赏';
-  let line = tr.lyrics[0].text;
-  for (const item of tr.lyrics) {
-    if (state.music.currentTime >= item.time) line = item.text;
-  }
-  return line;
-}
-
-function playSynthNote() {
-  if (!state.music.playing) return;
-  const tr = currentTrack();
-  if (!tr || tr.audioUrl) return;
-  try {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-    const notes = tr.melodyNotes || [261.63, 329.63, 392.0, 523.25];
-    const freq = notes[noteStep % notes.length];
-    noteStep++;
-
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-
-    const vol = Math.max(0.01, (state.settings.soundVolume / 100) * 0.12);
-    gain.gain.setValueAtTime(0.001, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(vol, audioCtx.currentTime + 0.08);
-    gain.gain.exponentialRampToValueAtTime(0.0008, audioCtx.currentTime + 1.15);
-
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + 1.2);
-  } catch {
-    // ignore audio autoplay errors
-  }
-}
-
-function stopAudioEngines() {
-  if (synthTimer) { clearInterval(synthTimer); synthTimer = null; }
-  if (progressTimer) { clearInterval(progressTimer); progressTimer = null; }
-  if (htmlAudio) htmlAudio.pause();
+  const lines = currentTrack()?.lyrics;
+  return lines?.length ? lines[indexAt(lines, state.music.currentTime)].text : '暂无歌词';
 }
 
 export function togglePlayMusic(forceState) {
   const target = typeof forceState === 'boolean' ? forceState : !state.music.playing;
-  state.music.playing = target;
-  stopAudioEngines();
-  if (!target) return;
-
-  const tr = currentTrack();
-  if (tr && tr.audioUrl) {
-    const a = ensureHtmlAudio();
-    if (a.src !== tr.audioUrl) a.src = tr.audioUrl;
-    a.volume = state.settings.soundVolume / 100;
-    a.currentTime = state.music.currentTime || 0;
-    a.play().catch(() => {});
-  } else {
-    playSynthNote();
-    synthTimer = setInterval(playSynthNote, 950);
-    progressTimer = setInterval(() => {
-      const cur = currentTrack();
-      if (!cur) return;
-      if (state.music.currentTime + 1 >= cur.duration) {
-        nextTrack();
-      } else {
-        state.music.currentTime++;
-      }
-    }, 1000);
+  if (!target) {
+    htmlAudio?.pause();
+    state.music.playing = false;
+    return;
   }
+
+  const track = currentTrack();
+  if (!track) {
+    notify('暂无可播放歌曲', '请稍后再试，或导入本地歌曲');
+    return;
+  }
+  const audio = ensureHtmlAudio();
+  if (audio.src !== track.audioUrl || audio.error) audio.src = track.audioUrl;
+  audio.volume = state.settings.soundVolume / 100;
+  audio.currentTime = state.music.currentTime;
+  state.music.playing = true;
+  audio.play().catch(error => {
+    if (track !== currentTrack() || error.name === 'AbortError') return;
+    state.music.playing = false;
+    notify('无法播放', track.title, 'warn');
+  });
 }
 
 export function selectTrack(idx) {
-  state.music.currentIndex = (idx + state.music.tracks.length) % state.music.tracks.length;
+  const count = state.music.tracks.length;
+  if (!count) return;
+  state.music.currentIndex = (idx + count) % count;
   state.music.currentTime = 0;
-  noteStep = 0;
-  if (htmlAudio) htmlAudio.src = '';
   togglePlayMusic(true);
 }
 
@@ -496,8 +432,8 @@ export function prevTrack() {
 }
 
 export function seekMusic(sec) {
-  state.music.currentTime = Math.max(0, Math.floor(sec));
-  if (htmlAudio && currentTrack()?.audioUrl) {
+  state.music.currentTime = Math.max(0, sec);
+  if (htmlAudio && htmlAudio.src === currentTrack()?.audioUrl) {
     htmlAudio.currentTime = state.music.currentTime;
   }
 }
@@ -521,8 +457,46 @@ export function playDtmfTone(freq = 697) {
 /* ==========================================================================
    Persistence & Initialization
    ========================================================================== */
+let directory = new Map();
+let knownSiteIds = new Set();
+
 export async function savePages() {
-  await kvSet('pages_v2', state.pages);
+  await kvSet('pages_v3', { pages: state.pages, siteIds: [...knownSiteIds] });
+}
+
+export async function resetDesktopPages() {
+  state.pages = defaultPages();
+  state.currentPageId = 'home';
+  syncDirectory(state.pages, directory, new Set());
+  const restored = new Set(state.pages.flatMap(page => page.items.map(item => item.id)));
+  state.trash = state.trash.filter(item => !restored.has(item.id));
+  await Promise.all([savePages(), saveTrash()]);
+}
+
+async function loadDesktopPages() {
+  const saved = await kvGet('pages_v3');
+  const trash = await kvGet('trash', []);
+  if (saved?.pages?.length) {
+    state.pages = saved.pages;
+    knownSiteIds = new Set(saved.siteIds);
+    state.trash = trash;
+  } else {
+    const legacy = await kvGet('pages_v2', []);
+    for (const page of state.pages) {
+      const items = legacy.find(p => p.id === page.id)?.items;
+      if (items) page.items = migrateLegacyItems(items, page.id);
+    }
+    state.trash = migrateLegacyItems(trash);
+    if (trash.length) await saveTrash();
+  }
+  await loadDirectory(sites => {
+    directory = sites;
+    syncDirectory(state.pages, sites, knownSiteIds);
+    knownSiteIds = new Set(sites.keys());
+    for (const item of state.trash) {
+      if (sites.has(item.id)) Object.assign(item, sites.get(item.id));
+    }
+  }).catch(() => notify('网址库加载失败', '请刷新页面重试', 'warn'));
 }
 
 export async function saveTrash() {
@@ -557,44 +531,58 @@ export async function restoreFromTrash(trashItem) {
   const targetPage = state.pages.find((p) => p.id === item.originPageId) || state.pages[0];
   delete item.deletedAt;
   delete item.originPageId;
-  targetPage.items.push(item);
+  if (!state.pages.some(page => page.items.some(tile => tile.id === item.id))) {
+    targetPage.items.push(item);
+  }
   await savePages();
   await saveTrash();
   notify('已还原项目', `「${item.title}」已放回 ${targetPage.name}`);
 }
 
 export async function initTabOSStore() {
+  watch(currentTrack, loadLyrics);
+  watch(() => state.settings.soundVolume, volume => {
+    if (htmlAudio) htmlAudio.volume = volume / 100;
+  });
+  const playlist = loadMusicPlaylist()
+    .then(tracks => state.music.tracks.push(...tracks))
+    .catch(() => notify('唱片机歌单加载失败', '仍可导入本地歌曲', 'warn'));
+
   const savedSettings = await kvGet('settings_v2', null);
   if (savedSettings) Object.assign(state.settings, savedSettings);
 
-  const savedPages = await kvGet('pages_v2', null);
-  if (savedPages && Array.isArray(savedPages) && savedPages.length) {
-    state.pages = savedPages;
-  }
+  const desktop = loadDesktopPages();
 
   const savedUser = await kvGet('user', null);
-  if (savedUser) Object.assign(state.user, savedUser);
-
-  const savedTrash = await kvGet('trash', null);
-  if (savedTrash) state.trash = savedTrash;
+  if (savedUser) {
+    if (Number.isFinite(savedUser.balance)) state.user.balance = savedUser.balance;
+    if (Number.isFinite(savedUser.points)) state.user.points = savedUser.points;
+    if (Array.isArray(savedUser.transactions)) {
+      state.user.transactions = savedUser.transactions.filter(tx => tx.title?.startsWith('兑换'));
+    }
+  }
 
   state.notes = (await storeGetAll('notes')).filter((n) => n.id !== 'note-welcome');
 
   state.todos = await storeGetAll('todos');
   state.contacts = await storeGetAll('contacts');
+  const developer = state.contacts.find(c => c.id === 'ct-2' && c.name === '陈开发 (TabOS)');
+  if (developer) developer.name = '陈开发 (Mac OS)';
   if (!state.contacts.length) {
     const seedContacts = [
       { id: 'ct-1', name: '林设计师', phone: '138-0592-8866', email: 'lin@design.studio', tag: '工作' },
-      { id: 'ct-2', name: '陈开发 (TabOS)', phone: '139-1024-2048', email: 'dev@25pan.local', tag: '星标' }
+      { id: 'ct-2', name: '陈开发 (Mac OS)', phone: '139-1024-2048', email: 'dev@25pan.local', tag: '星标' }
     ];
     state.contacts = seedContacts;
     for (const c of seedContacts) await storePut('contacts', c);
   }
 
   state.files = await storeGetAll('files');
+  const manual = state.files.find(f => f.id === 'fl-1' && f.name === 'TabOS 系统架构说明.md');
+  if (manual) manual.name = 'Mac OS 系统架构说明.md';
   if (!state.files.length) {
     const seedFiles = [
-      { id: 'fl-1', name: 'TabOS 系统架构说明.md', size: '4.2 KB', type: '文档', folder: 'disk', updatedAt: '2026-12-23 12:00', content: 'Vue 3 + IndexedDB + Apple Liquid Glass 桌面导航系统。' },
+      { id: 'fl-1', name: 'Mac OS 系统架构说明.md', size: '4.2 KB', type: '文档', folder: 'disk', updatedAt: '2026-12-23 12:00', content: 'Vue 3 + IndexedDB + Apple Liquid Glass 桌面导航系统。' },
       { id: 'fl-2', name: '个人常用书签备份.json', size: '12.8 KB', type: '数据', folder: 'favorites', updatedAt: '2026-12-22 19:40', content: '{"version":"1.0.6"}' },
       { id: 'fl-3', name: '厦门环岛路风景.svg', size: '28.5 KB', type: '图片', folder: 'disk', updatedAt: '2026-12-20 16:15', content: '' }
     ];
@@ -615,6 +603,7 @@ export async function initTabOSStore() {
 
   state.recordings = await storeGetAll('recordings');
 
+  await Promise.all([desktop, playlist]);
   syncSettingsToDOM();
   state.ready = true;
 

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   TabOS Pixel-Calibrated Widgets, Crystal Folders, Window Chrome & Apps CSS
+   Mac OS Widgets, Folders, Window Chrome & Apps
    ========================================================================== */
 
 .widget-card {
@@ -394,13 +394,13 @@
 .widget-calendar {
   background: rgba(55, 55, 60, 0.86);
   backdrop-filter: blur(18px);
-  padding: 12px 14px;
+  padding: 12px;
   display: flex;
   gap: 8px;
   color: #ffffff;
 }
 .wcal-left {
-  width: 36%;
+  width: 35%;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -432,7 +432,7 @@
   padding: 2px;
 }
 .wcal-tabs button {
-  padding: 2.5px 7px;
+  padding: 2.5px 5px;
   border-radius: 999px;
   font-size: 10.5px;
   white-space: nowrap;
@@ -667,8 +667,8 @@
   cursor: pointer;
 }
 .folder-child-icon {
-  width: 64px;
-  height: 64px;
+  width: 56px;
+  height: 56px;
   transition: transform 0.16s;
 }
 .folder-child-item:hover .folder-child-icon {
@@ -958,4 +958,29 @@ html[data-window-style="mac27"] .app-sidebar {
   background: var(--accent-blue);
   color: #ffffff;
   font-weight: 600;
+}
+
+/* Adapt music and settings to the window width, including resized desktop windows. */
+.music-app,
+.win-content:has(> .settings-layout) {
+  width: 100%;
+  container: split-window / inline-size;
+}
+.music-cover { display: flex; }
+
+@container split-window (max-width: 700px) {
+  .app-split-layout { flex-direction: column; }
+  .app-sidebar {
+    width: calc(100% - 16px);
+    flex-direction: row;
+    align-items: center;
+    padding: 4px;
+    overflow: auto hidden;
+    white-space: nowrap;
+  }
+  .sidebar-group-title, .music-cover { display: none; }
+  .sidebar-nav-btn { width: auto; flex-shrink: 0; }
+  .app-main-pane { padding: 8px; }
+  .music-app .glass-panel-card { margin: 0; min-height: 150px; flex-shrink: 0; }
+  .settings-layout .setting-row { flex-wrap: wrap; gap: 8px; }
 }

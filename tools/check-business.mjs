@@ -403,7 +403,8 @@ try {
     assert.equal(await page.locator('#liquid-shell').isVisible(), true);
     const liquidFrame = page.frameLocator('#liquid-shell iframe.liquid-frame');
     await liquidFrame.locator('.tabos-root .desktop-workspace').waitFor();
-    await liquidFrame.locator('.tabos-style-switcher [data-switch-style="craft"]').click();
+    await liquidFrame.getByTitle('Mac OS 系统菜单').click();
+    await liquidFrame.getByText('切换为像素风格', { exact: true }).click();
     await page.waitForSelector('html[data-site-style="craft"]:not(.style-transitioning)');
   }
   await page.locator('.room-card a').first().waitFor({ state: 'attached' });

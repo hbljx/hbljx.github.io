@@ -35,8 +35,8 @@ try {
       if (mode === 'liquid' && !url.startsWith('http://127.0.0.1')) return route.abort();
       const name = url.startsWith(base) && decodeURIComponent(url.slice(base.length).split('?')[0] || 'index.html');
       if (mode === 'business' && name === 'navigation/data.json') errors.push('Unexpected pixel directory request ' + url);
-      if (mode === 'liquid' && (name === 'navigation/data.json' || name === 'navigation/business-sources.json')) {
-        errors.push('Unexpected non-liquid directory request ' + url);
+      if (mode === 'liquid' && name === 'navigation/business-sources.json') {
+        errors.push('Unexpected business directory request ' + url);
       }
       const file = name && resolve(root, name);
       if (!file || !file.startsWith(resolve(root) + sep) || !statSync(file, { throwIfNoEntry: false })?.isFile()) {
@@ -66,8 +66,43 @@ try {
     } else if (mode === 'liquid') {
       const frame = page.frameLocator('#liquid-shell iframe.liquid-frame');
       await frame.locator('.tabos-root .desktop-workspace').waitFor();
-      assert.equal(await frame.locator('.tabos-style-switcher [data-switch-style]').count(), 2);
-      assert(!scripts.some(name => name.includes('/main-L') || name.includes('world-entry')), 'Liquid loaded the 3D world');
+      assert.equal(await frame.locator('.menubar-right [data-switch-style], .menubar-right [data-world-link], .icon-badge').count(), 0);
+      const labels = await frame.locator('.tile-caption').allTextContents();
+      assert(labels.includes('软件资讯') && labels.includes('YouTube'));
+      assert(!labels.some(label => ['游戏', '排行榜', '影视TV'].includes(label)));
+      assert.equal(await frame.getByRole('link', { name: 'YouTube' }).getAttribute('href'), 'https://www.youtube.com/');
+      const grid = await frame.locator('.desk-grid').boundingBox();
+      const dock = await frame.locator('.dock-bar').boundingBox();
+      assert(grid.y + grid.height + 12 <= dock.y, 'Keep the desktop clear of the dock');
+      const { tracks } = JSON.parse(readFileSync(resolve(root, 'navigation/music-playlist.json')));
+      await frame.locator('.wm-title').filter({ hasText: tracks[0].title }).waitFor();
+      await frame.locator('.desk-tile[title="锁屏"] .app-icon-box').click();
+      await frame.getByRole('button', { name: '解锁进入' }).click();
+      await frame.getByRole('button', { name: '设置', exact: true }).click();
+      await frame.locator('.settings-layout .app-sidebar').getByText('践行').waitFor();
+      await frame.locator('.settings-layout .app-main-pane').getByText('Mac OS', { exact: true }).waitFor();
+      await frame.locator('.tl-close').click();
+      const swipe = async (from, to, expected) => {
+        await page.mouse.move(from, 115);
+        await page.mouse.down();
+        await page.mouse.move(to, 115, { steps: 5 });
+        await page.mouse.up();
+        await frame.locator('.di-idle-page').filter({ hasText: expected }).waitFor();
+      };
+      await swipe(1050, 750, '自用');
+      await swipe(750, 1050, '主页面');
+      const pixel = JSON.parse(readFileSync(resolve(root, 'navigation/data.json')));
+      const shared = [...pixel.quickLinks, ...pixel.groups.flatMap(group => group.items)];
+      const sharedLinks = [];
+      for (const name of ['自用', '开发', '设计', '影音']) {
+        await frame.locator('.di-collapsed').click();
+        await frame.locator('.di-pages-dropdown .menu-item').filter({ hasText: name }).click();
+        await frame.locator('.tile-caption').first().waitFor();
+        sharedLinks.push(...await frame.locator('.desk-tile a.app-icon-box').evaluateAll(links =>
+          links.map(link => [link.getAttribute('aria-label'), link.href])));
+      }
+      assert.deepEqual(sharedLinks.sort(), shared.map(site => [site.name, new URL(site.url).href]).sort());
+      assert(!scripts.some(name => name.startsWith('navigation/main-') || name.includes('world-entry')), 'Liquid loaded the 3D world');
     } else if (mode === 'directory') {
       await page.waitForSelector('body[data-ready="true"] .site-card');
     } else {
