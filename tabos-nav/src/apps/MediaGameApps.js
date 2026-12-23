@@ -2,7 +2,8 @@
  * Built-in Media Apps:
  * CalculatorApp, RecorderApp, CameraApp, PhotosApp
  */
-import { ref, onMounted, onBeforeUnmount } from '../../vendor/vue.esm-browser.prod.js';
+import { ref, computed, onMounted, onBeforeUnmount } from '../../vendor/vue.esm-browser.prod.js';
+import { MacSymbol } from '../components/MacSymbol.js';
 import { state, notify } from '../store/state.js';
 import { storePut } from '../store/db.js';
 
@@ -68,24 +69,17 @@ export const CalculatorApp = {
     return { display, expr, keys, press };
   },
   template: `
-    <div style="width:100%;height:100%;padding:18px;display:flex;flex-direction:column;justify-content:space-between;background:rgba(20,20,24,0.85);color:#fff;">
-      <div style="text-align:right;padding:12px 8px;">
-        <div style="font-size:14px;color:rgba(255,255,255,0.5);min-height:20px;">{{ expr }}</div>
-        <div style="font-size:44px;font-weight:300;overflow:hidden;text-overflow:ellipsis;">{{ display }}</div>
+    <div class="calculator-app">
+      <div class="calculator-readout">
+        <div :title="expr">{{ expr }}</div>
+        <output :title="display">{{ display }}</output>
       </div>
-
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;">
-        <button
-          v-for="k in keys"
-          :key="k"
-          @click="press(k)"
-          style="height:62px;border-radius:16px;font-size:21px;font-weight:600;transition:filter 0.12s;"
-          :style="['÷','×','−','+','='].includes(k)
-            ? 'background:#ff9f0a;color:#fff;'
-            : ['AC','%','⌫'].includes(k)
-              ? 'background:rgba(165,165,175,0.35);color:#fff;'
-              : 'background:rgba(255,255,255,0.12);color:#fff;'"
-        >{{ k }}</button>
+      <div class="calculator-keys">
+        <button v-for="k in keys" :key="k" @click="press(k)"
+          :aria-label="k === 'AC' ? '全部清除' : k === '⌫' ? '退格' : k"
+          :class="{ operator: ['÷','×','−','+','='].includes(k), utility: ['AC','%','⌫'].includes(k) }">
+          {{ k }}
+        </button>
       </div>
     </div>
   `
@@ -95,35 +89,43 @@ export const RecorderApp = {
   setup() {
     const recTab = ref('all');
     const recording = ref(false);
+    const requesting = ref(false);
+    const simulated = ref(false);
     const secCount = ref(0);
     let mediaRecorder = null;
-    let chunks = [];
+    let closed = false;
     let timer = null;
 
     async function toggleRecord() {
+      if (requesting.value) return;
       if (recording.value) {
         recording.value = false;
         clearInterval(timer);
         if (mediaRecorder && mediaRecorder.state !== 'inactive') {
           mediaRecorder.stop();
-        } else {
+        } else if (simulated.value) {
           saveSimulatedClip();
         }
         return;
       }
 
       secCount.value = 0;
-      recording.value = true;
-      timer = setInterval(() => secCount.value++, 1000);
-
+      requesting.value = true;
+      simulated.value = false;
+      let stream;
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        chunks = [];
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        if (closed) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        const chunks = [];
         mediaRecorder = new MediaRecorder(stream);
         mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
         mediaRecorder.onstop = async () => {
           stream.getTracks().forEach((t) => t.stop());
-          const blob = new Blob(chunks, { type: 'audio/webm' });
+          if (!chunks.length) return;
+          const blob = new Blob(chunks, { type: chunks[0].type });
           const url = URL.createObjectURL(blob);
           const item = {
             id: 'rec-' + Date.now(),
@@ -138,8 +140,15 @@ export const RecorderApp = {
         };
         mediaRecorder.start();
       } catch {
+        stream?.getTracks().forEach((track) => track.stop());
         mediaRecorder = null;
+        simulated.value = true;
+      } finally {
+        requesting.value = false;
       }
+      if (closed) return;
+      recording.value = true;
+      timer = setInterval(() => secCount.value++, 1000);
     }
 
     async function saveSimulatedClip() {
@@ -156,40 +165,47 @@ export const RecorderApp = {
     }
 
     onBeforeUnmount(() => {
+      closed = true;
       if (timer) clearInterval(timer);
       if (mediaRecorder && mediaRecorder.state !== 'inactive') mediaRecorder.stop();
     });
 
-    return { state, recTab, recording, secCount, toggleRecord };
+    const clips = computed(() => state.recordings.filter(
+      clip => recTab.value === 'all' || (clip.type || 'normal') === recTab.value
+    ));
+    return { clips, recTab, recording, requesting, simulated, secCount, toggleRecord };
   },
   template: `
-    <div style="width:100%;height:100%;padding:18px;display:flex;flex-direction:column;justify-content:space-between;">
+    <div class="recorder-app">
       <div>
-        <div class="pill-tabs" style="width:100%;justify-content:center;margin-bottom:14px;">
-          <button :class="{ active: recTab === 'all' }" @click="recTab = 'all'">全部录音</button>
-          <button :class="{ active: recTab === 'call' }" @click="recTab = 'call'">通话录音</button>
-          <button :class="{ active: recTab === 'normal' }" @click="recTab = 'normal'">普通录音</button>
+        <div class="pill-tabs" role="group" aria-label="录音类型">
+          <button :class="{ active: recTab === 'all' }" :aria-pressed="recTab === 'all'" @click="recTab = 'all'">全部录音</button>
+          <button :class="{ active: recTab === 'call' }" :aria-pressed="recTab === 'call'" @click="recTab = 'call'">通话录音</button>
+          <button :class="{ active: recTab === 'normal' }" :aria-pressed="recTab === 'normal'" @click="recTab = 'normal'">普通录音</button>
         </div>
 
         <div class="glass-panel-card" style="text-align:center;padding:24px 16px;">
           <div style="font-size:36px;font-weight:300;font-variant-numeric:tabular-nums;margin-bottom:10px;">
-            00:{{ String(secCount).padStart(2, '0') }}
+            {{ String(Math.floor(secCount / 60)).padStart(2, '0') }}:{{ String(secCount % 60).padStart(2, '0') }}
           </div>
           <div style="height:42px;display:flex;align-items:center;justify-content:center;gap:4px;">
             <span
               v-for="n in 18"
               :key="n"
-              style="width:3px;border-radius:3px;background:#ff453a;transition:height 0.18s;"
+              style="width:3px;border-radius:3px;background:var(--accent-red);transition:height 0.18s;"
               :style="{ height: recording ? (10 + ((n * 17 + secCount * 13) % 30)) + 'px' : '6px' }"
             ></span>
           </div>
+          <div role="status" class="recorder-status">
+            {{ requesting ? '正在请求麦克风权限…' : recording ? (simulated ? '麦克风不可用，仅记录时长' : '正在录音') : '' }}
+          </div>
         </div>
 
-        <div style="max-height:240px;overflow-y:auto;">
-          <div v-if="!state.recordings.length" style="text-align:center;color:var(--text-muted);padding:20px;font-size:13px;">
-            点击下方红色按钮开始录制语音备忘录
+        <div>
+          <div v-if="!clips.length && !recording && !requesting" class="media-empty">
+            {{ recTab === 'call' ? '暂无通话录音' : '点击下方红色按钮开始录制语音备忘录' }}
           </div>
-          <div v-for="r in state.recordings" :key="r.id" class="glass-panel-card" style="padding:10px 14px;">
+          <div v-for="r in clips" :key="r.id" class="glass-panel-card" style="padding:10px 14px;">
             <div style="display:flex;justify-content:space-between;font-weight:600;">
               <span>{{ r.title }}</span><span style="font-size:12px;color:var(--text-secondary);">{{ r.duration }}</span>
             </div>
@@ -199,19 +215,17 @@ export const RecorderApp = {
         </div>
       </div>
 
-      <div style="text-align:center;padding-top:10px;">
-        <button
-          @click="toggleRecord"
-          style="width:62px;height:62px;border-radius:50%;border:3px solid #fff;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.1);"
-        >
-          <span :style="recording ? 'width:24px;height:24px;border-radius:5px;background:#ff3b30;' : 'width:46px;height:46px;border-radius:50%;background:#ff3b30;'"></span>
-        </button>
+      <div class="recorder-actions">
+        <button class="media-shutter record" :aria-pressed="recording" :disabled="requesting"
+          :aria-label="recording ? '停止录音' : '开始录音'" :title="recording ? '停止录音' : '开始录音'"
+          @click="toggleRecord"></button>
       </div>
     </div>
   `
 };
 
 export const CameraApp = {
+  components: { MacSymbol },
   setup() {
     const videoRef = ref(null);
     const zoom = ref(1);
@@ -222,10 +236,12 @@ export const CameraApp = {
     onMounted(async () => {
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        if (videoRef.value) {
-          videoRef.value.srcObject = stream;
-          hasWebcam.value = true;
+        if (!videoRef.value) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
         }
+        videoRef.value.srcObject = stream;
+        hasWebcam.value = true;
       } catch {
         hasWebcam.value = false;
       }
@@ -244,7 +260,11 @@ export const CameraApp = {
       canvas.height = 480;
       const ctx = canvas.getContext('2d');
       if (hasWebcam.value && videoRef.value) {
-        ctx.drawImage(videoRef.value, 0, 0, 640, 480);
+        const video = videoRef.value;
+        const ratio = Math.min(video.videoWidth / 640, video.videoHeight / 480) / zoom.value;
+        const width = 640 * ratio;
+        const height = 480 * ratio;
+        ctx.drawImage(video, (video.videoWidth - width) / 2, (video.videoHeight - height) / 2, width, height, 0, 0, 640, 480);
       } else {
         const g = ctx.createLinearGradient(0, 0, 640, 480);
         g.addColorStop(0, '#1d4ed8');
@@ -272,10 +292,10 @@ export const CameraApp = {
     return { videoRef, zoom, hasWebcam, flash, takePhoto };
   },
   template: `
-    <div style="width:100%;height:100%;background:#090a0f;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:14px;position:relative;">
+    <div class="camera-app">
       <div v-if="flash" style="position:absolute;inset:0;background:#fff;z-index:20;"></div>
 
-      <div style="flex:1;border-radius:18px;overflow:hidden;position:relative;background:linear-gradient(135deg,#1e293b,#334155);display:flex;align-items:center;justify-content:center;">
+      <div class="camera-viewfinder">
         <video
           ref="videoRef"
           autoplay
@@ -285,43 +305,35 @@ export const CameraApp = {
           style="width:100%;height:100%;object-fit:cover;transition:transform 0.25s;"
           :style="{ transform: 'scale(' + zoom + ') scaleX(-1)' }"
         ></video>
-        <div v-if="!hasWebcam" style="text-align:center;padding:20px;color:rgba(255,255,255,0.78);">
-          <div style="font-size:44px;margin-bottom:8px;">📷</div>
+        <div v-if="!hasWebcam" class="media-empty">
+          <MacSymbol name="camera" :size="44" />
           <div style="font-weight:600;">数字艺术取景框已就绪</div>
           <div style="font-size:12px;opacity:0.7;margin-top:4px;">点击下方快门即可生成纪念卡片并存入「图片」</div>
         </div>
 
-        <div style="position:absolute;bottom:14px;display:flex;gap:8px;background:rgba(0,0,0,0.45);padding:4px 8px;border-radius:999px;">
-          <button
-            v-for="z in [1, 2, 3]"
-            :key="z"
-            @click="zoom = z"
-            style="width:30px;height:30px;border-radius:50%;font-size:11.5px;font-weight:700;"
-            :style="zoom === z ? 'background:#ffd60a;color:#000;' : 'color:#fff;'"
-          >{{ z }}x</button>
+        <div v-if="hasWebcam" class="camera-zoom" role="group" aria-label="变焦">
+          <button v-for="z in [1, 2, 3]" :key="z" @click="zoom = z" :aria-pressed="zoom === z">{{ z }}×</button>
         </div>
       </div>
-
-      <div style="padding-top:14px;text-align:center;">
-        <div style="font-size:12px;color:#ffd60a;font-weight:700;margin-bottom:10px;letter-spacing:2px;">照片</div>
-        <button
-          @click="takePhoto"
-          style="width:64px;height:64px;border-radius:50%;border:4px solid #fff;padding:4px;background:transparent;"
-        >
-          <span style="display:block;width:100%;height:100%;border-radius:50%;background:#fff;"></span>
-        </button>
+      <div class="camera-actions">
+        <button class="media-shutter" aria-label="拍照" title="拍照" @click="takePhoto"></button>
       </div>
     </div>
   `
 };
 
 export const PhotosApp = {
+  components: { MacSymbol },
   setup() {
     const album = ref('all');
     const previewPhoto = ref(null);
 
     function onUploadImages(e) {
       const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      album.value = 'all';
+      previewPhoto.value = null;
+      e.target.value = '';
       for (const f of files) {
         const reader = new FileReader();
         reader.onload = async () => {
@@ -340,51 +352,59 @@ export const PhotosApp = {
       notify('已导入图片', `${files.length} 张照片已加入图库`);
     }
 
+    function useLocalPreview(ph) {
+      if (ph.fallbackUrl) ph.url = ph.fallbackUrl;
+    }
+
     function setAsWallpaper(ph) {
       state.settings.customWallpaperUrl = ph.url;
       notify('壁纸已更新', `已将「${ph.title}」设为桌面壁纸`);
     }
 
-    return { state, album, previewPhoto, onUploadImages, setAsWallpaper };
+    const visiblePhotos = computed(() => state.photos.filter(p => album.value === 'all' || p.album === album.value));
+    function selectAlbum(value) {
+      album.value = value;
+      previewPhoto.value = null;
+    }
+    return { state, album, previewPhoto, useLocalPreview, visiblePhotos, selectAlbum, onUploadImages, setAsWallpaper };
   },
   template: `
-    <div class="app-split-layout">
+    <div class="app-split-layout photos-app">
       <aside class="app-sidebar">
         <div class="sidebar-group-title">图库</div>
-        <button class="sidebar-nav-btn" :class="{ active: album === 'all' }" @click="album = 'all'">🖼️ 所有照片 ({{ state.photos.length }})</button>
-        <button class="sidebar-nav-btn" :class="{ active: album === '相机胶卷' }" @click="album = '相机胶卷'">📸 相机胶卷</button>
-        <button class="sidebar-nav-btn" :class="{ active: album === '收藏' }" @click="album = '收藏'">❤️ 精选收藏</button>
-
-        <div style="margin-top:auto;padding:8px;">
-          <label class="apple-btn" style="display:block;text-align:center;cursor:pointer;">
-            ＋ 导入本地图片
-            <input type="file" accept="image/*" multiple style="display:none;" @change="onUploadImages" />
-          </label>
-        </div>
+        <button class="sidebar-nav-btn" :class="{ active: album === 'all' }" :aria-current="album === 'all'" @click="selectAlbum('all')">
+          <MacSymbol name="photos" /> 所有照片 ({{ state.photos.length }})
+        </button>
+        <button class="sidebar-nav-btn" :class="{ active: album === '相机胶卷' }" :aria-current="album === '相机胶卷'" @click="selectAlbum('相机胶卷')">
+          <MacSymbol name="camera" /> 相机胶卷
+        </button>
+        <button class="sidebar-nav-btn" :class="{ active: album === '收藏' }" :aria-current="album === '收藏'" @click="selectAlbum('收藏')">
+          <MacSymbol name="heart" /> 精选收藏
+        </button>
+        <button class="apple-btn media-import" @click="$refs.photoPicker.click()">
+          <MacSymbol name="plus" /> 导入本地图片
+        </button>
+        <input hidden ref="photoPicker" type="file" accept="image/*" multiple @change="onUploadImages" />
       </aside>
 
       <main class="app-main-pane">
-        <div v-if="previewPhoto" class="glass-panel-card" style="text-align:center;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <span style="font-weight:700;">{{ previewPhoto.title }}</span>
-            <div style="display:flex;gap:8px;">
-              <button class="apple-btn" @click="setAsWallpaper(previewPhoto)">设为桌面壁纸</button>
-              <button class="apple-btn secondary" @click="previewPhoto = null">返回网格</button>
-            </div>
+        <div v-if="previewPhoto" class="photo-preview">
+          <div class="photo-toolbar">
+            <button class="icon-btn" aria-label="返回网格" title="返回网格" @click="previewPhoto = null"><MacSymbol name="back" /></button>
+            <span class="media-title" :title="previewPhoto.title">{{ previewPhoto.title }}</span>
+            <button class="apple-btn" @click="setAsWallpaper(previewPhoto)">设为桌面壁纸</button>
           </div>
-          <img :src="previewPhoto.url" style="max-width:100%;max-height:440px;border-radius:14px;object-fit:contain;" />
+          <img :src="previewPhoto.url" :alt="previewPhoto.title" @error="useLocalPreview(previewPhoto)" />
         </div>
-
-        <div v-else style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:12px;">
-          <div
-            v-for="ph in state.photos.filter(p => album === 'all' || p.album === album)"
-            :key="ph.id"
-            style="border-radius:13px;overflow:hidden;border:1px solid var(--border-subtle);background:var(--surface-card);cursor:pointer;"
-            @click="previewPhoto = ph"
-          >
-            <img :src="ph.url" style="width:100%;height:124px;object-fit:cover;display:block;" />
-            <div style="padding:8px 10px;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ ph.title }}</div>
-          </div>
+        <div v-else-if="visiblePhotos.length" class="photo-grid">
+          <button v-for="ph in visiblePhotos" :key="ph.id" @click="previewPhoto = ph" :title="ph.title">
+            <img :src="ph.url" loading="lazy" alt="" @error="useLocalPreview(ph)" />
+            <span class="media-title">{{ ph.title }}</span>
+          </button>
+        </div>
+        <div v-else class="media-empty">
+          <MacSymbol name="photos" :size="40" />
+          <div>此相簿中没有照片</div>
         </div>
       </main>
     </div>

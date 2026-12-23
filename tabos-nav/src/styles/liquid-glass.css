@@ -37,8 +37,7 @@ html[data-liquid-glass="refractive"] .liquid-glass::before {
 
 html[data-glass-disabled="true"] .liquid-glass,
 html[data-glass-disabled="true"] .dock-glass-surface,
-html[data-glass-disabled="true"] .menu-dropdown-glass,
-html[data-glass-disabled="true"] .folder-popup-glass {
+html[data-glass-disabled="true"] .menu-dropdown-glass {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   background: var(--surface-window-solid) !important;
@@ -60,6 +59,7 @@ html[data-glass-disabled="true"] .folder-popup-glass {
 
 .menu-dropdown-glass {
   background: var(--surface-menu);
+  background: color-mix(in srgb, var(--surface-menu) 56%, var(--surface-window-solid));
   backdrop-filter: blur(calc(var(--blur-menu-radius) * var(--blur-enabled))) saturate(var(--liquid-saturation));
   -webkit-backdrop-filter: blur(calc(var(--blur-menu-radius) * var(--blur-enabled))) saturate(var(--liquid-saturation));
   border: 0.5px solid var(--border-subtle);
@@ -69,20 +69,10 @@ html[data-glass-disabled="true"] .folder-popup-glass {
     0 2px 8px rgba(0, 0, 0, 0.2);
 }
 
-.folder-popup-glass {
-  background: rgba(38, 40, 46, 0.66);
-  backdrop-filter: blur(22px) saturate(150%);
-  -webkit-backdrop-filter: blur(22px) saturate(150%);
-  border: 0.5px solid rgba(255, 255, 255, 0.32);
-  box-shadow:
-    inset 0 1px 1px rgba(255, 255, 255, 0.32),
-    0 28px 70px rgba(0, 0, 0, 0.46);
-}
-
 @keyframes tabos-window-in {
   0% {
     opacity: 0;
-    transform: scale(0.86) translateY(24px);
+    transform: scale(0.96) translateY(8px);
   }
   100% {
     opacity: 1;
@@ -97,12 +87,12 @@ html[data-glass-disabled="true"] .folder-popup-glass {
   }
   100% {
     opacity: 0;
-    transform: scale(0.18, 0.08) translateY(420px);
+    transform: translateY(48vh) scale(0.18, 0.08);
   }
 }
 
 .window-anim-enter {
-  animation: tabos-window-in var(--window-genie-duration) cubic-bezier(0.2, 0.9, 0.25, 1) both;
+  animation: tabos-window-in min(240ms, var(--window-genie-duration)) cubic-bezier(.2,.8,.2,1);
 }
 
 .window-anim-minimizing {
@@ -110,7 +100,15 @@ html[data-glass-disabled="true"] .folder-popup-glass {
   pointer-events: none;
 }
 
-html[data-reduce-motion="true"] * {
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
   animation-duration: 0.01ms !important;
   transition-duration: 0.01ms !important;
 }

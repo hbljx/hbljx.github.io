@@ -4,6 +4,7 @@
  */
 import {
   state,
+  activeWindow,
   focusWindow,
   closeWindow,
   minimizeWindow,
@@ -58,94 +59,72 @@ export const WindowManager = {
       return APP_COMPONENTS[appId] || BrowserApp;
     }
 
-    function startDrag(e, win) {
-      if (win.maximized) return;
-      focusWindow(win.id);
-      const startX = e.clientX;
-      const startY = e.clientY;
-      const { left: origX, top: origY, width, height } = e.currentTarget.parentElement.getBoundingClientRect();
-
-      function onMove(ev) {
-        win.x = Math.max(0, Math.min(window.innerWidth - width, origX + ev.clientX - startX));
-        win.y = Math.max(28, Math.min(window.innerHeight - height, origY + ev.clientY - startY));
+    function startGesture(e, win, resize = false) {
+      if (win.maximized || e.button !== 0 || !e.isPrimary) return;
+      const handle = e.currentTarget;
+      const bounds = handle.parentElement.getBoundingClientRect();
+      const area = handle.parentElement.parentElement.getBoundingClientRect();
+      handle.setPointerCapture(e.pointerId);
+      function move(event) {
+        if (event.pointerId !== e.pointerId) return;
+        const dx = event.clientX - e.clientX;
+        const dy = event.clientY - e.clientY;
+        if (resize) {
+          win.w = Math.min(area.right - bounds.left, Math.max(340, bounds.width + dx));
+          win.h = Math.min(area.bottom - bounds.top, Math.max(300, bounds.height + dy));
+        } else {
+          win.x = Math.max(area.left, Math.min(area.right - bounds.width, bounds.left + dx));
+          win.y = Math.max(area.top, Math.min(area.bottom - bounds.height, bounds.top + dy));
+        }
       }
-      function onUp() {
-        window.removeEventListener('mousemove', onMove);
-        window.removeEventListener('mouseup', onUp);
-      }
-      window.addEventListener('mousemove', onMove);
-      window.addEventListener('mouseup', onUp);
-    }
-
-    function startResize(e, win) {
-      e.stopPropagation();
-      if (win.maximized) return;
-      focusWindow(win.id);
-      const startX = e.clientX;
-      const startY = e.clientY;
-      const { width: origW, height: origH, left, top } = e.currentTarget.parentElement.getBoundingClientRect();
-
-      function onMove(ev) {
-        win.w = Math.min(window.innerWidth - left, Math.max(340, origW + ev.clientX - startX));
-        win.h = Math.min(window.innerHeight - top, Math.max(300, origH + ev.clientY - startY));
-      }
-      function onUp() {
-        window.removeEventListener('mousemove', onMove);
-        window.removeEventListener('mouseup', onUp);
-      }
-      window.addEventListener('mousemove', onMove);
-      window.addEventListener('mouseup', onUp);
+      handle.addEventListener('pointermove', move);
+      handle.addEventListener('lostpointercapture', () => handle.removeEventListener('pointermove', move), { once: true });
     }
 
     return {
-      state,
-      resolveAppComp,
-      focusWindow,
-      closeWindow,
-      minimizeWindow,
-      toggleMaximizeWindow,
-      startDrag,
-      startResize
+      state, activeWindow, resolveAppComp, focusWindow, closeWindow,
+      minimizeWindow, toggleMaximizeWindow, startGesture
     };
   },
   template: `
-    <template v-for="win in state.windows" :key="win.id">
+    <div class="window-layer" :class="{ 'has-dock': state.settings.showDock }">
       <section
+        v-for="win in state.windows" :key="win.id"
         v-show="!win.minimized"
         class="app-window liquid-glass window-anim-enter"
+        role="region" :aria-label="win.title" :data-app="win.appId"
         :class="{
+          'is-active': activeWindow === win,
           'is-maximized': win.maximized,
           'window-anim-minimizing': win.minimizing
         }"
         :style="{
-          left: win.maximized ? '0' : 'clamp(0px, ' + win.x + 'px, 100vw - ' + win.w + 'px)',
-          top: win.maximized ? '28px' : 'clamp(28px, ' + win.y + 'px, 100vh - ' + win.h + 'px)',
-          width: win.maximized ? '100vw' : 'min(100vw, ' + win.w + 'px)',
-          height: win.maximized ? 'calc(100vh - 28px)' : 'min(100vh - 28px, ' + win.h + 'px)',
+          '--win-x': win.x + 'px', '--win-y': win.y + 'px',
+          '--win-w': win.w + 'px', '--win-h': win.h + 'px',
           zIndex: win.zIndex
         }"
-        @mousedown="focusWindow(win.id)"
+        @pointerdown.capture="focusWindow(win.id)"
+        @focusin="focusWindow(win.id)"
       >
-        <header
-          class="win-titlebar"
-          @mousedown="startDrag($event, win)"
-          @dblclick="toggleMaximizeWindow(win.id)"
-        >
-          <div class="win-traffic-lights" @mousedown.stop>
-            <button class="tl-btn tl-close" title="关闭" @click="closeWindow(win.id)">✕</button>
-            <button class="tl-btn tl-min" title="最小化至 Dock" @click="minimizeWindow(win.id)">−</button>
-            <button class="tl-btn tl-max" title="全屏 / 还原" @click="toggleMaximizeWindow(win.id)">＋</button>
+        <header class="win-titlebar" @pointerdown="startGesture($event, win)" @dblclick="toggleMaximizeWindow(win.id)">
+          <div class="win-traffic-lights" @pointerdown.stop @dblclick.stop>
+            <button class="tl-btn tl-close" title="关闭" aria-label="关闭" @click="closeWindow(win.id)">
+              <svg viewBox="0 0 10 10" aria-hidden="true"><path d="m2 2 6 6M8 2 2 8"/></svg>
+            </button>
+            <button class="tl-btn tl-min" title="最小化至 Dock" aria-label="最小化" @click="minimizeWindow(win.id)">
+              <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 5h7"/></svg>
+            </button>
+            <button class="tl-btn tl-max" :title="win.maximized ? '还原' : '最大化'" :aria-label="win.maximized ? '还原' : '最大化'" @click="toggleMaximizeWindow(win.id)">
+              <svg viewBox="0 0 10 10" aria-hidden="true"><path fill="currentColor" stroke="none" :d="win.maximized ? 'M1 5h4V1zM9 5H5v4z' : 'M1 1v6l6-6zM9 9V3L3 9z'"/></svg>
+            </button>
           </div>
-          <div class="win-title-text">{{ win.title }}</div>
-          <div style="width:52px;"></div>
+          <h2 class="win-title-text">{{ win.title }}</h2>
         </header>
-
         <div class="win-content">
           <component :is="resolveAppComp(win.appId)" />
         </div>
-
-        <div v-if="!win.maximized" class="win-resize-handle" @mousedown="startResize($event, win)"></div>
+        <div v-if="!win.maximized" class="win-resize-handle" @pointerdown="startGesture($event, win, true)"></div>
       </section>
-    </template>
+    </div>
   `
 };

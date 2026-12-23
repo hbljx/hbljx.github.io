@@ -12,7 +12,10 @@ import {
 } from '../store/state.js';
 import { PRESET_WALLPAPERS } from '../data/defaults.js';
 
+import { MacSymbol } from './MacSymbol.js';
+
 export const DynamicIsland = {
+  components: { MacSymbol },
   setup() {
     const timeWeekStr = computed(() => {
       const d = state.now;
@@ -164,8 +167,8 @@ export const DynamicIsland = {
           <svg class="di-desk-shape" width="236.16" height="36" viewBox="-1 -2 236.16 36" aria-hidden="true">
             <path d="M -1 -2 L -1 0 L 0 0 C 10.54 0 19.08 8.54 19.08 19.08 L 19.08 21.08 C 19.08 28.22 24.86 34 32 34 L 202.16 34 C 209.3 34 215.08 28.22 215.08 21.08 L 215.08 19.08 C 215.08 8.54 223.62 0 234.16 0 L 235.16 0 L 235.16 -2 Z" fill="#000"/>
           </svg>
-          <div
-            class="di-collapsed"
+          <button
+            class="di-collapsed" :aria-expanded="state.islandMode === 'pages'"
             @click="onIslandLeftClick"
             title="左键切换桌面分页 · 右键展开灵动岛总览"
           >
@@ -176,43 +179,43 @@ export const DynamicIsland = {
               <span>{{ weatherObj.condition }}</span>
               <b>{{ weatherObj.temp }}°</b>
             </span>
-          </div>
+          </button>
         </template>
 
         <!-- Mode 2: 6-Module Expanded Overview (580px) -->
         <div v-else-if="state.islandMode === 'overview'" class="di-overview">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;font-size:12px;">
-            <span style="font-weight:700;color:#93c5fd;">✦ Mac OS 灵动岛实时总览</span>
-            <button style="color:rgba(255,255,255,0.65);font-size:12px;" @click="state.islandMode='collapsed'">收起 ▲</button>
+            <span style="font-weight:700;color:#93c5fd;">灵动岛总览</span>
+            <button class="icon-btn" title="收起" @click="state.islandMode='collapsed'"><MacSymbol name="up" /></button>
           </div>
           <div class="di-overview-grid">
-            <div class="di-ov-card" @click="openApp('notes'); state.islandMode='collapsed'">
-              <div class="di-ov-title"><span>📝 备忘录</span><span>{{ state.notes.length }} 项</span></div>
+            <button class="di-ov-card" @click="openApp('notes'); state.islandMode='collapsed'">
+              <div class="di-ov-title"><span><MacSymbol name="notes" />备忘录</span><span>{{ state.notes.length }} 项</span></div>
               <div class="di-ov-sub">{{ state.notes[0]?.title || '暂无备忘录' }}</div>
-            </div>
-            <div class="di-ov-card" @click="openApp('calendar'); state.islandMode='collapsed'">
-              <div class="di-ov-title"><span>📅 {{ almanacInfo.lunarStr }}</span><span>待办 {{ state.todos.filter(t=>!t.done).length }}</span></div>
+            </button>
+            <button class="di-ov-card" @click="openApp('calendar'); state.islandMode='collapsed'">
+              <div class="di-ov-title"><span><MacSymbol name="calendar" />{{ almanacInfo.lunarStr }}</span><span>待办 {{ state.todos.filter(t=>!t.done).length }}</span></div>
               <div class="di-ov-sub">宜 {{ almanacInfo.yi }} · 忌 {{ almanacInfo.ji }}</div>
-            </div>
-            <div class="di-ov-card" @click="state.islandMode='assistant'">
-              <div class="di-ov-title"><span>✨ AI 助手</span><span>⌘⇧K</span></div>
+            </button>
+            <button class="di-ov-card" @click="state.islandMode='assistant'">
+              <div class="di-ov-title"><span><MacSymbol name="sparkles" />AI 助手</span><span>⌘⇧K</span></div>
               <div class="di-ov-sub">一句话操控系统、放歌、定闹钟</div>
-            </div>
-            <div class="di-ov-card" @click="openApp('weather'); state.islandMode='collapsed'">
-              <div class="di-ov-title"><span>⛅ {{ state.weather.currentCity }}</span><span>{{ weatherObj.condition }} {{ weatherObj.temp }}°</span></div>
+            </button>
+            <button class="di-ov-card" @click="openApp('weather'); state.islandMode='collapsed'">
+              <div class="di-ov-title"><span><MacSymbol name="cloud" />{{ state.weather.currentCity }}</span><span>{{ weatherObj.condition }} {{ weatherObj.temp }}°</span></div>
               <div class="di-ov-sub">空气 {{ weatherObj.aqi }} · {{ weatherObj.wind }}</div>
-            </div>
-            <div class="di-ov-card" @click="openApp('clock'); state.islandMode='collapsed'">
-              <div class="di-ov-title"><span>🕒 世界时钟</span><span>{{ worldTimes.bj }}</span></div>
+            </button>
+            <button class="di-ov-card" @click="openApp('clock'); state.islandMode='collapsed'">
+              <div class="di-ov-title"><span><MacSymbol name="clock" />世界时钟</span><span>{{ worldTimes.bj }}</span></div>
               <div class="di-ov-sub">伦敦 {{ worldTimes.ld }} · 悉尼 {{ worldTimes.syd }}</div>
-            </div>
-            <div class="di-ov-card" @click="togglePlayMusic()">
+            </button>
+            <button class="di-ov-card" @click="togglePlayMusic()">
               <div class="di-ov-title">
-                <span>🎵 {{ state.music.playing ? '播放中' : '音乐总览' }}</span>
-                <span>{{ state.music.playing ? '⏸' : '▶' }}</span>
+                <span><MacSymbol name="music" />{{ state.music.playing ? '播放中' : '音乐总览' }}</span>
+                <span><MacSymbol :name="state.music.playing ? 'pause' : 'play'" :size="13" /></span>
               </div>
               <div class="di-ov-sub">{{ state.music.playing ? currentLyricLine() : currentTrack()?.title }}</div>
-            </div>
+            </button>
           </div>
         </div>
 
@@ -220,10 +223,10 @@ export const DynamicIsland = {
         <div v-else-if="state.islandMode === 'assistant'" class="di-assistant">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <div style="display:flex;align-items:center;gap:8px;">
-              <span style="font-weight:700;font-size:13.5px;color:#c4b5fd;">✦ AI 助手</span>
+              <span style="font-weight:700;font-size:13.5px;color:#c4b5fd;">AI 助手</span>
               <span style="font-size:11px;padding:1px 6px;border-radius:5px;background:rgba(255,255,255,0.12);color:rgba(255,255,255,0.7);">Ctrl/⌘ + Shift + K</span>
             </div>
-            <button style="color:rgba(255,255,255,0.65);font-size:12px;" @click="state.islandMode='collapsed'">关闭 ✕</button>
+            <button class="icon-btn" title="关闭" @click="state.islandMode='collapsed'"><MacSymbol name="close" /></button>
           </div>
           <div style="font-size:12px;color:rgba(255,255,255,0.68);margin-bottom:10px;">
             {{ state.islandAssistantReply || '一句话让我帮你操作系统：放歌、打开应用、设闹钟、换壁纸、切主题。' }}
@@ -232,16 +235,16 @@ export const DynamicIsland = {
             <input
               v-model="state.islandAssistantInput"
               placeholder="播放音乐 / 开一个 5 分钟计时器 / 换壁纸…"
-              style="flex:1;height:34px;padding:0 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.1);color:#fff;font-size:13px;outline:none;"
+              class="apple-input" aria-label="快捷指令"
             />
-            <button type="submit" style="padding:0 14px;border-radius:10px;background:#0a84ff;color:#fff;font-size:12.5px;font-weight:600;">执行</button>
+            <button type="submit" class="apple-btn" :disabled="!state.islandAssistantInput.trim()">执行</button>
           </form>
           <div style="display:flex;flex-wrap:wrap;gap:6px;">
             <button
               v-for="chip in ['播放音乐', '打开日历', '开一个 5 分钟计时器', '怎么换壁纸', '切换浅色模式']"
               :key="chip"
               @click="runAiQuickCommand(chip)"
-              style="padding:4px 10px;border-radius:999px;background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.86);font-size:11.5px;"
+              class="di-chip"
             >{{ chip }}</button>
           </div>
         </div>
@@ -251,7 +254,7 @@ export const DynamicIsland = {
       <div v-if="state.islandMode === 'pages'" class="di-pages-dropdown menu-dropdown-glass">
         <div style="padding:4px 10px 6px;font-size:11.5px;color:var(--text-muted);display:flex;justify-content:space-between;">
           <span>工作区页面切换</span>
-          <button style="color:var(--accent-blue);font-size:11.5px;" @click="state.islandMode='overview'">展开总览 ⤢</button>
+          <button style="color:var(--accent-blue);font-size:11.5px;" @click="state.islandMode='overview'">展开总览 <MacSymbol name="expand" :size="12" /></button>
         </div>
         <button
           v-for="p in state.pages"
@@ -259,7 +262,7 @@ export const DynamicIsland = {
           class="menu-item"
           @click="switchPage(p.id)"
         >
-          <span>{{ state.currentPageId === p.id ? '● ' : '○ ' }}{{ p.name }}</span>
+          <span><MacSymbol name="check" :size="13" :style="{ opacity: state.currentPageId === p.id ? 1 : 0 }" />{{ p.name }}</span>
           <span class="menu-shortcut">{{ p.items.length }}</span>
         </button>
         <div class="menu-divider"></div>

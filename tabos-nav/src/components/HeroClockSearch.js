@@ -5,7 +5,10 @@ import { ref, computed } from '../../vendor/vue.esm-browser.prod.js';
 import { state, handleDesktopItemClick, openApp } from '../store/state.js';
 import { STORE_CATALOG } from '../data/defaults.js';
 
+import { MacSymbol } from './MacSymbol.js';
+
 export const HeroClockSearch = {
+  components: { MacSymbol },
   setup() {
     const query = ref('');
     const focused = ref(false);
@@ -117,7 +120,7 @@ export const HeroClockSearch = {
       <div class="hero-clock-lunar">{{ dateLunarText }}</div>
     </div>
 
-    <div class="hero-search-container" @click.stop>
+    <div class="hero-search-container" @focusout="!$event.currentTarget.contains($event.relatedTarget) && (focused = false)" @keydown.esc="focused = false">
       <form class="hero-search-pill" @submit.prevent="onEnterSubmit">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.9)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>
@@ -130,9 +133,10 @@ export const HeroClockSearch = {
           role="searchbox"
           placeholder="搜索"
           autocomplete="off"
-          @focus="focused = true"
+          aria-label="搜索"
+          @focus="focused = true" @input="focused = true" @click="focused = true"
         />
-        <button type="submit" title="回车搜索" style="color:rgba(255,255,255,0.88);display:flex;align-items:center;">
+        <button type="submit" title="回车搜索" class="icon-btn">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M20 4v7a4 4 0 0 1-4 4H4"/><path d="m9 10-5 5 5 5"/>
           </svg>
@@ -156,15 +160,15 @@ export const HeroClockSearch = {
         </template>
         <div style="padding:4px 10px;font-size:11.5px;color:var(--text-muted);">网页搜索引擎</div>
         <button class="search-result-row" @click="searchOnEngine('bing')">
-          <span>🔍 用 <b>必应 Bing</b> 搜索 “{{ query.trim() }}”</span>
-          <span style="font-size:12px;color:var(--text-muted);">回车默认 ↵</span>
+          <span><MacSymbol name="search" :size="14" /> 用 <b>必应 Bing</b> 搜索 “{{ query.trim() }}”</span>
+          <span style="font-size:12px;color:var(--text-muted);">{{ matchedItems.length ? '新标签页 ↗' : '回车默认 ↵' }}</span>
         </button>
         <button class="search-result-row" @click="searchOnEngine('baidu')">
-          <span>🐾 用 <b>百度</b> 搜索 “{{ query.trim() }}”</span>
+          <span><MacSymbol name="search" :size="14" /> 用 <b>百度</b> 搜索 “{{ query.trim() }}”</span>
           <span style="font-size:12px;color:var(--text-muted);">新标签页 ↗</span>
         </button>
         <button class="search-result-row" @click="searchOnEngine('google')">
-          <span>🌐 用 <b>Google</b> 搜索 “{{ query.trim() }}”</span>
+          <span><MacSymbol name="search" :size="14" /> 用 <b>Google</b> 搜索 “{{ query.trim() }}”</span>
           <span style="font-size:12px;color:var(--text-muted);">新标签页 ↗</span>
         </button>
       </div>

@@ -1,0 +1,228 @@
+/* Browser, Finder, Office and Mail use the window width, even after a desktop resize. */
+.productivity-symbol { flex-shrink: 0; }
+.sidebar-nav-btn:not(.active) .productivity-symbol { color: var(--accent-blue); }
+:is(.finder-app, .office-app, .mail-app) h3 { font-size: 17px; font-weight: 650; }
+
+/* Safari */
+.safari-app { display: flex; flex-direction: column; width: 100%; min-width: 0; }
+.safari-toolbar, .safari-notice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.safari-toolbar form { position: relative; flex: 1; min-width: 0; max-width: 580px; }
+.safari-toolbar .apple-input {
+  width: 100%;
+  padding-inline: 36px;
+  border-radius: 999px;
+  text-align: center;
+}
+.safari-toolbar .apple-input:focus { text-align: start; padding-inline-start: 14px; }
+.safari-toolbar form .icon-btn {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  translate: 0 -50%;
+  border-radius: 50%;
+  color: var(--accent-blue);
+}
+.safari-start { display: flex; }
+.safari-start section { width: min(100%, 510px); margin: auto; }
+.safari-start h2 { font-size: 22px; margin: 0 0 14px 8px; }
+.safari-favorites {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.safari-favorites button {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  gap: 9px;
+  padding: 9px 0;
+  border-radius: 14px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.safari-favorites button:hover { background: var(--surface-card-hover); }
+.safari-favorites button:active .safari-tile { filter: brightness(.86); }
+.safari-tile {
+  width: clamp(48px, 12cqi, 64px);
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 23%;
+  background: #fff;
+  color: #161619;
+  font: 34px Georgia, serif;
+  box-shadow: inset 0 1px 1px #ffffff66, 0 2px 7px #0002;
+}
+.safari-tile img { width: 65%; height: 65%; object-fit: contain; }
+.safari-tile.tinted > span { font: 700 23px var(--font-family-system); color: #fff; }
+.safari-notice { font-size: 12px; color: var(--text-secondary); flex-wrap: wrap; }
+.safari-app iframe { flex: 1; width: 100%; min-height: 0; border: 0; background: white; }
+
+/* Finder */
+.finder-app .sidebar-nav-btn small { margin-left: auto; opacity: .8; }
+.finder-toolbar, .finder-row, .finder-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.finder-toolbar { justify-content: space-between; margin-bottom: 14px; }
+.finder-toolbar .apple-input, .finder-file, .finder-details { flex: 1; min-width: 0; }
+.finder-row { padding: 5px 10px; border-radius: 10px; }
+.finder-row:nth-child(even) { background: var(--surface-card); }
+.finder-row:hover { background: var(--surface-card-hover); }
+.finder-row.selected { background: color-mix(in srgb, var(--accent-blue) 20%, transparent); }
+.finder-file { padding: 4px 0; text-align: left; border-radius: 6px; }
+.finder-file .productivity-symbol { width: 23px; height: 23px; color: var(--accent-blue); }
+.finder-details strong, .finder-details small, .mail-list :is(small, strong) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.finder-details strong, .mail-list strong { font-size: 13px; font-weight: 600; }
+.finder-details small, .mail-columns small { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+.finder-delete:hover { color: var(--accent-red); }
+.finder-item-icon { flex: 0 0 34px; min-width: 0; height: 34px; }
+.finder-item-icon > svg { width: 100%; height: 100%; }
+.finder-preview { display: block; margin-top: 18px; overflow-wrap: anywhere; font-size: 13px; font-weight: 600; }
+.finder-preview .apple-input { width: 100%; height: 140px; margin-top: 8px; padding: 10px; resize: vertical; }
+.finder-cloud, .mail-compose { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.finder-cloud { max-width: 460px; }
+.finder-cloud label, .mail-compose label {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr);
+  align-items: center;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.finder-cloud .apple-btn { justify-self: end; }
+.finder-cloud p, .mail-compose p, .finder-empty, .mail-empty { font-size: 13px; color: var(--text-secondary); }
+.finder-empty, .mail-empty { text-align: center; padding: 12% 8px; }
+.finder-empty .productivity-symbol { width: 38px; height: 38px; }
+.finder-empty h3 { margin: 10px 0 5px; color: var(--text-primary); }
+
+/* Office */
+.office-caption { font-size: 12px; color: var(--text-secondary); margin-bottom: 10px; }
+.office-paper, .office-grid {
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface-window-solid);
+}
+.office-paper {
+  min-height: 360px;
+  padding: clamp(16px, 4cqi, 36px);
+  line-height: 1.8;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.office-paper ul { padding-inline-start: 1.3em; }
+.office-paper:focus { outline: 2px solid var(--accent-blue); }
+.office-grid { overflow: auto; }
+.office-grid table { width: 100%; min-width: 280px; table-layout: fixed; border-collapse: collapse; font-size: 13px; }
+.office-grid td { border: 1px solid var(--border-subtle); padding: 2px; }
+.office-grid td:first-child { width: 33%; }
+.office-grid .apple-input {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-radius: 5px;
+  box-shadow: none;
+  padding: 0 5px;
+}
+.office-grid tbody tr:first-child .apple-input { font-weight: 650; }
+.office-grid .apple-input:focus { outline-offset: -2px; background: var(--surface-input); }
+.office-grid td:not(:first-child), .office-grid td:not(:first-child) input {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.office-grid tfoot { background: color-mix(in srgb, var(--accent-blue) 12%, transparent); }
+.office-grid tfoot td { padding: 10px 6px; font-weight: 600; overflow-wrap: anywhere; }
+.office-slide {
+  display: grid;
+  place-content: center;
+  gap: 12px;
+  text-align: center;
+  min-height: clamp(190px, 38cqi, 340px);
+  padding: 20px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #143873, #6052b8);
+  color: #fff;
+}
+.office-slide h2 { font-size: clamp(20px, 3cqi, 28px); }
+.office-slide p { font-size: 15px; opacity: .88; }
+.office-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 14px auto;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Mail */
+.mail-compose label { grid-template-columns: 48px minmax(0, 1fr); }
+.mail-compose textarea.apple-input { height: auto; padding: 10px; resize: vertical; }
+.mail-compose > div { display: flex; gap: 8px; flex-wrap: wrap; justify-content: end; }
+.mail-columns {
+  display: grid;
+  grid-template-columns: minmax(170px, 34%) minmax(0, 1fr);
+  height: 100%;
+  gap: 14px;
+}
+.mail-list, .mail-reader { overflow: auto; padding: 4px; }
+.mail-list { border-right: 1px solid var(--border-subtle); padding-right: 10px; }
+.mail-list button {
+  position: relative;
+  text-align: start;
+  width: 100%;
+  padding: 12px 8px 12px 20px;
+  border-radius: 10px;
+}
+.mail-list button:hover { background: var(--surface-card-hover); }
+.mail-list button[aria-pressed="true"] { background: color-mix(in srgb, var(--accent-blue) 22%, transparent); }
+.mail-list .unread::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 18px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-blue);
+}
+.mail-reader { overflow-wrap: anywhere; }
+.mail-reader header { display: flex; justify-content: space-between; align-items: start; gap: 6px; }
+.mail-reader [aria-pressed="true"] .productivity-symbol { color: var(--accent-orange); fill: currentColor; }
+.mail-reader p {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+  white-space: pre-wrap;
+  line-height: 1.65;
+  font-size: 14px;
+}
+@container split-window (max-width: 560px) {
+  .mail-columns { height: auto; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .mail-list { max-height: 148px; border: 0; padding: 4px; }
+  .mail-reader { padding: 10px; }
+  .safari-toolbar { gap: 4px; padding: 6px 8px; }
+  .safari-favorites { gap: 6px; }
+}
+@container split-window (max-width: 400px) {
+  .safari-toolbar .apple-input { padding-inline-start: 14px; }
+  .safari-favorites { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .safari-start section { max-width: 280px; }
+  .mail-compose, .finder-cloud { padding: 10px; }
+  .finder-toolbar, .finder-row { gap: 6px; }
+  .office-grid .apple-input { font-size: 12px; padding-inline: 2px; }
+  .office-pager .apple-btn { padding-inline: 9px; }
+}

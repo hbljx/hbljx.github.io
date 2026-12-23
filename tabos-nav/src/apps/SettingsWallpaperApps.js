@@ -6,8 +6,64 @@ import { ref, computed, onMounted } from '../../vendor/vue.esm-browser.prod.js';
 import { state, notify, resetDesktopPages } from '../store/state.js';
 import { getStorageQuotaInfo } from '../store/db.js';
 import { PRESET_WALLPAPERS } from '../data/defaults.js';
+import { MacSymbol } from '../components/MacSymbol.js';
+import { confirmAction } from '../components/Dialogs.js';
+
+const sections = [
+  { label: '网络', items: [
+    ['wlan', 'WLAN 无线网络', 'wifi', '#0878e5'],
+    ['bt', '蓝牙', 'bluetooth', '#0878e5'],
+    ['guide', '桌面引导', 'sparkles', '#7857cf']
+  ] },
+  { label: '个性化', items: [
+    ['wallpaper', '壁纸与个性化', 'photos', '#159c85'],
+    ['desktop', '桌面与锁屏', 'display', '#3a80de'],
+    ['display', '显示与亮度', 'sun', '#e48719'],
+    ['battery', '电池', 'battery', '#26ab4f'],
+    ['font', '字体与指针', 'text', '#727783']
+  ] },
+  { label: '系统', items: [
+    ['sound', '声音与通知', 'sound', '#e34666'],
+    ['about', '关于本机', 'info', '#727783']
+  ] }
+];
+
+const WallpaperGallery = {
+  components: { MacSymbol },
+  props: { images: Array, compact: Boolean },
+  setup() {
+    function applyWallpaper(wp) {
+      state.settings.customWallpaperUrl = '';
+      state.settings.wallpaperId = wp.id;
+      notify('壁纸已应用', wp.title);
+    }
+    function fallback(event, wp) {
+      if (wp.fallbackUrl && event.target.src !== wp.fallbackUrl) event.target.src = wp.fallbackUrl;
+      else event.target.hidden = true;
+    }
+    return { state, applyWallpaper, fallback };
+  },
+  template: `
+    <div class="wallpaper-gallery" :class="{ compact }">
+      <button v-for="wp in images" :key="wp.id" class="wallpaper-choice"
+        :aria-pressed="!state.settings.customWallpaperUrl && state.settings.wallpaperId === wp.id"
+        @click="applyWallpaper(wp)">
+        <span class="wallpaper-preview">
+          <MacSymbol name="photos" :size="30" />
+          <img :src="wp.url" alt="" loading="lazy" @error="fallback($event, wp)" />
+          <span class="wallpaper-check"><MacSymbol name="check" :size="14" /></span>
+        </span>
+        <span class="wallpaper-caption">
+          <span>{{ wp.title }}</span>
+          <small v-if="!compact">{{ wp.type === 'dynamic' ? '动态' : wp.category }}</small>
+        </span>
+      </button>
+    </div>
+  `
+};
 
 export const SettingsApp = {
+  components: { MacSymbol, WallpaperGallery },
   setup() {
     const tab = computed({
       get: () => state.settingsInitialTab || 'about',
@@ -20,13 +76,12 @@ export const SettingsApp = {
       storageInfo.value = await getStorageQuotaInfo();
     });
 
-    function applyWallpaper(wp) {
-      state.settings.customWallpaperUrl = '';
-      state.settings.wallpaperId = wp.id;
-      notify('壁纸已应用', wp.title);
-    }
-
-    function resetGlassDefaults() {
+    async function resetGlassDefaults() {
+      if (!await confirmAction({
+        title: '重置液态玻璃参数？',
+        message: '窗口、侧边栏、程序坞和搜索框等将恢复默认的透明度、模糊与折射效果。',
+        confirmLabel: '重置', destructive: true
+      })) return;
       Object.assign(state.settings, {
         windowOpacity: 0.65,
         sidebarOpacity: 0.65,
@@ -46,6 +101,11 @@ export const SettingsApp = {
     }
 
     async function resetDefaultDesktop() {
+      if (!await confirmAction({
+        title: '恢复默认桌面布局？',
+        message: '将还原默认工作区和图标。自定义页面、文件夹和添加的书签都会从桌面移除，此操作无法撤销。',
+        confirmLabel: '恢复默认布局', destructive: true
+      })) return;
       await resetDesktopPages();
       notify('桌面布局已恢复', '已还原默认工作区和桌面图标');
     }
@@ -61,7 +121,10 @@ export const SettingsApp = {
       platformName,
       cpuCores,
       PRESET_WALLPAPERS,
-      applyWallpaper,
+      sections,
+      sectionTitle: computed(() => sections.flatMap(group => group.items).find(([id]) => id === tab.value)?.[1]),
+      preview: computed(() => state.settings.customWallpaperUrl ||
+        PRESET_WALLPAPERS.find(wp => wp.id === state.settings.wallpaperId)?.url),
       resetGlassDefaults,
       resetDefaultDesktop
     };
@@ -69,46 +132,32 @@ export const SettingsApp = {
   template: `
     <div class="app-split-layout settings-layout">
       <aside class="app-sidebar">
-        <!-- User Profile Card -->
-        <button
-          class="glass-panel-card"
-          style="margin:0;padding:10px;display:flex;align-items:center;gap:10px;text-align:left;flex-shrink:0;"
-          @click="tab = 'about'"
-        >
-          <span aria-hidden="true" style="width:36px;height:36px;border-radius:50%;background:var(--accent-blue);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;">
-            {{ state.user.username[0] }}
-          </span>
-          <span style="display:grid;gap:2px;">
-            <span style="font-weight:700;font-size:13px;">{{ state.user.username }}</span>
-            <span style="font-size:11px;color:var(--text-secondary);">Mac OS</span>
-          </span>
+        <button class="settings-profile" @click="tab = 'about'">
+          <span class="system-avatar" aria-hidden="true">{{ state.user.username[0] }}</span>
+          <span><strong>{{ state.user.username }}</strong><small>Mac OS</small></span>
         </button>
-
-        <div class="sidebar-group-title">网络</div>
-        <button class="sidebar-nav-btn" :class="{ active: tab === 'wlan' }" @click="tab = 'wlan'">📶 WLAN 无线网络</button>
-        <button class="sidebar-nav-btn" :class="{ active: tab === 'bt' }" @click="tab = 'bt'">🔹 蓝牙</button>
-        <button class="sidebar-nav-btn" @click="state.showOobeGuide = true">🧭 桌面引导</button>
-
-        <div class="sidebar-group-title">个性化</div>
-        <button class="sidebar-nav-btn" :class="{ active: tab === 'wallpaper' }" @click="tab = 'wallpaper'">🖼️ 壁纸与个性化</button>
-        <button class="sidebar-nav-btn" :class="{ active: tab === 'desktop' }" @click="tab = 'desktop'">🖥️ 桌面与锁屏</button>
-        <button class="sidebar-nav-btn" :class="{ active: tab === 'display' }" @click="tab = 'display'">☀️ 显示与亮度 (玻璃)</button>
-        <button class="sidebar-nav-btn" :class="{ active: tab === 'battery' }" @click="tab = 'battery'">🔋 电池</button>
-        <button class="sidebar-nav-btn" :class="{ active: tab === 'font' }" @click="tab = 'font'">🔤 字体与指针</button>
-
-        <div class="sidebar-group-title">系统</div>
-        <button class="sidebar-nav-btn" :class="{ active: tab === 'sound' }" @click="tab = 'sound'">🔊 声音与通知</button>
-        <button class="sidebar-nav-btn" :class="{ active: tab === 'about' }" @click="tab = 'about'">💻 关于本机</button>
+        <template v-for="group in sections" :key="group.label">
+          <div class="sidebar-group-title">{{ group.label }}</div>
+          <button v-for="[id, label, icon, tint] in group.items" :key="id"
+            class="sidebar-nav-btn" :class="{ active: tab === id }" :aria-current="tab === id ? 'page' : null"
+            @click="id === 'guide' ? state.showOobeGuide = true : tab = id">
+            <span class="settings-tile" :style="{ '--tile-tint': tint }"><MacSymbol :name="icon" :size="15" /></span>
+            {{ label }}
+          </button>
+        </template>
       </aside>
 
-      <main class="app-main-pane">
+      <main :key="tab" class="app-main-pane">
+        <h2 v-if="tab !== 'about'" class="system-heading">{{ sectionTitle }}</h2>
         <!-- 1. 关于本机 -->
         <template v-if="tab === 'about'">
-          <div class="glass-panel-card" style="text-align:center;padding:24px;">
-            <div style="width:96px;height:62px;margin:0 auto 10px;border-radius:8px;border:3px solid #cbd5e1;background:linear-gradient(180deg,#38bdf8,#1e3a8a);display:flex;align-items:center;justify-content:center;font-size:24px;">🏔️</div>
-            <div style="font-size:22px;font-weight:800;">Mac OS</div>
-            <div style="font-size:12.5px;color:var(--text-secondary);margin-top:4px;">液态玻璃导航桌面 · 版本 1.0.6</div>
-          </div>
+          <header class="settings-about">
+            <div class="settings-monitor" aria-hidden="true">
+              <img :src="preview" alt="" @error="$event.target.hidden = true" @load="$event.target.hidden = false" />
+            </div>
+            <h2>Mac OS</h2>
+            <p>液态玻璃导航桌面 · 版本 1.0.6</p>
+          </header>
 
           <div class="glass-panel-card">
             <div style="font-weight:700;margin-bottom:8px;">设备与系统信息</div>
@@ -136,33 +185,34 @@ export const SettingsApp = {
         <!-- 2. 显示与亮度 (5 Sub-Tabs: 常用 / 窗口 / 桌面 / 玻璃 / 性能) -->
         <template v-else-if="tab === 'display'">
           <div class="pill-tabs" style="margin-bottom:14px;">
-            <button :class="{ active: displaySubTab === 'general' }" @click="displaySubTab = 'general'">常用</button>
-            <button :class="{ active: displaySubTab === 'window' }" @click="displaySubTab = 'window'">窗口</button>
-            <button :class="{ active: displaySubTab === 'desktop' }" @click="displaySubTab = 'desktop'">桌面</button>
-            <button :class="{ active: displaySubTab === 'glass' }" @click="displaySubTab = 'glass'">液态玻璃</button>
-            <button :class="{ active: displaySubTab === 'perf' }" @click="displaySubTab = 'perf'">性能动画</button>
+            <button :class="{ active: displaySubTab === 'general' }" :aria-pressed="displaySubTab === 'general'" @click="displaySubTab = 'general'">常用</button>
+            <button :class="{ active: displaySubTab === 'window' }" :aria-pressed="displaySubTab === 'window'" @click="displaySubTab = 'window'">窗口</button>
+            <button :class="{ active: displaySubTab === 'desktop' }" :aria-pressed="displaySubTab === 'desktop'" @click="displaySubTab = 'desktop'">桌面</button>
+            <button :class="{ active: displaySubTab === 'glass' }" :aria-pressed="displaySubTab === 'glass'" @click="displaySubTab = 'glass'">液态玻璃</button>
+            <button :class="{ active: displaySubTab === 'perf' }" :aria-pressed="displaySubTab === 'perf'" @click="displaySubTab = 'perf'">性能动画</button>
           </div>
 
           <div v-if="displaySubTab === 'general'" class="glass-panel-card">
             <div class="setting-row">
               <span>外观主题</span>
               <div class="pill-tabs">
-                <button :class="{ active: state.settings.theme === 'dark' }" @click="state.settings.theme = 'dark'">🌙 深色</button>
-                <button :class="{ active: state.settings.theme === 'light' }" @click="state.settings.theme = 'light'">☀️ 浅色</button>
+                <button :class="{ active: state.settings.theme === 'dark' }" :aria-pressed="state.settings.theme === 'dark'" @click="state.settings.theme = 'dark'"><MacSymbol name="night" :size="14" />深色</button>
+                <button :class="{ active: state.settings.theme === 'light' }" :aria-pressed="state.settings.theme === 'light'" @click="state.settings.theme = 'light'"><MacSymbol name="sun" :size="14" />浅色</button>
               </div>
             </div>
             <div class="setting-row">
               <span>显示器亮度 ({{ state.settings.screenBrightness }}%)</span>
-              <input type="range" min="45" max="115" v-model.number="state.settings.screenBrightness" />
+              <input type="range" v-slider aria-label="显示器亮度" min="45" max="115" v-model.number="state.settings.screenBrightness" />
             </div>
             <div class="setting-row">
               <span>夜览护眼模式</span>
-              <button class="apple-switch" :class="{ on: state.settings.eyeCare }" @click="state.settings.eyeCare = !state.settings.eyeCare"></button>
+              <button class="apple-switch" role="switch" aria-label="夜览护眼模式" :aria-checked="state.settings.eyeCare"
+                :class="{ on: state.settings.eyeCare }" @click="state.settings.eyeCare = !state.settings.eyeCare"></button>
             </div>
             <div class="setting-row">
               <span>屏幕色彩模式</span>
               <div class="pill-tabs">
-                <button v-for="m in [['standard','标准'],['vivid','鲜艳'],['soft','柔和'],['natural','自然']]" :key="m[0]" :class="{ active: state.settings.colorMode === m[0] }" @click="state.settings.colorMode = m[0]">{{ m[1] }}</button>
+                <button v-for="m in [['standard','标准'],['vivid','鲜艳'],['soft','柔和'],['natural','自然']]" :key="m[0]" :class="{ active: state.settings.colorMode === m[0] }" :aria-pressed="state.settings.colorMode === m[0]" @click="state.settings.colorMode = m[0]">{{ m[1] }}</button>
               </div>
             </div>
           </div>
@@ -171,66 +221,69 @@ export const SettingsApp = {
             <div class="setting-row">
               <div>
                 <div style="font-weight:600;">窗口侧边栏风格</div>
-                <div style="font-size:11.5px;color:var(--text-secondary);">macOS 26 悬浮圆角面板 vs macOS 27 一体铺满</div>
+                <div style="font-size:11.5px;color:var(--text-secondary);">macOS 26 使用悬浮面板，macOS 27 使用全高侧边栏</div>
               </div>
               <div class="pill-tabs">
-                <button :class="{ active: state.settings.windowStyle === 'mac26' }" @click="state.settings.windowStyle = 'mac26'">macOS 26</button>
-                <button :class="{ active: state.settings.windowStyle === 'mac27' }" @click="state.settings.windowStyle = 'mac27'">macOS 27</button>
+                <button :class="{ active: state.settings.windowStyle === 'mac26' }" :aria-pressed="state.settings.windowStyle === 'mac26'" @click="state.settings.windowStyle = 'mac26'">macOS 26</button>
+                <button :class="{ active: state.settings.windowStyle === 'mac27' }" :aria-pressed="state.settings.windowStyle === 'mac27'" @click="state.settings.windowStyle = 'mac27'">macOS 27</button>
               </div>
             </div>
             <div class="setting-row">
               <span>窗口不透明度 ({{ Math.round(state.settings.windowOpacity * 100) }}%)</span>
-              <input type="range" min="0.3" max="0.96" step="0.02" v-model.number="state.settings.windowOpacity" />
+              <input type="range" v-slider aria-label="窗口不透明度" min="0.3" max="0.96" step="0.01" v-model.number="state.settings.windowOpacity" />
             </div>
             <div class="setting-row">
               <span>侧边栏不透明度 ({{ Math.round(state.settings.sidebarOpacity * 100) }}%)</span>
-              <input type="range" min="0.3" max="0.96" step="0.02" v-model.number="state.settings.sidebarOpacity" />
+              <input type="range" v-slider aria-label="侧边栏不透明度" min="0.3" max="0.96" step="0.01" v-model.number="state.settings.sidebarOpacity" />
             </div>
             <div class="setting-row">
               <span>窗口毛玻璃模糊 ({{ state.settings.windowBlur }}px)</span>
-              <input type="range" min="0" max="48" v-model.number="state.settings.windowBlur" />
+              <input type="range" v-slider aria-label="窗口毛玻璃模糊" min="0" max="48" v-model.number="state.settings.windowBlur" />
             </div>
           </div>
 
           <div v-else-if="displaySubTab === 'desktop'" class="glass-panel-card">
             <div class="setting-row">
               <span>Dock 不透明度 ({{ Math.round(state.settings.dockOpacity * 100) }}%)</span>
-              <input type="range" min="0.2" max="0.9" step="0.02" v-model.number="state.settings.dockOpacity" />
+              <input type="range" v-slider aria-label="Dock 不透明度" min="0.2" max="0.9" step="0.02" v-model.number="state.settings.dockOpacity" />
             </div>
             <div class="setting-row">
               <span>Dock 模糊半径 ({{ state.settings.dockBlur }}px)</span>
-              <input type="range" min="0" max="36" v-model.number="state.settings.dockBlur" />
+              <input type="range" v-slider aria-label="Dock 模糊半径" min="0" max="36" v-model.number="state.settings.dockBlur" />
             </div>
             <div class="setting-row">
               <span>搜索框模糊半径 ({{ state.settings.searchBlur }}px)</span>
-              <input type="range" min="0" max="32" v-model.number="state.settings.searchBlur" />
+              <input type="range" v-slider aria-label="搜索框模糊半径" min="0" max="32" v-model.number="state.settings.searchBlur" />
             </div>
             <div class="setting-row">
               <span>启用桌面图标玻璃底板</span>
-              <button class="apple-switch" :class="{ on: state.settings.iconBgEnabled }" @click="state.settings.iconBgEnabled = !state.settings.iconBgEnabled"></button>
+              <button class="apple-switch" role="switch" aria-label="启用桌面图标玻璃底板" :aria-checked="state.settings.iconBgEnabled"
+                :class="{ on: state.settings.iconBgEnabled }" @click="state.settings.iconBgEnabled = !state.settings.iconBgEnabled"></button>
             </div>
           </div>
 
           <div v-else-if="displaySubTab === 'glass'" class="glass-panel-card">
             <div class="setting-row">
               <span>禁用所有透明毛玻璃效果</span>
-              <button class="apple-switch" :class="{ on: state.settings.glassDisabled }" @click="state.settings.glassDisabled = !state.settings.glassDisabled"></button>
+              <button class="apple-switch" role="switch" aria-label="禁用所有透明毛玻璃效果" :aria-checked="state.settings.glassDisabled"
+                :class="{ on: state.settings.glassDisabled }" @click="state.settings.glassDisabled = !state.settings.glassDisabled"></button>
             </div>
             <div class="setting-row">
               <span>液态玻璃边缘折射高光</span>
-              <button class="apple-switch" :class="{ on: state.settings.liquidGlass === 'refractive' }" @click="state.settings.liquidGlass = state.settings.liquidGlass === 'refractive' ? 'standard' : 'refractive'"></button>
+              <button class="apple-switch" role="switch" aria-label="液态玻璃边缘折射高光" :aria-checked="state.settings.liquidGlass === 'refractive'"
+                :class="{ on: state.settings.liquidGlass === 'refractive' }" @click="state.settings.liquidGlass = state.settings.liquidGlass === 'refractive' ? 'standard' : 'refractive'"></button>
             </div>
             <div class="setting-row">
               <span>光学折射强度 ({{ state.settings.refractionStrength }})</span>
-              <input type="range" min="0" max="60" v-model.number="state.settings.refractionStrength" />
+              <input type="range" v-slider aria-label="光学折射强度" min="0" max="60" v-model.number="state.settings.refractionStrength" />
             </div>
             <div class="setting-row">
               <span>玻璃色彩饱和度 ({{ state.settings.glassSaturation }}%)</span>
-              <input type="range" min="100" max="210" v-model.number="state.settings.glassSaturation" />
+              <input type="range" v-slider aria-label="玻璃色彩饱和度" min="100" max="210" v-model.number="state.settings.glassSaturation" />
             </div>
             <div class="setting-row">
               <span>表面边缘高光 ({{ Math.round(state.settings.glassHighlight * 100) }}%)</span>
-              <input type="range" min="0" max="0.95" step="0.02" v-model.number="state.settings.glassHighlight" />
+              <input type="range" v-slider aria-label="表面边缘高光" min="0" max="0.95" step="0.01" v-model.number="state.settings.glassHighlight" />
             </div>
             <div style="padding-top:10px;text-align:right;">
               <button class="apple-btn secondary" @click="resetGlassDefaults">重置液态玻璃参数</button>
@@ -240,11 +293,12 @@ export const SettingsApp = {
           <div v-else class="glass-panel-card">
             <div class="setting-row">
               <span>减少动画 (低配极速模式)</span>
-              <button class="apple-switch" :class="{ on: state.settings.reduceMotion }" @click="state.settings.reduceMotion = !state.settings.reduceMotion"></button>
+              <button class="apple-switch" role="switch" aria-label="减少动画 (低配极速模式)" :aria-checked="state.settings.reduceMotion"
+                :class="{ on: state.settings.reduceMotion }" @click="state.settings.reduceMotion = !state.settings.reduceMotion"></button>
             </div>
             <div class="setting-row">
               <span>窗口灯神动画速度 ({{ state.settings.genieDuration }}ms)</span>
-              <input type="range" min="120" max="650" step="10" v-model.number="state.settings.genieDuration" />
+              <input type="range" v-slider aria-label="窗口灯神动画速度" min="120" max="650" step="10" v-model.number="state.settings.genieDuration" />
             </div>
           </div>
         </template>
@@ -255,26 +309,29 @@ export const SettingsApp = {
             <div class="setting-row">
               <span>桌面呈现模式</span>
               <div class="pill-tabs">
-                <button :class="{ active: state.settings.desktopMode === 'desktop' }" @click="state.settings.desktopMode = 'desktop'">桌面模式</button>
-                <button :class="{ active: state.settings.desktopMode === 'tabs' }" @click="state.settings.desktopMode = 'tabs'">标签模式</button>
-                <button :class="{ active: state.settings.desktopMode === 'minimal' }" @click="state.settings.desktopMode = 'minimal'">简洁模式</button>
+                <button :class="{ active: state.settings.desktopMode === 'desktop' }" :aria-pressed="state.settings.desktopMode === 'desktop'" @click="state.settings.desktopMode = 'desktop'">桌面模式</button>
+                <button :class="{ active: state.settings.desktopMode === 'tabs' }" :aria-pressed="state.settings.desktopMode === 'tabs'" @click="state.settings.desktopMode = 'tabs'">标签模式</button>
+                <button :class="{ active: state.settings.desktopMode === 'minimal' }" :aria-pressed="state.settings.desktopMode === 'minimal'" @click="state.settings.desktopMode = 'minimal'">简洁模式</button>
               </div>
             </div>
             <div class="setting-row">
               <span>显示底部 Dock 栏</span>
-              <button class="apple-switch" :class="{ on: state.settings.showDock }" @click="state.settings.showDock = !state.settings.showDock"></button>
+              <button class="apple-switch" role="switch" aria-label="显示底部 Dock 栏" :aria-checked="state.settings.showDock"
+                :class="{ on: state.settings.showDock }" @click="state.settings.showDock = !state.settings.showDock"></button>
             </div>
             <div class="setting-row">
               <span>Dock 图标悬停灵动放大</span>
-              <button class="apple-switch" :class="{ on: state.settings.dockMagnification }" @click="state.settings.dockMagnification = !state.settings.dockMagnification"></button>
+              <button class="apple-switch" role="switch" aria-label="Dock 图标悬停灵动放大" :aria-checked="state.settings.dockMagnification"
+                :class="{ on: state.settings.dockMagnification }" @click="state.settings.dockMagnification = !state.settings.dockMagnification"></button>
             </div>
             <div class="setting-row">
               <span>锁定桌面布局 (防止误拖拽)</span>
-              <button class="apple-switch" :class="{ on: state.settings.lockDesktop }" @click="state.settings.lockDesktop = !state.settings.lockDesktop"></button>
+              <button class="apple-switch" role="switch" aria-label="锁定桌面布局 (防止误拖拽)" :aria-checked="state.settings.lockDesktop"
+                :class="{ on: state.settings.lockDesktop }" @click="state.settings.lockDesktop = !state.settings.lockDesktop"></button>
             </div>
             <div class="setting-row">
               <span>立即开启屏幕锁定</span>
-              <button class="apple-btn" @click="state.isScreenLocked = true">🔒 锁定屏幕</button>
+              <button class="apple-btn" @click="state.isScreenLocked = true"><MacSymbol name="lock" :size="15" />锁定屏幕</button>
             </div>
           </div>
         </template>
@@ -284,26 +341,15 @@ export const SettingsApp = {
           <div class="glass-panel-card">
             <div class="setting-row">
               <span>背景模糊程度 ({{ state.settings.wallpaperBlur }}px)</span>
-              <input type="range" min="0" max="24" v-model.number="state.settings.wallpaperBlur" />
+              <input type="range" v-slider aria-label="背景模糊程度" min="0" max="24" v-model.number="state.settings.wallpaperBlur" />
             </div>
             <div class="setting-row">
               <span>背景亮度 ({{ state.settings.wallpaperBrightness }}%)</span>
-              <input type="range" min="45" max="125" v-model.number="state.settings.wallpaperBrightness" />
+              <input type="range" v-slider aria-label="背景亮度" min="45" max="125" v-model.number="state.settings.wallpaperBrightness" />
             </div>
           </div>
 
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px;">
-            <div
-              v-for="wp in PRESET_WALLPAPERS"
-              :key="wp.id"
-              style="border-radius:12px;overflow:hidden;border:2px solid transparent;cursor:pointer;background:var(--surface-card);"
-              :style="!state.settings.customWallpaperUrl && state.settings.wallpaperId === wp.id ? 'border-color:var(--accent-blue);' : ''"
-              @click="applyWallpaper(wp)"
-            >
-              <img :src="wp.url" style="width:100%;height:96px;object-fit:cover;display:block;" />
-              <div style="padding:6px 8px;font-size:12px;font-weight:600;">{{ wp.title }}</div>
-            </div>
-          </div>
+          <WallpaperGallery compact :images="PRESET_WALLPAPERS" />
         </template>
 
         <!-- 5. 字体与指针 -->
@@ -312,46 +358,56 @@ export const SettingsApp = {
             <div class="setting-row">
               <span>全局字体风格</span>
               <div class="pill-tabs">
-                <button v-for="f in [['system','系统默认'],['rounded','苹果圆体'],['serif','人文衬线'],['mono','极客等宽']]" :key="f[0]" :class="{ active: state.settings.fontStyle === f[0] }" @click="state.settings.fontStyle = f[0]">{{ f[1] }}</button>
+                <button v-for="f in [['system','系统默认'],['rounded','苹果圆体'],['serif','人文衬线'],['mono','极客等宽']]" :key="f[0]" :class="{ active: state.settings.fontStyle === f[0] }" :aria-pressed="state.settings.fontStyle === f[0]" @click="state.settings.fontStyle = f[0]">{{ f[1] }}</button>
               </div>
             </div>
             <div class="setting-row">
               <span>鼠标指针样式</span>
               <div class="pill-tabs">
-                <button :class="{ active: state.settings.cursorStyle === 'mac' }" @click="state.settings.cursorStyle = 'mac'">macOS 经典指针</button>
-                <button :class="{ active: state.settings.cursorStyle === 'native' }" @click="state.settings.cursorStyle = 'native'">系统原生</button>
+                <button :class="{ active: state.settings.cursorStyle === 'mac' }" :aria-pressed="state.settings.cursorStyle === 'mac'" @click="state.settings.cursorStyle = 'mac'">macOS 经典指针</button>
+                <button :class="{ active: state.settings.cursorStyle === 'native' }" :aria-pressed="state.settings.cursorStyle === 'native'" @click="state.settings.cursorStyle = 'native'">系统原生</button>
               </div>
             </div>
           </div>
         </template>
 
-        <!-- 6. 其它常规面板 (WLAN / 蓝牙 / 电池 / 声音) -->
-        <template v-else>
-          <div class="glass-panel-card">
-            <div class="setting-row">
-              <span>无线局域网 (WLAN · Mac OS 5G)</span>
-              <button class="apple-switch" :class="{ on: state.settings.wifiEnabled }" @click="state.settings.wifiEnabled = !state.settings.wifiEnabled"></button>
-            </div>
-            <div class="setting-row">
-              <span>蓝牙外设连接</span>
-              <button class="apple-switch" :class="{ on: state.settings.bluetoothEnabled }" @click="state.settings.bluetoothEnabled = !state.settings.bluetoothEnabled"></button>
-            </div>
-            <div class="setting-row">
-              <span>系统媒体音量 ({{ state.settings.soundVolume }}%)</span>
-              <input type="range" min="0" max="100" v-model.number="state.settings.soundVolume" />
-            </div>
-            <div class="setting-row">
-              <span>电池健康度</span>
-              <span style="color:var(--accent-green);font-weight:700;">94% · 电源适配器供电中</span>
-            </div>
+        <section v-else-if="tab === 'wlan'" class="glass-panel-card">
+          <div class="setting-row">
+            <span>无线局域网</span>
+            <button class="apple-switch" role="switch" aria-label="无线局域网" :aria-checked="state.settings.wifiEnabled"
+              :class="{ on: state.settings.wifiEnabled }" @click="state.settings.wifiEnabled = !state.settings.wifiEnabled"></button>
           </div>
-        </template>
+          <div class="setting-row">
+            <span>当前网络</span><span>{{ state.settings.wifiEnabled ? 'Mac OS 5G' : '已关闭' }}</span>
+          </div>
+        </section>
+        <section v-else-if="tab === 'bt'" class="glass-panel-card">
+          <div class="setting-row">
+            <span>蓝牙外设连接</span>
+            <button class="apple-switch" role="switch" aria-label="蓝牙外设连接" :aria-checked="state.settings.bluetoothEnabled"
+              :class="{ on: state.settings.bluetoothEnabled }" @click="state.settings.bluetoothEnabled = !state.settings.bluetoothEnabled"></button>
+          </div>
+          <div class="setting-row">
+            <span>蓝牙状态</span><span>{{ state.settings.bluetoothEnabled ? '已开启' : '已关闭' }}</span>
+          </div>
+        </section>
+        <section v-else-if="tab === 'sound'" class="glass-panel-card">
+          <div class="setting-row">
+            <span>系统媒体音量 ({{ state.settings.soundVolume }}%)</span>
+            <input type="range" v-slider aria-label="系统媒体音量" min="0" max="100" v-model.number="state.settings.soundVolume" />
+          </div>
+        </section>
+        <section v-else-if="tab === 'battery'" class="glass-panel-card">
+          <div class="setting-row"><span>当前电量</span><span style="color:var(--accent-green)">94%</span></div>
+          <div class="setting-row"><span>电源</span><span>电源适配器供电中</span></div>
+        </section>
       </main>
     </div>
   `
 };
 
 export const WallpaperApp = {
+  components: { MacSymbol, WallpaperGallery },
   setup() {
     const cat = ref('全部');
     const customUrlInput = ref('');
@@ -361,11 +417,7 @@ export const WallpaperApp = {
       PRESET_WALLPAPERS.filter((w) => cat.value === '全部' || w.category === cat.value)
     );
 
-    function pick(wp) {
-      state.settings.customWallpaperUrl = '';
-      state.settings.wallpaperId = wp.id;
-      notify('桌面壁纸已切换', wp.title);
-    }
+    const fileInput = ref(null);
 
     function applyUrl() {
       const u = customUrlInput.value.trim();
@@ -377,7 +429,9 @@ export const WallpaperApp = {
     function onLocalWallpaper(e) {
       const f = e.target.files?.[0];
       if (!f) return;
+      e.target.value = '';
       const reader = new FileReader();
+      reader.onerror = () => notify('壁纸读取失败', '请选择其他图片后重试', 'warn');
       reader.onload = () => {
         state.settings.customWallpaperUrl = reader.result;
         notify('本地高清壁纸已应用', f.name);
@@ -385,50 +439,27 @@ export const WallpaperApp = {
       reader.readAsDataURL(f);
     }
 
-    return { state, cat, categories, filtered, customUrlInput, pick, applyUrl, onLocalWallpaper };
+    return { state, cat, categories, filtered, customUrlInput, fileInput, applyUrl, onLocalWallpaper };
   },
   template: `
-    <div class="app-split-layout">
+    <div class="app-split-layout wallpaper-app">
       <aside class="app-sidebar">
-        <div class="sidebar-group-title">设备专区</div>
-        <button
-          v-for="c in categories"
-          :key="c"
-          class="sidebar-nav-btn"
-          :class="{ active: cat === c }"
-          @click="cat = c"
-        >🖼️ {{ c }}</button>
-
-        <div style="margin-top:auto;padding:8px;">
-          <label class="apple-btn" style="display:block;text-align:center;cursor:pointer;">
-            ＋ 上传本地壁纸
-            <input type="file" accept="image/*" style="display:none;" @change="onLocalWallpaper" />
-          </label>
-        </div>
+        <div class="sidebar-group-title">壁纸分类</div>
+        <button v-for="c in categories" :key="c"
+          class="sidebar-nav-btn" :class="{ active: cat === c }" :aria-pressed="cat === c" @click="cat = c">
+          <MacSymbol :name="c === '全部' ? 'photos' : 'folder'" />{{ c }}
+        </button>
+        <button class="apple-btn secondary wallpaper-upload" @click="fileInput.click()">
+          <MacSymbol name="plus" :size="15" />上传本地壁纸
+        </button>
+        <input ref="fileInput" type="file" accept="image/*" hidden @change="onLocalWallpaper" />
       </aside>
-
       <main class="app-main-pane">
-        <form @submit.prevent="applyUrl" style="display:flex;gap:8px;margin-bottom:16px;">
-          <input v-model="customUrlInput" class="apple-input" style="flex:1;" placeholder="粘贴任意高清图片 URL 直链设为壁纸…" />
-          <button type="submit" class="apple-btn">应用直链</button>
+        <form class="system-inline-form" @submit.prevent="applyUrl">
+          <input v-model="customUrlInput" class="apple-input" aria-label="壁纸图片地址" placeholder="粘贴图片地址…" />
+          <button type="submit" class="apple-btn" :disabled="!customUrlInput.trim()">应用直链</button>
         </form>
-
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:14px;">
-          <div
-            v-for="wp in filtered"
-            :key="wp.id"
-            class="glass-panel-card"
-            style="margin:0;padding:8px;cursor:pointer;"
-            :style="!state.settings.customWallpaperUrl && state.settings.wallpaperId === wp.id ? 'border-color:var(--accent-blue);box-shadow:0 0 0 2px var(--accent-blue);' : ''"
-            @click="pick(wp)"
-          >
-            <img :src="wp.url" style="width:100%;height:122px;object-fit:cover;border-radius:9px;display:block;" />
-            <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 4px 2px;">
-              <span style="font-weight:700;font-size:13px;">{{ wp.title }}</span>
-              <span style="font-size:11px;color:var(--accent-blue);">{{ wp.type === 'dynamic' ? '动态' : wp.category }}</span>
-            </div>
-          </div>
-        </div>
+        <WallpaperGallery :images="filtered" />
       </main>
     </div>
   `

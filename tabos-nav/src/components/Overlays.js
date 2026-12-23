@@ -1,12 +1,3 @@
-/**
- * System Overlays:
- * - Control Center (控制中心)
- * - Sonoma Lock Screen (锁屏界面)
- * - Add Custom Bookmark / Folder Modal
- * - Display & Grid Quick Modal
- * - System Announcement & OOBE Guide
- * - Desktop Floating Lyrics Pill & Sonner Toast Notifications
- */
 import { ref, computed, watch } from '../../vendor/vue.esm-browser.prod.js';
 import {
   state,
@@ -19,9 +10,13 @@ import {
   savePages,
   notify
 } from '../store/state.js';
-import { makeBrandIcon } from '../data/icons.js';
+import { makeBrandIcon, resolveIconSvg } from '../data/icons.js';
+
+import { ConfirmationDialog, MacDialog, bookmarkUrl } from './Dialogs.js';
+import { MacSymbol } from './MacSymbol.js';
 
 export const SystemOverlays = {
+  components: { MacDialog, ConfirmationDialog, MacSymbol },
   setup() {
     const lockDialog = ref(null);
     // A native modal keeps keyboard focus on the unlock control.
@@ -47,10 +42,19 @@ export const SystemOverlays = {
       )
     );
 
+    const bookmark = state.addBookmarkModal;
+    const canSubmit = computed(() => bookmark.title.trim() &&
+      (bookmark.mode === 'folder' || bookmarkUrl(bookmark.url)));
+
+    function dismissGuide() {
+      state.showAnnouncement = false;
+      state.showOobeGuide = false;
+    }
+
     async function submitAddBookmark() {
       const m = state.addBookmarkModal;
       const title = m.title.trim();
-      if (!title) return;
+      if (!canSubmit.value) return;
       const curPage = state.pages.find((p) => p.id === state.currentPageId) || state.pages[0];
 
       if (m.mode === 'folder') {
@@ -65,8 +69,7 @@ export const SystemOverlays = {
         });
         notify('已新建文件夹', title);
       } else {
-        const rawUrl = m.url.trim();
-        const url = /^https?:\/\//i.test(rawUrl) ? rawUrl : 'https://' + rawUrl;
+        const url = bookmarkUrl(m.url);
         curPage.items.push({
           id: 'bm-' + Date.now(),
           title,
@@ -85,7 +88,8 @@ export const SystemOverlays = {
     }
 
     return {
-      state,
+      state, bookmark, canSubmit, dismissGuide,
+      resolveIconSvg,
       lockDialog,
       lockTime,
       lockDate,
@@ -100,177 +104,117 @@ export const SystemOverlays = {
     };
   },
   template: `
-    <!-- 1. Control Center Panel (Top-Right) -->
-    <div
-      v-if="state.showControlCenter"
-      class="menu-dropdown-glass"
-      style="position:fixed;top:34px;right:14px;width:min(316px,calc(100% - 28px));max-height:calc(100% - 48px);overflow:auto;padding:14px;border-radius:20px;z-index:1300;"
-      @click.stop
-    >
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
-        <button
-          class="glass-panel-card"
-          style="margin:0;padding:11px;text-align:left;"
-          :style="state.settings.wifiEnabled ? 'background:rgba(10,132,255,0.32);border-color:var(--accent-blue);' : ''"
-          @click="state.settings.wifiEnabled = !state.settings.wifiEnabled"
-        >
-          <div style="font-weight:700;font-size:13px;">📶 Wi-Fi</div>
-          <div style="font-size:11px;opacity:0.75;">{{ state.settings.wifiEnabled ? '已连接 5G' : '已关闭' }}</div>
+    <ConfirmationDialog />
+    <section v-if="state.showControlCenter" class="menu-dropdown-glass control-center" aria-label="控制中心" @click.stop>
+      <button class="cc-toggle" :aria-pressed="state.settings.wifiEnabled" @click="state.settings.wifiEnabled = !state.settings.wifiEnabled">
+        <span class="cc-symbol"><MacSymbol name="wifi" :size="20" /></span>
+        <span>Wi-Fi<small>{{ state.settings.wifiEnabled ? '已连接 5G' : '已关闭' }}</small></span>
+      </button>
+      <button class="cc-toggle cc-night" :aria-pressed="state.settings.eyeCare" @click="state.settings.eyeCare = !state.settings.eyeCare">
+        <span class="cc-symbol"><MacSymbol name="night" :size="19" /></span>
+        <span>护眼夜览<small>{{ state.settings.eyeCare ? '暖光开启' : '标准色温' }}</small></span>
+      </button>
+      <div class="cc-player">
+        <button class="cc-track" title="打开音乐" @click="openApp('music'); state.showControlCenter=false">
+          <span class="cc-cover" v-html="resolveIconSvg({iconKey:'music'})"></span>
+          <span>{{ currentTrack()?.title || '唱片机歌单' }}<small>{{ currentTrack()?.artist }}</small></span>
         </button>
-
-        <button
-          class="glass-panel-card"
-          style="margin:0;padding:11px;text-align:left;"
-          :style="state.settings.eyeCare ? 'background:rgba(255,159,10,0.32);border-color:var(--accent-orange);' : ''"
-          @click="state.settings.eyeCare = !state.settings.eyeCare"
-        >
-          <div style="font-weight:700;font-size:13px;">🌅 护眼夜览</div>
-          <div style="font-size:11px;opacity:0.75;">{{ state.settings.eyeCare ? '暖光开启' : '标准色温' }}</div>
+        <button class="icon-btn" title="上一首" @click="prevTrack"><MacSymbol name="previous" /></button>
+        <button class="icon-btn" :title="state.music.playing ? '暂停' : '播放'" @click="togglePlayMusic()">
+          <MacSymbol :name="state.music.playing ? 'pause' : 'play'" :size="20" />
         </button>
+        <button class="icon-btn" title="下一首" @click="nextTrack"><MacSymbol name="next" /></button>
       </div>
+      <label class="cc-slider">
+        <span>显示器亮度<small>{{ state.settings.screenBrightness }}%</small></span>
+        <MacSymbol name="sun" :size="18" />
+        <input type="range" v-slider min="45" max="115" v-model.number="state.settings.screenBrightness" />
+      </label>
+      <label class="cc-slider">
+        <span>声音<small>{{ state.settings.soundVolume }}%</small></span>
+        <MacSymbol name="sound" :size="18" />
+        <input type="range" v-slider min="0" max="100" v-model.number="state.settings.soundVolume" />
+      </label>
+    </section>
 
-      <!-- Mini Music Player -->
-      <div class="glass-panel-card" style="margin:0 0 10px;display:flex;align-items:center;justify-content:space-between;padding:10px 12px;">
-        <div style="min-width:0;cursor:pointer;" @click="openApp('music'); state.showControlCenter=false">
-          <div style="font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ currentTrack()?.title || '唱片机歌单' }}</div>
-          <div style="font-size:11px;color:var(--text-secondary);">{{ currentTrack()?.artist }}</div>
-        </div>
-        <div style="display:flex;gap:6px;">
-          <button class="apple-btn secondary" style="padding:4px 8px;" @click="prevTrack">⏮</button>
-          <button class="apple-btn" style="padding:4px 10px;" @click="togglePlayMusic()">{{ state.music.playing ? '⏸' : '▶' }}</button>
-          <button class="apple-btn secondary" style="padding:4px 8px;" @click="nextTrack">⏭</button>
-        </div>
-      </div>
-
-      <!-- Brightness & Volume Sliders -->
-      <div class="glass-panel-card" style="margin:0 0 10px;padding:10px 12px;">
-        <div style="font-size:12px;font-weight:600;margin-bottom:4px;">☀️ 显示器亮度 ({{ state.settings.screenBrightness }}%)</div>
-        <input type="range" min="45" max="115" v-model.number="state.settings.screenBrightness" style="width:100%;" />
-      </div>
-
-      <div class="glass-panel-card" style="margin:0;padding:10px 12px;">
-        <div style="font-size:12px;font-weight:600;margin-bottom:4px;">🔊 声音音量 ({{ state.settings.soundVolume }}%)</div>
-        <input type="range" min="0" max="100" v-model.number="state.settings.soundVolume" style="width:100%;" />
-      </div>
+    <div v-if="state.music.showDesktopLyrics" class="desktop-lyrics menu-dropdown-glass" @click.stop>
+      <MacSymbol name="music" />
+      <span>{{ currentLyricLine() }}</span>
+      <button class="icon-btn" title="关闭桌面歌词" @click="state.music.showDesktopLyrics = false"><MacSymbol name="close" /></button>
     </div>
 
-    <!-- 2. Floating Desktop Lyrics Bar -->
-    <div
-      v-if="state.music.showDesktopLyrics"
-      class="menu-dropdown-glass"
-      style="position:fixed;bottom:98px;left:50%;transform:translateX(-50%);padding:8px 22px;border-radius:999px;z-index:245;display:flex;align-items:center;gap:12px;color:#fff;"
-      @click.stop
-    >
-      <span style="font-size:14.5px;font-weight:600;letter-spacing:0.5px;text-shadow:0 2px 6px rgba(0,0,0,0.4);">🎵 {{ currentLyricLine() }}</span>
-      <button style="font-size:12px;opacity:0.7;" @click="state.music.showDesktopLyrics = false">✕</button>
-    </div>
-
-    <!-- 3. Add Custom Bookmark / Folder Modal -->
-    <div v-if="state.addBookmarkModal.visible" class="folder-overlay" @click="state.addBookmarkModal.visible = false">
-      <div class="menu-dropdown-glass" style="width:min(420px,92vw);padding:24px;border-radius:22px;" @click.stop>
-        <div style="font-size:18px;font-weight:800;margin-bottom:14px;">
-          {{ state.addBookmarkModal.mode === 'folder' ? '新建桌面文件夹' : '添加自定义网址导航' }}
-        </div>
-        <form @submit.prevent="submitAddBookmark" style="display:flex;flex-direction:column;gap:10px;">
-          <div v-if="state.addBookmarkModal.mode === 'bookmark'" style="display:flex;align-items:center;gap:14px;margin-bottom:4px;">
-            <div style="width:56px;height:56px;" v-html="previewCustomSvg"></div>
-            <div style="display:flex;gap:8px;align-items:center;font-size:12px;">
-              <label>渐变1 <input type="color" v-model="state.addBookmarkModal.color1" /></label>
-              <label>渐变2 <input type="color" v-model="state.addBookmarkModal.color2" /></label>
-            </div>
+    <MacDialog v-if="bookmark.visible" :title="bookmark.mode === 'folder' ? '新建桌面文件夹' : '添加网址书签'" @dismiss="bookmark.visible = false">
+      <template #icon>
+        <div v-if="bookmark.mode === 'bookmark'" class="dialog-emblem" v-html="previewCustomSvg"></div>
+        <span v-else class="dialog-emblem"><MacSymbol name="folder" :size="28" /></span>
+      </template>
+      <form class="bookmark-form" @submit.prevent="submitAddBookmark">
+        <label>名称<input v-model="bookmark.title" class="apple-input" autofocus :placeholder="bookmark.mode === 'folder' ? '文件夹名称' : '网站名称'" required /></label>
+        <template v-if="bookmark.mode === 'bookmark'">
+          <label>网址<input v-model="bookmark.url" class="apple-input" inputmode="url" placeholder="https://example.com" required /></label>
+          <label>图标文字<input v-model="bookmark.glyph" maxlength="3" class="apple-input" placeholder="可选，最多 3 个字" /></label>
+          <div class="bookmark-colors">渐变颜色
+            <input aria-label="渐变起始颜色" type="color" v-model="bookmark.color1" />
+            <input aria-label="渐变结束颜色" type="color" v-model="bookmark.color2" />
           </div>
-          <input v-model="state.addBookmarkModal.title" class="apple-input" placeholder="名称 (如 哔哩哔哩 / 工作资料)" required />
-          <template v-if="state.addBookmarkModal.mode === 'bookmark'">
-            <input v-model="state.addBookmarkModal.url" class="apple-input" placeholder="https://example.com" required />
-            <input v-model="state.addBookmarkModal.glyph" maxlength="3" class="apple-input" placeholder="图标文字简称 (可选，最多 2-3 字)" />
-          </template>
-          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:6px;">
-            <button type="button" class="apple-btn secondary" @click="state.addBookmarkModal.visible = false">取消</button>
-            <button type="submit" class="apple-btn">保存到桌面</button>
-          </div>
-        </form>
-      </div>
-    </div>
+        </template>
+        <div class="dialog-actions">
+          <button type="button" class="apple-btn secondary" @click="bookmark.visible = false">取消</button>
+          <button type="submit" class="apple-btn" :disabled="!canSubmit">{{ bookmark.mode === 'folder' ? '创建' : '添加到桌面' }}</button>
+        </div>
+      </form>
+    </MacDialog>
 
-    <!-- 4. Display & Grid Quick Modal -->
-    <div v-if="state.displayGridModal" class="folder-overlay" @click="state.displayGridModal = false">
-      <div class="menu-dropdown-glass" style="width:min(400px,92vw);padding:22px;border-radius:22px;" @click.stop>
-        <div style="display:flex;justify-content:space-between;margin-bottom:14px;">
-          <span style="font-size:17px;font-weight:800;">显示与网格设置</span>
-          <button @click="state.displayGridModal = false">✕</button>
-        </div>
-        <div class="setting-row">
-          <span>桌面布局模式</span>
-          <div class="pill-tabs">
-            <button :class="{ active: state.settings.desktopMode === 'desktop' }" @click="state.settings.desktopMode = 'desktop'">桌面</button>
-            <button :class="{ active: state.settings.desktopMode === 'tabs' }" @click="state.settings.desktopMode = 'tabs'">标签</button>
-            <button :class="{ active: state.settings.desktopMode === 'minimal' }" @click="state.settings.desktopMode = 'minimal'">简洁</button>
-          </div>
-        </div>
-        <div class="setting-row">
-          <span>图标玻璃背板</span>
-          <button class="apple-switch" :class="{ on: state.settings.iconBgEnabled }" @click="state.settings.iconBgEnabled = !state.settings.iconBgEnabled"></button>
-        </div>
-        <div class="setting-row">
-          <span>图标抖动整理模式</span>
-          <button class="apple-switch" :class="{ on: state.editJiggleMode }" @click="state.editJiggleMode = !state.editJiggleMode"></button>
+    <MacDialog v-if="state.displayGridModal" title="显示与网格" @dismiss="state.displayGridModal = false">
+      <template #icon><span class="dialog-emblem"><MacSymbol name="display" :size="28" /></span></template>
+      <div class="setting-row">
+        <span>桌面布局</span>
+        <div class="pill-tabs">
+          <button v-for="(label, mode) in {desktop: '桌面', tabs: '标签', minimal: '简洁'}" :key="mode"
+            :class="{ active: state.settings.desktopMode === mode }" :aria-pressed="state.settings.desktopMode === mode"
+            @click="state.settings.desktopMode = mode">{{ label }}</button>
         </div>
       </div>
-    </div>
-
-    <!-- 5. System Announcement & OOBE Guide -->
-    <div v-if="state.showAnnouncement || state.showOobeGuide" class="folder-overlay" @click="state.showAnnouncement = false; state.showOobeGuide = false">
-      <div class="menu-dropdown-glass" style="width:min(440px,92vw);padding:24px;border-radius:22px;line-height:1.7;" @click.stop>
-        <div style="font-size:18px;font-weight:800;margin-bottom:8px;">
-          {{ state.showOobeGuide ? '🧭 Mac OS 桌面交互快速引导' : '❄️ 系统说明 · Mac OS 1.0.6' }}
-        </div>
-        <div v-if="state.showOobeGuide" style="font-size:13.5px;color:var(--text-secondary);">
-          <p>1. 在桌面空白处按住鼠标左右拖动，或点击顶部灵动岛选择<b>工作区</b>。</p>
-          <p>2. 拖动<b>图标</b>可以调整顺序，右键点击可以更改大小或移动到其他工作区。</p>
-          <p>3. 在「设置 → 显示与亮度 → 液态玻璃」中调整<b>玻璃效果</b>。</p>
-        </div>
-        <div v-else style="font-size:13.5px;color:var(--text-secondary);">
-          Mac OS 是一款液态玻璃风格的网页导航桌面。桌面布局、个性化设置和备忘录保存在当前浏览器中。
-        </div>
-        <div style="text-align:right;margin-top:16px;">
-          <button class="apple-btn" @click="state.showAnnouncement = false; state.showOobeGuide = false">我知道了</button>
-        </div>
+      <div class="setting-row">
+        <span>图标玻璃背板</span>
+        <button class="apple-switch" role="switch" aria-label="图标玻璃背板" :aria-checked="state.settings.iconBgEnabled"
+          :class="{ on: state.settings.iconBgEnabled }" @click="state.settings.iconBgEnabled = !state.settings.iconBgEnabled"></button>
       </div>
-    </div>
-
-    <!-- 6. Fullscreen Lock Screen -->
-    <dialog
-      v-if="state.isScreenLocked"
-      ref="lockDialog"
-      aria-label="Mac OS 桌面已锁定"
-      style="position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;border:0;backdrop-filter:blur(22px) brightness(0.82);background:rgba(0,0,0,0.32);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:min(9vh,72px) 24px min(7vh,56px);color:#fff;"
-      @cancel.prevent
-      @keydown.stop
-      @contextmenu.stop.prevent
-      @click.stop
-    >
-      <div style="text-align:center;">
-        <div style="font-size:18px;font-weight:600;opacity:0.9;">{{ lockDate }}</div>
-        <div style="font-size:min(88px,22vw,24vh);font-weight:300;line-height:1.05;letter-spacing:2px;margin-top:4px;">{{ lockTime }}</div>
+      <div class="setting-row">
+        <span>整理图标</span>
+        <button class="apple-switch" role="switch" aria-label="整理图标" :aria-checked="state.editJiggleMode"
+          :class="{ on: state.editJiggleMode }" @click="state.editJiggleMode = !state.editJiggleMode"></button>
       </div>
+      <div class="dialog-actions"><button class="apple-btn" autofocus @click="state.displayGridModal = false">完成</button></div>
+    </MacDialog>
 
-      <div style="display:flex;flex-direction:column;align-items:center;gap:12px;">
-        <div style="width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,0.2);display:grid;place-items:center;font-size:28px;" aria-hidden="true">🔒</div>
-        <div style="font-weight:600;">Mac OS 桌面已锁定</div>
-        <button type="button" class="apple-btn" style="border-radius:999px;" @click="state.isScreenLocked = false">解锁进入</button>
+    <MacDialog v-if="state.showAnnouncement || state.showOobeGuide"
+      :title="state.showOobeGuide ? '桌面使用指南' : '关于 Mac OS 桌面'" @dismiss="dismissGuide">
+      <template #icon><span class="dialog-emblem"><MacSymbol name="info" :size="28" /></span></template>
+      <ol v-if="state.showOobeGuide" class="dialog-message">
+        <li>左右拖动桌面空白处，或点按顶部灵动岛切换工作区。</li>
+        <li>拖动图标调整顺序。右键点按图标可以更改大小或移到其他工作区。</li>
+        <li>在「设置 → 显示与亮度」中调整液态玻璃效果。</li>
+      </ol>
+      <p v-else class="dialog-message">Mac OS 1.0.6 是一款液态玻璃风格的网页导航桌面。桌面布局、个性化设置和备忘录保存在当前浏览器中。</p>
+      <div class="dialog-actions"><button class="apple-btn" autofocus @click="dismissGuide">我知道了</button></div>
+    </MacDialog>
+
+    <dialog v-if="state.isScreenLocked" ref="lockDialog" class="lock-screen" aria-label="Mac OS 桌面已锁定"
+      @cancel.prevent @keydown.stop @contextmenu.stop.prevent @click.stop>
+      <div class="lock-date">{{ lockDate }}<div class="lock-time">{{ lockTime }}</div></div>
+      <div class="lock-user">
+        <div class="lock-badge"><MacSymbol name="lock" :size="30" /></div>
+        <div>Mac OS 桌面已锁定</div>
+        <button type="button" class="apple-btn" @click="state.isScreenLocked = false">解锁进入</button>
       </div>
     </dialog>
 
-    <!-- 7. Sonner-Style Liquid Glass Toast Stack -->
-    <div style="position:fixed;bottom:96px;right:18px;z-index:6000;display:flex;flex-direction:column;gap:8px;pointer-events:none;">
-      <div
-        v-for="t in state.toasts"
-        :key="t.id"
-        class="menu-dropdown-glass"
-        style="min-width:240px;max-width:340px;padding:11px 15px;border-radius:14px;pointer-events:auto;animation:tabos-window-in 0.22s ease;"
-      >
-        <div style="font-weight:700;font-size:13px;">{{ t.title }}</div>
-        <div v-if="t.message" style="font-size:12px;color:var(--text-secondary);margin-top:2px;">{{ t.message }}</div>
+    <div class="toast-stack" aria-live="polite">
+      <div v-for="t in state.toasts" :key="t.id" class="menu-dropdown-glass toast">
+        <MacSymbol :name="t.type === 'success' ? 'check' : 'info'" :size="20" />
+        <div><strong>{{ t.title }}</strong><p v-if="t.message">{{ t.message }}</p></div>
+        <button class="icon-btn" title="关闭通知" @click.stop="state.toasts.splice(state.toasts.indexOf(t), 1)"><MacSymbol name="close" /></button>
       </div>
     </div>
   `

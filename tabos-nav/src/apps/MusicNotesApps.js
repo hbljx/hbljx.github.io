@@ -2,6 +2,8 @@
  * Built-in Apps: MusicApp (音乐) & NotesApp (备忘录 with Markdown live preview)
  */
 import { ref, computed } from '../../vendor/vue.esm-browser.prod.js';
+import { MacSymbol } from '../components/MacSymbol.js';
+import { confirmAction } from '../components/Dialogs.js';
 import { marked } from '../../vendor/marked.esm.js';
 import {
   state,
@@ -23,6 +25,7 @@ function fmtTime(s) {
 }
 
 export const MusicApp = {
+  components: { MacSymbol },
   setup() {
     const activeTab = ref('all');
     const tr = computed(() => currentTrack());
@@ -71,12 +74,6 @@ export const MusicApp = {
       else state.music.likedIds.splice(idx, 1);
     }
 
-    function onBarSeek(e) {
-      if (!tr.value) return;
-      const r = e.currentTarget.getBoundingClientRect();
-      seekMusic(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * tr.value.duration);
-    }
-
     return {
       state,
       activeTab,
@@ -90,106 +87,92 @@ export const MusicApp = {
       prevTrack,
       onImportLocalAudio,
       toggleLikeId,
-      onBarSeek
+      seekMusic
     };
   },
   template: `
     <div class="music-app"><div class="app-split-layout">
       <aside class="app-sidebar">
         <div class="sidebar-group-title">资料库</div>
-        <button class="sidebar-nav-btn" :class="{ active: activeTab === 'all' }" @click="activeTab = 'all'">🎵 全部歌曲</button>
-        <button class="sidebar-nav-btn" :class="{ active: activeTab === 'liked' }" @click="activeTab = 'liked'">❤️ 我喜欢的音乐 ({{ state.music.likedIds.length }})</button>
-        <button class="sidebar-nav-btn" :class="{ active: activeTab === 'local' }" @click="activeTab = 'local'">💿 本地音乐</button>
-
-        <div class="sidebar-group-title" style="margin-top:10px;">共享歌单</div>
-        <button class="sidebar-nav-btn" :class="{ active: activeTab === 'jukebox' }" @click="activeTab = 'jukebox'">🎶 像素唱片机</button>
-
-        <div style="margin-top:auto;padding:8px;">
-          <label class="apple-btn" style="display:block;text-align:center;cursor:pointer;">
-            ＋ 导入本地歌曲
-            <input type="file" accept="audio/*" multiple style="display:none;" @change="onImportLocalAudio" />
-          </label>
-        </div>
+        <button class="sidebar-nav-btn" :class="{ active: activeTab === 'all' }" :aria-current="activeTab === 'all'" @click="activeTab = 'all'">
+          <MacSymbol name="music" /> 全部歌曲
+        </button>
+        <button class="sidebar-nav-btn" :class="{ active: activeTab === 'liked' }" :aria-current="activeTab === 'liked'" @click="activeTab = 'liked'">
+          <MacSymbol name="heart" /> 我喜欢的音乐 ({{ state.music.likedIds.length }})
+        </button>
+        <button class="sidebar-nav-btn" :class="{ active: activeTab === 'local' }" :aria-current="activeTab === 'local'" @click="activeTab = 'local'">
+          <MacSymbol name="folder" /> 本地音乐
+        </button>
+        <div class="sidebar-group-title">共享歌单</div>
+        <button class="sidebar-nav-btn" :class="{ active: activeTab === 'jukebox' }" :aria-current="activeTab === 'jukebox'" @click="activeTab = 'jukebox'">
+          <MacSymbol name="disc" /> 像素唱片机
+        </button>
+        <button class="apple-btn media-import" @click="$refs.trackPicker.click()">
+          <MacSymbol name="plus" /> 导入本地歌曲
+        </button>
+        <input hidden ref="trackPicker" type="file" accept="audio/*" multiple @change="onImportLocalAudio" />
       </aside>
 
-      <main class="app-main-pane" style="display:flex;flex-direction:column;gap:16px;">
-        <!-- Hero Now Playing Banner -->
-        <div class="glass-panel-card" style="display:flex;gap:20px;align-items:center;padding:18px 20px;">
+      <main class="app-main-pane">
+        <div class="glass-panel-card music-player">
           <div class="music-cover"
-            :style="{
-              width: '112px',
-              height: '112px',
-              borderRadius: '20px',
-              background: 'linear-gradient(135deg,' + (tr?.coverColor1||'#1e293b') + ',' + (tr?.coverColor2||'#3b82f6') + ')',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: '38px',
-              color: '#fff',
-              boxShadow: '0 12px 28px rgba(0,0,0,0.35)',
-              flexShrink: 0
-            }"
-          >
-            <img v-if="tr?.coverUrl" :src="tr.coverUrl" width="94" height="94" alt="" />
-            <span v-else>♫</span>
+            :style="{ background: 'linear-gradient(135deg,' + (tr?.coverColor1||'#1e293b') + ',' + (tr?.coverColor2||'#3b82f6') + ')' }">
+            <img v-if="tr?.coverUrl" :src="tr.coverUrl" alt="" />
+            <MacSymbol v-else name="music" :size="42" />
           </div>
-
           <div style="flex:1;min-width:0;">
-            <div style="font-size:21px;font-weight:700;">{{ tr?.title }}</div>
-            <div style="font-size:13.5px;color:var(--text-secondary);margin-top:3px;">{{ tr?.artist }} · {{ tr?.album }}</div>
-            <div style="margin-top:10px;padding:7px 12px;border-radius:9px;background:var(--surface-input);font-size:13px;color:#93c5fd;">
-              🎤 {{ currentLyricLine() }}
+            <div class="media-title" :title="tr?.title">{{ tr?.title || '未在播放' }}</div>
+            <div v-if="tr" class="music-subtitle">{{ tr.artist }} · {{ tr.album }}</div>
+            <div class="music-lyric">{{ currentLyricLine() }}</div>
+            <div class="media-progress">
+              <span>{{ fmtTime(state.music.currentTime) }}</span>
+              <input type="range" v-slider aria-label="播放进度" min="0" :max="tr?.duration || 1" step="0.1"
+                :value="state.music.currentTime" :disabled="!tr?.duration"
+                :aria-valuetext="fmtTime(state.music.currentTime)" @input="seekMusic($event.target.valueAsNumber)" />
+              <span>{{ fmtTime(tr?.duration) }}</span>
             </div>
-
-            <div style="display:flex;align-items:center;gap:10px;margin-top:12px;">
-              <span style="font-size:12px;color:var(--text-muted);">{{ fmtTime(state.music.currentTime) }}</span>
-              <div @click="onBarSeek" style="flex:1;height:6px;border-radius:999px;background:var(--surface-input);cursor:pointer;overflow:hidden;">
-                <div :style="{ width: Math.min(100, (state.music.currentTime/(tr?.duration||200))*100) + '%', height: '100%', background: 'var(--accent-blue)' }"></div>
-              </div>
-              <span style="font-size:12px;color:var(--text-muted);">{{ fmtTime(tr?.duration) }}</span>
-            </div>
-
-            <div style="display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap;">
-              <button class="apple-btn secondary" @click="prevTrack">⏮ 上一首</button>
-              <button class="apple-btn" @click="togglePlayMusic()">{{ state.music.playing ? '⏸ 暂停' : '▶ 立即播放' }}</button>
-              <button class="apple-btn secondary" @click="nextTrack">下一首 ⏭</button>
-              <button
-                class="apple-btn secondary"
-                :style="state.music.showDesktopLyrics ? 'border-color:var(--accent-blue);color:var(--accent-blue);' : ''"
-                @click="state.music.showDesktopLyrics = !state.music.showDesktopLyrics"
-              >桌面歌词 {{ state.music.showDesktopLyrics ? '开' : '关' }}</button>
+            <div class="music-transport">
+              <button class="icon-btn" title="上一首" aria-label="上一首" @click="prevTrack" :disabled="!tr">
+                <MacSymbol name="previous" :size="18" />
+              </button>
+              <button class="icon-btn music-play" :title="state.music.playing ? '暂停' : '播放'"
+                :aria-label="state.music.playing ? '暂停' : '播放'" @click="togglePlayMusic()" :disabled="!tr">
+                <MacSymbol :name="state.music.playing ? 'pause' : 'play'" :size="21" />
+              </button>
+              <button class="icon-btn" title="下一首" aria-label="下一首" @click="nextTrack" :disabled="!tr">
+                <MacSymbol name="next" :size="18" />
+              </button>
+              <button class="apple-btn" :class="{ secondary: !state.music.showDesktopLyrics }"
+                :aria-pressed="state.music.showDesktopLyrics"
+                @click="state.music.showDesktopLyrics = !state.music.showDesktopLyrics">桌面歌词</button>
             </div>
           </div>
         </div>
 
-        <!-- Track List -->
-        <div class="glass-panel-card" style="flex:1;overflow-y:auto;">
-          <div style="font-weight:700;margin-bottom:10px;">播放列表 ({{ filteredTracks.length }})</div>
-          <div v-if="!filteredTracks.length" style="padding:28px;text-align:center;color:var(--text-muted);">
+        <div class="glass-panel-card">
+          <div style="font-weight:600;margin-bottom:10px;">播放列表 ({{ filteredTracks.length }})</div>
+          <div v-if="!filteredTracks.length" class="media-empty">
             {{ activeTab === 'liked' ? '点击歌曲旁的爱心即可收藏' : activeTab === 'jukebox' ? '暂无共享歌曲' : '可点击「导入本地歌曲」添加音频' }}
           </div>
-          <div
-            v-for="(item, idx) in filteredTracks"
-            :key="item.id"
-            class="setting-row"
-            style="cursor:pointer;padding:10px 8px;border-radius:9px;"
-            :style="tr?.id === item.id ? 'background:rgba(10,132,255,0.16);' : ''"
-            @click="selectTrack(state.music.tracks.findIndex(x => x.id === item.id))"
-          >
-            <div style="display:flex;align-items:center;gap:12px;min-width:0;">
-              <span style="width:22px;text-align:center;color:var(--text-muted);font-size:12.5px;">
-                {{ tr?.id === item.id && state.music.playing ? '🔊' : (idx + 1) }}
+          <div v-for="(item, idx) in filteredTracks" :key="item.id" class="setting-row music-track"
+            :class="{ 'is-current': tr?.id === item.id }">
+            <button class="track-select" :aria-current="tr?.id === item.id"
+              @click="selectTrack(state.music.tracks.findIndex(x => x.id === item.id))">
+              <span class="track-number">
+                <MacSymbol v-if="tr?.id === item.id && state.music.playing" name="sound" />
+                <template v-else>{{ idx + 1 }}</template>
               </span>
-              <div style="min-width:0;">
-                <div style="font-weight:600;font-size:14px;">{{ item.title }}</div>
-                <div style="font-size:12px;color:var(--text-secondary);">{{ item.artist }} · {{ item.album }}</div>
-              </div>
-            </div>
-            <div style="display:flex;align-items:center;gap:12px;">
-              <button @click.stop="toggleLikeId(item.id)" style="font-size:16px;" :style="state.music.likedIds.includes(item.id) ? 'color:#ff453a;' : 'opacity:0.5;'">
-                {{ state.music.likedIds.includes(item.id) ? '♥' : '♡' }}
-              </button>
-              <span style="font-size:12px;color:var(--text-muted);">{{ fmtTime(item.duration) }}</span>
-            </div>
+              <span style="min-width:0;">
+                <span class="media-title" :title="item.title">{{ item.title }}</span>
+                <span class="music-subtitle">{{ item.artist }} · {{ item.album }}</span>
+              </span>
+            </button>
+            <button class="icon-btn track-like" @click="toggleLikeId(item.id)"
+              :aria-label="'收藏 ' + item.title" :aria-pressed="state.music.likedIds.includes(item.id)"
+              :title="state.music.likedIds.includes(item.id) ? '取消收藏' : '收藏'">
+              <MacSymbol name="heart" />
+            </button>
+            <span class="track-duration">{{ fmtTime(item.duration) }}</span>
           </div>
         </div>
       </main>
@@ -198,6 +181,7 @@ export const MusicApp = {
 };
 
 export const NotesApp = {
+  components: { MacSymbol },
   setup() {
     const search = ref('');
     const selectedId = ref(state.notes[0]?.id || '');
@@ -240,6 +224,8 @@ export const NotesApp = {
         updatedAt: new Date().toLocaleString('zh-CN')
       };
       state.notes.unshift(n);
+      search.value = '';
+      if (viewMode.value === 'preview') viewMode.value = 'edit';
       selectedId.value = n.id;
       await persistNote(n);
     }
@@ -252,7 +238,13 @@ export const NotesApp = {
 
     async function deleteCurrent() {
       if (!currentNote.value) return;
-      const id = currentNote.value.id;
+      const { id, title } = currentNote.value;
+      if (!await confirmAction({
+        title: '删除备忘录？',
+        message: `“${title || '无标题笔记'}”将从本机永久删除。此操作无法撤销。`,
+        confirmLabel: '删除',
+        destructive: true
+      })) return;
       const idx = state.notes.findIndex((n) => n.id === id);
       if (idx !== -1) state.notes.splice(idx, 1);
       await removeNote(id);
@@ -260,10 +252,14 @@ export const NotesApp = {
       notify('已删除笔记');
     }
 
-    function copyNoteText() {
+    async function copyNoteText() {
       if (!currentNote.value) return;
-      navigator.clipboard?.writeText(currentNote.value.content || '');
-      notify('已复制', '笔记 Markdown 内容已复制到剪贴板');
+      try {
+        await navigator.clipboard.writeText(currentNote.value.content || '');
+        notify('已复制', '笔记 Markdown 内容已复制到剪贴板');
+      } catch {
+        notify('无法复制', '请检查浏览器的剪贴板权限。', 'warn');
+      }
     }
 
     return {
@@ -282,15 +278,15 @@ export const NotesApp = {
     };
   },
   template: `
-    <div class="app-split-layout">
-      <aside class="app-sidebar" style="width:240px;">
-        <div style="display:flex;gap:6px;margin-bottom:8px;">
-          <input v-model="search" class="apple-input" placeholder="搜索备忘录…" style="flex:1;min-width:0;" />
-          <button class="apple-btn" @click="createNote" title="新建笔记">＋</button>
+    <div class="app-split-layout notes-app">
+      <aside class="app-sidebar">
+        <div class="notes-search">
+          <input v-model="search" type="search" class="apple-input" aria-label="搜索备忘录" placeholder="搜索备忘录…" />
+          <button class="icon-btn" @click="createNote" aria-label="新建笔记" title="新建笔记"><MacSymbol name="compose" :size="19" /></button>
         </div>
 
         <div v-if="!filteredNotes.length" style="padding:20px 10px;text-align:center;color:var(--text-muted);font-size:12.5px;">
-          暂无笔记，点击右上 ＋ 创建
+          暂无匹配的备忘录
         </div>
 
         <button
@@ -298,7 +294,7 @@ export const NotesApp = {
           :key="n.id"
           class="sidebar-nav-btn"
           :class="{ active: currentNote?.id === n.id }"
-          style="flex-direction:column;align-items:flex-start;gap:3px;padding:10px 12px;"
+          :aria-current="currentNote?.id === n.id"
           @click="selectedId = n.id"
         >
           <div style="font-weight:600;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ n.title || '无标题笔记' }}</div>
@@ -306,48 +302,33 @@ export const NotesApp = {
         </button>
       </aside>
 
-      <main class="app-main-pane" style="display:flex;flex-direction:column;padding:14px 20px;">
+      <main class="app-main-pane notes-pane">
         <template v-if="currentNote">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--border-subtle);">
-            <input
-              v-model="currentNote.title"
-              @input="saveCurrent"
-              style="flex:1;background:transparent;border:none;outline:none;font-size:19px;font-weight:700;"
-              placeholder="输入笔记标题…"
-            />
-            <div class="pill-tabs">
-              <button :class="{ active: viewMode === 'edit' }" @click="viewMode = 'edit'">编辑</button>
-              <button :class="{ active: viewMode === 'split' }" @click="viewMode = 'split'">分栏</button>
-              <button :class="{ active: viewMode === 'preview' }" @click="viewMode = 'preview'">预览</button>
+          <div class="notes-toolbar">
+            <input class="notes-title" v-model="currentNote.title" @input="saveCurrent"
+              aria-label="笔记标题" placeholder="输入笔记标题…" />
+            <div class="pill-tabs" role="group" aria-label="显示方式">
+              <button :class="{ active: viewMode === 'edit' }" :aria-pressed="viewMode === 'edit'" @click="viewMode = 'edit'">编辑</button>
+              <button :class="{ active: viewMode === 'split' }" :aria-pressed="viewMode === 'split'" @click="viewMode = 'split'">分栏</button>
+              <button :class="{ active: viewMode === 'preview' }" :aria-pressed="viewMode === 'preview'" @click="viewMode = 'preview'">预览</button>
             </div>
-            <button class="apple-btn secondary" @click="copyNoteText">复制</button>
-            <button class="apple-btn danger" @click="deleteCurrent">删除</button>
+            <button class="icon-btn" title="复制" aria-label="复制" @click="copyNoteText"><MacSymbol name="copy" /></button>
+            <button class="icon-btn media-delete" title="删除" aria-label="删除" @click="deleteCurrent"><MacSymbol name="trash" /></button>
           </div>
-
-          <div style="flex:1;min-height:0;display:flex;gap:14px;padding:12px 0;">
-            <textarea
-              v-if="viewMode !== 'preview'"
-              v-model="currentNote.content"
-              @input="saveCurrent"
-              style="flex:1;height:100%;resize:none;padding:12px;border-radius:11px;border:1px solid var(--border-subtle);background:var(--surface-input);color:var(--text-primary);font-family:var(--font-family-mono);font-size:13.5px;line-height:1.65;outline:none;"
-              placeholder="支持 Markdown 语法…"
-            ></textarea>
-            <div
-              v-if="viewMode !== 'edit'"
-              class="selectable-text"
-              style="flex:1;height:100%;overflow-y:auto;padding:14px 16px;border-radius:11px;border:1px solid var(--border-subtle);background:var(--surface-card);line-height:1.7;font-size:14px;"
-              v-html="renderedHtml"
-            ></div>
+          <div class="notes-body">
+            <textarea v-if="viewMode !== 'preview'" v-model="currentNote.content" @input="saveCurrent"
+              aria-label="笔记内容" placeholder="支持 Markdown 语法…"></textarea>
+            <div v-if="viewMode !== 'edit'" class="selectable-text" v-html="renderedHtml"></div>
           </div>
-
-          <div style="font-size:12px;color:var(--text-muted);display:flex;justify-content:space-between;padding-top:6px;border-top:1px solid var(--border-subtle);">
+          <div class="notes-footer">
             <span>{{ wordStats }}</span>
-            <span>自动保存至本地 IndexedDB</span>
+            <span>自动保存至本机</span>
           </div>
         </template>
-        <div v-else style="margin:auto;text-align:center;color:var(--text-muted);">
-          <div style="font-size:36px;margin-bottom:8px;">📝</div>
-          <div>点击左侧「＋」创建你的第一篇备忘录</div>
+        <div v-else class="media-empty">
+          <MacSymbol name="compose" :size="40" />
+          <div>还没有备忘录</div>
+          <button class="apple-btn" @click="createNote">新建备忘录</button>
         </div>
       </main>
     </div>

@@ -1,7 +1,7 @@
 /**
  * Mac OS Central Reactive Store, Window Manager, Web Audio Engine & Settings Sync
  */
-import { reactive, watch } from '../../vendor/vue.esm-browser.prod.js';
+import { reactive, watch, computed } from '../../vendor/vue.esm-browser.prod.js';
 import { kvGet, kvSet, storeGetAll, storePut, storeDelete } from './db.js';
 import { loadMusicPlaylist, loadLyrics } from '../data/music.js';
 import { indexAt } from '../../../navigation/music-lyrics.js';
@@ -143,7 +143,7 @@ export const state = reactive({
 
   /* Window Stack */
   windows: [],
-  nextZIndex: 300,
+  nextZIndex: 0,
 
   /* Music & Audio State */
   music: {
@@ -253,6 +253,9 @@ export function syncSettingsToDOM() {
 /* ==========================================================================
    Window Manager
    ========================================================================== */
+export const activeWindow = computed(() => state.windows.reduce((top, win) =>
+  !win.minimized && !win.minimizing && (!top || win.zIndex > top.zIndex) ? win : top, null));
+
 export function openApp(appId, options = {}) {
   state.activeTopMenu = null;
   state.contextMenu.visible = false;
@@ -264,14 +267,12 @@ export function openApp(appId, options = {}) {
   }
 
   if (options.settingsTab) state.settingsInitialTab = options.settingsTab;
-  if (options.filesSection) state.filesInitialSection = options.filesSection;
+  if (appId === 'files') state.filesInitialSection = options.filesSection || 'disk';
   if (options.url) state.browserInitialUrl = options.url;
 
   const existing = state.windows.find((w) => w.appId === appId);
   if (existing) {
-    existing.minimized = false;
-    existing.minimizing = false;
-    if (options.title) existing.title = options.title;
+    if (appId === 'files' || options.title) existing.title = options.title || APP_META.files.title;
     focusWindow(existing.id);
     return;
   }
@@ -279,11 +280,11 @@ export function openApp(appId, options = {}) {
   const meta = APP_META[appId] || { title: options.title || '应用', width: 860, height: 600, iconKey: 'browser' };
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const w = Math.min(meta.width, vw - 24);
-  const h = Math.min(meta.height, vh - 48);
+  const w = meta.width;
+  const h = meta.height;
   const offset = (state.windows.length % 6) * 22;
-  const x = Math.max(12, Math.round((vw - w) / 2 + offset - 30));
-  const y = Math.max(34, Math.round((vh - h) / 2 + offset - 18));
+  const x = Math.max(12, Math.round((vw - w) / 2 + offset));
+  const y = Math.max(34, Math.round((vh - h) / 2 + offset - (state.settings.showDock ? 32 : -14)));
 
   const win = {
     id: 'win-' + appId + '-' + Date.now(),
@@ -297,7 +298,6 @@ export function openApp(appId, options = {}) {
     maximized: false,
     minimized: false,
     minimizing: false,
-    prevBounds: null,
     zIndex: ++state.nextZIndex
   };
   state.windows.push(win);
@@ -305,19 +305,26 @@ export function openApp(appId, options = {}) {
 
 export function focusWindow(winId) {
   const win = state.windows.find((w) => w.id === winId);
-  if (win) win.zIndex = ++state.nextZIndex;
+  if (!win) return;
+  clearTimeout(win.minimizeTimer);
+  win.minimized = false;
+  win.minimizing = false;
+  if (activeWindow.value !== win) win.zIndex = ++state.nextZIndex;
 }
 
 export function closeWindow(winId) {
   const idx = state.windows.findIndex((w) => w.id === winId);
-  if (idx !== -1) state.windows.splice(idx, 1);
+  if (idx !== -1) {
+    clearTimeout(state.windows[idx].minimizeTimer);
+    state.windows.splice(idx, 1);
+  }
 }
 
 export function minimizeWindow(winId) {
   const win = state.windows.find((w) => w.id === winId);
-  if (!win) return;
+  if (!win || win.minimizing || win.minimized) return;
   win.minimizing = true;
-  setTimeout(() => {
+  win.minimizeTimer = setTimeout(() => {
     win.minimized = true;
     win.minimizing = false;
   }, state.settings.reduceMotion ? 10 : state.settings.genieDuration);
@@ -326,17 +333,8 @@ export function minimizeWindow(winId) {
 export function toggleMaximizeWindow(winId) {
   const win = state.windows.find((w) => w.id === winId);
   if (!win) return;
-  if (!win.maximized) {
-    win.prevBounds = { x: win.x, y: win.y, w: win.w, h: win.h };
-    win.x = 0;
-    win.y = 28;
-    win.w = window.innerWidth;
-    win.h = window.innerHeight - 28;
-    win.maximized = true;
-  } else if (win.prevBounds) {
-    Object.assign(win, win.prevBounds);
-    win.maximized = false;
-  }
+  // Maximization is a layout state. Keep the normal bounds through viewport changes.
+  win.maximized = !win.maximized;
   focusWindow(winId);
 }
 
@@ -596,6 +594,7 @@ export async function initTabOSStore() {
       id: 'ph-seed-' + idx,
       title: wp.title,
       url: wp.url,
+      fallbackUrl: wp.fallbackUrl,
       album: idx < 3 ? '收藏' : '相机胶卷',
       date: '2026-12-23'
     }));

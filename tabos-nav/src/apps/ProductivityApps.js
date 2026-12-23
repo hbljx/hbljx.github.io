@@ -2,29 +2,53 @@
  * Built-in Productivity Apps:
  * BrowserApp (Safari Startpage + Embedded/External), FilesApp (访达 + 废纸篓), OfficeApp (Word/Excel/PPT), MailApp
  */
-import { ref, reactive, computed } from '../../vendor/vue.esm-browser.prod.js';
-import { state, restoreFromTrash, saveTrash, notify } from '../store/state.js';
+import { ref, reactive, computed, h, watch, nextTick, toRef } from '../../vendor/vue.esm-browser.prod.js';
+import { state, APP_META, restoreFromTrash, saveTrash, notify } from '../store/state.js';
 import { storePut, storeDelete } from '../store/db.js';
 import { resolveIconSvg } from '../data/icons.js';
+import { confirmAction } from '../components/Dialogs.js';
+import { MacSymbol } from '../components/MacSymbol.js';
+
+const symbols = {
+  home: 'M2 10 10 3l8 7m-14 0v7h4v-5h4v5h4v-7',
+  external: 'M10 4H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-5M9 11l8-8m-5 0h5v5',
+  arrow: 'M3 10h14m-6-6 6 6-6 6',
+  disk: 'M2 12h16v4H2zM2 12l2.5-8h11l2.5 8m-4 2h1',
+  star: 'M10 2l2.5 5.2L18 8l-4 4 .95 5.5L10 15l-4.95 2.5L6 12 2 8l5.5-.8Z',
+  doc: 'M4 2h8l4 4v12H4ZM11 2v5h5M7.5 10h5M7.5 13h5',
+  table: 'M2 3h16v14H2Zm0 5h16M2 12.5h16M8 8v9',
+  slides: 'M2 3h16v10H2ZM10 13v4M6 17h8',
+  inbox: 'M2 12l2.5-8h11l2.5 8v4H2ZM2 11h5l1.5 2h3l1.5-2h5',
+  sent: 'M2 9 18 2l-6 16-3-7ZM9 11l9-9'
+};
+function ToolIcon({ name }) {
+  if (!symbols[name]) return h(MacSymbol, { name, size: 17, class: 'productivity-symbol' });
+  return h('svg', {
+    class: 'productivity-symbol', viewBox: '0 0 20 20', width: 17, height: 17,
+    fill: 'none', stroke: 'currentColor', 'stroke-width': 1.55,
+    'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': true
+  }, [h('path', { d: symbols[name] })]);
+}
 
 export const BrowserApp = {
+  components: { ToolIcon },
   setup() {
-    const favorites = reactive([
-      { title: '必应搜索', url: 'https://www.bing.com', icon: '🔍' },
-      { title: '维基百科', url: 'https://zh.wikipedia.org', icon: '📖' },
-      { title: '哔哩哔哩', url: 'https://www.bilibili.com', icon: '📺' },
-      { title: '百度一下', url: 'https://www.baidu.com', icon: '🐾' },
-      { title: 'LINUX DO', url: 'https://linux.do', icon: '🐧' },
-      { title: 'GitHub', url: 'https://github.com', icon: '🐙' },
-      { title: 'Google', url: 'https://www.google.com', icon: '🌐' },
-      { title: 'DuckDuckGo', url: 'https://duckduckgo.com', icon: '🦆' }
-    ]);
+    const favorites = [
+      { title: '必应搜索', url: 'https://www.bing.com', icon: 'assets/ui/business/bing.svg' },
+      { title: '维基百科', url: 'https://zh.wikipedia.org', glyph: 'W' },
+      { title: '哔哩哔哩', url: 'https://www.bilibili.com', glyph: 'bili', tint: '#df4d7c' },
+      { title: '百度一下', url: 'https://www.baidu.com', icon: 'assets/ui/business/baidu.svg' },
+      { title: 'LINUX DO', url: 'https://linux.do', icon: 'navigation/icons/linux.webp' },
+      { title: 'GitHub', url: 'https://github.com', icon: 'assets/ui/business/github.svg' },
+      { title: 'Google', url: 'https://www.google.com', icon: 'assets/ui/business/google.svg' },
+      { title: 'DuckDuckGo', url: 'https://duckduckgo.com', glyph: 'D', tint: '#dd522e' }
+    ];
     const addressInput = ref(state.browserInitialUrl || '');
     const activeUrl = ref(state.browserInitialUrl || '');
 
     function goUrl(target) {
       let raw = (target ?? addressInput.value).trim();
-      if (!raw) { activeUrl.value = ''; return; }
+      if (!raw) { addressInput.value = ''; activeUrl.value = ''; return; }
       if (!/^https?:\/\//i.test(raw)) {
         if (raw.includes('.') && !raw.includes(' ')) raw = 'https://' + raw;
         else raw = 'https://www.bing.com/search?q=' + encodeURIComponent(raw);
@@ -40,49 +64,62 @@ export const BrowserApp = {
     return { favorites, addressInput, activeUrl, goUrl, openExternal };
   },
   template: `
-    <div style="width:100%;height:100%;display:flex;flex-direction:column;">
-      <div style="padding:8px 14px;border-bottom:1px solid var(--border-subtle);display:flex;gap:8px;align-items:center;">
-        <button class="apple-btn secondary" @click="activeUrl = ''; addressInput = ''">🏠 起始页</button>
-        <form @submit.prevent="goUrl()" style="flex:1;display:flex;gap:6px;">
-          <input v-model="addressInput" class="apple-input" style="flex:1;" placeholder="输入网址或搜索词…" />
-          <button type="submit" class="apple-btn">前往</button>
+    <div class="safari-app">
+      <div class="safari-toolbar">
+        <button class="icon-btn" title="起始页" aria-label="起始页" @click="goUrl('')">
+          <ToolIcon name="home" />
+        </button>
+        <form @submit.prevent="goUrl()">
+          <input v-model="addressInput" class="apple-input" aria-label="搜索或输入网址"
+            placeholder="搜索或输入网址" autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <button type="submit" class="icon-btn" title="前往" aria-label="前往" :disabled="!addressInput.trim()">
+            <ToolIcon name="arrow" />
+          </button>
         </form>
-        <button v-if="activeUrl" class="apple-btn secondary" @click="openExternal(activeUrl)">新标签页打开 ↗</button>
+        <button class="icon-btn" title="在新标签页打开" aria-label="在新标签页打开"
+          :disabled="!activeUrl" @click="openExternal(activeUrl)">
+          <ToolIcon name="external" />
+        </button>
       </div>
 
-      <div v-if="!activeUrl" class="app-main-pane" style="display:flex;flex-direction:column;align-items:center;justify-content:center;">
-        <div style="font-size:24px;font-weight:700;margin-bottom:6px;">个人收藏</div>
-        <div style="font-size:12.5px;color:var(--text-secondary);margin-bottom:22px;">点击图标在内置框架预览或新标签页高速打开</div>
-        <div style="display:grid;grid-template-columns:repeat(4,120px);gap:16px;">
-          <div
-            v-for="fav in favorites"
-            :key="fav.url"
-            class="glass-panel-card"
-            style="margin:0;text-align:center;cursor:pointer;padding:16px 10px;"
-            @click="goUrl(fav.url)"
-          >
-            <div style="font-size:28px;margin-bottom:6px;">{{ fav.icon }}</div>
-            <div style="font-size:13px;font-weight:600;">{{ fav.title }}</div>
+      <div v-if="!activeUrl" class="app-main-pane safari-start">
+        <section>
+          <h2>个人收藏</h2>
+          <div class="safari-favorites">
+            <button v-for="fav in favorites" :key="fav.url" @click="goUrl(fav.url)" :title="fav.url">
+              <span class="safari-tile" :class="{ tinted: fav.tint }" :style="{backgroundColor: fav.tint}" aria-hidden="true">
+                <img v-if="fav.icon" :src="'../' + fav.icon" alt="" />
+                <span v-else>{{ fav.glyph }}</span>
+              </span>
+              {{ fav.title }}
+            </button>
           </div>
-        </div>
+        </section>
       </div>
 
-      <div v-else style="flex:1;display:flex;flex-direction:column;background:#fff;position:relative;">
-        <div style="padding:6px 12px;background:#fef3c7;color:#92400e;font-size:12px;display:flex;justify-content:space-between;align-items:center;">
-          <span>提示：部分大型网站限制 iframe 嵌套，若白屏请点击右侧在新标签页打开</span>
-          <button style="color:#1d4ed8;font-weight:700;" @click="openExternal(activeUrl)">立即外部打开 ↗</button>
+      <template v-else>
+        <div class="safari-notice">
+          <span>部分网站不支持内嵌预览。</span>
+          <button class="apple-btn secondary" @click="openExternal(activeUrl)">在新标签页打开</button>
         </div>
-        <iframe :src="activeUrl" style="flex:1;border:none;width:100%;"></iframe>
-      </div>
+        <iframe :src="activeUrl" title="网页预览"></iframe>
+      </template>
     </div>
   `
 };
 
 export const FilesApp = {
+  components: { ToolIcon },
   setup() {
-    const section = ref(state.filesInitialSection || 'disk');
+    const section = toRef(state, 'filesInitialSection');
     const selectedFile = ref(null);
     const newFileName = ref('');
+
+    watch(section, (current) => {
+      selectedFile.value = null;
+      const finder = state.windows.find(win => win.appId === 'files');
+      if (finder) finder.title = current === 'trash' ? '废纸篓' : APP_META.files.title;
+    });
 
     const visibleFiles = computed(() => {
       if (section.value === 'favorites') return state.files.filter((f) => f.folder === 'favorites');
@@ -108,6 +145,12 @@ export const FilesApp = {
     }
 
     async function deleteFile(f) {
+      if (!await confirmAction({
+        title: `永久删除“${f.name}”？`,
+        message: '此文件将从本地磁盘删除，无法从废纸篓恢复。',
+        confirmLabel: '删除',
+        destructive: true
+      })) return;
       const idx = state.files.findIndex((x) => x.id === f.id);
       if (idx !== -1) state.files.splice(idx, 1);
       await storeDelete('files', f.id);
@@ -115,6 +158,12 @@ export const FilesApp = {
     }
 
     async function emptyTrash() {
+      if (!await confirmAction({
+        title: '确定要清空废纸篓吗？',
+        message: `将永久移除废纸篓中的 ${state.trash.length} 个项目。此操作无法撤销。`,
+        confirmLabel: '清空废纸篓',
+        destructive: true
+      })) return;
       state.trash = [];
       await saveTrash();
       notify('废纸篓已清空');
@@ -135,74 +184,80 @@ export const FilesApp = {
     };
   },
   template: `
-    <div class="app-split-layout">
+    <div class="app-split-layout finder-app">
       <aside class="app-sidebar">
         <div class="sidebar-group-title">个人空间</div>
-        <button class="sidebar-nav-btn" :class="{ active: section === 'disk' }" @click="section = 'disk'">💽 本地磁盘 ({{ state.files.length }})</button>
-        <button class="sidebar-nav-btn" :class="{ active: section === 'favorites' }" @click="section = 'favorites'">⭐ 个人收藏</button>
-        <button class="sidebar-nav-btn" :class="{ active: section === 'webdav' }" @click="section = 'webdav'">☁️ WebDAV / 跨盘同步</button>
-        <div class="sidebar-group-title" style="margin-top:10px;">位置</div>
-        <button class="sidebar-nav-btn" :class="{ active: section === 'trash' }" @click="section = 'trash'">🗑️ 废纸篓 ({{ state.trash.length }})</button>
+        <button class="sidebar-nav-btn" :class="{ active: section === 'disk' }" :aria-pressed="section === 'disk'" @click="section = 'disk'">
+          <ToolIcon name="disk" /> 本地磁盘 <small>{{ state.files.length }}</small>
+        </button>
+        <button class="sidebar-nav-btn" :class="{ active: section === 'favorites' }" :aria-pressed="section === 'favorites'" @click="section = 'favorites'">
+          <ToolIcon name="star" /> 个人收藏
+        </button>
+        <button class="sidebar-nav-btn" :class="{ active: section === 'webdav' }" :aria-pressed="section === 'webdav'" @click="section = 'webdav'">
+          <ToolIcon name="cloud" /> WebDAV
+        </button>
+        <div class="sidebar-group-title">位置</div>
+        <button class="sidebar-nav-btn" :class="{ active: section === 'trash' }" :aria-pressed="section === 'trash'" @click="section = 'trash'">
+          <ToolIcon name="trash" /> 废纸篓 <small>{{ state.trash.length }}</small>
+        </button>
       </aside>
 
       <main class="app-main-pane">
-        <!-- Trash View -->
         <template v-if="section === 'trash'">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
-            <div style="font-size:18px;font-weight:700;">废纸篓 ({{ state.trash.length }})</div>
+          <div class="finder-toolbar">
+            <h3>废纸篓</h3>
             <button v-if="state.trash.length" class="apple-btn danger" @click="emptyTrash">清空废纸篓</button>
           </div>
-          <div v-if="!state.trash.length" class="glass-panel-card" style="text-align:center;padding:40px;color:var(--text-muted);">
-            废纸篓为空 · 从桌面移除的图标会暂存在这里，随时可一键放回原处
+          <div v-if="!state.trash.length" class="finder-empty">
+            <ToolIcon name="trash" />
+            <h3>废纸篓为空</h3>
+            可在这里恢复从桌面移除的图标。
           </div>
-          <div v-for="item in state.trash" :key="item.id" class="glass-panel-card" style="display:flex;align-items:center;justify-content:space-between;">
-            <div style="display:flex;align-items:center;gap:12px;">
-              <div style="width:40px;height:40px;" v-html="resolveIconSvg(item)"></div>
-              <div>
-                <div style="font-weight:600;">{{ item.title }}</div>
-                <div style="font-size:12px;color:var(--text-secondary);">删除时间：{{ item.deletedAt }}</div>
-              </div>
+          <div v-for="item in state.trash" :key="item.id" class="finder-row">
+            <span class="finder-item-icon" aria-hidden="true" v-html="resolveIconSvg(item)"></span>
+            <div class="finder-details">
+              <strong>{{ item.title }}</strong>
+              <small>删除时间 {{ item.deletedAt }}</small>
             </div>
-            <button class="apple-btn" @click="restoreFromTrash(item)">放回原处</button>
+            <button class="apple-btn secondary" @click="restoreFromTrash(item)">放回原处</button>
           </div>
         </template>
 
-        <!-- WebDAV Info -->
         <template v-else-if="section === 'webdav'">
-          <div class="glass-panel-card">
-            <div style="font-size:16px;font-weight:700;margin-bottom:6px;">WebDAV 私有云盘挂载</div>
-            <div style="font-size:13px;color:var(--text-secondary);margin-bottom:12px;">支持挂载 Alist / OpenList / 群晖 NAS WebDAV 目录。</div>
-            <div style="display:flex;flex-direction:column;gap:8px;max-width:420px;">
-              <input class="apple-input" placeholder="https://nas.example.com:5244/dav" />
-              <input class="apple-input" placeholder="用户名" />
-              <input type="password" class="apple-input" placeholder="应用密码" />
-              <button class="apple-btn" @click="notify('WebDAV 本地演示', '未连接外部服务器')">测试连接 (本地演示)</button>
-            </div>
-          </div>
+          <form class="glass-panel-card finder-cloud" autocomplete="off"
+            @submit.prevent="notify('WebDAV 本地演示', '未连接外部服务器')">
+            <h3>WebDAV 私有云盘</h3>
+            <p>本地演示，不会连接到外部服务器。请勿输入真实密码。</p>
+            <label>服务器地址<input class="apple-input" placeholder="https://nas.example.com:5244/dav" /></label>
+            <label>用户名<input class="apple-input" /></label>
+            <label>应用密码<input type="password" class="apple-input" autocomplete="new-password" /></label>
+            <button type="submit" class="apple-btn">测试连接</button>
+          </form>
         </template>
 
-        <!-- Local Files Disk -->
         <template v-else>
-          <form @submit.prevent="createTextFile" style="display:flex;gap:8px;margin-bottom:14px;">
-            <input v-model="newFileName" class="apple-input" style="flex:1;" placeholder="输入文件名 (如 笔记.md) 回车新建本地文件…" />
-            <button type="submit" class="apple-btn">＋ 新建文件</button>
+          <form @submit.prevent="createTextFile" class="finder-toolbar">
+            <input v-model="newFileName" class="apple-input" aria-label="文件名" placeholder="文件名，如 笔记.md" />
+            <button type="submit" class="apple-btn"><ToolIcon name="plus" /> 新建文件</button>
           </form>
-
-          <div v-for="f in visibleFiles" :key="f.id" class="glass-panel-card" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;" @click="selectedFile = f">
-            <div>
-              <div style="font-weight:600;">📄 {{ f.name }}</div>
-              <div style="font-size:12px;color:var(--text-secondary);">{{ f.type }} · {{ f.size }} · {{ f.updatedAt }}</div>
-            </div>
-            <button class="apple-btn secondary" @click.stop="deleteFile(f)">删除</button>
+          <div v-if="!visibleFiles.length" class="finder-empty">没有文件</div>
+          <div v-for="f in visibleFiles" :key="f.id" class="finder-row" :class="{ selected: selectedFile?.id === f.id }">
+            <button class="finder-file" :aria-pressed="selectedFile?.id === f.id" @click="selectedFile = f">
+              <ToolIcon name="doc" />
+              <span class="finder-details">
+                <strong>{{ f.name }}</strong>
+                <small>{{ f.type }} · {{ f.size }} · {{ f.updatedAt }}</small>
+              </span>
+            </button>
+            <button class="icon-btn finder-delete" title="删除" :aria-label="'删除 ' + f.name" @click="deleteFile(f)">
+              <ToolIcon name="trash" />
+            </button>
           </div>
 
-          <div v-if="selectedFile" class="glass-panel-card" style="margin-top:14px;">
-            <div style="font-weight:700;margin-bottom:8px;">文件内容预览 / 编辑：{{ selectedFile.name }}</div>
-            <textarea
-              v-model="selectedFile.content"
-              style="width:100%;height:140px;padding:10px;border-radius:9px;background:var(--surface-input);color:var(--text-primary);border:1px solid var(--border-subtle);"
-            ></textarea>
-          </div>
+          <label v-if="selectedFile" class="finder-preview">
+            {{ selectedFile.name }}
+            <textarea class="apple-input" v-model="selectedFile.content" aria-label="编辑文件内容"></textarea>
+          </label>
         </template>
       </main>
     </div>
@@ -210,6 +265,7 @@ export const FilesApp = {
 };
 
 export const OfficeApp = {
+  components: { ToolIcon },
   setup() {
     const tab = ref('word');
     const wordHtml = ref('<h2>Word 在线文档演示.docx</h2><p>欢迎使用 Mac OS 内置 <b>Office 轻量办公套件</b>！你可以直接在此编辑排版正文内容。</p><ul><li>支持本地实时编辑</li><li>支持 Excel 数值自动求和</li><li>支持 PPT 幻灯片切换演示</li></ul>');
@@ -238,46 +294,52 @@ export const OfficeApp = {
     <div class="app-split-layout">
       <aside class="app-sidebar">
         <div class="sidebar-group-title">Office 套件</div>
-        <button class="sidebar-nav-btn" :class="{ active: tab === 'word' }" @click="tab = 'word'">📘 Word 文档</button>
-        <button class="sidebar-nav-btn" :class="{ active: tab === 'excel' }" @click="tab = 'excel'">📗 Excel 表格</button>
-        <button class="sidebar-nav-btn" :class="{ active: tab === 'ppt' }" @click="tab = 'ppt'">📙 PowerPoint 演示</button>
+        <button class="sidebar-nav-btn" :class="{ active: tab === 'word' }" :aria-pressed="tab === 'word'" @click="tab = 'word'"><ToolIcon name="doc" /> Word 文档</button>
+        <button class="sidebar-nav-btn" :class="{ active: tab === 'excel' }" :aria-pressed="tab === 'excel'" @click="tab = 'excel'"><ToolIcon name="table" /> Excel 表格</button>
+        <button class="sidebar-nav-btn" :class="{ active: tab === 'ppt' }" :aria-pressed="tab === 'ppt'" @click="tab = 'ppt'"><ToolIcon name="slides" /> PowerPoint 演示</button>
       </aside>
 
-      <main class="app-main-pane">
-        <div v-if="tab === 'word'" class="glass-panel-card">
-          <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">可直接点击下方画布输入与编辑排版：</div>
-          <div
-            contenteditable="true"
-            class="selectable-text"
-            style="min-height:380px;padding:24px;border-radius:12px;background:rgba(255,255,255,0.94);color:#1e293b;line-height:1.75;outline:none;"
-            v-html="wordHtml"
-          ></div>
+      <main class="app-main-pane office-app">
+        <div v-show="tab === 'word'">
+          <div class="office-caption">点击文稿即可编辑</div>
+          <div contenteditable="true" role="textbox" aria-multiline="true" aria-label="Word 文档"
+            class="office-paper selectable-text" v-html="wordHtml"></div>
         </div>
 
-        <div v-else-if="tab === 'excel'" class="glass-panel-card">
-          <div style="font-weight:700;margin-bottom:10px;">Excel Demo.xlsx (修改单元格自动计算底部合计)</div>
-          <table style="width:100%;border-collapse:collapse;">
-            <tr v-for="(row, r) in grid" :key="r">
-              <td v-for="(cell, c) in row" :key="c" style="border:1px solid var(--border-subtle);padding:4px;">
-                <input v-model="grid[r][c]" class="apple-input" style="width:100%;border:none;background:transparent;" :style="r===0 ? 'font-weight:700;' : ''" />
-              </td>
-            </tr>
-            <tr style="background:rgba(10,132,255,0.14);font-weight:700;">
-              <td style="padding:8px 14px;border:1px solid var(--border-subtle);">自动合计 (SUM)</td>
-              <td v-for="c in [1,2,3]" :key="c" style="padding:8px 14px;border:1px solid var(--border-subtle);">{{ colSum(c) }}</td>
-            </tr>
-          </table>
-        </div>
-
-        <div v-else class="glass-panel-card" style="text-align:center;">
-          <div style="height:340px;border-radius:16px;background:linear-gradient(135deg,#1e3a8a,#7c3aed);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;margin-bottom:14px;">
-            <div style="font-size:28px;font-weight:800;margin-bottom:12px;">{{ slides[slideIdx].title }}</div>
-            <div style="font-size:16px;opacity:0.88;">{{ slides[slideIdx].sub }}</div>
+        <div v-if="tab === 'excel'">
+          <div class="office-caption">Excel Demo.xlsx · 修改数值后自动计算合计</div>
+          <div class="office-grid">
+            <table>
+              <tbody>
+                <tr v-for="(row, r) in grid" :key="r">
+                  <td v-for="(cell, c) in row" :key="c">
+                    <input v-model="grid[r][c]" class="apple-input" :aria-label="'第 ' + (r+1) + ' 行，第 ' + (c+1) + ' 列'" />
+                  </td>
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr>
+                  <td>自动合计</td>
+                  <td v-for="c in [1,2,3]" :key="c">{{ colSum(c) }}</td>
+                </tr>
+              </tfoot>
+            </table>
           </div>
-          <div style="display:flex;justify-content:center;gap:10px;">
-            <button class="apple-btn secondary" @click="slideIdx = (slideIdx - 1 + slides.length) % slides.length">◀ 上一页</button>
-            <span style="line-height:34px;font-size:13px;">第 {{ slideIdx + 1 }} / {{ slides.length }} 页</span>
-            <button class="apple-btn" @click="slideIdx = (slideIdx + 1) % slides.length">下一页 ▶</button>
+        </div>
+
+        <div v-else-if="tab === 'ppt'">
+          <div class="office-slide">
+            <h2>{{ slides[slideIdx].title }}</h2>
+            <p>{{ slides[slideIdx].sub }}</p>
+          </div>
+          <div class="office-pager">
+            <button class="apple-btn secondary" @click="slideIdx = (slideIdx - 1 + slides.length) % slides.length">
+              <ToolIcon name="back" /> 上一页
+            </button>
+            <span aria-live="polite">{{ slideIdx + 1 }} / {{ slides.length }}</span>
+            <button class="apple-btn secondary" @click="slideIdx = (slideIdx + 1) % slides.length">
+              下一页 <ToolIcon name="forward" />
+            </button>
           </div>
         </div>
       </main>
@@ -286,9 +348,12 @@ export const OfficeApp = {
 };
 
 export const MailApp = {
+  components: { ToolIcon },
   setup() {
     const folder = ref('inbox');
-    const selected = ref(state.emails[0] || null);
+    const selectedId = ref(null);
+    const recipientInput = ref(null);
+    const composeButton = ref(null);
     const composing = ref(false);
     const to = ref('');
     const subject = ref('');
@@ -299,6 +364,20 @@ export const MailApp = {
       if (folder.value === 'sent') return state.emails.filter((e) => e.folder === 'sent');
       return state.emails.filter((e) => e.folder === 'inbox');
     });
+
+    const selected = computed(() => list.value.find(m => m.id === selectedId.value) || list.value[0]);
+
+    function selectFolder(name) {
+      folder.value = name;
+      selectedId.value = null;
+      composing.value = false;
+    }
+
+    async function setComposing(value) {
+      composing.value = value;
+      await nextTick();
+      (value ? recipientInput : composeButton).value?.focus();
+    }
 
     function sendMail() {
       if (!to.value.trim() || !subject.value.trim()) return;
@@ -315,60 +394,75 @@ export const MailApp = {
       state.emails.unshift(m);
       composing.value = false;
       folder.value = 'sent';
-      selected.value = m;
+      selectedId.value = m.id;
       to.value = ''; subject.value = ''; body.value = '';
-      notify('邮件已发送', m.subject);
+      notify('已添加到“已发送”', '本地演示，邮件未实际投递。');
     }
 
-    return { folder, selected, composing, to, subject, body, list, sendMail };
+    return {
+      folder, selected, selectedId, composing, to, subject, body, list,
+      recipientInput, composeButton, sendMail, selectFolder, setComposing
+    };
   },
   template: `
-    <div class="app-split-layout">
+    <div class="app-split-layout mail-app">
       <aside class="app-sidebar">
-        <button class="apple-btn" style="margin-bottom:10px;" @click="composing = true">✉️ 写邮件</button>
+        <button ref="composeButton" class="apple-btn" @click="setComposing(true)">
+          <ToolIcon name="compose" /> 写邮件
+        </button>
         <div class="sidebar-group-title">我的邮箱</div>
-        <button class="sidebar-nav-btn" :class="{ active: folder === 'inbox' }" @click="folder = 'inbox'; composing = false">📥 收件箱</button>
-        <button class="sidebar-nav-btn" :class="{ active: folder === 'starred' }" @click="folder = 'starred'; composing = false">⭐ 星标邮件</button>
-        <button class="sidebar-nav-btn" :class="{ active: folder === 'sent' }" @click="folder = 'sent'; composing = false">📤 已发送</button>
+        <button class="sidebar-nav-btn" :class="{ active: !composing && folder === 'inbox' }" :aria-pressed="!composing && folder === 'inbox'" @click="selectFolder('inbox')">
+          <ToolIcon name="inbox" /> 收件箱
+        </button>
+        <button class="sidebar-nav-btn" :class="{ active: !composing && folder === 'starred' }" :aria-pressed="!composing && folder === 'starred'" @click="selectFolder('starred')">
+          <ToolIcon name="star" /> 星标邮件
+        </button>
+        <button class="sidebar-nav-btn" :class="{ active: !composing && folder === 'sent' }" :aria-pressed="!composing && folder === 'sent'" @click="selectFolder('sent')">
+          <ToolIcon name="sent" /> 已发送
+        </button>
       </aside>
 
       <main class="app-main-pane">
-        <div v-if="composing" class="glass-panel-card">
-          <div style="font-size:17px;font-weight:700;margin-bottom:12px;">撰写新邮件</div>
-          <form @submit.prevent="sendMail" style="display:flex;flex-direction:column;gap:10px;">
-            <input v-model="to" class="apple-input" placeholder="收件人邮箱 (如 friend@example.com)" required />
-            <input v-model="subject" class="apple-input" placeholder="邮件主题" required />
-            <textarea v-model="body" rows="7" class="apple-input" style="height:auto;padding:10px;" placeholder="输入邮件正文…"></textarea>
-            <div style="display:flex;gap:8px;">
-              <button type="submit" class="apple-btn">发送邮件</button>
-              <button type="button" class="apple-btn secondary" @click="composing = false">取消</button>
-            </div>
-          </form>
-        </div>
+        <form v-if="composing" class="mail-compose glass-panel-card" @submit.prevent="sendMail" @keydown.esc.stop="setComposing(false)">
+          <h3>新邮件</h3>
+          <p>本地演示，邮件不会实际投递。</p>
+          <label>收件人
+            <input ref="recipientInput" v-model="to" class="apple-input" placeholder="friend@example.com" inputmode="email" required />
+          </label>
+          <label>主题
+            <input v-model="subject" class="apple-input" required />
+          </label>
+          <textarea v-model="body" rows="7" class="apple-input" aria-label="邮件正文" placeholder="输入邮件正文…"></textarea>
+          <div>
+            <button type="button" class="apple-btn secondary" @click="setComposing(false)">取消</button>
+            <button type="submit" class="apple-btn" :disabled="!to.trim() || !subject.trim()">
+              <ToolIcon name="sent" /> 发送邮件
+            </button>
+          </div>
+        </form>
 
-        <div v-else style="display:grid;grid-template-columns:250px 1fr;gap:14px;height:100%;">
-          <div class="glass-panel-card" style="overflow-y:auto;margin:0;">
-            <div
-              v-for="m in list"
-              :key="m.id"
-              style="padding:10px;border-radius:9px;cursor:pointer;margin-bottom:6px;"
-              :style="selected?.id === m.id ? 'background:rgba(10,132,255,0.2);' : ''"
-              @click="selected = m; m.unread = false"
-            >
-              <div style="font-weight:700;font-size:13px;">{{ m.subject }}</div>
-              <div style="font-size:11.5px;color:var(--text-secondary);margin-top:3px;">{{ m.from }} · {{ m.date }}</div>
-            </div>
+        <div v-else-if="list.length" class="mail-columns">
+          <div class="mail-list">
+            <button v-for="m in list" :key="m.id" :aria-pressed="selected?.id === m.id"
+              :class="{ unread: m.unread }" @click="selectedId = m.id; m.unread = false">
+              <strong>{{ m.subject }}</strong>
+              <small>{{ m.from }} · {{ m.date }}</small>
+            </button>
           </div>
 
-          <div class="glass-panel-card selectable-text" style="margin:0;" v-if="selected">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <div style="font-size:18px;font-weight:700;">{{ selected.subject }}</div>
-              <button @click="selected.starred = !selected.starred" style="font-size:18px;">{{ selected.starred ? '⭐' : '☆' }}</button>
-            </div>
-            <div style="font-size:12.5px;color:var(--text-secondary);margin:6px 0 16px;">{{ selected.from }} · {{ selected.date }}</div>
-            <pre style="white-space:pre-wrap;font-family:inherit;line-height:1.7;font-size:14px;">{{ selected.body }}</pre>
-          </div>
+          <article v-if="selected" class="mail-reader selectable-text">
+            <header>
+              <h3>{{ selected.subject }}</h3>
+              <button class="icon-btn" :aria-pressed="selected.starred" aria-label="星标邮件"
+                :title="selected.starred ? '取消星标' : '添加星标'" @click="selected.starred = !selected.starred">
+                <ToolIcon name="star" />
+              </button>
+            </header>
+            <small>{{ selected.from }} · {{ selected.date }}</small>
+            <p>{{ selected.body }}</p>
+          </article>
         </div>
+        <div v-else class="mail-empty">没有邮件</div>
       </main>
     </div>
   `

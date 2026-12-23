@@ -1,0 +1,421 @@
+/* Shared library controls */
+.media-title, .music-subtitle, .music-lyric {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.media-title { font-weight: 600; }
+.media-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 22px 12px;
+  text-align: center;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+.media-import { margin-top: auto; }
+.icon-btn.media-delete { color: var(--accent-red); }
+.media-delete:enabled:hover { background: color-mix(in srgb, var(--accent-red) 14%, transparent); }
+
+/* Music */
+.music-player { display: flex; align-items: center; gap: 18px; }
+.music-cover {
+  flex: 0 0 clamp(108px, 15cqi, 164px);
+  aspect-ratio: 1;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  border-radius: 11px;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(0,0,0,.18);
+}
+.music-cover img, .photo-grid img { display: block; width: 100%; object-fit: cover; aspect-ratio: 1; }
+.music-player .media-title { font-size: 18px; }
+.music-subtitle, .music-lyric { font-size: 12px; margin-top: 3px; color: var(--text-secondary); }
+.music-lyric { margin: 12px 0; font-size: 13px; color: var(--text-primary); }
+.media-progress, .music-transport, .track-select, .notes-search, .notes-toolbar, .photo-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.media-progress, .track-number, .track-duration {
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.media-progress input { flex: 1; }
+.music-transport { margin-top: 10px; flex-wrap: wrap; }
+.music-transport .apple-btn { margin-left: auto; }
+.music-play.icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: white;
+  background: var(--action-red);
+  box-shadow: var(--control-shadow);
+}
+.music-play.icon-btn:focus-visible, .music-play.icon-btn:enabled:hover { background: var(--action-red); filter: brightness(1.1); }
+.music-track.setting-row { flex-wrap: nowrap; gap: 8px; padding-block: 4px; }
+.track-select {
+  flex: 1;
+  min-width: 0;
+  padding: 6px;
+  border-radius: 8px;
+  text-align: left;
+}
+.track-select:hover { background: var(--surface-card-hover); }
+.track-number, .track-duration { flex: none; text-align: center; min-width: 2.2em; }
+.track-duration { text-align: right; min-width: 3em; }
+.music-track.is-current :is(.track-number, .media-title),
+.track-like[aria-pressed="true"] { color: var(--accent-red); }
+.track-like[aria-pressed="true"] svg { fill: currentColor; }
+
+/* Calculator */
+.calculator-app {
+  width: min(100%, 420px);
+  max-height: 616px;
+  margin-inline: auto;
+  padding: 12px 16px 16px;
+  display: grid;
+  grid-template-rows: minmax(80px, 1fr) minmax(230px, 4fr);
+  gap: 12px;
+  overflow: auto;
+}
+.calculator-readout {
+  min-width: 0;
+  text-align: right;
+  color: var(--text-secondary);
+  font-size: 15px;
+  align-self: end;
+  padding-inline: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.calculator-readout > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.calculator-readout output {
+  display: block;
+  color: var(--text-primary);
+  font-size: clamp(32px, 14cqi, 54px);
+  font-weight: 300;
+  line-height: 1.15;
+  user-select: text;
+}
+.calculator-keys {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(5, 1fr);
+  gap: 9px;
+}
+.calculator-keys button {
+  border-radius: 999px;
+  background: var(--control-face);
+  border: 1px solid var(--border-subtle);
+  box-shadow: var(--control-shadow);
+  font-size: clamp(20px, 7cqi, 29px);
+  font-weight: 500;
+  transition: background .12s, transform .12s;
+}
+.calculator-keys .utility { font-size: 20px; background: var(--surface-input); }
+.calculator-keys .operator { background: var(--accent-orange); color: white; font-size: 28px; }
+html[data-theme="dark"] .calculator-keys .operator { color: #302004; }
+.calculator-keys button:hover { background: var(--control-raised); }
+.calculator-keys .operator:hover { background: var(--accent-orange); filter: brightness(1.12); }
+.calculator-keys button:enabled:active { transform: scale(.94); filter: brightness(.88); }
+
+/* Recorder and Camera */
+.recorder-app, .camera-app {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.recorder-app > :first-child {
+  flex: 1;
+  padding: 16px;
+  overflow-y: auto;
+}
+.recorder-app .pill-tabs { display: flex; width: fit-content; margin: 0 auto 16px; }
+.recorder-status { min-height: 1.5em; font-size: 12px; color: var(--text-secondary); }
+.recorder-actions, .camera-actions {
+  display: flex;
+  justify-content: center;
+  padding: 14px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-card);
+}
+.media-shutter {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  padding: 3px;
+  border: 3px solid currentColor;
+  border-radius: 50%;
+  transition: transform .14s;
+}
+.media-shutter::before {
+  content: "";
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: currentColor;
+  transition: transform .18s, border-radius .18s;
+}
+.media-shutter.record::before { background: var(--accent-red); }
+.media-shutter[aria-pressed="true"]::before { transform: scale(.55); border-radius: 20%; }
+.media-shutter:hover::before { filter: brightness(1.1); }
+.media-shutter:active { transform: scale(.92); }
+.camera-app { background: #101115; color: white; overflow: auto; }
+.camera-viewfinder {
+  position: relative;
+  flex: 1;
+  min-height: 168px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 30% 4%, #303f5c, #111320 80%);
+}
+.camera-viewfinder video { position: absolute; inset: 0; }
+.camera-viewfinder .media-empty { color: white; }
+.camera-zoom {
+  position: absolute;
+  bottom: 14px;
+  display: flex;
+  gap: 5px;
+  background: rgba(0,0,0,.58);
+  backdrop-filter: blur(12px);
+  padding: 4px;
+  border-radius: 999px;
+}
+.camera-zoom button { width: 34px; height: 34px; border-radius: 50%; font-weight: 600; }
+.camera-zoom button:hover { background: rgba(255,255,255,.14); }
+.camera-zoom button[aria-pressed="true"] { color: #ffdc54; background: rgba(255,255,255,.24); }
+
+/* Photos */
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(125px, 100%), 1fr));
+  gap: 12px;
+}
+.photo-grid button { padding: 5px; border-radius: 11px; min-width: 0; }
+.photo-grid button:hover { background: var(--surface-card-hover); }
+.photo-grid img { border-radius: 8px; background: var(--surface-input); }
+.photo-grid .media-title { margin-top: 7px; font-size: 12px; font-weight: 500; }
+.photo-preview { height: 100%; display: flex; flex-direction: column; gap: 12px; }
+.photo-toolbar .media-title { flex: 1; }
+.photo-preview > img {
+  flex: 1;
+  min-height: 100px;
+  width: 100%;
+  object-fit: contain;
+  border-radius: 12px;
+  background: var(--surface-input);
+}
+
+/* Notes */
+.notes-search { flex: none; margin-bottom: 6px; }
+.notes-search input { flex: 1; }
+.notes-app .sidebar-nav-btn { flex-direction: column; align-items: flex-start; gap: 4px; }
+.notes-pane { display: flex; flex-direction: column; gap: 12px; }
+.notes-pane .media-empty, .photos-app .media-empty { min-height: 100%; }
+.notes-toolbar { flex-wrap: wrap; gap: 6px; }
+.notes-title {
+  flex: 1 1 150px;
+  min-width: 0;
+  padding: 5px;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  font-size: 18px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.notes-title:focus { background: var(--surface-input); outline: 3px solid var(--focus-ring); }
+.notes-body { flex: 1; min-height: 150px; display: flex; gap: 10px; }
+.notes-body > * {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 15px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+  background: var(--surface-card);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.notes-body textarea {
+  resize: none;
+  background: var(--surface-input);
+  font: 13px/1.7 var(--font-family-mono);
+}
+.notes-body .selectable-text > * + * { margin-top: .7em; }
+.notes-body :is(ul, ol) { padding-inline-start: 1.5em; }
+.notes-body img { max-width: 100%; }
+.notes-body a { color: var(--accent-blue); }
+.notes-body pre { padding: 10px; border-radius: 7px; overflow: auto; background: var(--surface-input); }
+.notes-body blockquote { padding-left: 10px; border-left: 3px solid var(--border-subtle); }
+.notes-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+/* Calendar */
+.calendar-toolbar, .calendar-stepper, .calendar-create, .alarm-create, .clock-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.calendar-toolbar { justify-content: space-between; margin-bottom: 12px; font-size: 19px; }
+.calendar-stepper { gap: 4px; }
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  text-align: center;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.calendar-grid > span, .calendar-detail { color: var(--text-secondary); font-size: 12px; }
+.calendar-date {
+  padding: 6px 1px;
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: 600;
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+}
+.calendar-date small {
+  display: block;
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 400;
+}
+.calendar-date .festival { color: var(--accent-blue); }
+.calendar-date:hover { background: var(--surface-card-hover); }
+.calendar-date[aria-current="date"] { color: var(--accent-red); border-color: currentColor; }
+.calendar-date[aria-pressed="true"] { background: var(--action-blue); color: white; }
+.calendar-date[aria-current="date"][aria-pressed="true"] { background: var(--action-red); border-color: transparent; }
+.calendar-date[aria-pressed="true"] small { color: inherit; }
+.calendar-detail {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  line-height: 1.5;
+}
+.calendar-detail > div { grid-column: 1 / -1; }
+.calendar-detail strong { color: var(--text-primary); }
+.calendar-detail b { color: var(--accent-green); }
+.calendar-detail div:last-child b { color: var(--accent-red); }
+.calendar-create { margin-block: 12px; }
+.calendar-create input, .alarm-create input:not([type="time"]) { flex: 1 1 145px; }
+.todo-row label {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 8px;
+  cursor: pointer;
+}
+.todo-row label svg { flex: none; color: var(--accent-orange); }
+.todo-row label span { flex: 1; overflow-wrap: anywhere; }
+.todo-row label .done { text-decoration: line-through; color: var(--text-muted); }
+.todo-row time { color: var(--text-secondary); font-size: 11.5px; }
+
+/* Clock */
+.clock-app { font-variant-numeric: tabular-nums; }
+.clock-app .pill-tabs { display: flex; width: fit-content; margin: 0 auto 16px; }
+.world-cities {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 12px;
+}
+.world-cities .glass-panel-card { margin: 0; }
+.world-cities strong { display: block; margin: 4px 0 8px; font-size: 16px; }
+.world-cities .glass-panel-card > div, .alarm-row > div > div { color: var(--text-secondary); font-size: 12px; }
+.clock-app time { font-size: 28px; font-weight: 300; }
+.alarm-create { margin-bottom: 12px; }
+.alarm-row > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.clock-counter { text-align: center; padding-block: 24px; }
+.clock-counter time { font-size: clamp(28px, 11cqi, 56px); }
+.clock-controls { justify-content: center; margin-top: 16px; }
+.clock-controls input { width: 78px; text-align: center; }
+
+/* Weather */
+.weather-app .sidebar-nav-btn strong { margin-left: auto; }
+.weather-summary {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  border: 1px solid var(--border-highlight);
+  border-radius: 15px;
+  padding: 20px;
+  background: linear-gradient(145deg, #184991, #3278ae);
+  color: white;
+  margin-bottom: 12px;
+}
+html[data-theme="dark"] .weather-summary { background: linear-gradient(145deg, #152a4f, #32597f); }
+.weather-summary strong { font-size: 20px; }
+.weather-temp { font-size: 54px; font-weight: 300; margin-block: 3px; line-height: 1.1; }
+.weather-summary > div:last-child { display: grid; gap: 8px; justify-items: end; }
+.weather-summary .apple-btn {
+  background: rgba(255,255,255,.16);
+  border-color: rgba(255,255,255,.3);
+  text-shadow: 0 1px 2px rgba(0,0,0,.28);
+}
+.weather-summary .apple-btn:enabled:hover { background: rgba(255,255,255,.24); }
+.weather-hours {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin-top: 10px;
+  gap: 6px;
+  text-align: center;
+}
+.weather-hours > div { padding: 10px 2px; border-radius: 9px; background: var(--surface-input); }
+.weather-hours span, .weather-day span:last-child { color: var(--text-secondary); }
+.weather-hours span { font-size: 12px; }
+.weather-hours div > div { margin: 6px 0; font-size: 21px; }
+.weather-day span:nth-child(2) { font-size: 19px; }
+
+@container split-window (max-width: 700px) {
+  .media-import { margin-top: 0; }
+  .music-app .music-player { margin-bottom: 10px; }
+  .notes-search { width: 182px; margin-bottom: 0; }
+  .notes-app .sidebar-nav-btn { max-width: 185px; }
+}
+@container split-window (max-width: 540px) {
+  .notes-title { flex-basis: 100%; }
+  .notes-body { flex-direction: column; min-height: 260px; }
+  .notes-toolbar .pill-tabs { margin-right: auto; }
+  .notes-toolbar .pill-tabs button { padding-inline: 8px; }
+  .calendar-create input { flex-basis: 100%; }
+  .calendar-detail { grid-template-columns: 1fr; }
+  .alarm-create input:not([type="time"]) { flex-basis: 115px; }
+  .clock-app .pill-tabs button { padding-inline: 8px; }
+}
+@container split-window (max-width: 410px) {
+  .calendar-toolbar { font-size: 16px; }
+  .calendar-grid { gap: 3px; }
+  .calendar-date { border-radius: 7px; }
+  .weather-summary > div:last-child { justify-items: start; }
+  .weather-summary > div:last-child > svg { display: none; }
+  .weather-hours { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container split-window (max-width: 340px) {
+  .recorder-app .pill-tabs button { padding-inline: 6px; }
+  .clock-app .pill-tabs button { padding-inline: 5px; }
+}

@@ -1,17 +1,34 @@
 /**
  * Top Menu Bar (Exact ios.25pan.com 28px transparent bar & verbatim SVGs)
  */
-import { computed } from '../../vendor/vue.esm-browser.prod.js';
-import { state, openApp, focusWindow, notify } from '../store/state.js';
+import { computed, nextTick, ref } from '../../vendor/vue.esm-browser.prod.js';
+import { state, activeWindow, openApp, focusWindow, notify } from '../store/state.js';
 
 export const TopMenuBar = {
   setup() {
-    const activeAppTitle = computed(() => {
-      const visible = state.windows.filter((w) => !w.minimized);
-      if (!visible.length) return '访达';
-      const top = visible.reduce((a, b) => (a.zIndex > b.zIndex ? a : b));
-      return top.title;
-    });
+    const activeAppTitle = computed(() => activeWindow.value?.title || '访达');
+    const menuLeft = ref(12);
+    const dropdown = ref(null);
+    let invoker;
+    function keyMenu(e) {
+      if (e.key === 'Escape' && state.activeTopMenu) {
+        state.activeTopMenu = null;
+        invoker?.focus();
+        e.stopPropagation();
+        return;
+      }
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      const trigger = e.target.closest('.menubar-left button');
+      if (!trigger && !dropdown.value?.contains(e.target)) return;
+      e.preventDefault();
+      if (trigger && !trigger.classList.contains('is-active')) trigger.click();
+      nextTick(() => {
+        const items = [...(dropdown.value?.querySelectorAll('button:enabled') || [])];
+        const index = items.indexOf(document.activeElement);
+        const step = e.key === 'ArrowDown' ? 1 : -1;
+        items[index < 0 ? (step > 0 ? 0 : items.length - 1) : (index + step + items.length) % items.length]?.focus();
+      });
+    }
 
     const formattedTopDateTime = computed(() => {
       const d = state.now;
@@ -21,15 +38,13 @@ export const TopMenuBar = {
       const week = weeks[d.getDay()];
       const h = d.getHours();
       const m = String(d.getMinutes()).padStart(2, '0');
-      const period = h < 12 ? '上午' : '下午';
-      return `${month}月${day}日${week}  ${String(h).padStart(2, '0')}:${m} ${period}`;
+      return `${month}月${day}日${week}  ${String(h).padStart(2, '0')}:${m}`;
     });
 
     const menuConfigs = computed(() => ({
       system: {
-        left: 14,
         items: [
-          { label: '设置…', shortcut: '⌘,', action: () => openApp('settings', { settingsTab: 'wallpaper' }) },
+          { label: '系统设置…', action: () => openApp('settings', { settingsTab: 'wallpaper' }) },
           { label: '锁屏', action: () => openApp('lockscreen') },
           { divider: true },
           { label: '任务管理器', action: () => openApp('taskmgr') },
@@ -43,14 +58,12 @@ export const TopMenuBar = {
         ]
       },
       storage: {
-        left: 86,
         items: [
           { label: '本地 IndexedDB 磁盘 (已挂载)', action: () => openApp('files', { filesSection: 'disk' }) },
           { label: '暂无外部 WebDAV 挂载存储', disabled: true }
         ]
       },
       edit: {
-        left: 128,
         items: [
           { label: '添加自定义网址书签…', action: () => openAddModal('bookmark') },
           { label: '新建桌面文件夹…', action: () => openAddModal('folder') },
@@ -59,7 +72,6 @@ export const TopMenuBar = {
         ]
       },
       view: {
-        left: 170,
         items: [
           { label: '显示与网格…', action: () => { state.displayGridModal = true; } },
           { divider: true },
@@ -73,19 +85,17 @@ export const TopMenuBar = {
         ]
       },
       go: {
-        left: 212,
         items: state.pages.map((p) => ({
           label: `${state.currentPageId === p.id ? '✓ ' : ''}${p.name} (${p.items.length})`,
           action: () => { state.currentPageId = p.id; }
         }))
       },
       window: {
-        left: 254,
         items: [
           ...(state.windows.length
             ? state.windows.map((w) => ({
                 label: `${w.minimized ? '◇ ' : '● '}${w.title}`,
-                action: () => { w.minimized = false; focusWindow(w.id); }
+                action: () => focusWindow(w.id)
               }))
             : [{ label: '暂无打开的窗口', disabled: true }]),
           { divider: true },
@@ -93,7 +103,6 @@ export const TopMenuBar = {
         ]
       },
       help: {
-        left: 296,
         items: [
           { label: '系统说明', action: () => { state.showAnnouncement = true; } },
           { label: '桌面交互引导', action: () => { state.showOobeGuide = true; } }
@@ -109,14 +118,19 @@ export const TopMenuBar = {
       state.addBookmarkModal.visible = true;
     }
 
-    function toggleMenu(key) {
+    function toggleMenu(key, e) {
+      invoker = e.currentTarget;
+      menuLeft.value = Math.max(6, invoker.getBoundingClientRect().left);
+      state.contextMenu.visible = false;
       state.showControlCenter = false;
       state.showBatteryPopover = false;
+      state.islandMode = 'collapsed';
       state.activeTopMenu = state.activeTopMenu === key ? null : key;
     }
 
     function runMenuItem(item) {
       if (item.disabled) return;
+      invoker?.focus({ preventScroll: true });
       state.activeTopMenu = null;
       if (item.action) item.action();
     }
@@ -128,6 +142,8 @@ export const TopMenuBar = {
     }
 
     function toggleAiIsland() {
+      state.activeTopMenu = null;
+      state.showBatteryPopover = false;
       state.islandMode = state.islandMode === 'assistant' ? 'collapsed' : 'assistant';
       state.showControlCenter = false;
     }
@@ -135,12 +151,14 @@ export const TopMenuBar = {
     function toggleControlCenter() {
       state.activeTopMenu = null;
       state.showBatteryPopover = false;
+      state.contextMenu.visible = false;
       state.showControlCenter = !state.showControlCenter;
     }
 
     function toggleBattery() {
       state.activeTopMenu = null;
       state.showControlCenter = false;
+      state.contextMenu.visible = false;
       state.showBatteryPopover = !state.showBatteryPopover;
     }
 
@@ -175,7 +193,7 @@ export const TopMenuBar = {
       state,
       activeAppTitle,
       formattedTopDateTime,
-      menuConfigs,
+      menuConfigs, menuLeft, dropdown, keyMenu,
       toggleMenu,
       runMenuItem,
       focusSearch,
@@ -186,20 +204,20 @@ export const TopMenuBar = {
     };
   },
   template: `
-    <header class="top-menubar" @click.stop>
+    <header class="top-menubar" @click.stop @keydown="keyMenu">
       <div class="menubar-left">
-        <button class="menubar-btn" style="padding:0 6px;" :class="{ 'is-active': state.activeTopMenu === 'system' }" @click="toggleMenu('system')" title="Mac OS 系统菜单">
+        <button class="menubar-btn" style="padding:0 6px;" :class="{ 'is-active': state.activeTopMenu === 'system' }" aria-haspopup="true" :aria-expanded="state.activeTopMenu === 'system'" @click="toggleMenu('system', $event)" @mouseenter="state.activeTopMenu && state.activeTopMenu !== 'system' && toggleMenu('system', $event)" title="Mac OS 系统菜单">
           <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
             <path fill="currentColor" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
           </svg>
         </button>
         <span class="menubar-app-name">{{ activeAppTitle }}</span>
-        <button class="menubar-btn" :class="{ 'is-active': state.activeTopMenu === 'storage' }" @click="toggleMenu('storage')">存储</button>
-        <button class="menubar-btn" :class="{ 'is-active': state.activeTopMenu === 'edit' }" @click="toggleMenu('edit')">编辑</button>
-        <button class="menubar-btn" :class="{ 'is-active': state.activeTopMenu === 'view' }" @click="toggleMenu('view')">显示</button>
-        <button class="menubar-btn" :class="{ 'is-active': state.activeTopMenu === 'go' }" @click="toggleMenu('go')">前往</button>
-        <button class="menubar-btn" :class="{ 'is-active': state.activeTopMenu === 'window' }" @click="toggleMenu('window')">窗口</button>
-        <button class="menubar-btn" :class="{ 'is-active': state.activeTopMenu === 'help' }" @click="toggleMenu('help')">帮助</button>
+        <button v-for="(label, key) in { storage: '存储', edit: '编辑', view: '显示', go: '前往', window: '窗口', help: '帮助' }"
+          :key="key" class="menubar-btn" :class="{ 'is-active': state.activeTopMenu === key }"
+          aria-haspopup="true" :aria-expanded="state.activeTopMenu === key"
+          @click="toggleMenu(key, $event)" @mouseenter="state.activeTopMenu && state.activeTopMenu !== key && toggleMenu(key, $event)">
+          {{ label }}
+        </button>
       </div>
 
       <div class="menubar-right">
@@ -251,11 +269,11 @@ export const TopMenuBar = {
       <div
         v-if="state.activeTopMenu && menuConfigs[state.activeTopMenu]"
         class="menubar-dropdown menu-dropdown-glass"
-        :style="{ left: menuConfigs[state.activeTopMenu].left + 'px' }"
+        ref="dropdown" :style="{ left: menuLeft + 'px' }"
       >
         <template v-for="(item, idx) in menuConfigs[state.activeTopMenu].items" :key="idx">
           <div v-if="item.divider" class="menu-divider"></div>
-          <button v-else class="menu-item" :class="{ 'is-disabled': item.disabled }" @click="runMenuItem(item)">
+          <button v-else class="menu-item" :disabled="item.disabled" :class="{ 'is-disabled': item.disabled }" @click="runMenuItem(item)">
             <span>{{ item.label }}</span>
             <span v-if="item.shortcut" class="menu-shortcut">{{ item.shortcut }}</span>
           </button>
@@ -263,7 +281,7 @@ export const TopMenuBar = {
       </div>
 
       <!-- Battery Popover -->
-      <div v-if="state.showBatteryPopover" class="menubar-dropdown menu-dropdown-glass" style="right: 170px; min-width: 220px; padding: 12px;">
+      <div v-if="state.showBatteryPopover" class="menubar-dropdown menu-dropdown-glass battery-popover">
         <div style="display:flex;justify-content:space-between;font-weight:700;margin-bottom:4px;">
           <span>电池</span><span>94%</span>
         </div>

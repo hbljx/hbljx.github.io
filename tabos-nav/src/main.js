@@ -119,13 +119,12 @@ const App = {
     }
 
     function onGlobalKeydown(e) {
+      if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return;
       if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         state.islandMode = state.islandMode === 'assistant' ? 'collapsed' : 'assistant';
       } else if (e.key === 'Escape') {
-        state.activeTopMenu = null;
-        state.contextMenu.visible = false;
-        state.showControlCenter = false;
+        onGlobalClick();
         state.editJiggleMode = false;
         if (state.islandMode !== 'collapsed') state.islandMode = 'collapsed';
       }
@@ -156,12 +155,13 @@ const App = {
     });
 
     function onRootContextMenu(e) {
-      if (e.target.closest('.app-window, .dock-wrapper, .top-menubar, .di-wrapper, .folder-overlay')) return;
+      if (e.target.closest('.app-window, .dock-wrapper, .top-menubar, .di-wrapper, dialog')) return;
       e.preventDefault();
+      onGlobalClick();
       state.contextMenu.targetType = 'desktop';
       state.contextMenu.targetItem = null;
-      state.contextMenu.x = Math.min(e.clientX, window.innerWidth - 230);
-      state.contextMenu.y = Math.min(e.clientY, window.innerHeight - 350);
+      state.contextMenu.x = e.clientX;
+      state.contextMenu.y = e.clientY;
       state.contextMenu.visible = true;
     }
 
@@ -234,4 +234,14 @@ const App = {
   `
 };
 
-createApp(App).mount('#app');
+// Range inputs keep their native keyboard, touch and accessibility behavior.
+function updateSlider(el) {
+  const min = Number(el.min);
+  const max = Number(el.max || 100);
+  const percent = max > min ? (el.valueAsNumber - min) * 100 / (max - min) : 0;
+  el.style.setProperty('--filled', percent + '%');
+}
+
+createApp(App)
+  .directive('slider', { mounted: updateSlider, updated: updateSlider })
+  .mount('#app');

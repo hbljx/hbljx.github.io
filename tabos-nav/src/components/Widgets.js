@@ -1,3 +1,5 @@
+import { confirmAction } from './Dialogs.js';
+import { MacSymbol } from './MacSymbol.js';
 /**
  * All 9 Pixel-Calibrated Desktop Widgets matching ios.25pan.com 1:1
  */
@@ -391,6 +393,7 @@ export const WalletWidget = {
 };
 
 export const CalendarWidget = {
+  components: { MacSymbol },
   setup() {
     const todoTab = ref('pending');
     const showQuickAdd = ref(false);
@@ -449,6 +452,10 @@ export const CalendarWidget = {
     }
 
     async function deleteWidgetTodo(id) {
+      const todo = state.todos.find(t => t.id === id);
+      if (!todo || !await confirmAction({
+        title: '删除待办事项？', message: '“' + todo.title + '”将被永久删除。', confirmLabel: '删除', destructive: true
+      })) return;
       const idx = state.todos.findIndex((t) => t.id === id);
       if (idx !== -1) state.todos.splice(idx, 1);
       await removeTodo(id);
@@ -488,7 +495,7 @@ export const CalendarWidget = {
                 <path d="M12 6v6h4"/><circle cx="12" cy="12" r="10"/>
               </svg>
             </button>
-            <button class="wcal-circle-btn" title="新建待办" @click="showQuickAdd = !showQuickAdd">＋</button>
+            <button class="wcal-circle-btn" title="新建待办" @click="showQuickAdd = !showQuickAdd"><MacSymbol name="plus" :size="14" /></button>
           </div>
         </div>
 
@@ -503,7 +510,7 @@ export const CalendarWidget = {
               <input type="checkbox" :checked="td.done" @change="toggleTodoDone(td)" />
               <span :class="{ done: td.done }" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ td.remind ? '⏰ ' : '' }}{{ td.title }}</span>
             </label>
-            <button style="color:rgba(255,255,255,0.5);font-size:11px;padding:0 3px;" title="删除待办" @click="deleteWidgetTodo(td.id)">✕</button>
+            <button class="icon-btn" title="删除待办" @click="deleteWidgetTodo(td.id)"><MacSymbol name="close" :size="13" /></button>
           </div>
         </div>
 
@@ -546,6 +553,8 @@ export const FolderWidget = {
   template: `
     <div
       class="widget-card widget-folder"
+      role="button" tabindex="0" :aria-label="item.title"
+      @keydown.enter.space.prevent="$event.currentTarget.click()"
       :class="item.folderStyle === '2x1' ? 'folder-2x1' : 'folder-2x2'"
     >
       <div

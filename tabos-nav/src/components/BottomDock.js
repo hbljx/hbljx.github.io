@@ -57,7 +57,6 @@ export const BottomDock = {
     function clickDockApp(item) {
       const existing = state.windows.find((w) => w.appId === item.appId);
       if (existing) {
-        existing.minimized = false;
         focusWindow(existing.id);
       } else {
         openApp(item.appId);
@@ -122,7 +121,7 @@ export const BottomDock = {
     };
   },
   template: `
-    <div v-if="state.settings.showDock" class="dock-wrapper" @click.stop>
+    <div v-if="state.settings.showDock" class="dock-wrapper">
       <div
         ref="dockRef"
         class="dock-bar dock-glass-surface"
@@ -130,10 +129,11 @@ export const BottomDock = {
         @mousemove="onDockMouseMove"
         @mouseleave="onDockMouseLeave"
       >
-        <div
+        <button
           v-for="(item, idx) in pinnedLeft"
           :key="item.id"
           class="dock-item"
+          :aria-label="'在程序坞打开' + item.title"
           :title="compact ? item.title : null"
           :style="getScaleStyle(idx, pinnedLeft.length)"
           @click="clickDockApp(item)"
@@ -143,14 +143,15 @@ export const BottomDock = {
             <div v-html="item.iconHtml" style="width:100%;height:100%;"></div>
           </div>
           <span v-if="isRunning(item.appId)" class="dock-running-dot"></span>
-        </div>
+        </button>
 
         <div class="dock-divider"></div>
 
-        <div
+        <button
           v-for="(item, rIdx) in rightItems"
           :key="item.id"
           class="dock-item"
+          :aria-label="'在程序坞打开' + item.title"
           :title="compact ? item.title : null"
           :style="getScaleStyle(pinnedLeft.length + rIdx, pinnedLeft.length)"
           @click="clickDockApp(item)"
@@ -160,10 +161,10 @@ export const BottomDock = {
             <div v-html="item.iconHtml" style="width:100%;height:100%;"></div>
           </div>
           <span v-if="isRunning(item.appId)" class="dock-running-dot"></span>
-        </div>
+        </button>
 
-        <div
-          class="dock-item"
+        <button
+          class="dock-item" aria-label="打开废纸篓"
           :title="compact ? '废纸篓' : null"
           :style="getScaleStyle(pinnedLeft.length + rightItems.length, pinnedLeft.length)"
           @click="openTrash"
@@ -174,7 +175,7 @@ export const BottomDock = {
           <div class="dock-icon-inner">
             <div v-html="trashIconHtml" style="width:100%;height:100%;"></div>
           </div>
-        </div>
+        </button>
       </div>
     </div>
   `

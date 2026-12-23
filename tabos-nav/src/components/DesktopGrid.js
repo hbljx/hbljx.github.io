@@ -5,7 +5,7 @@
  * - Right-Click Context Menus (Desktop Wallpaper & Tile Layout Resize 1x1 | 1x2 | 2x1 | 2x2 | 2x3 | 2x4)
  * - Folder Glass Popup Modal
  */
-import { ref, computed } from '../../vendor/vue.esm-browser.prod.js';
+import { ref, computed, watch, nextTick } from '../../vendor/vue.esm-browser.prod.js';
 import {
   state,
   openApp,
@@ -26,9 +26,12 @@ import {
   FolderWidget
 } from './Widgets.js';
 
+import { MacDialog, bookmarkUrl } from './Dialogs.js';
+import { MacSymbol } from './MacSymbol.js';
+
 export const DesktopGrid = {
   components: {
-    MusicWidget,
+    MacDialog, MacSymbol, MusicWidget,
     WeatherWidget,
     ClockWidget,
     NotesWidget,
@@ -39,9 +42,29 @@ export const DesktopGrid = {
   },
   setup() {
     const draggingId = ref(null);
+    const contextPanel = ref(null);
+    watch(() => [contextPanel.value, state.contextMenu.x, state.contextMenu.y], () => {
+      const panel = contextPanel.value;
+      if (!panel) return;
+      const menu = state.contextMenu;
+      menu.x = Math.max(8, Math.min(menu.x, window.innerWidth - panel.offsetWidth - 8));
+      menu.y = Math.max(8, Math.min(menu.y, window.innerHeight - panel.offsetHeight - 8));
+    }, { flush: 'post' });
     const folderNewTitle = ref('');
     const folderNewUrl = ref('https://');
     const showFolderAdd = ref(false);
+    const folderTitle = ref(null);
+    watch(() => state.activeFolder, () => {
+      showFolderAdd.value = false;
+      folderNewTitle.value = '';
+      folderNewUrl.value = 'https://';
+    });
+    watch(showFolderAdd, async open => {
+      if (open) {
+        await nextTick();
+        folderTitle.value?.focus();
+      }
+    });
 
     const currentPage = computed(() =>
       state.pages.find((p) => p.id === state.currentPageId) || state.pages[0]
@@ -84,25 +107,14 @@ export const DesktopGrid = {
     }
 
     /* Context Menus */
-    function onDesktopContextMenu(e) {
-      e.preventDefault();
-      state.contextMenu.targetType = 'desktop';
-      state.contextMenu.targetItem = null;
-      positionContextMenu(e.clientX, e.clientY, 210, 340);
-    }
-
     function onTileContextMenu(e, item) {
       e.preventDefault();
       e.stopPropagation();
-      state.contextMenu.targetType = 'item';
-      state.contextMenu.targetItem = item;
-      positionContextMenu(e.clientX, e.clientY, 220, 320);
-    }
-
-    function positionContextMenu(cx, cy, mw, mh) {
-      state.contextMenu.x = Math.min(cx, window.innerWidth - mw - 12);
-      state.contextMenu.y = Math.min(cy, window.innerHeight - mh - 12);
-      state.contextMenu.visible = true;
+      state.activeTopMenu = null;
+      state.showControlCenter = state.showBatteryPopover = false;
+      Object.assign(state.contextMenu, {
+        visible: true, targetType: 'item', targetItem: item, x: e.clientX, y: e.clientY
+      });
     }
 
     async function resizeItem(w, h) {
@@ -153,14 +165,14 @@ export const DesktopGrid = {
     async function addBookmarkToActiveFolder() {
       const folder = state.activeFolder;
       const title = folderNewTitle.value.trim();
-      const url = folderNewUrl.value.trim();
+      const url = bookmarkUrl(folderNewUrl.value);
       if (!folder || !title || !url) return;
       folder.children = folder.children || [];
       folder.children.push({
         id: 'fc-' + Date.now(),
         title,
         kind: 'link',
-        url: /^https?:\/\//i.test(url) ? url : 'https://' + url,
+        url,
         color1: '#0a84ff',
         color2: '#2563eb',
         glyph: Array.from(title)[0]
@@ -194,7 +206,7 @@ export const DesktopGrid = {
       moveItemToTrash,
       onDragStart,
       onDropOnTile,
-      onDesktopContextMenu,
+      bookmarkUrl, folderTitle, contextPanel,
       onTileContextMenu,
       resizeItem,
       moveItemToPage,
@@ -207,7 +219,7 @@ export const DesktopGrid = {
     };
   },
   template: `
-    <div class="workspace-grid" :key="currentPage.id" @contextmenu="onDesktopContextMenu">
+    <div class="workspace-grid" :key="currentPage.id">
       <!-- Desktop widgets and bookmark grid -->
       <div v-if="state.settings.desktopMode === 'desktop'" class="desk-grid" :class="{ 'is-directory': currentPage.id !== 'home' }">
         <div
@@ -271,7 +283,7 @@ export const DesktopGrid = {
 
       <!-- Mode 2: Clean Bookmark Cards (标签模式) -->
       <div v-else-if="state.settings.desktopMode === 'tabs'" class="tabs-mode-grid">
-        <div
+        <button
           v-for="item in currentPage.items"
           :key="item.id"
           class="tab-mode-card liquid-glass"
@@ -286,7 +298,7 @@ export const DesktopGrid = {
               {{ item.kind === 'folder' ? (item.children?.length + ' 个收纳项') : (item.url ? '外部网站 ↗' : '系统应用') }}
             </div>
           </div>
-        </div>
+        </button>
       </div>
 
       <!-- Mode 3: Minimal Mode (简洁模式 — clean wallpaper + clock + search only) -->
@@ -295,46 +307,38 @@ export const DesktopGrid = {
       </div>
     </div>
 
-    <!-- Folder Popup Overlay -->
-    <div v-if="state.activeFolder" class="folder-overlay" @click="state.activeFolder = null; showFolderAdd = false">
-      <div class="folder-modal folder-popup-glass" @click.stop>
-        <div class="folder-modal-header">
-          <input
-            v-model="state.activeFolder.title"
-            @change="savePages()"
-            class="folder-title-input"
-            title="点击可重命名文件夹"
-          />
-          <button class="folder-add-btn" @click="showFolderAdd = !showFolderAdd">＋ 添加网址</button>
-        </div>
-
-        <form v-if="showFolderAdd" class="folder-add-form" @submit.prevent="addBookmarkToActiveFolder">
-          <input v-model="folderNewTitle" placeholder="网站名称" required />
-          <input v-model="folderNewUrl" placeholder="https://example.com" required />
-          <button type="submit">添加</button>
-        </form>
-
-        <div class="folder-children-grid">
-          <div
-            v-for="child in state.activeFolder.children"
-            :key="child.id"
-            class="folder-child-item"
-            :title="child.title"
-            @click="onFolderChildClick(child)"
-          >
-            <div class="folder-child-icon" v-html="resolveIconSvg(child)"></div>
-            <span class="folder-child-label">{{ child.title }}</span>
-          </div>
-        </div>
+    <MacDialog v-if="state.activeFolder" class="folder-modal" :title="state.activeFolder.title || '文件夹'" @dismiss="state.activeFolder = null">
+      <div class="folder-modal-header">
+        <MacSymbol name="folder" :size="22" />
+        <input v-model="state.activeFolder.title" @change="savePages()" class="folder-title-input"
+          aria-label="文件夹名称" title="点击可重命名文件夹" />
+        <button class="apple-btn secondary folder-add-btn" :aria-expanded="showFolderAdd" @click="showFolderAdd = !showFolderAdd">
+          <MacSymbol v-if="!showFolderAdd" name="plus" :size="14" />{{ showFolderAdd ? '取消' : '添加网址' }}
+        </button>
+        <button class="icon-btn" title="关闭文件夹" autofocus @click="state.activeFolder = null"><MacSymbol name="close" /></button>
       </div>
-    </div>
+      <form v-if="showFolderAdd" class="folder-add-form" @submit.prevent="addBookmarkToActiveFolder" @keydown.esc.stop.prevent="showFolderAdd = false">
+        <input ref="folderTitle" class="apple-input" v-model="folderNewTitle" aria-label="网站名称" placeholder="网站名称" required />
+        <input class="apple-input" v-model="folderNewUrl" inputmode="url" aria-label="网址" placeholder="https://example.com" required />
+        <button type="submit" class="apple-btn" :disabled="!folderNewTitle.trim() || !bookmarkUrl(folderNewUrl)">添加</button>
+      </form>
+      <div v-if="state.activeFolder.children?.length" class="folder-children-grid">
+        <button v-for="child in state.activeFolder.children" :key="child.id" class="folder-child-item"
+          :title="child.title" @click="onFolderChildClick(child)">
+          <span class="folder-child-icon" v-html="resolveIconSvg(child)"></span>
+          <span class="folder-child-label">{{ child.title }}</span>
+        </button>
+      </div>
+      <p v-else class="folder-empty">此文件夹为空</p>
+    </MacDialog>
 
-    <!-- Right-Click Context Menu -->
+    <!-- Keep the menu outside the scrolling desktop and above open windows. -->
+    <Teleport to="body">
     <div
       v-if="state.contextMenu.visible"
-      class="context-menu menu-dropdown-glass"
+      ref="contextPanel" class="context-menu menu-dropdown-glass"
       :style="{ left: state.contextMenu.x + 'px', top: state.contextMenu.y + 'px' }"
-      @click.stop
+      @click.stop @contextmenu.prevent
     >
       <!-- Empty Wallpaper Context Menu -->
       <template v-if="state.contextMenu.targetType === 'desktop'">
@@ -394,13 +398,13 @@ export const DesktopGrid = {
         </div>
         <div class="menu-divider"></div>
         <button
-          class="menu-item"
-          style="color:#ff453a;"
+          class="menu-item is-destructive"
           @click="moveItemToTrash(state.contextMenu.targetItem); state.contextMenu.visible=false"
         >
           <span>移入废纸篓</span>
         </button>
       </template>
     </div>
+    </Teleport>
   `
 };

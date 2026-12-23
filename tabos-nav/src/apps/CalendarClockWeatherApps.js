@@ -2,6 +2,8 @@
  * Built-in Apps: CalendarApp (农历日历与待办), ClockApp (闹钟/世界时钟/秒表/计时器), WeatherApp (天气中心)
  */
 import { ref, computed } from '../../vendor/vue.esm-browser.prod.js';
+import { MacSymbol } from '../components/MacSymbol.js';
+import { confirmAction } from '../components/Dialogs.js';
 import {
   state,
   persistTodo,
@@ -11,6 +13,7 @@ import {
 } from '../store/state.js';
 
 export const CalendarApp = {
+  components: { MacSymbol },
   setup() {
     const navTab = ref('month');
     const viewYear = ref(state.now.getFullYear());
@@ -108,7 +111,13 @@ export const CalendarApp = {
       await persistTodo(td);
     }
 
-    async function delTodo(id) {
+    async function delTodo({ id, title }) {
+      if (!await confirmAction({
+        title: '删除待办事项？',
+        message: `“${title}”将从日历和桌面小组件中删除。此操作无法撤销。`,
+        confirmLabel: '删除',
+        destructive: true
+      })) return;
       const idx = state.todos.findIndex((t) => t.id === id);
       if (idx !== -1) state.todos.splice(idx, 1);
       await removeTodo(id);
@@ -132,75 +141,72 @@ export const CalendarApp = {
     };
   },
   template: `
-    <div class="app-split-layout">
+    <div class="app-split-layout calendar-app">
       <aside class="app-sidebar">
         <div class="sidebar-group-title">日历视图</div>
-        <button class="sidebar-nav-btn" :class="{ active: navTab === 'month' }" @click="navTab = 'month'">📅 月历与黄历</button>
-        <button class="sidebar-nav-btn" :class="{ active: navTab === 'todos' }" @click="navTab = 'todos'">✅ 待办事项 ({{ state.todos.length }})</button>
-
-        <div class="glass-panel-card" style="margin-top:12px;font-size:12px;line-height:1.6;">
-          <div style="font-weight:700;font-size:13.5px;margin-bottom:4px;">{{ selectedLunarDetail.title }}</div>
-          <div style="color:var(--text-secondary);margin-bottom:8px;">{{ selectedLunarDetail.lunar }}</div>
-          <div style="color:#30d158;"><b>宜：</b>{{ selectedLunarDetail.yi }}</div>
-          <div style="color:#ff453a;margin-top:3px;"><b>忌：</b>{{ selectedLunarDetail.ji }}</div>
-        </div>
+        <button class="sidebar-nav-btn" :class="{ active: navTab === 'month' }"
+          :aria-current="navTab === 'month'" @click="navTab = 'month'">
+          <MacSymbol name="calendar" /> 月历与黄历
+        </button>
+        <button class="sidebar-nav-btn" :class="{ active: navTab === 'todos' }"
+          :aria-current="navTab === 'todos'" @click="navTab = 'todos'">
+          <MacSymbol name="list" /> 待办事项 ({{ state.todos.length }})
+        </button>
       </aside>
 
       <main class="app-main-pane">
         <template v-if="navTab === 'month'">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;">
-            <div style="font-size:20px;font-weight:700;">{{ viewYear }} 年 {{ viewMonth + 1 }} 月</div>
-            <div style="display:flex;gap:6px;">
-              <button class="apple-btn secondary" @click="shiftMonth(-1)">◀ 上月</button>
+          <div class="calendar-toolbar">
+            <strong>{{ viewYear }} 年 {{ viewMonth + 1 }} 月</strong>
+            <div class="calendar-stepper">
+              <button class="icon-btn" aria-label="上月" title="上月" @click="shiftMonth(-1)"><MacSymbol name="back" /></button>
               <button class="apple-btn secondary" @click="jumpToday">今天</button>
-              <button class="apple-btn secondary" @click="shiftMonth(1)">下月 ▶</button>
+              <button class="icon-btn" aria-label="下月" title="下月" @click="shiftMonth(1)"><MacSymbol name="forward" /></button>
             </div>
           </div>
-
-          <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;text-align:center;margin-bottom:6px;font-size:12px;color:var(--text-muted);font-weight:600;">
+          <div class="calendar-grid">
             <span v-for="w in ['日','一','二','三','四','五','六']" :key="w">{{ w }}</span>
-          </div>
-
-          <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-bottom:16px;">
-            <div
-              v-for="(cell, idx) in monthCells"
-              :key="idx"
-              style="height:64px;border-radius:11px;padding:6px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;"
-              :style="!cell ? 'pointer-events:none;' : cell.isToday ? 'background:var(--accent-red);color:#fff;' : cell.isSelected ? 'background:rgba(10,132,255,0.28);border:1px solid var(--accent-blue);' : 'background:var(--surface-card);border:1px solid var(--border-subtle);'"
-              @click="cell && (selectedDate = cell.dt)"
-            >
-              <template v-if="cell">
-                <span style="font-size:16px;font-weight:700;">{{ cell.day }}</span>
-                <span style="font-size:10.5px;margin-top:2px;" :style="!cell.isToday && cell.isFest ? 'color:var(--accent-blue);font-weight:600;' : 'opacity:0.78;'">{{ cell.sub }}</span>
-              </template>
-            </div>
+            <template v-for="(cell, idx) in monthCells" :key="idx">
+              <button v-if="cell" class="calendar-date"
+                :aria-current="cell.isToday ? 'date' : null" :aria-pressed="cell.isSelected"
+                :aria-label="cell.dt.toLocaleDateString('zh-CN') + ' ' + cell.sub"
+                @click="selectedDate = cell.dt">
+                <span>{{ cell.day }}</span>
+                <small :class="{ festival: cell.isFest }" :title="cell.sub">{{ cell.sub }}</small>
+              </button>
+              <span v-else aria-hidden="true"></span>
+            </template>
           </div>
         </template>
 
-        <!-- Todo Creator & List -->
+        <div class="glass-panel-card calendar-detail">
+          <strong>{{ selectedLunarDetail.title }}</strong>
+          <span>{{ selectedLunarDetail.lunar }}</span>
+          <div><b>宜</b> {{ selectedLunarDetail.yi }}</div>
+          <div><b>忌</b> {{ selectedLunarDetail.ji }}</div>
+        </div>
+
         <div class="glass-panel-card">
-          <div style="font-weight:700;margin-bottom:10px;">待办与提醒清单</div>
-          <form @submit.prevent="createTodo" style="display:flex;gap:8px;margin-bottom:12px;">
-            <input v-model="newTodoInput" class="apple-input" style="flex:1;" placeholder="添加新的待办事项或提醒…" />
-            <button type="button" class="apple-btn secondary" :style="newTodoRemind ? 'border-color:var(--accent-orange);color:var(--accent-orange);' : ''" @click="newTodoRemind = !newTodoRemind">
-              ⏰ {{ newTodoRemind ? '已设提醒' : '提醒' }}
+          <strong>待办与提醒清单</strong>
+          <form @submit.prevent="createTodo" class="calendar-create">
+            <input v-model="newTodoInput" class="apple-input" aria-label="待办事项" placeholder="添加待办事项…" required />
+            <button type="button" class="apple-btn" :class="{ secondary: !newTodoRemind }"
+              :aria-pressed="newTodoRemind" @click="newTodoRemind = !newTodoRemind">
+              <MacSymbol name="bell" /> {{ newTodoRemind ? '已设提醒' : '提醒' }}
             </button>
-            <button type="submit" class="apple-btn">＋ 新建</button>
+            <button type="submit" class="apple-btn" :disabled="!newTodoInput.trim()"><MacSymbol name="plus" /> 新建</button>
           </form>
-
-          <div v-if="!state.todos.length" style="padding:18px;text-align:center;color:var(--text-muted);font-size:13px;">
-            暂无待办事项，新建后会实时同步到桌面「日历」小组件
-          </div>
-
-          <div v-for="td in state.todos" :key="td.id" class="setting-row">
-            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;flex:1;">
+          <div v-if="!state.todos.length" class="media-empty">新建的待办事项会同步到桌面「日历」小组件</div>
+          <div v-for="td in state.todos" :key="td.id" class="setting-row todo-row">
+            <label>
               <input type="checkbox" :checked="td.done" @change="toggleDone(td)" />
-              <span :style="td.done ? 'text-decoration:line-through;opacity:0.5;' : 'font-weight:500;'">
-                {{ td.remind ? '⏰ ' : '' }}{{ td.title }}
-              </span>
-              <span style="font-size:11.5px;color:var(--text-muted);">{{ td.date }}</span>
+              <MacSymbol v-if="td.remind" name="bell" />
+              <span :class="{ done: td.done }">{{ td.title }}</span>
+              <time>{{ td.date }}</time>
             </label>
-            <button class="apple-btn secondary" style="padding:4px 10px;font-size:12px;" @click="delTodo(td.id)">删除</button>
+            <button class="icon-btn media-delete" title="删除待办事项" :aria-label="'删除 ' + td.title" @click="delTodo(td)">
+              <MacSymbol name="trash" />
+            </button>
           </div>
         </div>
       </main>
@@ -209,6 +215,7 @@ export const CalendarApp = {
 };
 
 export const ClockApp = {
+  components: { MacSymbol },
   setup() {
     const tab = ref('world'); // 'alarm' | 'world' | 'stopwatch' | 'timer'
     const newAlarmTime = ref('07:30');
@@ -260,6 +267,17 @@ export const ClockApp = {
       notify('已添加闹钟', `${newAlarmTime.value} · ${newAlarmLabel.value}`);
     }
 
+    async function deleteAlarm({ id, time, label }) {
+      if (!await confirmAction({
+        title: '删除闹钟？',
+        message: `将删除“${time} · ${label}”闹钟。此操作无法撤销。`,
+        confirmLabel: '删除',
+        destructive: true
+      })) return;
+      const index = state.alarms.findIndex((alarm) => alarm.id === id);
+      if (index !== -1) state.alarms.splice(index, 1);
+    }
+
     function toggleSw() {
       if (!state.stopwatch.running) {
         state.stopwatch.startedAt = Date.now() - state.stopwatch.elapsedMs;
@@ -294,144 +312,148 @@ export const ClockApp = {
       swFormatted,
       timerFormatted,
       addAlarm,
+      deleteAlarm,
       toggleSw,
       lapSw,
       startPresetTimer
     };
   },
   template: `
-    <div class="app-main-pane" style="display:flex;flex-direction:column;gap:16px;">
-      <div style="display:flex;justify-content:center;">
-        <div class="pill-tabs">
-          <button :class="{ active: tab === 'world' }" @click="tab = 'world'">🌍 世界时钟</button>
-          <button :class="{ active: tab === 'alarm' }" @click="tab = 'alarm'">⏰ 闹钟</button>
-          <button :class="{ active: tab === 'stopwatch' }" @click="tab = 'stopwatch'">⏱ 秒表</button>
-          <button :class="{ active: tab === 'timer' }" @click="tab = 'timer'">⏳ 计时器</button>
+    <div class="app-main-pane clock-app">
+      <div class="pill-tabs" role="group" aria-label="时钟功能">
+        <button v-for="(label, id) in { world: '世界时钟', alarm: '闹钟', stopwatch: '秒表', timer: '计时器' }"
+          :key="id" :class="{ active: tab === id }" :aria-pressed="tab === id" @click="tab = id">{{ label }}</button>
+      </div>
+
+      <div v-if="tab === 'world'" class="world-cities">
+        <div v-for="c in worldCities" :key="c.city" class="glass-panel-card">
+          <div>{{ c.diff }}</div>
+          <strong>{{ c.city }}</strong>
+          <time>{{ c.time }}</time>
         </div>
       </div>
 
-      <!-- World Clock -->
-      <div v-if="tab === 'world'" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;">
-        <div v-for="c in worldCities" :key="c.city" class="glass-panel-card" style="margin:0;">
-          <div style="font-size:12px;color:var(--text-secondary);">{{ c.diff }}</div>
-          <div style="font-size:16px;font-weight:700;margin:3px 0 8px;">{{ c.city }}</div>
-          <div style="font-size:28px;font-weight:300;font-variant-numeric:tabular-nums;">{{ c.time }}</div>
-        </div>
-      </div>
-
-      <!-- Alarms -->
       <div v-else-if="tab === 'alarm'" class="glass-panel-card">
-        <form @submit.prevent="addAlarm" style="display:flex;gap:8px;margin-bottom:14px;">
-          <input type="time" v-model="newAlarmTime" class="apple-input" required />
-          <input v-model="newAlarmLabel" class="apple-input" style="flex:1;" placeholder="闹钟标签" />
-          <button type="submit" class="apple-btn">＋ 添加闹钟</button>
+        <form @submit.prevent="addAlarm" class="alarm-create">
+          <input type="time" v-model="newAlarmTime" class="apple-input" aria-label="闹钟时间" required />
+          <input v-model="newAlarmLabel" class="apple-input" aria-label="闹钟标签" placeholder="闹钟标签" />
+          <button type="submit" class="apple-btn"><MacSymbol name="plus" /> 添加闹钟</button>
         </form>
-        <div v-for="(al, i) in state.alarms" :key="al.id" class="setting-row">
+        <div v-if="!state.alarms.length" class="media-empty">暂无闹钟</div>
+        <div v-for="al in state.alarms" :key="al.id" class="setting-row alarm-row">
           <div>
-            <div style="font-size:26px;font-weight:300;">{{ al.time }}</div>
-            <div style="font-size:12px;color:var(--text-secondary);">{{ al.label }}</div>
+            <time>{{ al.time }}</time>
+            <div>{{ al.label }}</div>
           </div>
-          <div style="display:flex;align-items:center;gap:10px;">
-            <button class="apple-switch" :class="{ on: al.enabled }" @click="al.enabled = !al.enabled"></button>
-            <button class="apple-btn secondary" @click="state.alarms.splice(i,1)">删除</button>
-          </div>
+          <button class="apple-switch" :class="{ on: al.enabled }" role="switch"
+            :aria-label="al.time + ' ' + al.label" :aria-checked="al.enabled" @click="al.enabled = !al.enabled"></button>
+          <button class="icon-btn media-delete" title="删除闹钟" :aria-label="'删除 ' + al.label" @click="deleteAlarm(al)">
+            <MacSymbol name="trash" />
+          </button>
         </div>
       </div>
 
-      <!-- Stopwatch -->
-      <div v-else-if="tab === 'stopwatch'" class="glass-panel-card" style="text-align:center;padding:28px;">
-        <div style="font-size:56px;font-weight:300;font-variant-numeric:tabular-nums;margin-bottom:18px;">{{ swFormatted }}</div>
-        <div style="display:flex;justify-content:center;gap:12px;margin-bottom:18px;">
-          <button class="apple-btn secondary" @click="lapSw">{{ state.stopwatch.running ? '计次' : '复位' }}</button>
+      <div v-else-if="tab === 'stopwatch'" class="glass-panel-card clock-counter">
+        <time>{{ swFormatted }}</time>
+        <div class="clock-controls">
+          <button class="apple-btn secondary" @click="lapSw"
+            :disabled="!state.stopwatch.running && !state.stopwatch.elapsedMs">{{ state.stopwatch.running ? '计次' : '复位' }}</button>
           <button class="apple-btn" :class="{ danger: state.stopwatch.running }" @click="toggleSw">
             {{ state.stopwatch.running ? '停止' : '启动' }}
           </button>
         </div>
-        <div style="max-height:180px;overflow-y:auto;text-align:left;">
-          <div v-for="(lap, idx) in state.stopwatch.laps" :key="idx" class="setting-row">
-            <span>计次 {{ state.stopwatch.laps.length - idx }}</span>
-            <span style="font-variant-numeric:tabular-nums;">{{ lap }}</span>
-          </div>
+        <div v-for="(lap, idx) in state.stopwatch.laps" :key="idx" class="setting-row">
+          <span>计次 {{ state.stopwatch.laps.length - idx }}</span>
+          <span>{{ lap }}</span>
         </div>
       </div>
 
-      <!-- Timer -->
-      <div v-else-if="tab === 'timer'" class="glass-panel-card" style="text-align:center;padding:28px;">
-        <div style="font-size:54px;font-weight:300;font-variant-numeric:tabular-nums;margin-bottom:16px;">{{ timerFormatted }}</div>
-        <div style="display:flex;justify-content:center;gap:8px;margin-bottom:16px;flex-wrap:wrap;">
-          <button v-for="m in [1, 5, 10, 25, 45]" :key="m" class="apple-btn secondary" @click="startPresetTimer(m)">{{ m }} 分钟</button>
+      <div v-else class="glass-panel-card clock-counter">
+        <time>{{ timerFormatted }}</time>
+        <div class="clock-controls">
+          <button v-for="m in [1, 5, 10, 25, 45]" :key="m" class="apple-btn secondary"
+            @click="startPresetTimer(m)">{{ m }} 分钟</button>
         </div>
-        <div style="display:flex;justify-content:center;gap:10px;">
-          <input type="number" min="1" max="240" v-model.number="timerMinsInput" class="apple-input" style="width:90px;text-align:center;" />
-          <button class="apple-btn" @click="startPresetTimer(timerMinsInput || 5)">开始自定义计时</button>
-          <button class="apple-btn secondary" @click="state.timer.running = !state.timer.running">
+        <form @submit.prevent="startPresetTimer(timerMinsInput)" class="clock-controls">
+          <input type="number" min="1" max="240" required v-model.number="timerMinsInput" class="apple-input" aria-label="计时分钟数" />
+          <button class="apple-btn" type="submit">开始自定义计时</button>
+          <button type="button" class="apple-btn secondary" :disabled="!state.timer.remainSec"
+            @click="state.timer.running = !state.timer.running">
             {{ state.timer.running ? '暂停' : '继续' }}
           </button>
-        </div>
+        </form>
       </div>
     </div>
   `
 };
 
 export const WeatherApp = {
+  components: { MacSymbol },
   setup() {
     const cityData = computed(() => state.weather.cities[state.weather.currentCity] || state.weather.cities['厦门']);
 
+    const refreshing = ref('');
     async function selectCity(name) {
       state.weather.currentCity = name;
-      await refreshLiveWeather().catch(() => {});
+      refreshing.value = name;
+      try {
+        await refreshLiveWeather();
+      } catch {
+        if (state.weather.currentCity === name) {
+          notify('无法刷新气温', '请检查网络连接，稍后重试。', 'warn');
+        }
+      } finally {
+        if (refreshing.value === name) refreshing.value = '';
+      }
     }
 
-    return { state, cityData, selectCity, refreshLiveWeather };
+    return { state, cityData, selectCity, refreshing };
   },
   template: `
-    <div class="app-split-layout">
+    <div class="app-split-layout weather-app">
       <aside class="app-sidebar">
         <div class="sidebar-group-title">城市列表</div>
-        <button
-          v-for="(info, name) in state.weather.cities"
-          :key="name"
-          class="sidebar-nav-btn"
-          :class="{ active: state.weather.currentCity === name }"
-          style="justify-content:space-between;"
-          @click="selectCity(name)"
-        >
-          <span>📍 {{ name }}</span>
-          <span style="font-weight:700;">{{ info.temp }}°</span>
+        <button v-for="(info, name) in state.weather.cities" :key="name" class="sidebar-nav-btn"
+          :class="{ active: state.weather.currentCity === name }" :aria-current="state.weather.currentCity === name"
+          @click="selectCity(name)">
+          <MacSymbol name="location" /> {{ name }}
+          <strong>{{ info.temp }}°</strong>
         </button>
       </aside>
 
       <main class="app-main-pane">
-        <div style="border-radius:18px;padding:24px;background:linear-gradient(145deg,#3b82f6,#60a5fa);color:#fff;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;">
+        <div class="weather-summary">
           <div>
-            <div style="font-size:22px;font-weight:700;">{{ cityData.city }}</div>
-            <div style="font-size:58px;font-weight:300;line-height:1.05;">{{ cityData.temp }}°</div>
-            <div style="font-size:14px;margin-top:4px;">{{ cityData.condition }} · 最高 {{ cityData.high }}° 最低 {{ cityData.low }}°</div>
+            <strong>{{ cityData.city }}</strong>
+            <div class="weather-temp">{{ cityData.temp }}°</div>
+            <div>{{ cityData.condition }} · 最高 {{ cityData.high }}° 最低 {{ cityData.low }}°</div>
           </div>
-          <div style="text-align:right;">
-            <div style="font-size:48px;">⛅</div>
-            <div style="margin-top:6px;font-size:13px;">空气质量 {{ cityData.aqi }} · {{ cityData.wind }}</div>
-            <button class="apple-btn" style="margin-top:10px;background:rgba(255,255,255,0.22);" @click="refreshLiveWeather()">↻ 联网刷新实时气温</button>
+          <div>
+            <MacSymbol :name="cityData.condition === '晴' ? 'sun' : 'cloud'" :size="40" />
+            <div>空气质量 {{ cityData.aqi }} · {{ cityData.wind }}</div>
+            <button class="apple-btn" :disabled="refreshing === cityData.city" @click="selectCity(cityData.city)">
+              <MacSymbol name="refresh" /> {{ refreshing === cityData.city ? '正在刷新…' : '刷新实时气温' }}
+            </button>
           </div>
         </div>
 
         <div class="glass-panel-card">
-          <div style="font-weight:700;margin-bottom:10px;">逐小时预报</div>
-          <div style="display:grid;grid-template-columns:repeat(6,1fr);text-align:center;gap:8px;">
-            <div v-for="(h, i) in cityData.hourly" :key="i" style="padding:10px;border-radius:10px;background:var(--surface-input);">
-              <div style="font-size:12px;color:var(--text-secondary);">{{ h.label }}</div>
-              <div style="font-size:22px;margin:6px 0;">{{ h.icon }}</div>
-              <div style="font-weight:700;">{{ h.temp }}°</div>
+          <strong>逐小时预报</strong>
+          <div class="weather-hours">
+            <div v-for="h in cityData.hourly" :key="h.label">
+              <span>{{ h.label }}</span>
+              <div>{{ h.icon }}</div>
+              <strong>{{ h.temp }}°</strong>
             </div>
           </div>
         </div>
 
         <div class="glass-panel-card">
-          <div style="font-weight:700;margin-bottom:10px;">未来 6 日天气趋势</div>
-          <div v-for="(d, i) in cityData.daily" :key="i" class="setting-row">
-            <span style="width:60px;font-weight:600;">{{ d.label }}</span>
-            <span style="font-size:18px;">{{ d.icon }}</span>
-            <span style="color:var(--text-secondary);">最低 {{ d.low }}°  —  最高 {{ d.high }}°</span>
+          <strong>未来 6 日天气趋势</strong>
+          <div v-for="d in cityData.daily" :key="d.label" class="setting-row weather-day">
+            <span>{{ d.label }}</span>
+            <span>{{ d.icon }}</span>
+            <span>最低 {{ d.low }}° — 最高 {{ d.high }}°</span>
           </div>
         </div>
       </main>

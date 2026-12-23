@@ -74,13 +74,9 @@ for (const name of ['data', 'business-sources', 'portal-worlds', 'music-playlist
 
 // Build standalone TabOS liquid-glass desktop assets into dist/tabos-nav/.
 {
-  const tabosCssSource = [
-    'tabos-nav/vendor/leaflet.css',
-    'tabos-nav/src/styles/variables.css',
-    'tabos-nav/src/styles/liquid-glass.css',
-    'tabos-nav/src/styles/desktop.css',
-    'tabos-nav/src/styles/apps.css',
-  ].map(read).join('\n');
+  const desktopHtml = read('tabos-nav/index.html');
+  const tabosCssSource = [...desktopHtml.matchAll(/<link rel="stylesheet" href="\.\/([^"]+)" \/>/g)]
+    .map(([, path]) => read('tabos-nav/' + path)).join('\n');
   const { code: minTabosCss } = await transform(tabosCssSource, { loader: 'css', minify: true, charset: 'utf8', target });
   const tabosCssUrl = './' + emit('tabos-nav/tabos.bundle.css', minTabosCss).slice('tabos-nav/'.length);
 
@@ -108,7 +104,7 @@ for (const name of ['data', 'business-sources', 'portal-worlds', 'music-playlist
     .find(path => path.endsWith('.js'))
     .slice('dist/tabos-nav/'.length);
 
-  const tabosHtml = read('tabos-nav/index.html')
+  const tabosHtml = desktopHtml
     .replace(/(?:\s*<link rel="stylesheet" href="\.\/[^"]+" \/>)+/, `\n  <link rel="stylesheet" href="${tabosCssUrl}" />`)
     .replace('./vendor/lunar.js', './' + lunarFile)
     .replace('./vendor/leaflet.js', './' + leafletFile)
