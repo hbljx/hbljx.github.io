@@ -1,6 +1,9 @@
+import { PRE_SWITCH_FADE } from './search-sound.js';
+
 const ROTATION_KEY = 'li-search-effect-rotation.v1';
 const EFFECT_DURATION = 30;
 const PRELOAD_AT = EFFECT_DURATION / 2;
+const FADE_OUT_AT = EFFECT_DURATION - PRE_SWITCH_FADE;
 const THEME_DURATION = .64;
 const LAUNCH_DURATION = 1.35;
 
@@ -94,6 +97,9 @@ export function mountSearchObservatory(environment, sound) {
   function sceneTime() {
     return elapsed + (shownAt === null ? 0 : (performance.now() - shownAt) / 1000);
   }
+  sound.timing?.(() => canDraw() && !phase.reduced && !requestedId && !canvas.hasAttribute('data-dragging')
+    ? Math.max(0, EFFECT_DURATION - sceneTime())
+    : Infinity);
   function draw(time = sceneTime()) {
     if (!current || !canDraw() || !canvas.width || !canvas.height) return;
     if (current.model) {
@@ -117,7 +123,14 @@ export function mountSearchObservatory(environment, sound) {
     const id = EFFECT_IDS[(EFFECT_IDS.indexOf(current.id) + 1) % EFFECT_IDS.length];
     if (!effects.has(id)) loadEffect(id);
     const next = effects.get(id);
-    if (!next || age < EFFECT_DURATION || canvas.hasAttribute('data-dragging')) return age;
+    if (canvas.hasAttribute('data-dragging')) {
+      sound.holdScene?.();
+      return age;
+    }
+    if (next && age >= FADE_OUT_AT && age < EFFECT_DURATION) {
+      sound.fadeBeforeSwitch?.(EFFECT_DURATION - age);
+    }
+    if (!next || age < EFFECT_DURATION) return age;
     showEffect(next);
     return 0;
   }
@@ -145,11 +158,13 @@ export function mountSearchObservatory(environment, sound) {
         phase.launch !== null || phase.charge !== charge || phase.focus !== Number(focused)))) {
       frameId = requestAnimationFrame(frame);
     } else if (current?.model) {
-      // Idle weather runs at a lower rate. A camera gesture wakes the next frame.
-      idleTimer = setTimeout(() => { idleTimer = 0; frame(performance.now()); }, 1000 / (phase.compact ? 16 : 24));
+      // Idle weather runs at a lower rate. Wake on time for the scene switch.
+      const step = 1000 / (phase.compact ? 16 : 24);
+      const delay = !requestedId && time < EFFECT_DURATION ? Math.min(step, Math.ceil((EFFECT_DURATION - time) * 1000)) : step;
+      idleTimer = setTimeout(() => { idleTimer = 0; frame(performance.now()); }, delay);
     } else if (current && time < EFFECT_DURATION) {
-      // Static posters only wake up to prepare and display the next scene.
-      const wakeAt = time < PRELOAD_AT ? PRELOAD_AT : EFFECT_DURATION;
+      // Static posters only wake up to prepare, fade audio, and display the next scene.
+      const wakeAt = time < PRELOAD_AT ? PRELOAD_AT : time < FADE_OUT_AT ? FADE_OUT_AT : EFFECT_DURATION;
       idleTimer = setTimeout(start, (wakeAt - time) * 1000);
     } else lastFrame = 0;
   }

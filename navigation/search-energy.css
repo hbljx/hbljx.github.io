@@ -31,17 +31,37 @@
 .search-charge {display:grid;grid-template-columns:repeat(12,1fr);gap:4px;height:7px;margin-top:12px;pointer-events:none}
 .search-charge i {background:#294a56;transition:background-color .24s ease,box-shadow .24s ease}
 .search-charge i.charged {background:color-mix(in srgb,var(--search-energy) 84%,#67838a);box-shadow:inset 0 1px color-mix(in srgb,var(--search-energy) 35%,white),0 0 7px color-mix(in srgb,var(--search-energy) 32%,transparent)}
-.search-energy-status {display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:23px;margin-top:7px;color:#effff9;font:700 12px/1.5 Consolas,'Microsoft YaHei',monospace}
+.search-energy-status {display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:23px;margin-top:7px;color:#effff9;font:700 12px/1.5 Consolas,'Microsoft YaHei',monospace}
+.search-energy-status>span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .search-energy-status>span::before {content:'';display:inline-block;width:5px;height:5px;margin-right:7px;background:var(--search-energy);vertical-align:1px}
 .search-energy-status kbd {font:inherit;color:var(--search-energy);white-space:nowrap}
+.search-sound-group {display:flex;align-items:center;gap:3px;flex:none;margin-left:auto}
+.search-sound-group[hidden] {display:none}
 .site-search .search-energy-status .search-sound {
-  position:relative;display:flex;align-items:center;gap:5px;flex:none;margin-left:auto;
-  padding:0 5px;min-height:23px;color:#cfdfdf;font:inherit;border:0;background:none;box-shadow:none;
+  position:relative;display:flex;align-items:center;gap:4px;flex:none;
+  padding:0 4px;min-height:23px;color:#cfdfdf;font:inherit;border:0;background:none;box-shadow:none;transform:none;
 }
-.search-sound::after {content:"";position:absolute;inset:-6px -2px}
-.site-search .search-energy-status .search-sound:is(:hover,[aria-pressed="true"]) {color:var(--search-energy)}
+.search-sound::after {content:"";position:absolute;inset:-6px -1px}
+.site-search .search-energy-status .search-sound:is(:hover,[aria-pressed="true"]) {color:var(--search-energy);background:none;box-shadow:none}
+.site-search .search-energy-status .search-sound:active {background:none;box-shadow:none;transform:none}
+.site-search .search-energy-status .search-sound:focus-visible {outline:2px solid var(--search-energy);outline-offset:1px}
 .search-sound[aria-pressed="false"] path+path {d:path("M10 6l5 5m0 -5l-5 5")}
-.site-search .search-energy-status .search-sound[hidden] {display:none}
+.search-sound[aria-pressed="true"][data-low] path+path {d:path("M10 5q3 3 0 6")}
+.site-search .search-energy-status .search-sound-step {
+  position:relative;display:grid;place-items:center;flex:0 0 19px;width:19px;height:19px;min-height:19px;padding:0;
+  color:#cfdfdf;background:#182e38;border:1px solid #3c5b66;border-radius:2px;box-shadow:inset 0 -1px #0d1d24;transform:none;
+  transition:color .14s,border-color .14s,background-color .14s;
+}
+.search-sound-step::after {content:"";position:absolute;inset:-6px -1px}
+.site-search .search-energy-status .search-sound-step:hover:not(:disabled) {
+  color:var(--search-energy);border-color:color-mix(in srgb,var(--search-energy) 75%,#3c5b66);
+  background:color-mix(in srgb,var(--search-energy) 14%,#182e38);box-shadow:inset 0 -1px #0d1d24;
+}
+.site-search .search-energy-status .search-sound-step:active:not(:disabled) {translate:0 1px;transform:none;box-shadow:none}
+.site-search .search-energy-status .search-sound-step:focus-visible {outline:2px solid var(--search-energy);outline-offset:1px}
+.site-search .search-energy-status .search-sound-step:disabled {opacity:.36;cursor:default;box-shadow:none;transform:none}
+.search-sound-level {min-width:3.2ch;text-align:center;font-size:11px;font-variant-numeric:tabular-nums;color:#99b3ba;user-select:none}
+.search-sound-group[data-active] .search-sound-level {color:var(--search-energy)}
 @media(max-width:380px) {.search-energy-status kbd {display:none}}
 .search-particles {position:absolute;inset:0;pointer-events:none;z-index:7}
 .search-spark {position:absolute;width:5px;height:5px;background:var(--search-energy);box-shadow:0 0 0 1px color-mix(in srgb,var(--search-energy) 35%,#ffffffb3),0 0 8px var(--search-energy),0 0 17px color-mix(in srgb,var(--search-energy) 65%,transparent);pointer-events:none}
