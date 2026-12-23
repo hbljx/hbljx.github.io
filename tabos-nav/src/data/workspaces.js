@@ -3,28 +3,98 @@ import { directoryGroups } from '../../../navigation/zones.js';
 import { buildCategories } from '../../../navigation/business-categories.js';
 import { DEFAULT_PAGES } from './defaults.js';
 
-// Use the site's topic index to split mixed bookmark folders, e.g. music and video links.
-const pageSections = {
-  dev: ['api', 'coding', 'forums', 'news', 'downloads', 'systems', 'network'],
-  design: ['generation', 'publishing', 'slides', 'canvas', 'images', 'icons', 'wallpaper'],
-  media: ['voice', 'music', 'video', 'courses']
+// Unified category definitions for the four directory workspaces.
+// Overlapping sub-topics are merged so all same-kind websites sit together under a clear section header.
+export const WORKSPACE_SECTIONS = {
+  personal: [
+    { id: 'chat', title: 'AI 对话', sources: ['chat'] },
+    { id: 'mail', title: '电子邮箱', sources: ['mail'] },
+    { id: 'documents', title: '办公工具', sources: ['documents'] },
+    { id: 'finance', title: '金融行情', sources: ['funds', 'markets'] },
+    { id: 'library', title: '图书文献', sources: ['library'] },
+    { id: 'daily', title: '生活服务', sources: ['daily'] },
+    { id: 'charity', title: '公益与社工', sources: ['social', 'charity'] }
+  ],
+  dev: [
+    { id: 'api', title: 'API 与开放平台', sources: ['api'] },
+    { id: 'coding', title: '编程开发', sources: ['coding'] },
+    { id: 'forums', title: '技术社区', sources: ['forums'] },
+    { id: 'news', title: '软件资讯', sources: ['news'] },
+    { id: 'software', title: '软件与系统', sources: ['downloads', 'systems'] },
+    { id: 'network', title: '网络与代理', sources: ['network'] }
+  ],
+  design: [
+    { id: 'generation', title: 'AI 图像与视频', sources: ['generation'] },
+    { id: 'canvas', title: '在线设计', sources: ['canvas'] },
+    { id: 'publishing', title: '公众号排版', sources: ['publishing'] },
+    { id: 'slides', title: 'PPT 模板', sources: ['slides'] },
+    { id: 'images', title: '图片素材', sources: ['images'] },
+    { id: 'icons', title: '字体与图标', sources: ['icons'] },
+    { id: 'wallpaper', title: '桌面壁纸', sources: ['wallpaper'] }
+  ],
+  media: [
+    { id: 'music', title: '音乐工具', sources: ['music'] },
+    { id: 'video', title: '在线影视', sources: ['video'] },
+    { id: 'voice', title: '语音工具', sources: ['voice'] },
+    { id: 'courses', title: '视频课程', sources: ['courses'] }
+  ]
 };
+
+const SOURCE_TO_SECTION = new Map();
+for (const [pageId, defs] of Object.entries(WORKSPACE_SECTIONS)) {
+  defs.forEach((def, index) => {
+    for (const src of def.sources) {
+      SOURCE_TO_SECTION.set(src, {
+        pageId,
+        sectionId: def.id,
+        sectionTitle: def.title,
+        sectionOrder: index
+      });
+    }
+  });
+}
+
+function resolveWorkspaceSection(section) {
+  const mapped = SOURCE_TO_SECTION.get(section.id);
+  if (mapped) return mapped;
+  return {
+    pageId: 'personal',
+    sectionId: section.id || 'extra',
+    sectionTitle: section.title || '其他网址',
+    sectionOrder: 900
+  };
+}
 
 function readDirectory(base) {
   let storage;
   try { storage = window.localStorage; } catch {}
   const groups = directoryGroups(NavigationStore.create(base, storage).getData());
   const sites = new Map();
-  for (const section of buildCategories(groups).flatMap(category => category.sections)) {
-    const pageId = Object.keys(pageSections).find(id => pageSections[id].includes(section.id)) || 'personal';
+  let siteOrder = 0;
+
+  // Skip the umbrella 'common' bucket so common sites merge directly into their true topic sections.
+  const sections = buildCategories(groups)
+    .filter((category) => category.id !== 'common')
+    .flatMap((category) => category.sections);
+
+  for (const section of sections) {
+    const meta = resolveWorkspaceSection(section);
     for (const site of section.items) {
       const id = 'pixel-' + site.id;
-      // Common sites also appear under their individual topics. Keep the first occurrence.
       if (sites.has(id)) continue;
       const siteIcon = site.url === 'https://github.com/' && site.icon === 'uploads/wxgz.jpg'
         ? 'assets/ui/business/github.svg' : site.icon;
       sites.set(id, {
-        id, pageId, title: site.name, url: site.url, siteIcon, kind: 'link'
+        id,
+        pageId: meta.pageId,
+        sectionId: meta.sectionId,
+        sectionTitle: meta.sectionTitle,
+        sectionOrder: meta.sectionOrder,
+        siteOrder: siteOrder++,
+        title: site.name,
+        url: site.url,
+        siteIcon,
+        kind: 'link'
       });
     }
   }
@@ -37,17 +107,51 @@ export async function loadDirectory(onChange) {
   const base = await response.json();
   const refresh = () => onChange(readDirectory(base));
   refresh();
-  window.addEventListener('storage', event => {
+  window.addEventListener('storage', (event) => {
     if (event.key === null || event.key === NavigationStore.STORAGE_KEY) refresh();
   });
 }
 
-// Update names, URLs and icons without undoing a user's layout, resizes or deletions.
-export function syncDirectory(pages, sites, knownIds) {
+// Group a directory workspace's items by category in canonical display order.
+export function groupPageItems(page) {
+  if (!page || page.id === 'home') return [];
+  const defs = WORKSPACE_SECTIONS[page.id] || [];
+  const defById = new Map(defs.map((d, idx) => [d.id, { ...d, order: idx }]));
+  const buckets = new Map();
+
+  for (const item of page.items) {
+    let key = item.sectionId;
+    let title = item.sectionTitle;
+    let order = item.sectionOrder;
+
+    if (key && defById.has(key)) {
+      const def = defById.get(key);
+      title = def.title;
+      order = def.order;
+    } else if (page.id === 'personal' && key && key.startsWith('custom-')) {
+      title = title || '其他网址';
+      order = order ?? 900;
+    } else {
+      key = 'user-custom';
+      title = '自定义收藏';
+      order = 999;
+    }
+
+    if (!buckets.has(key)) {
+      buckets.set(key, { id: key, title, order, items: [] });
+    }
+    buckets.get(key).items.push(item);
+  }
+
+  return [...buckets.values()].sort((a, b) => a.order - b.order);
+}
+
+// Update names, URLs, categories and icons without undoing a user's layout, resizes or deletions.
+export function syncDirectory(pages, sites, knownIds, reorderSections = false) {
   const pending = new Map(sites);
   for (const id of knownIds) pending.delete(id);
   for (const page of pages) {
-    page.items = page.items.filter(item => {
+    page.items = page.items.filter((item) => {
       if (!item.id.startsWith('pixel-')) return true;
       const site = sites.get(item.id);
       if (!site) return false;
@@ -56,13 +160,27 @@ export function syncDirectory(pages, sites, knownIds) {
         return false;
       }
       pending.delete(item.id);
-      Object.assign(item, site);
+      // Preserve user-dragged intra-page section overrides unless resetting/migrating.
+      const keepSection = !reorderSections && item.pageId === page.id && item.sectionId &&
+        (WORKSPACE_SECTIONS[page.id] || []).some((s) => s.id === item.sectionId);
+      const prevSection = keepSection
+        ? { sectionId: item.sectionId, sectionTitle: item.sectionTitle, sectionOrder: item.sectionOrder }
+        : null;
+      Object.assign(item, site, prevSection || {});
       return true;
     });
   }
   for (const site of pending.values()) {
-    const page = pages.find(p => p.id === site.pageId);
-    page.items.push({ w: 1, h: 1, ...site });
+    const page = pages.find((p) => p.id === site.pageId);
+    if (page) page.items.push({ w: 1, h: 1, ...site });
+  }
+  if (reorderSections) {
+    for (const page of pages) {
+      if (page.id === 'home') continue;
+      page.items.sort(
+        (a, b) => (a.sectionOrder ?? 999) - (b.sectionOrder ?? 999) || (a.siteOrder ?? 9999) - (b.siteOrder ?? 9999)
+      );
+    }
   }
 }
 
@@ -72,10 +190,10 @@ export function defaultPages() {
 
 export function migrateLegacyItems(items, pageId) {
   const home = DEFAULT_PAGES[0].items;
-  return items.flatMap(item => {
+  return items.flatMap((item) => {
     if (item.id === 'f-games' || item.appId === 'ranking' || item.kind === 'game') return [];
     if (item.id === 'a-tv') {
-      const youtube = home.find(tile => tile.id === 'a-youtube');
+      const youtube = home.find((tile) => tile.id === 'a-youtube');
       delete item.appId;
       Object.assign(item, youtube, { w: item.w || 1, h: item.h || 1 });
     } else if (item.appId === 'tv') {
@@ -83,7 +201,7 @@ export function migrateLegacyItems(items, pageId) {
     } else if ((pageId || item.originPageId) !== 'home' && ['link', 'folder'].includes(item.kind)) {
       return [];
     }
-    if (item.id === 'f-misc') item.title = home.find(tile => tile.id === item.id).title;
+    if (item.id === 'f-misc') item.title = home.find((tile) => tile.id === item.id).title;
     delete item.badge;
     return [item];
   });

@@ -16,6 +16,7 @@ import {
   notify
 } from '../store/state.js';
 import { resolveIconSvg } from '../data/icons.js';
+import { groupPageItems } from '../data/workspaces.js';
 import {
   MusicWidget,
   WeatherWidget,
@@ -71,6 +72,8 @@ export const DesktopGrid = {
       state.pages.find((p) => p.id === state.currentPageId) || state.pages[0]
     );
 
+    const groupedSections = computed(() => groupPageItems(currentPage.value));
+
     function tileGridStyle(item) {
       const w = item.w || 1;
       const h = item.h || 1;
@@ -102,6 +105,11 @@ export const DesktopGrid = {
       const toIdx = list.findIndex((i) => i.id === targetItem.id);
       if (fromIdx === -1 || toIdx === -1) return;
       const [moved] = list.splice(fromIdx, 1);
+      if (currentPage.value.id !== 'home' && targetItem.sectionId && moved.sectionId !== targetItem.sectionId) {
+        moved.sectionId = targetItem.sectionId;
+        moved.sectionTitle = targetItem.sectionTitle;
+        moved.sectionOrder = targetItem.sectionOrder;
+      }
       list.splice(toIdx, 0, moved);
       draggingId.value = null;
       await savePages();
@@ -188,6 +196,7 @@ export const DesktopGrid = {
     return {
       state,
       currentPage,
+      groupedSections,
       showFolderAdd,
       folderNewTitle,
       folderNewUrl,
@@ -212,8 +221,8 @@ export const DesktopGrid = {
   },
   template: `
     <div class="workspace-grid" :key="currentPage.id">
-      <!-- Desktop widgets and bookmark grid -->
-      <div v-if="state.settings.desktopMode === 'desktop'" class="desk-grid" :class="{ 'is-directory': currentPage.id !== 'home' }">
+      <!-- Desktop Mode: Home Page (widgets + system apps) -->
+      <div v-if="state.settings.desktopMode === 'desktop' && currentPage.id === 'home'" class="desk-grid">
         <div
           v-for="item in currentPage.items"
           :key="item.id"
@@ -276,8 +285,67 @@ export const DesktopGrid = {
         </div>
       </div>
 
+      <!-- Desktop Mode: Directory Workspaces (自用 / 开发 / 设计 / 影音) grouped by category with title rows -->
+      <div v-else-if="state.settings.desktopMode === 'desktop'" class="directory-sections">
+        <section v-for="group in groupedSections" :key="group.id" class="directory-section">
+          <header class="directory-section-header">
+            <div class="directory-section-pill">
+              <span class="directory-section-dot" aria-hidden="true"></span>
+              <h3 class="directory-section-title">{{ group.title }}</h3>
+              <span class="directory-section-count">{{ group.items.length }}</span>
+            </div>
+            <span class="directory-section-line" aria-hidden="true"></span>
+          </header>
+
+          <div class="desk-grid is-directory">
+            <div
+              v-for="item in group.items"
+              :key="item.id"
+              class="desk-tile"
+              :title="item.title"
+              :class="{ 'is-jiggling': state.editJiggleMode }"
+              :style="tileGridStyle(item)"
+              draggable="true"
+              @dragstart="onDragStart($event, item)"
+              @dragover.prevent
+              @drop="onDropOnTile($event, item)"
+              @contextmenu="onTileContextMenu($event, item)"
+            >
+              <button
+                v-if="state.editJiggleMode && item.appId !== 'settings'"
+                class="tile-delete-btn"
+                @click.stop="moveItemToTrash(item)"
+                title="移入废纸篓"
+              >−</button>
+
+              <div class="tile-body">
+                <FolderWidget
+                  v-if="item.kind === 'folder'"
+                  :item="item"
+                  @click="handleDesktopItemClick(item)"
+                />
+                <component
+                  v-else
+                  :is="item.kind === 'link' ? 'a' : 'button'"
+                  class="app-icon-box"
+                  v-bind="item.kind === 'link' ? {href: state.editJiggleMode ? null : item.url, target: '_blank', rel: 'noopener noreferrer'} : {type: 'button'}"
+                  :aria-label="item.title"
+                  draggable="false"
+                  :style="state.settings.iconBgEnabled ? 'background:rgba(255,255,255,0.14);padding:5px;' : ''"
+                  @click="item.kind !== 'link' && handleDesktopItemClick(item)"
+                >
+                  <div v-html="resolveIconSvg(item)" style="width:100%;height:100%;"></div>
+                </component>
+              </div>
+
+              <div class="tile-caption" :class="{ 'site-caption': item.kind === 'link' }">{{ item.title }}</div>
+            </div>
+          </div>
+        </section>
+      </div>
+
       <!-- Mode 2: Clean Bookmark Cards (标签模式) -->
-      <div v-else-if="state.settings.desktopMode === 'tabs'" class="tabs-mode-grid">
+      <div v-else-if="state.settings.desktopMode === 'tabs' && currentPage.id === 'home'" class="tabs-mode-grid">
         <button
           v-for="item in currentPage.items"
           :key="item.id"
@@ -294,6 +362,38 @@ export const DesktopGrid = {
             </div>
           </div>
         </button>
+      </div>
+
+      <div v-else-if="state.settings.desktopMode === 'tabs'" class="directory-sections">
+        <section v-for="group in groupedSections" :key="group.id" class="directory-section">
+          <header class="directory-section-header">
+            <div class="directory-section-pill">
+              <span class="directory-section-dot" aria-hidden="true"></span>
+              <h3 class="directory-section-title">{{ group.title }}</h3>
+              <span class="directory-section-count">{{ group.items.length }}</span>
+            </div>
+            <span class="directory-section-line" aria-hidden="true"></span>
+          </header>
+
+          <div class="tabs-mode-grid">
+            <button
+              v-for="item in group.items"
+              :key="item.id"
+              class="tab-mode-card liquid-glass"
+              :title="item.title"
+              @click="handleDesktopItemClick(item)"
+              @contextmenu="onTileContextMenu($event, item)"
+            >
+              <div class="tab-mode-icon" v-html="resolveIconSvg(item)"></div>
+              <div style="min-width:0;">
+                <div style="font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ item.title }}</div>
+                <div style="font-size:11.5px;color:var(--text-secondary);">
+                  {{ item.kind === 'folder' ? (item.children?.length + ' 个收纳项') : (item.url ? group.title + ' ↗' : '系统应用') }}
+                </div>
+              </div>
+            </button>
+          </div>
+        </section>
       </div>
 
       <!-- Mode 3: Minimal Mode (简洁模式 — clean wallpaper + clock + search only) -->

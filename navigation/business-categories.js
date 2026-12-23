@@ -102,7 +102,6 @@ const routes = new Map([
   })],
   ['software-news', route('news', {
     forums: ['site-5sphno', 'site-98pgyg', 'site-1izi96l', 'site-1uecxuj'],
-    network: ['site-94w9za'],
   })],
   ['software', route('downloads', {
     music: ['site-m16u5'],
@@ -111,7 +110,8 @@ const routes = new Map([
   })],
   ['activation', route('systems')],
   ['network', route('network', {
-    daily: ['site-174xwet', 'site-mec340'],
+    documents: ['site-174xwet'],
+    daily: ['site-mec340'],
   })],
   ['charity', route('social', {
     library: ['site-u5x50i'],

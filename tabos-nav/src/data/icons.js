@@ -360,12 +360,29 @@ function escapeXml(str) {
 
 export function resolveIconSvg(item) {
   if (item.customSvg) return item.customSvg;
-  if (item.siteIcon !== undefined) {
+  if (item.siteIcon !== undefined || (item.kind === 'link' && item.url && !item.iconKey && !item.glyph)) {
     const path = localSiteIcon(item.siteIcon);
-    const hue = Math.abs(hashCode(item.id)) % 360;
-    const fallback = makeBrandIcon(item.title, `hsl(${hue} 72% 58%)`, `hsl(${hue + 22} 77% 36%)`);
-    if (!path) return fallback;
-    return `<span class="site-icon">${fallback}<img src="../${escapeXml(path)}" alt="" draggable="false" onerror="this.hidden=true" /></span>`;
+    const hue = Math.abs(hashCode(item.id || item.title || 'App')) % 360;
+    const fallback = makeBrandIcon(
+      item.title || 'App',
+      item.color1 || `hsl(${hue} 72% 58%)`,
+      item.color2 || `hsl(${hue + 22} 77% 36%)`,
+      item.glyph || ''
+    );
+    if (path) {
+      const cls = path.endsWith('.svg') ? 'site-icon is-svg' : 'site-icon';
+      return `<span class="${cls}">${fallback}<img src="../${escapeXml(path)}" alt="" decoding="async" draggable="false" onerror="this.hidden=true" /></span>`;
+    }
+    if (item.url) {
+      try {
+        const host = new URL(item.url).hostname;
+        if (host) {
+          const onlineSrc = `https://favicon.im/${encodeURIComponent(host)}?larger=true`;
+          return `<span class="site-icon is-remote">${fallback}<img src="${escapeXml(onlineSrc)}" alt="" decoding="async" draggable="false" onerror="this.hidden=true" /></span>`;
+        }
+      } catch {}
+    }
+    return fallback;
   }
   const key = item.iconKey;
   if (key && ORIG_ICON_URLS[key]) {

@@ -464,21 +464,23 @@ let directory = new Map();
 let knownSiteIds = new Set();
 
 export async function savePages() {
-  await kvSet('pages_v3', { pages: state.pages, siteIds: [...knownSiteIds] });
+  await kvSet('pages_v4', { pages: state.pages, siteIds: [...knownSiteIds] });
 }
 
 export async function resetDesktopPages() {
   state.pages = defaultPages();
   state.currentPageId = 'home';
-  syncDirectory(state.pages, directory, new Set());
+  syncDirectory(state.pages, directory, new Set(), true);
   const restored = new Set(state.pages.flatMap(page => page.items.map(item => item.id)));
   state.trash = state.trash.filter(item => !restored.has(item.id));
   await Promise.all([savePages(), saveTrash()]);
 }
 
 async function loadDesktopPages() {
-  const saved = await kvGet('pages_v3');
+  const savedV4 = await kvGet('pages_v4');
+  const saved = savedV4 || await kvGet('pages_v3');
   const trash = await kvGet('trash', []);
+  const needsSectionOrder = !savedV4;
   if (saved?.pages?.length) {
     state.pages = saved.pages;
     knownSiteIds = new Set(saved.siteIds);
@@ -494,11 +496,12 @@ async function loadDesktopPages() {
   }
   await loadDirectory(sites => {
     directory = sites;
-    syncDirectory(state.pages, sites, knownSiteIds);
+    syncDirectory(state.pages, sites, knownSiteIds, needsSectionOrder);
     knownSiteIds = new Set(sites.keys());
     for (const item of state.trash) {
       if (sites.has(item.id)) Object.assign(item, sites.get(item.id));
     }
+    if (needsSectionOrder) savePages().catch(() => {});
   }).catch(() => notify('网址库加载失败', '请刷新页面重试', 'warn'));
 }
 

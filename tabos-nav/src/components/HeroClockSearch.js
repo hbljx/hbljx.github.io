@@ -44,8 +44,9 @@ export const HeroClockSearch = {
       const results = [];
       for (const p of state.pages) {
         for (const item of p.items) {
-          if (item.title.toLowerCase().includes(q)) {
-            results.push({ id: item.id, title: item.title, source: p.name, item });
+          const sectionLabel = item.sectionTitle ? `${p.name} · ${item.sectionTitle}` : p.name;
+          if (item.title.toLowerCase().includes(q) || (item.sectionTitle && item.sectionTitle.toLowerCase().includes(q))) {
+            results.push({ id: item.id, title: item.title, source: sectionLabel, item });
           }
           if (item.children) {
             for (const child of item.children) {
