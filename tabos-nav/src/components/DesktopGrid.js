@@ -9,6 +9,7 @@ import { ref, computed, watch, nextTick } from '../../vendor/vue.esm-browser.pro
 import {
   state,
   openApp,
+  openAddModal,
   handleDesktopItemClick,
   moveItemToTrash,
   savePages,
@@ -43,7 +44,7 @@ export const DesktopGrid = {
   setup() {
     const draggingId = ref(null);
     const contextPanel = ref(null);
-    watch(() => [contextPanel.value, state.contextMenu.x, state.contextMenu.y], () => {
+    watch([contextPanel, () => state.contextMenu.x, () => state.contextMenu.y, () => state.contextMenu.targetItem], () => {
       const panel = contextPanel.value;
       if (!panel) return;
       const menu = state.contextMenu;
@@ -127,7 +128,7 @@ export const DesktopGrid = {
       }
       state.contextMenu.visible = false;
       await savePages();
-      notify('已更新网格尺寸', `${item.title} -> ${w}×${h}`);
+      notify('已更新网格尺寸', `${item.title} · ${w}×${h}`);
     }
 
     async function moveItemToPage(destPageId) {
@@ -142,15 +143,6 @@ export const DesktopGrid = {
       if (dest) dest.items.push(removed);
       await savePages();
       notify('已移动图标', `「${item.title}」已移至 ${dest?.name}`);
-    }
-
-    function openAddDialog(mode) {
-      state.contextMenu.visible = false;
-      state.addBookmarkModal.mode = mode;
-      state.addBookmarkModal.title = '';
-      state.addBookmarkModal.url = 'https://';
-      state.addBookmarkModal.glyph = '';
-      state.addBookmarkModal.visible = true;
     }
 
     function toggleFullscreen() {
@@ -210,7 +202,7 @@ export const DesktopGrid = {
       onTileContextMenu,
       resizeItem,
       moveItemToPage,
-      openAddDialog,
+      openAddModal,
       toggleFullscreen,
       addBookmarkToActiveFolder,
       onFolderChildClick,
@@ -227,6 +219,9 @@ export const DesktopGrid = {
           :key="item.id"
           class="desk-tile"
           :title="item.title"
+          :tabindex="item.kind === 'widget' ? 0 : null"
+          :aria-label="item.kind === 'widget' ? item.title : null"
+          @keydown.enter.space.self.prevent="item.kind === 'widget' && openApp(item.appId || item.widgetType)"
           :class="{
             'is-jiggling': state.editJiggleMode,
             'is-widget-interactive': item.kind === 'widget'
@@ -343,8 +338,8 @@ export const DesktopGrid = {
       <!-- Empty Wallpaper Context Menu -->
       <template v-if="state.contextMenu.targetType === 'desktop'">
         <button class="menu-item" @click="state.contextMenu.visible=false; openApp('files')"><span>打开访达</span></button>
-        <button class="menu-item" @click="openAddDialog('bookmark')"><span>添加标签 (自定义网址)…</span></button>
-        <button class="menu-item" @click="openAddDialog('folder')"><span>新建文件夹…</span></button>
+        <button class="menu-item" @click="openAddModal('bookmark')"><span>添加网址书签…</span></button>
+        <button class="menu-item" @click="openAddModal('folder')"><span>新建文件夹…</span></button>
         <div class="menu-divider"></div>
         <button class="menu-item" @click="state.contextMenu.visible=false; state.displayGridModal=true"><span>显示与网格…</span></button>
         <button class="menu-item" @click="state.contextMenu.visible=false; openApp('wallpaper')"><span>更换壁纸…</span></button>
@@ -352,7 +347,7 @@ export const DesktopGrid = {
         <button class="menu-item" @click="toggleFullscreen"><span>全屏显示</span></button>
         <div class="menu-divider"></div>
         <button class="menu-item" @click="state.contextMenu.visible=false; state.editJiggleMode=!state.editJiggleMode">
-          <span>{{ state.editJiggleMode ? '完成图标整理' : '整理图标 (抖动编辑)' }}</span>
+          <span>{{ state.editJiggleMode ? '完成图标整理' : '整理图标' }}</span>
         </button>
         <button class="menu-item" @click="state.contextMenu.visible=false; state.settings.desktopMode = state.settings.desktopMode === 'minimal' ? 'desktop' : 'minimal'">
           <span>{{ state.settings.desktopMode === 'minimal' ? '退出简洁模式' : '简洁模式' }}</span>

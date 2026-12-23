@@ -49,6 +49,12 @@
   font-variant-numeric: tabular-nums;
 }
 .media-progress input { flex: 1; }
+.recording-player { margin-top: 8px; gap: 6px; }
+.recording-options { margin: 10px 0 0; }
+.recording-options .pill-tabs { margin: 6px 0; }
+.recording-options .pill-tabs button { padding-inline: 9px; }
+.recording-player a:hover { background: var(--control-raised); }
+.recording-player .icon-btn { background: var(--control-face); color: var(--text-primary); border-radius: 50%; }
 .music-transport { margin-top: 10px; flex-wrap: wrap; }
 .music-transport .apple-btn { margin-left: auto; }
 .music-play.icon-btn {

@@ -135,7 +135,7 @@ export const MusicWidget = {
               </svg>
             </button>
             <span class="wm-group-sep"></span>
-            <button class="wm-group-btn" :class="{ 'is-liked': isLiked }" title="喜欢" @click="toggleLike">
+            <button class="wm-group-btn" :aria-pressed="isLiked" :class="{ 'is-liked': isLiked }" title="喜欢" @click="toggleLike">
               <svg width="15" height="15" viewBox="0 0 24 24" :fill="isLiked ? '#ff453a' : 'none'" :stroke="isLiked ? '#ff453a' : 'currentColor'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
               </svg>
@@ -157,7 +157,7 @@ export const MusicWidget = {
           </div>
 
           <!-- Right Lyric Circle -->
-          <button class="wm-lyric-circle" :class="{ 'is-active-lyric': state.music.showDesktopLyrics }" title="桌面歌词" @click="toggleLyrics">词</button>
+          <button class="wm-lyric-circle" :aria-pressed="state.music.showDesktopLyrics" :class="{ 'is-active-lyric': state.music.showDesktopLyrics }" title="桌面歌词" @click="toggleLyrics">词</button>
         </div>
       </div>
     </div>
@@ -352,7 +352,7 @@ export const NotesWidget = {
   template: `
     <div class="widget-card widget-notes" @click="openApp('notes')">
       <div class="wn-header">
-        <button class="wn-eye" @click.stop="toggleMask" title="隐藏/显示备忘录预览">
+        <button class="wn-eye" :aria-pressed="state.notesPrivacyMask" @click.stop="toggleMask" title="隐藏/显示备忘录预览">
           <svg v-if="!state.notesPrivacyMask" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
             <circle cx="12" cy="12" r="3"/>
@@ -490,7 +490,7 @@ export const CalendarWidget = {
             <button :class="{ active: todoTab === 'done' }" @click="todoTab = 'done'">已完成</button>
           </div>
           <div class="wcal-actions">
-            <button class="wcal-circle-btn" :class="{ active: newTodoRemind }" title="设提醒" @click="newTodoRemind = !newTodoRemind; showQuickAdd = true">
+            <button class="wcal-circle-btn" :aria-pressed="newTodoRemind" :class="{ active: newTodoRemind }" title="设提醒" @click="newTodoRemind = !newTodoRemind; showQuickAdd = true">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 6v6h4"/><circle cx="12" cy="12" r="10"/>
               </svg>
@@ -508,7 +508,7 @@ export const CalendarWidget = {
           <div v-for="td in filteredTodos.slice(0, 3)" :key="td.id" class="wcal-todo-item" style="justify-content:space-between;">
             <label style="display:flex;align-items:center;gap:6px;min-width:0;cursor:pointer;flex:1;">
               <input type="checkbox" :checked="td.done" @change="toggleTodoDone(td)" />
-              <span :class="{ done: td.done }" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ td.remind ? '⏰ ' : '' }}{{ td.title }}</span>
+              <span :class="{ done: td.done }" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><MacSymbol v-if="td.remind" name="bell" :size="11" /> {{ td.title }}</span>
             </label>
             <button class="icon-btn" title="删除待办" @click="deleteWidgetTodo(td.id)"><MacSymbol name="close" :size="13" /></button>
           </div>

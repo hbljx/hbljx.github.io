@@ -1,5 +1,7 @@
 // Monochrome controls inherit the foreground color, including in selected rows.
 const symbols = {
+  download: 'M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4',
+  options: 'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
   bluetooth: 'M6 7l12 10-6 5V2l6 5L6 17',
   battery: 'M4 6h13q2 0 2 2v8q0 2-2 2H4q-2 0-2-2V8q0-2 2-2ZM22 10v4M5.5 9.5h8v5h-8z',
   text: 'M3 7V4h13v3M9.5 4v16M6 20h7m1-7v-2h8v2m-4-2v9m-2 0h4',

@@ -258,3 +258,37 @@ ol.dialog-message { padding-left: 18px; }
   .dialog-content { padding: 18px 16px 16px; }
   .cc-toggle { padding: 9px 6px; gap: 6px; }
 }
+
+/* Keep menu-bar search above the active window. */
+.mac-dialog.spotlight {
+  width: min(590px, 100vw - 24px);
+  margin-block: min(20vh, 148px) auto;
+  max-height: calc(100% - min(20vh, 148px) - 12px);
+}
+.spotlight .dialog-content { padding: 0; }
+.spotlight .dialog-title { display: none; }
+.spotlight .hero-search-container { width: 100%; margin: 0; }
+.spotlight .hero-search-pill {
+  height: 54px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.spotlight .hero-search-pill svg { stroke: var(--text-secondary); }
+.spotlight .hero-search-input { color: var(--text-primary); caret-color: var(--accent-blue); font-size: 18px; }
+.spotlight .hero-search-input::placeholder { color: var(--text-secondary); }
+.spotlight .hero-search-results {
+  position: static;
+  max-height: min(416px, 58vh);
+  border: 0;
+  border-top: 1px solid var(--border-subtle);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (max-width: 580px) {
+  .toast-stack { top: auto; bottom: calc(var(--dock-bottom) + var(--dock-height) + 10px); }
+}

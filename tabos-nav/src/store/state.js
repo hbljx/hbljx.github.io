@@ -256,6 +256,11 @@ export function syncSettingsToDOM() {
 export const activeWindow = computed(() => state.windows.reduce((top, win) =>
   !win.minimized && !win.minimizing && (!top || win.zIndex > top.zIndex) ? win : top, null));
 
+export function openAddModal(mode) {
+  state.contextMenu.visible = false;
+  Object.assign(state.addBookmarkModal, { mode, title: '', url: 'https://', glyph: '', visible: true });
+}
+
 export function openApp(appId, options = {}) {
   state.activeTopMenu = null;
   state.contextMenu.visible = false;

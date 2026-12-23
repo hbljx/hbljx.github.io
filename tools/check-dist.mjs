@@ -81,7 +81,27 @@ try {
       await frame.getByRole('button', { name: '设置', exact: true }).click();
       await frame.locator('.settings-layout .app-sidebar').getByText('践行').waitFor();
       await frame.locator('.settings-layout .app-main-pane').getByText('Mac OS', { exact: true }).waitFor();
-      await frame.locator('.tl-close').click();
+      const settings = frame.locator('.app-window.is-active[data-app="settings"]');
+      assert.equal(await settings.locator('.win-traffic-lights button').count(), 3);
+      await settings.locator('.tl-max').click();
+      await frame.locator('.app-window.is-maximized').waitFor();
+      await frame.getByRole('button', { name: '显示', exact: true }).click();
+      await frame.locator('.menubar-dropdown').getByText('显示与网格…').click();
+      const gridDialog = frame.getByRole('dialog', { name: '显示与网格' });
+      await gridDialog.waitFor();
+      assert(await gridDialog.evaluate(dialog => dialog.matches(':modal') && dialog.contains(document.activeElement)));
+      await page.keyboard.press('Escape');
+      await gridDialog.waitFor({ state: 'detached' });
+      await settings.locator('.tl-max').click();
+      await settings.locator('.tl-min').click();
+      await frame.locator('.app-window').waitFor({ state: 'hidden' });
+      await frame.getByRole('button', { name: '在程序坞打开设置' }).click();
+      await settings.getByRole('button', { name: '恢复默认桌面图标布局' }).click();
+      const confirm = frame.getByRole('alertdialog');
+      await confirm.waitFor();
+      assert(await confirm.getByRole('button', { name: '取消' }).evaluate(button => button === document.activeElement));
+      await page.keyboard.press('Escape');
+      await settings.locator('.tl-close').click();
       const swipe = async (from, to, expected) => {
         await page.mouse.move(from, 115);
         await page.mouse.down();

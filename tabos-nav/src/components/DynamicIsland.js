@@ -59,7 +59,13 @@ export const DynamicIsland = {
       return { bj: fmt(8), ld: fmt(0), syd: fmt(11) };
     });
 
+    function closeMenus() {
+      state.contextMenu.visible = state.showControlCenter = state.showBatteryPopover = false;
+      state.activeTopMenu = null;
+    }
+
     function onIslandLeftClick() {
+      closeMenus();
       if (state.islandMode === 'collapsed') {
         state.islandMode = 'pages';
       } else if (state.islandMode === 'pages') {
@@ -68,6 +74,7 @@ export const DynamicIsland = {
     }
 
     function onIslandRightClick(e) {
+      closeMenus();
       e.preventDefault();
       state.islandMode = state.islandMode === 'overview' ? 'collapsed' : 'overview';
     }

@@ -8,6 +8,7 @@ import { state, notify } from '../store/state.js';
 import { storePut } from '../store/db.js';
 
 export const CalculatorApp = {
+  components: { MacSymbol },
   setup() {
     const display = ref('0');
     const expr = ref('');
@@ -78,14 +79,65 @@ export const CalculatorApp = {
         <button v-for="k in keys" :key="k" @click="press(k)"
           :aria-label="k === 'AC' ? '全部清除' : k === '⌫' ? '退格' : k"
           :class="{ operator: ['÷','×','−','+','='].includes(k), utility: ['AC','%','⌫'].includes(k) }">
-          {{ k }}
+          <MacSymbol v-if="k === '⌫'" name="backspace" :size="24" />
+          <template v-else>{{ k }}</template>
         </button>
       </div>
     </div>
   `
 };
 
+const RecordingPlayer = {
+  components: { MacSymbol },
+  props: { src: String, title: String },
+  setup() {
+    const player = ref(null);
+    const playing = ref(false);
+    const showOptions = ref(false);
+    const speed = ref(1);
+    const volume = ref(1);
+    const position = ref(0);
+    const duration = ref(0);
+    function sync() {
+      const audio = player.value;
+      playing.value = !audio.paused;
+      position.value = audio.currentTime;
+      duration.value = Number.isFinite(audio.duration) ? audio.duration : 0;
+    }
+    async function toggle() {
+      if (playing.value) player.value.pause();
+      else {
+        try { await player.value.play(); }
+        catch { notify('无法播放此录音'); }
+      }
+    }
+    return { player, playing, position, duration, sync, toggle, showOptions, speed, volume };
+  },
+  template: `
+    <div class="media-progress recording-player">
+      <audio ref="player" :src="src" :volume="volume" :playbackRate="speed" @play="sync" @pause="sync" @durationchange="sync" @timeupdate="sync"></audio>
+      <button class="icon-btn" :aria-label="playing ? '暂停录音回放' : '播放录音'" @click="toggle">
+        <MacSymbol :name="playing ? 'pause' : 'play'" />
+      </button>
+      <input type="range" v-slider aria-label="录音回放进度" min="0" step="0.1" :max="duration || 1"
+        :disabled="!duration" :value="position" @input="player.currentTime = $event.target.valueAsNumber" />
+      <span>{{ Math.floor(position / 60) }}:{{ String(Math.floor(position % 60)).padStart(2, '0') }}</span>
+      <button class="icon-btn" title="回放选项" :aria-expanded="showOptions" @click="showOptions = !showOptions">
+        <MacSymbol name="options" />
+      </button>
+      <a class="icon-btn" :href="src" :download="title" title="下载录音" aria-label="下载录音"><MacSymbol name="download" /></a>
+    </div>
+    <div v-if="showOptions" class="recording-options">
+      <label class="media-progress">音量<input type="range" v-slider min="0" max="1" step="0.01" v-model.number="volume" /></label>
+      <div class="pill-tabs" role="group" aria-label="回放速度">
+        <button v-for="n in [0.5, 1, 1.5, 2]" :key="n" :class="{ active: speed === n }" :aria-pressed="speed === n" @click="speed = n">{{ n }}×</button>
+      </div>
+    </div>
+  `
+};
+
 export const RecorderApp = {
+  components: { RecordingPlayer },
   setup() {
     const recTab = ref('all');
     const recording = ref(false);
@@ -210,7 +262,7 @@ export const RecorderApp = {
               <span>{{ r.title }}</span><span style="font-size:12px;color:var(--text-secondary);">{{ r.duration }}</span>
             </div>
             <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px;">{{ r.date }}</div>
-            <audio v-if="r.audioUrl" :src="r.audioUrl" controls style="width:100%;height:30px;margin-top:8px;"></audio>
+            <RecordingPlayer v-if="r.audioUrl" :src="r.audioUrl" :title="r.title" />
           </div>
         </div>
       </div>

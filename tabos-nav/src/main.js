@@ -243,5 +243,6 @@ function updateSlider(el) {
 }
 
 createApp(App)
-  .directive('slider', { mounted: updateSlider, updated: updateSlider })
+  // v-model applies the initial input value in its own mounted hook.
+  .directive('slider', { mounted: el => queueMicrotask(() => updateSlider(el)), updated: updateSlider })
   .mount('#app');

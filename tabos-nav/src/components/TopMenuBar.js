@@ -1,14 +1,19 @@
 /**
- * Top Menu Bar (Exact ios.25pan.com 28px transparent bar & verbatim SVGs)
+ * Desktop menu bar
  */
 import { computed, nextTick, ref } from '../../vendor/vue.esm-browser.prod.js';
-import { state, activeWindow, openApp, focusWindow, notify } from '../store/state.js';
+import { state, activeWindow, openApp, openAddModal, focusWindow } from '../store/state.js';
+
+import { HeroClockSearch } from './HeroClockSearch.js';
+import { MacDialog } from './Dialogs.js';
 
 export const TopMenuBar = {
+  components: { HeroClockSearch, MacDialog },
   setup() {
     const activeAppTitle = computed(() => activeWindow.value?.title || '访达');
     const menuLeft = ref(12);
     const dropdown = ref(null);
+    const searchOpen = ref(false);
     let invoker;
     function keyMenu(e) {
       if (e.key === 'Escape' && state.activeTopMenu) {
@@ -23,7 +28,7 @@ export const TopMenuBar = {
       e.preventDefault();
       if (trigger && !trigger.classList.contains('is-active')) trigger.click();
       nextTick(() => {
-        const items = [...(dropdown.value?.querySelectorAll('button:enabled') || [])];
+        const items = [...(dropdown.value?.querySelectorAll('button:enabled') || [])].filter(item => item.offsetWidth);
         const index = items.indexOf(document.activeElement);
         const step = e.key === 'ArrowDown' ? 1 : -1;
         items[index < 0 ? (step > 0 ? 0 : items.length - 1) : (index + step + items.length) % items.length]?.focus();
@@ -46,6 +51,9 @@ export const TopMenuBar = {
         items: [
           { label: '系统设置…', action: () => openApp('settings', { settingsTab: 'wallpaper' }) },
           { label: '锁屏', action: () => openApp('lockscreen') },
+          { label: '添加网址书签…', compact: true, action: () => openAddModal('bookmark') },
+          { label: '新建文件夹…', compact: true, action: () => openAddModal('folder') },
+          { label: '显示与网格…', compact: true, action: () => { state.displayGridModal = true; } },
           { divider: true },
           { label: '任务管理器', action: () => openApp('taskmgr') },
           { label: state.editJiggleMode ? '完成图标整理' : '整理图标', action: () => { state.editJiggleMode = !state.editJiggleMode; } },
@@ -110,14 +118,6 @@ export const TopMenuBar = {
       }
     }));
 
-    function openAddModal(mode) {
-      state.addBookmarkModal.mode = mode;
-      state.addBookmarkModal.title = '';
-      state.addBookmarkModal.url = 'https://';
-      state.addBookmarkModal.glyph = '';
-      state.addBookmarkModal.visible = true;
-    }
-
     function toggleMenu(key, e) {
       invoker = e.currentTarget;
       menuLeft.value = Math.max(6, invoker.getBoundingClientRect().left);
@@ -136,14 +136,17 @@ export const TopMenuBar = {
     }
 
     function focusSearch() {
-      const el = document.getElementById('tabos-hero-search-input');
-      if (el) el.focus();
-      else notify('搜索', '当前处于窗口全屏，返回桌面即可使用全局搜索');
+      state.activeTopMenu = null;
+      state.showControlCenter = state.showBatteryPopover = false;
+      state.contextMenu.visible = false;
+      state.islandMode = 'collapsed';
+      if (activeWindow.value) searchOpen.value = true;
+      else document.getElementById('tabos-hero-search-input')?.focus();
     }
 
     function toggleAiIsland() {
       state.activeTopMenu = null;
-      state.showBatteryPopover = false;
+      state.contextMenu.visible = state.showBatteryPopover = false;
       state.islandMode = state.islandMode === 'assistant' ? 'collapsed' : 'assistant';
       state.showControlCenter = false;
     }
@@ -152,6 +155,7 @@ export const TopMenuBar = {
       state.activeTopMenu = null;
       state.showBatteryPopover = false;
       state.contextMenu.visible = false;
+      state.islandMode = 'collapsed';
       state.showControlCenter = !state.showControlCenter;
     }
 
@@ -159,6 +163,7 @@ export const TopMenuBar = {
       state.activeTopMenu = null;
       state.showControlCenter = false;
       state.contextMenu.visible = false;
+      state.islandMode = 'collapsed';
       state.showBatteryPopover = !state.showBatteryPopover;
     }
 
@@ -193,7 +198,7 @@ export const TopMenuBar = {
       state,
       activeAppTitle,
       formattedTopDateTime,
-      menuConfigs, menuLeft, dropdown, keyMenu,
+      menuConfigs, menuLeft, dropdown, keyMenu, searchOpen,
       toggleMenu,
       runMenuItem,
       focusSearch,
@@ -206,7 +211,7 @@ export const TopMenuBar = {
   template: `
     <header class="top-menubar" @click.stop @keydown="keyMenu">
       <div class="menubar-left">
-        <button class="menubar-btn" style="padding:0 6px;" :class="{ 'is-active': state.activeTopMenu === 'system' }" aria-haspopup="true" :aria-expanded="state.activeTopMenu === 'system'" @click="toggleMenu('system', $event)" @mouseenter="state.activeTopMenu && state.activeTopMenu !== 'system' && toggleMenu('system', $event)" title="Mac OS 系统菜单">
+        <button class="menubar-btn" style="padding:0 6px;" :class="{ 'is-active': state.activeTopMenu === 'system' }" aria-haspopup="true" :aria-expanded="state.activeTopMenu === 'system'" @click="toggleMenu('system', $event)" @pointerenter="$event.pointerType === 'mouse' && state.activeTopMenu && state.activeTopMenu !== 'system' && toggleMenu('system', $event)" title="Mac OS 系统菜单">
           <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
             <path fill="currentColor" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
           </svg>
@@ -215,7 +220,7 @@ export const TopMenuBar = {
         <button v-for="(label, key) in { storage: '存储', edit: '编辑', view: '显示', go: '前往', window: '窗口', help: '帮助' }"
           :key="key" class="menubar-btn" :class="{ 'is-active': state.activeTopMenu === key }"
           aria-haspopup="true" :aria-expanded="state.activeTopMenu === key"
-          @click="toggleMenu(key, $event)" @mouseenter="state.activeTopMenu && state.activeTopMenu !== key && toggleMenu(key, $event)">
+          @click="toggleMenu(key, $event)" @pointerenter="$event.pointerType === 'mouse' && state.activeTopMenu && state.activeTopMenu !== key && toggleMenu(key, $event)">
           {{ label }}
         </button>
       </div>
@@ -273,7 +278,7 @@ export const TopMenuBar = {
       >
         <template v-for="(item, idx) in menuConfigs[state.activeTopMenu].items" :key="idx">
           <div v-if="item.divider" class="menu-divider"></div>
-          <button v-else class="menu-item" :disabled="item.disabled" :class="{ 'is-disabled': item.disabled }" @click="runMenuItem(item)">
+          <button v-else class="menu-item" :disabled="item.disabled" :class="{ 'is-disabled': item.disabled, 'compact-only': item.compact }" @click="runMenuItem(item)">
             <span>{{ item.label }}</span>
             <span v-if="item.shortcut" class="menu-shortcut">{{ item.shortcut }}</span>
           </button>
@@ -290,5 +295,8 @@ export const TopMenuBar = {
         <button class="menu-item" @click="state.showBatteryPopover=false; openApp('settings', { settingsTab: 'battery' })">电池偏好设置…</button>
       </div>
     </header>
+    <MacDialog v-if="searchOpen" class="spotlight" title="搜索" @dismiss="searchOpen = false">
+      <HeroClockSearch spotlight @done="searchOpen = false" />
+    </MacDialog>
   `
 };

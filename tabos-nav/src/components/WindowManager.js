@@ -1,7 +1,4 @@
-/**
- * WindowManager Component:
- * Renders all open macOS 26 / 27 Liquid Glass windows with traffic lights, dragging, resizing & genie minimization.
- */
+// One stacking context keeps every application below the menu bar and Dock.
 import {
   state,
   activeWindow,
