@@ -115,7 +115,9 @@ export default {
       upstream.searchParams.set('apikey', key);
       const response = await fetch(upstream, {
         method: 'GET', headers: { Accept: 'application/json' },
-        redirect: 'error', cache: 'no-store', signal: controller.signal
+        // On compatibility date 2026-05-15, 'error' throws before fetch.
+        // Never follow a redirect. The response.ok check below rejects 3xx.
+        redirect: 'manual', cache: 'no-store', signal: controller.signal
       });
       if (response.status === 429) return fail(429);
       if (!response.ok || !response.headers.get('Content-Type')?.toLowerCase().includes('application/json')) {

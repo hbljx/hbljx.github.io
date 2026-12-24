@@ -18,6 +18,7 @@ async function check(path, status, { origin = env.SITE, bindings, upstream } = {
   globalThis.fetch = async (...args) => {
     calls.push(new Request(...args));
     if (upstream instanceof Error) throw upstream;
+    if (upstream instanceof Response) return upstream;
     return Response.json(upstream ?? {});
   };
   try {
@@ -34,7 +35,7 @@ async function check(path, status, { origin = env.SITE, bindings, upstream } = {
       assert.equal(url.origin, 'https://api.chksz.com');
       assert.equal(url.pathname, input.pathname);
       assert.equal(call.method, 'GET');
-      assert.notEqual(call.redirect, 'follow');
+      assert.equal(call.redirect, 'manual', 'Worker must reject redirects on the configured compatibility date');
       assert.equal(url.searchParams.get('type'), 'json');
       assert.equal(url.searchParams.get('apikey'), env.MUSIC_API_KEY);
       for (const [key, value] of input.searchParams) {
@@ -82,6 +83,7 @@ for (const path of [qq + '&apikey=override', 'qq_music?id=123', kugou + '&n=0', 
   await check(path, 400);
 }
 await check(qq, 502, { upstream: new Error(privateFields.url) });
+await check(qq, 502, { upstream: Response.redirect(privateFields.url, 302) });
 await check(qq, 502, { upstream: { code: 200, list: [{ ...meta, mid: 'valid', singer: env.MUSIC_API_KEY }] } });
 await check(kugou, 502, { upstream: { code: 500, msg: privateFields.lrc } });
 console.log('Music catalog OK: both providers, metadata filtering, origin, parameters, limits and errors.');
