@@ -2,7 +2,7 @@
  * SettingsApp (设置 — Mac OS system preferences with 5-tab Liquid Glass tuning)
  * & WallpaperApp (壁纸中心 — dynamic/static themes, custom URL & local image upload)
  */
-import { ref, computed, onMounted } from '../../vendor/vue.esm-browser.prod.js';
+import { ref, computed, onMounted, watch } from '../../vendor/vue.esm-browser.prod.js';
 import {
   state,
   notify,
@@ -10,7 +10,7 @@ import {
   isAutoApiWallpaper,
   refreshAutoWallpaper
 } from '../store/state.js';
-import { getStorageQuotaInfo } from '../store/db.js';
+import { AboutDevice } from './AboutDevice.js';
 import { PRESET_WALLPAPERS } from '../data/defaults.js';
 import { MacSymbol } from '../components/MacSymbol.js';
 import { confirmAction } from '../components/Dialogs.js';
@@ -89,18 +89,19 @@ const WallpaperGallery = {
 };
 
 export const SettingsApp = {
-  components: { MacSymbol, WallpaperGallery },
+  components: { MacSymbol, WallpaperGallery, AboutDevice },
   setup() {
     const tab = computed({
       get: () => state.settingsInitialTab || 'about',
       set: (value) => { state.settingsInitialTab = value; }
     });
     const displaySubTab = ref('glass'); // 'general' | 'window' | 'desktop' | 'glass' | 'perf'
-    const storageInfo = ref({ usedMB: '11.2', quotaGB: '132.1', availGB: '132.1' });
-
-    onMounted(async () => {
-      storageInfo.value = await getStorageQuotaInfo();
-    });
+    const sidebar = ref(null);
+    function revealTab() {
+      sidebar.value?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    onMounted(revealTab);
+    watch(tab, revealTab, { flush: 'post' });
 
     async function resetGlassDefaults() {
       if (!await confirmAction({
@@ -136,16 +137,11 @@ export const SettingsApp = {
       notify('桌面布局已恢复', '已还原默认工作区和桌面图标');
     }
 
-    const platformName = window.navigator?.platform || 'Windows / Desktop Web';
-    const cpuCores = window.navigator?.hardwareConcurrency || 8;
-
     return {
       state,
       tab,
+      sidebar,
       displaySubTab,
-      storageInfo,
-      platformName,
-      cpuCores,
       PRESET_WALLPAPERS,
       sections,
       sectionTitle: computed(() => sections.flatMap(group => group.items).find(([id]) => id === tab.value)?.[1]),
@@ -165,7 +161,7 @@ export const SettingsApp = {
   },
   template: `
     <div class="app-split-layout settings-layout">
-      <aside class="app-sidebar">
+      <aside class="app-sidebar" ref="sidebar">
         <button class="settings-profile" @click="tab = 'about'">
           <span class="system-avatar" aria-hidden="true">{{ state.user.username[0] }}</span>
           <span><strong>{{ state.user.username }}</strong><small>Mac OS</small></span>
@@ -184,37 +180,7 @@ export const SettingsApp = {
       <main :key="tab" class="app-main-pane">
         <h2 v-if="tab !== 'about'" class="system-heading">{{ sectionTitle }}</h2>
         <!-- 1. 关于本机 -->
-        <template v-if="tab === 'about'">
-          <header class="settings-about">
-            <div class="settings-monitor" aria-hidden="true">
-              <img :src="preview" alt="" @error="$event.target.hidden = true" @load="$event.target.hidden = false" />
-            </div>
-            <h2>Mac OS</h2>
-            <p>液态玻璃导航桌面 · 版本 1.0.6</p>
-          </header>
-
-          <div class="glass-panel-card">
-            <div style="font-weight:700;margin-bottom:8px;">设备与系统信息</div>
-            <div class="setting-row"><span>页面框架</span><span>Vue 3.5</span></div>
-            <div class="setting-row"><span>操作系统平台</span><span>{{ platformName }}</span></div>
-            <div class="setting-row"><span>逻辑处理器核心</span><span>{{ cpuCores }} 核</span></div>
-            <div class="setting-row"><span>构建版本</span><span>2026.06.06.1057</span></div>
-          </div>
-
-          <div class="glass-panel-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;font-weight:700;margin-bottom:8px;flex-wrap:wrap;">
-              <span>浏览器本地存储空间</span>
-              <span>已使用 {{ storageInfo.usedMB }} MB / 共 {{ storageInfo.quotaGB }} GB</span>
-            </div>
-            <div style="height:8px;border-radius:999px;background:var(--surface-input);overflow:hidden;">
-              <div :style="{width: (storageInfo.usedMB / (storageInfo.quotaGB * 1024) * 100) + '%'}" style="height:100%;background:var(--accent-blue);border-radius:999px;"></div>
-            </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;">
-              <span style="font-size:12px;color:var(--text-secondary);">可用空间 {{ storageInfo.availGB }} GB</span>
-              <button class="apple-btn secondary" @click="resetDefaultDesktop">恢复默认桌面图标布局</button>
-            </div>
-          </div>
-        </template>
+        <AboutDevice v-if="tab === 'about'" :preview="preview" @reset="resetDefaultDesktop" />
 
         <!-- 2. 显示与亮度 (5 Sub-Tabs: 常用 / 窗口 / 桌面 / 玻璃 / 性能) -->
         <template v-else-if="tab === 'display'">

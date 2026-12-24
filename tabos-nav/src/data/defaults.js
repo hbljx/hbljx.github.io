@@ -211,9 +211,9 @@ export const DEFAULT_PAGES = [
         h: 1,
         children: [
           { id: 'm-linuxdo', title: 'LinuxDo', kind: 'link', url: 'https://linux.do', iconKey: 'miscLinuxDo' },
-          { id: 'm-52pojie', title: '吾爱破解', kind: 'link', url: 'https://www.52pojie.cn', iconKey: 'misc52Pojie' },
+          { id: 'm-448', title: '448刷步数', kind: 'link', url: 'https://bs.yanwan.store/run4/', iconKey: 'misc448' },
           { id: 'm-v2ex', title: 'V2EX', kind: 'link', url: 'https://www.v2ex.com/', iconKey: 'miscV2ex' },
-          { id: 'm-fuun', title: 'FUUN.FUN - 奇趣网站收藏家', kind: 'link', url: 'https://fuun.fun', iconKey: 'miscFuun' }
+          { id: 'm-tophub', title: '今日热榜', kind: 'link', url: 'https://tophub.today/', iconKey: 'miscTopHub' }
         ]
       },
       {

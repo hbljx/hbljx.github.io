@@ -1,5 +1,10 @@
 // Monochrome controls inherit the foreground color, including in selected rows.
 const symbols = {
+  chip: 'M7 5h10q2 0 2 2v10q0 2-2 2H7q-2 0-2-2V7q0-2 2-2ZM9 9h6v6H9ZM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3',
+  globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2c-5.7 5.4-5.7 14.6 0 20 5.7-5.4 5.7-14.6 0-20Z',
+  drive: 'M2 14l2.6-8Q5 4.5 7 4.5h10q2 0 2.4 1.5l2.6 8M5 12h14q3 0 3 3v2q0 3-3 3H5q-3 0-3-3v-2q0-3 3-3ZM6 16h.1M10 16h.1',
+  browser: 'M6 3.5h12q4 0 4 4v9q0 4-4 4H6q-4 0-4-4v-9q0-4 4-4ZM2 9h20M6 6.3h.1m3.4 0h.1',
+  shield: 'M12 2Q8 4.5 3.5 5v6c0 4.5 3.5 8.6 8.5 11 5-2.4 8.5-6.5 8.5-11V5Q16 4.5 12 2Zm-4 10 3 3 5-6',
   grid: 'M5 3h4q1 0 1 1v5q0 1-1 1H4q-1 0-1-1V4q0-1 2-1ZM15 3h5q1 0 1 1v5q0 1-1 1h-5q-1 0-1-1V4q0-1 1-1ZM4 14h5q1 0 1 1v5q0 1-1 1H4q-1 0-1-1v-5q0-1 1-1ZM15 14h5q1 0 1 1v5q0 1-1 1h-5q-1 0-1-1v-5q0-1 1-1Z',
   rows: 'M4 5.5h.1m4.4 0H21M4 12h.1m4.4 0H21M4 18.5h.1m4.4 0H21',
   code: 'm7 6-5 6 5 6m10-12 5 6-5 6M14 4l-4 16',

@@ -104,16 +104,10 @@ export async function storeDelete(storeName, id) {
 }
 
 export async function getStorageQuotaInfo() {
-  if (navigator.storage && navigator.storage.estimate) {
-    try {
-      const est = await navigator.storage.estimate();
-      const usedMB = ((est.usage || 0) / (1024 * 1024)).toFixed(1);
-      const quotaGB = ((est.quota || 128 * 1024 * 1024 * 1024) / (1024 * 1024 * 1024)).toFixed(1);
-      const availGB = Math.max(0, Number(quotaGB) - Number(usedMB) / 1024).toFixed(1);
-      return { usedMB, quotaGB, availGB };
-    } catch {
-      // fallback
-    }
-  }
-  return { usedMB: '11.2', quotaGB: '132.1', availGB: '132.1' };
+  // Estimates belong to this origin. Either field can be missing or zero.
+  const [estimate, persisted] = await Promise.allSettled([
+    Promise.resolve().then(() => navigator.storage?.estimate?.()),
+    Promise.resolve().then(() => navigator.storage?.persisted?.())
+  ]);
+  return { ...estimate.value, persisted: persisted.value };
 }

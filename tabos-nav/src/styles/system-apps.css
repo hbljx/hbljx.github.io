@@ -43,24 +43,69 @@
   box-shadow: inset 0 1px 0 #ffffff42, 0 1px 2px #0002;
 }
 
+.about-device {
+  max-width: 720px;
+  margin: 0 auto;
+  font-family: var(--font-family-system);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  --about-blue: color-mix(in srgb, var(--accent-blue) 75%, var(--text-primary));
+}
+.about-toolbar, .about-section-heading, .about-brand, .about-actions, .about-location {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+}
+.about-toolbar h2 { font-size: 19px; font-weight: 650; letter-spacing: -.02em; }
+.about-search, .about-refresh {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  background: var(--surface-card);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
+  border-radius: 9px;
+}
+.about-search {
+  color: var(--text-secondary);
+  margin-left: auto;
+  width: min(43%, 172px);
+  padding: 0 9px;
+  gap: 6px;
+}
+.about-search:focus-within { box-shadow: 0 0 0 2px var(--focus-ring); }
+.about-search input {
+  min-width: 0;
+  flex: 1;
+  font-size: 12.5px;
+  outline: none;
+  border: 0;
+  color: var(--text-primary);
+  background: none;
+}
+.about-search input::placeholder { color: var(--text-muted); }
+.about-refresh { width: 30px; border-radius: 50%; }
+.about-refresh:hover { background: var(--surface-card-hover); }
 .settings-about {
   display: grid;
   justify-items: center;
-  padding: 9px 0 20px;
-  gap: 3px;
+  padding: 4px 8px 0;
+  text-align: center;
+  overflow-wrap: anywhere;
 }
 
-.settings-about h2 { font-size: 23px; letter-spacing: -.4px; }
-.settings-about p { color: var(--text-secondary); font-size: 12px; }
+.settings-about h3 { font-size: 22px; letter-spacing: -.025em; font-weight: 650; }
+.settings-about p { color: var(--text-secondary); font-size: 13px; }
 .settings-monitor {
   position: relative;
-  width: 114px;
-  height: 72px;
-  margin-bottom: 17px;
-  border-radius: 7px;
+  width: 134px;
+  height: 80px;
+  margin: 5px 0 24px;
+  border-radius: 6px;
   background: linear-gradient(150deg, #8dcaed, #2178c4 40%, #5044a8);
-  border: 4px solid #19191d;
-  box-shadow: 0 0 0 1px #b4b6bb, 0 4px 8px #0002;
+  border: 4px solid #101014;
+  box-shadow: 0 0 0 1px #b4b6bb, 0 6px 15px #0003;
 }
 
 .settings-monitor img {
@@ -70,13 +115,114 @@
   object-fit: cover;
 }
 
-.settings-monitor::after {
+.settings-monitor:not(.phone, .tablet)::after {
   content: "";
   position: absolute;
-  inset: calc(100% + 4px) 30% auto;
-  background: linear-gradient(#74777b, #d9dbde 82%, #a4a7aa 86%);
-  height: 13px;
-  clip-path: polygon(24% 0, 76% 0, 80% 77%, 100% 88%, 100% 100%, 0 100%, 0 88%, 20% 77%);
+  inset: calc(100% + 5px) 33% auto;
+  background: linear-gradient(#666970, #dbdce0 70%, #e5e6eb 83%, #94969b 89%);
+  height: 16px;
+  clip-path: polygon(21% 0, 79% 0, 80% 62%, 100% 86%, 100% 100%, 0 100%, 0 86%, 20% 62%);
+}
+.settings-monitor:is(.phone,.tablet) {
+  width: 70px;
+  height: 94px;
+  margin-bottom: 10px;
+  border-radius: 9px;
+  border-width: 3px;
+}
+.settings-monitor.phone { width: 47px; border-radius: 11px; }
+.settings-monitor:is(.phone,.tablet) img { border-radius: 6px; }
+.settings-monitor.phone::before {
+  content: "";
+  position: absolute;
+  inset: 2px 34% auto;
+  height: 4px;
+  border-radius: 5px;
+  background: #101014;
+}
+.about-section-heading { min-height: 30px; margin: 12px 3px 3px; }
+.about-section-heading h3 { font-size: 13px; font-weight: 600; }
+.about-section-heading button { color: var(--about-blue); font-size: 12px; padding: 6px 0 6px 8px; }
+.about-section-heading button:hover { text-decoration: underline; }
+.about-list {
+  background: var(--surface-card);
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+.about-item + .about-item::before {
+  display: block;
+  content: "";
+  margin-left: 49px;
+  border-top: 1px solid var(--border-subtle);
+}
+.about-summary {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 25px auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  min-height: 46px;
+  text-align: left;
+  font-size: 13.5px;
+  font-weight: 500;
+  outline-offset: -3px;
+}
+.about-summary:disabled { opacity: 1; }
+.about-summary:enabled:hover { background: var(--surface-card); }
+.about-summary .settings-tile { width: 25px; border-radius: 7px; }
+.about-value {
+  text-align: right;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 400;
+}
+.about-summary > svg { color: var(--text-muted); stroke-width: 2.6; }
+.about-summary[aria-expanded="true"] > svg { transform: rotate(90deg); }
+.about-details { padding: 0 16px 10px 49px; }
+.about-details dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: baseline;
+  gap: 12px;
+  border-top: 1px solid var(--border-subtle);
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.about-details dd { text-align: right; color: var(--text-secondary); }
+.about-details meter { width: 100%; height: 13px; margin: 0 0 7px; }
+.about-details meter::-webkit-meter-optimum-value { background: var(--accent-blue); }
+.about-note { color: var(--text-secondary); font-size: 12px; line-height: 1.55; }
+.about-details p { padding: 4px 0; }
+.about-location, .about-actions, .about-brand { flex-wrap: wrap; }
+.about-footer > p { display: flex; align-items: center; gap: 5px; margin: 12px 3px 22px; }
+.about-footer .about-list { padding: 12px 15px; }
+.about-brand { justify-content: flex-start; }
+.about-brand span { margin-left: auto; color: var(--text-secondary); }
+.about-build { margin-top: 3px; }
+.about-actions { margin: 12px 2px 6px; }
+.about-actions button { margin-left: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .about-summary > svg { transition: transform .18s ease; }
+  .about-refresh:active svg { transform: rotate(-70deg); }
+  .about-refresh svg { transition: transform .2s ease; }
+}
+@container split-window (max-width: 500px) {
+  .about-device { padding: 2px 4px; }
+  .about-toolbar h2 { font-size: 17px; }
+  .settings-about { padding-top: 10px; }
+  .settings-about h3 { font-size: 20px; }
+  .about-summary { padding-inline: 11px; gap: 8px; min-height: 48px; }
+  .about-value { font-size: 12px; }
+  .about-item + .about-item::before { margin-left: 44px; }
+  .about-details { padding-inline: 13px; }
+  .about-actions button, .about-location button { min-height: 36px; }
 }
 
 .settings-layout .setting-row { flex-wrap: wrap; gap: 8px 14px; }

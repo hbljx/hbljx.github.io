@@ -345,15 +345,9 @@ export const FOLDER_MINI_ICONS = {
     <path d="M15,28 A17,17 0 0,1 49,28 Z" fill="#f59e0b"/>
     <path d="M16,36 A17,17 0 0,0 48,36 Z" fill="#f8fafc"/>
   </svg>`,
-  misc52Pojie: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-    <rect width="64" height="64" rx="14" fill="#be1e2d"/>
-    <text x="19" y="26" text-anchor="middle" fill="#fff" font-size="16" font-weight="800">破</text>
-    <text x="45" y="26" text-anchor="middle" fill="#fff" font-size="16" font-weight="800">吾</text>
-    <text x="19" y="49" text-anchor="middle" fill="#fecdd3" font-size="16" font-weight="800">解</text>
-    <text x="45" y="49" text-anchor="middle" fill="#fecdd3" font-size="16" font-weight="800">爱</text>
-  </svg>`,
+  misc448: '<img src="../navigation/icons/site-1aq5ki3.png" alt="" draggable="false" />',
   miscV2ex: '<img src="../navigation/icons/site-98pgyg.png" alt="" draggable="false" />',
-  miscFuun: '<img src="../navigation/icons/fuun.png" alt="" draggable="false" />'
+  miscTopHub: '<img src="../navigation/icons/site-1kbacf0.png" alt="" draggable="false" />'
 };
 
 export function makeBrandIcon(label, bg1, bg2, glyph = '') {

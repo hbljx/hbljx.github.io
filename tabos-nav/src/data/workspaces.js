@@ -204,13 +204,13 @@ export function upgradeDesktopItems(items) {
     // Update only the original bookmarks, preserving user additions, deletions and order.
     if (item.id !== 'f-misc' || !Array.isArray(item.children)) continue;
     for (const [index, child] of item.children.entries()) {
-      if (child.id === 'm-greasy' && child.url === 'https://greasyfork.org/zh-CN') {
-        item.children[index] = { ...links.find(link => link.id === 'm-v2ex') };
-        changed = true;
-      } else if (child.id === 'm-fuun' && child.url === 'https://fuun.fun' && !child.iconKey) {
-        item.children[index] = { ...links.find(link => link.id === 'm-fuun'), title: child.title };
-        changed = true;
-      }
+      let replacementId;
+      if (child.id === 'm-greasy' && child.url === 'https://greasyfork.org/zh-CN') replacementId = 'm-v2ex';
+      else if (child.id === 'm-fuun' && child.url === 'https://fuun.fun') replacementId = 'm-tophub';
+      else if (child.id === 'm-52pojie' && child.url === 'https://www.52pojie.cn') replacementId = 'm-448';
+      else continue;
+      item.children[index] = { ...links.find(link => link.id === replacementId) };
+      changed = true;
     }
   }
   return changed;

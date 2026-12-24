@@ -147,6 +147,20 @@ try {
       await frame.locator('.settings-layout .app-main-pane').getByText('Mac OS', { exact: true }).waitFor();
       const settings = frame.locator('.app-window.is-active[data-app="settings"]');
       assert.equal(await settings.locator('.win-traffic-lights button').count(), 3);
+      const about = settings.locator('.about-device');
+      await about.getByRole('button', { name: '全部展开' }).click();
+      const hardware = about.locator('[data-info="hardware"]');
+      assert.equal(await hardware.getByText('可用逻辑处理器').evaluate(label => label.nextElementSibling.textContent),
+        await page.evaluate(() => String(navigator.hardwareConcurrency)));
+      const agent = about.getByText('用户代理（User Agent）');
+      assert(await agent.evaluate(label => label.nextElementSibling.textContent === navigator.userAgent));
+      assert.equal(await about.locator('[data-info="location"] dl').count(), 0, 'Expanding details must not reveal a location');
+      await about.getByRole('button', { name: '全部收起' }).click();
+      const infoSearch = about.getByRole('searchbox');
+      await infoSearch.fill('内存');
+      await hardware.getByText('设备内存（估算）').waitFor();
+      await infoSearch.press('Escape');
+      assert.equal(await about.locator('.about-details').count(), 0);
       await settings.locator('.tl-max').click();
       await frame.locator('.app-window.is-maximized').waitFor();
       await frame.getByRole('button', { name: '显示', exact: true }).click();
