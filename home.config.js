@@ -7,6 +7,6 @@ export default {
   // Public settings only. The optional endpoint is a deployed proxy, never an upstream URL.
   wallpaper: {endpoint:'', gallerySize:{scenery:6, beauty:4}, intervalMinutes:10},
   // Public Worker origin only. See backend/music/README.md.
-  music: {endpoint:''},
+  music: {endpoint:'https://li-music-catalog.adminofo.workers.dev/'},
   badge:true,
 };
