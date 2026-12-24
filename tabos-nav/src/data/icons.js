@@ -235,12 +235,30 @@ export const APP_ICONS = {
     <circle cx="29" cy="58" r="3.5" fill="#636366"/><circle cx="40" cy="58" r="3.5" fill="#636366"/><circle cx="51" cy="58" r="3.5" fill="#ff9f0a"/>
   </svg>`,
 
+  countdown: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="ic-cd-bg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0%" stop-color="#1e293b"/>
+        <stop offset="100%" stop-color="#0f172a"/>
+      </linearGradient>
+    </defs>
+    <rect width="80" height="80" rx="18" fill="url(#ic-cd-bg)"/>
+    <circle cx="40" cy="40" r="27" fill="none" stroke="rgba(56,189,248,0.2)" stroke-width="5.5"/>
+    <circle cx="40" cy="40" r="27" fill="none" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="116 170" transform="rotate(-90 40 40)"/>
+    <circle cx="40" cy="40" r="19" fill="none" stroke="rgba(52,211,153,0.2)" stroke-width="5.5"/>
+    <circle cx="40" cy="40" r="19" fill="none" stroke="#34d399" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="78 120" transform="rotate(-90 40 40)"/>
+    <circle cx="40" cy="40" r="11" fill="none" stroke="rgba(251,191,36,0.22)" stroke-width="5.5"/>
+    <circle cx="40" cy="40" r="11" fill="none" stroke="#fbbf24" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="44 70" transform="rotate(-90 40 40)"/>
+  </svg>`,
+
   wallet: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-    <rect width="80" height="80" rx="18" fill="#1c1c1e"/>
-    <rect x="13" y="17" width="54" height="22" rx="5" fill="#5ac8fa"/>
-    <rect x="13" y="24" width="54" height="22" rx="5" fill="#34c759"/>
-    <rect x="13" y="31" width="54" height="22" rx="5" fill="#ff9500"/>
-    <path d="M11,37 L69,37 L69,60 C69,63.5 66.2,66 63,66 L17,66 C13.8,66 11,63.5 11,60 Z" fill="#d8d4c8"/>
+    <rect width="80" height="80" rx="18" fill="#172033"/>
+    <circle cx="40" cy="40" r="27" fill="none" stroke="rgba(56,189,248,0.2)" stroke-width="5.5"/>
+    <circle cx="40" cy="40" r="27" fill="none" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="116 170" transform="rotate(-90 40 40)"/>
+    <circle cx="40" cy="40" r="19" fill="none" stroke="rgba(52,211,153,0.2)" stroke-width="5.5"/>
+    <circle cx="40" cy="40" r="19" fill="none" stroke="#34d399" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="78 120" transform="rotate(-90 40 40)"/>
+    <circle cx="40" cy="40" r="11" fill="none" stroke="rgba(251,191,36,0.22)" stroke-width="5.5"/>
+    <circle cx="40" cy="40" r="11" fill="none" stroke="#fbbf24" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="44 70" transform="rotate(-90 40 40)"/>
   </svg>`,
 
   trashEmpty: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
@@ -257,57 +275,6 @@ export const APP_ICONS = {
     <ellipse cx="40" cy="18" rx="22" ry="5.2" fill="rgba(140,145,156,0.45)" stroke="rgba(255,255,255,0.9)" stroke-width="1.4"/>
   </svg>`
 };
-
-/* Exact Calico & Ginger Lucky Cat SVG (viewBox 0 0 200 180 matching Mac OS .lucky-cat palette) */
-export const LUCKY_CAT_SVG = `<svg viewBox="0 0 200 180" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <radialGradient id="lc-halo" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#ffd160"/>
-      <stop offset="70%" stop-color="#f99b29"/>
-      <stop offset="100%" stop-color="#f99b29" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <!-- Golden Sun Halo & Glint Stars -->
-  <circle cx="102" cy="90" r="68" fill="#f99b29" opacity="0.45"/>
-  <circle cx="102" cy="90" r="56" fill="url(#lc-halo)" opacity="0.88"/>
-  <polygon points="145,35 148,43 156,46 148,49 145,57 142,49 134,46 142,43" fill="#ffedab"/>
-  <circle cx="52" cy="54" r="3" fill="#ffedab"/>
-  <!-- Ears: Left Dark Calico (#35283a) + Flower, Right Ginger (#e7751d) -->
-  <path d="M60,76 L51,33 L84,54 Z" fill="#fff9e8" stroke="#35283a" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M60,67 L54,36 L78,52 Z" fill="#35283a"/>
-  <path d="M136,76 L146,33 L113,54 Z" fill="#fff9e8" stroke="#e7751d" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M135,67 L142,37 L119,52 Z" fill="#e7751d"/>
-  <!-- Red-Gold Hairpin Flower -->
-  <g transform="translate(65,48)">
-    <circle cx="-5" cy="-3" r="5.5" fill="#ef3d31"/><circle cx="5" cy="-3" r="5.5" fill="#ef3d31"/>
-    <circle cx="-4" cy="5" r="5.5" fill="#ef3d31"/><circle cx="4" cy="5" r="5.5" fill="#ef3d31"/>
-    <circle cx="0" cy="1" r="4" fill="#ffca29"/>
-  </g>
-  <!-- Body & Head -->
-  <ellipse cx="100" cy="136" rx="46" ry="30" fill="#fff9e8"/>
-  <ellipse cx="99" cy="92" rx="47" ry="39" fill="#fffdf7"/>
-  <path d="M114,54 C134,58 145,74 144,92 C132,88 122,74 114,54 Z" fill="#e7751d"/>
-  <!-- Collar & Golden Bell -->
-  <rect x="62" y="121" width="76" height="11" rx="5.5" fill="#f53328"/>
-  <circle cx="100" cy="132" r="10.5" fill="#ffdc46" stroke="#c27803" stroke-width="2"/>
-  <line x1="92" y1="130" x2="108" y2="130" stroke="#c27803" stroke-width="1.8"/>
-  <circle cx="100" cy="135" r="2.6" fill="#78350f"/>
-  <!-- Happy Arched Eyes, Blush, Whiskers & Smile -->
-  <path d="M74,89 Q82,79 90,89" fill="none" stroke="#352134" stroke-width="3.8" stroke-linecap="round"/>
-  <path d="M108,89 Q116,79 124,89" fill="none" stroke="#352134" stroke-width="3.8" stroke-linecap="round"/>
-  <ellipse cx="68" cy="98" rx="6" ry="3.8" fill="#fca5a5" opacity="0.85"/>
-  <ellipse cx="130" cy="98" rx="6" ry="3.8" fill="#fca5a5" opacity="0.85"/>
-  <path d="M93,97 Q99,103 105,97" fill="none" stroke="#ef3d31" stroke-width="3" stroke-linecap="round"/>
-  <g stroke="#352134" stroke-width="2" stroke-linecap="round" opacity="0.65">
-    <line x1="46" y1="92" x2="59" y2="94"/><line x1="45" y1="100" x2="59" y2="100"/>
-    <line x1="152" y1="92" x2="139" y2="94"/><line x1="153" y1="100" x2="139" y2="100"/>
-  </g>
-  <!-- Waving Paw & Golden Fan/Coin -->
-  <ellipse cx="56" cy="108" rx="13" ry="20" transform="rotate(-18 56 108)" fill="#ffffff" stroke="#fde68a" stroke-width="2"/>
-  <ellipse cx="134" cy="126" rx="18" ry="12" fill="#ffda81" stroke="#d97706" stroke-width="2"/>
-  <line x1="120" y1="126" x2="154" y2="120" stroke="#fef3c7" stroke-width="3.5" stroke-linecap="round"/>
-  <line x1="122" y1="131" x2="155" y2="127" stroke="#fef3c7" stroke-width="3.5" stroke-linecap="round"/>
-</svg>`;
 
 /* Folder Mini-Tile SVGs matching screenshot details */
 export const FOLDER_MINI_ICONS = {

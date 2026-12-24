@@ -188,11 +188,29 @@ export function defaultPages() {
   return JSON.parse(JSON.stringify(DEFAULT_PAGES));
 }
 
+export function upgradeCountdownItems(items) {
+  const countdown = DEFAULT_PAGES[0].items.find((tile) => tile.id === 'w-countdown');
+  if (!countdown || !Array.isArray(items)) return false;
+  let changed = false;
+  for (const item of items) {
+    if (item.id === 'w-wallet' || item.widgetType === 'wallet' || item.appId === 'wallet') {
+      const prevW = item.w || countdown.w;
+      const prevH = item.h || countdown.h;
+      Object.assign(item, countdown, { w: prevW, h: prevH });
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 export function migrateLegacyItems(items, pageId) {
   const home = DEFAULT_PAGES[0].items;
   return items.flatMap((item) => {
     if (item.id === 'f-games' || item.appId === 'ranking' || item.kind === 'game') return [];
-    if (item.id === 'a-tv') {
+    if (item.id === 'w-wallet' || item.widgetType === 'wallet' || item.appId === 'wallet') {
+      const countdown = home.find((tile) => tile.id === 'w-countdown');
+      Object.assign(item, countdown, { w: item.w || countdown.w, h: item.h || countdown.h });
+    } else if (item.id === 'a-tv') {
       const youtube = home.find((tile) => tile.id === 'a-youtube');
       delete item.appId;
       Object.assign(item, youtube, { w: item.w || 1, h: item.h || 1 });

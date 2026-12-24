@@ -5,7 +5,7 @@ import { reactive, watch, computed } from '../../vendor/vue.esm-browser.prod.js'
 import { kvGet, kvSet, storeGetAll, storePut, storeDelete } from './db.js';
 import { loadMusicPlaylist, loadLyrics } from '../data/music.js';
 import { indexAt } from '../../../navigation/music-lyrics.js';
-import { defaultPages, loadDirectory, migrateLegacyItems, syncDirectory } from '../data/workspaces.js';
+import { defaultPages, loadDirectory, migrateLegacyItems, syncDirectory, upgradeCountdownItems } from '../data/workspaces.js';
 import {
   PRESET_WALLPAPERS,
   DEFAULT_WEATHER_CITIES,
@@ -23,7 +23,8 @@ export const APP_META = {
   browser: { title: '浏览器', width: 1020, height: 660, iconKey: 'browser' },
   camera: { title: '相机', width: 460, height: 660, iconKey: 'camera' },
   store: { title: '商店', width: 960, height: 650, iconKey: 'store' },
-  wallet: { title: '钱包', width: 900, height: 640, iconKey: 'wallet' },
+  countdown: { title: '时间倒计时', width: 880, height: 610, iconKey: 'countdown' },
+  wallet: { title: '时间倒计时', width: 880, height: 610, iconKey: 'countdown' },
   contacts: { title: '联系人', width: 430, height: 650, iconKey: 'contacts' },
   files: { title: '访达 · 文件', width: 1020, height: 650, iconKey: 'files' },
   calendar: { title: '日历', width: 980, height: 650, iconKey: 'calendar' },
@@ -262,6 +263,7 @@ export function openAddModal(mode) {
 }
 
 export function openApp(appId, options = {}) {
+  if (appId === 'wallet') appId = 'countdown';
   state.activeTopMenu = null;
   state.contextMenu.visible = false;
   state.activeFolder = null;
@@ -485,6 +487,13 @@ async function loadDesktopPages() {
     state.pages = saved.pages;
     knownSiteIds = new Set(saved.siteIds);
     state.trash = trash;
+    let upgradedPages = false;
+    for (const page of state.pages) {
+      if (upgradeCountdownItems(page.items)) upgradedPages = true;
+    }
+    const upgradedTrash = upgradeCountdownItems(state.trash);
+    if (upgradedPages) savePages().catch(() => {});
+    if (upgradedTrash) saveTrash().catch(() => {});
   } else {
     const legacy = await kvGet('pages_v2', []);
     for (const page of state.pages) {

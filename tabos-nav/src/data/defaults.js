@@ -178,7 +178,17 @@ export const DEFAULT_PAGES = [
           { id: 'm-fuun', title: 'FUUN.FUN - 奇趣网站收藏家', kind: 'link', url: 'https://fuun.fun', color1: '#8b5cf6', color2: '#6d28d9', glyph: '趣' }
         ]
       },
-      { id: 'w-wallet', title: '钱包', kind: 'widget', widgetType: 'wallet', appId: 'wallet', w: 3, h: 2, iconKey: 'wallet' },
+      {
+        id: 'w-countdown',
+        title: '时间倒计时',
+        kind: 'widget',
+        widgetType: 'countdown',
+        appId: 'countdown',
+        w: 3,
+        h: 2,
+        iconKey: 'countdown',
+        keywords: ['本周倒计时', '本月倒计时', '今年倒计时', '倒计时']
+      },
       { id: 'a-contacts', title: '联系人', kind: 'app', appId: 'contacts', w: 1, h: 1, iconKey: 'contacts' },
       { id: 'w-calendar', title: '日历', kind: 'widget', widgetType: 'calendar', appId: 'calendar', w: 4, h: 2, iconKey: 'calendar' },
       { id: 'a-wallpaper', title: '壁纸', kind: 'app', appId: 'wallpaper', w: 1, h: 1, iconKey: 'wallpaper' },

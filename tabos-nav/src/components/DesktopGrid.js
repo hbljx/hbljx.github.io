@@ -22,7 +22,7 @@ import {
   WeatherWidget,
   ClockWidget,
   NotesWidget,
-  WalletWidget,
+  CountdownWidget,
   CalendarWidget,
   CalculatorWidget,
   FolderWidget
@@ -37,7 +37,7 @@ export const DesktopGrid = {
     WeatherWidget,
     ClockWidget,
     NotesWidget,
-    WalletWidget,
+    CountdownWidget,
     CalendarWidget,
     CalculatorWidget,
     FolderWidget
@@ -255,7 +255,7 @@ export const DesktopGrid = {
             <WeatherWidget v-else-if="item.kind === 'widget' && item.widgetType === 'weather'" />
             <ClockWidget v-else-if="item.kind === 'widget' && item.widgetType === 'clock'" />
             <NotesWidget v-else-if="item.kind === 'widget' && item.widgetType === 'notes'" />
-            <WalletWidget v-else-if="item.kind === 'widget' && item.widgetType === 'wallet'" />
+            <CountdownWidget v-else-if="item.kind === 'widget' && (item.widgetType === 'countdown' || item.widgetType === 'wallet')" />
             <CalendarWidget v-else-if="item.kind === 'widget' && item.widgetType === 'calendar'" />
             <CalculatorWidget v-else-if="item.kind === 'widget' && item.widgetType === 'calculator'" />
 

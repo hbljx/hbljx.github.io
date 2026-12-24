@@ -364,30 +364,139 @@
   margin-bottom: 3px;
 }
 
-/* 5. Wallet Widget (3x2 Exact #b52625 Silk Crimson + Calico Lucky Cat) */
-.widget-wallet {
-  background: #b52625;
+/* 5. Countdown Widget (3x2 Apple Liquid Glass Week / Month / Year Countdown) */
+.widget-countdown {
+  container-type: size;
+  background:
+    radial-gradient(120% 90% at 12% 0%, rgba(56, 189, 248, 0.19), transparent 58%),
+    radial-gradient(110% 85% at 92% 100%, rgba(251, 191, 36, 0.14), transparent 60%),
+    linear-gradient(155deg, rgba(28, 35, 50, 0.88) 0%, rgba(20, 24, 34, 0.92) 100%);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border: 0.5px solid rgba(255, 255, 255, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    var(--shadow-widget);
+  padding: 10px 12px;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+  color: #ffffff;
+}
+html[data-glass-disabled="true"] .widget-countdown {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: #1a202e;
+}
+.wcd-row[data-tone="blue"] {
+  --cd-accent: #38bdf8;
+  --cd-gradient: linear-gradient(90deg, #38bdf8, #0a84ff);
+  --cd-glow: rgba(56, 189, 248, 0.42);
+}
+.wcd-row[data-tone="emerald"] {
+  --cd-accent: #34d399;
+  --cd-gradient: linear-gradient(90deg, #34d399, #10b981);
+  --cd-glow: rgba(52, 211, 153, 0.4);
+}
+.wcd-row[data-tone="amber"] {
+  --cd-accent: #fbbf24;
+  --cd-gradient: linear-gradient(90deg, #fbbf24, #f97316);
+  --cd-glow: rgba(251, 191, 36, 0.4);
+}
+.wcd-row {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4.5px;
+}
+.wcd-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  line-height: 1.15;
+}
+.wcd-title {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  padding: 8px 10px;
-  color: #fff9e8;
-}
-.wwl-cat {
-  width: 102px;
-  height: 92px;
-}
-.wwl-cat svg {
-  width: 100%;
-  height: 100%;
-}
-.wwl-caption {
-  margin-top: 2px;
-  font-size: 15.5px;
+  gap: 5px;
+  font-size: 11.5px;
   font-weight: 600;
-  color: #fff9e8;
-  letter-spacing: 0.4px;
+  color: rgba(255, 255, 255, 0.94);
+  white-space: nowrap;
+}
+.wcd-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cd-accent);
+  box-shadow: 0 0 6px var(--cd-glow);
+  flex-shrink: 0;
+}
+.wcd-stats {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.wcd-days {
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.72);
+}
+.wcd-days strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffffff;
+}
+.wcd-pct {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--cd-accent);
+}
+.wcd-track {
+  width: 100%;
+  height: 5.5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.13);
+  box-shadow: inset 0 1px 1.5px rgba(0, 0, 0, 0.28);
+  overflow: hidden;
+}
+.wcd-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--cd-gradient);
+  box-shadow: 0 0 8px var(--cd-glow);
+  transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@container (min-width: 240px) and (min-height: 170px) {
+  .widget-countdown { padding: 13px 15px; }
+  .wcd-title { font-size: 12.5px; }
+  .wcd-days { font-size: 11px; }
+  .wcd-days strong { font-size: 14.5px; }
+  .wcd-pct { font-size: 11px; }
+  .wcd-track { height: 6.5px; }
+}
+@container (max-width: 175px) {
+  .wcd-pct { display: none; }
+  .widget-countdown { padding: 8px 9px; }
+  .wcd-title { font-size: 11px; gap: 4px; }
+}
+@container (max-height: 96px) {
+  .widget-countdown {
+    flex-direction: row;
+    align-items: center;
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .wcd-row { flex: 1; gap: 3px; }
+  .wcd-head { flex-direction: column; align-items: flex-start; gap: 1px; }
+  .wcd-pct, .wcd-dot { display: none; }
+  .wcd-title { font-size: 10px; opacity: 0.78; }
+  .wcd-days { font-size: 10px; }
+  .wcd-days strong { font-size: 12px; }
 }
 
 /* 6. Calendar + Todo Widget (4x2 #37373cd9 Split Card, NO vertical divider) */

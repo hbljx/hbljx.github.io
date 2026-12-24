@@ -16,7 +16,8 @@ import {
   removeTodo,
   notify
 } from '../store/state.js';
-import { LUCKY_CAT_SVG, resolveIconSvg } from '../data/icons.js';
+import { resolveIconSvg } from '../data/icons.js';
+import { buildCountdownMetrics } from '../data/countdown.js';
 
 function formatSec(sec) {
   const s = Math.max(0, Math.floor(sec || 0));
@@ -377,20 +378,47 @@ export const NotesWidget = {
   `
 };
 
-export const WalletWidget = {
+export const CountdownWidget = {
   setup() {
-    function onWalletClick() {
-      openApp('wallet');
+    const metrics = computed(() => buildCountdownMetrics(state.now));
+    function onCountdownClick() {
+      openApp('countdown');
     }
-    return { state, LUCKY_CAT_SVG, onWalletClick };
+    return { metrics, onCountdownClick };
   },
   template: `
-    <div class="widget-card widget-wallet" @click="onWalletClick">
-      <div class="wwl-cat" v-html="LUCKY_CAT_SVG"></div>
-      <div class="wwl-caption">¥{{ state.user.balance.toFixed(2) }} · {{ state.user.points }} 积分</div>
+    <div class="widget-card widget-countdown" role="group" aria-label="时间倒计时" @click="onCountdownClick">
+      <div
+        v-for="item in metrics.items"
+        :key="item.id"
+        class="wcd-row"
+        :data-countdown="item.id"
+        :data-tone="item.tone"
+      >
+        <div class="wcd-head">
+          <span class="wcd-title"><i class="wcd-dot" aria-hidden="true"></i>{{ item.title }}</span>
+          <span class="wcd-stats">
+            <span class="wcd-days">还剩 <strong>{{ item.days }}</strong> 天</span>
+            <span class="wcd-pct">{{ item.percentText }}</span>
+          </span>
+        </div>
+        <div
+          class="wcd-track"
+          role="progressbar"
+          :aria-label="item.title"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          :aria-valuenow="item.displayPct"
+          :aria-valuetext="'还剩 ' + item.days + ' 天，剩余 ' + item.percentText"
+        >
+          <div class="wcd-fill" :style="{ width: item.percent + '%' }"></div>
+        </div>
+      </div>
     </div>
   `
 };
+
+export const WalletWidget = CountdownWidget;
 
 export const CalendarWidget = {
   components: { MacSymbol },

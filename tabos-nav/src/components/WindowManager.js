@@ -14,7 +14,7 @@ import { CalculatorApp, RecorderApp, CameraApp, PhotosApp } from '../apps/MediaG
 import { BrowserApp, FilesApp, OfficeApp, MailApp } from '../apps/ProductivityApps.js';
 import {
   StoreApp,
-  WalletApp,
+  CountdownApp,
   AiAssistantApp,
   MessagesApp,
   PhoneApp,
@@ -41,7 +41,8 @@ const APP_COMPONENTS = {
   office: OfficeApp,
   mail: MailApp,
   store: StoreApp,
-  wallet: WalletApp,
+  countdown: CountdownApp,
+  wallet: CountdownApp,
   ai: AiAssistantApp,
   messages: MessagesApp,
   phone: PhoneApp,

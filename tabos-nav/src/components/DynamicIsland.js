@@ -104,6 +104,9 @@ export const DynamicIsland = {
         } else {
           state.islandAssistantReply = '歌单中暂无可播放的歌曲。';
         }
+      } else if (q.includes('本周') || q.includes('本月') || q.includes('今年') || q.includes('时间倒计时')) {
+        openApp('countdown');
+        state.islandAssistantReply = '已为你打开本周、本月与今年倒计时。';
       } else if (q.includes('计时') || q.includes('倒计时')) {
         const m = q.match(/(\d+)/);
         const mins = m ? Number(m[1]) : 5;

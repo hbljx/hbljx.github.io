@@ -68,8 +68,15 @@ try {
       await frame.locator('.tabos-root .desktop-workspace').waitFor();
       assert.equal(await frame.locator('.menubar-right [data-switch-style], .menubar-right [data-world-link], .icon-badge').count(), 0);
       const labels = await frame.locator('.tile-caption').allTextContents();
-      assert(labels.includes('软件资讯') && labels.includes('YouTube'));
-      assert(!labels.some(label => ['游戏', '排行榜', '影视TV'].includes(label)));
+      assert(labels.includes('软件资讯') && labels.includes('YouTube') && labels.includes('时间倒计时'));
+      assert(!labels.some(label => ['游戏', '排行榜', '影视TV', '钱包'].includes(label)));
+      const countdownTitles = ['本周倒计时', '本月倒计时', '今年倒计时'];
+      assert.deepEqual(await frame.locator('.widget-countdown .wcd-title').allTextContents(), countdownTitles);
+      await frame.locator('.widget-countdown').click();
+      const countdownWin = frame.locator('.app-window.is-active[data-app="countdown"]');
+      await countdownWin.waitFor();
+      assert.deepEqual(await countdownWin.locator('.cd-card-title').allTextContents(), countdownTitles);
+      await countdownWin.locator('.tl-close').click();
       assert.equal(await frame.getByRole('link', { name: 'YouTube' }).getAttribute('href'), 'https://www.youtube.com/');
       const grid = await frame.locator('.desk-grid').boundingBox();
       const dock = await frame.locator('.dock-bar').boundingBox();

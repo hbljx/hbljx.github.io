@@ -1,6 +1,6 @@
 /**
  * Built-in Social, Store, AI, Map & System Utility Apps:
- * StoreApp, WalletApp, AiAssistantApp, MessagesApp, PhoneApp, ContactsApp, MapsApp, TaskManagerApp
+ * StoreApp, CountdownApp, AiAssistantApp, MessagesApp, PhoneApp, ContactsApp, MapsApp, TaskManagerApp
  */
 import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from '../../vendor/vue.esm-browser.prod.js';
 import { marked } from '../../vendor/marked.esm.js';
@@ -15,6 +15,7 @@ import {
 } from '../store/state.js';
 import { storePut, storeDelete } from '../store/db.js';
 import { STORE_CATALOG } from '../data/defaults.js';
+import { buildCountdownMetrics } from '../data/countdown.js';
 import { resolveIconSvg } from '../data/icons.js';
 import { MacSymbol } from '../components/MacSymbol.js';
 import { confirmAction } from '../components/Dialogs.js';
@@ -109,99 +110,154 @@ export const StoreApp = {
   `
 };
 
-export const WalletApp = {
+export const CountdownApp = {
   components: { MacSymbol },
   setup() {
-    const tab = ref('assets');
-    const mask = ref(false);
+    const metrics = computed(() => buildCountdownMetrics(state.now));
 
-    async function exchangeGift(title, cost) {
-      if (state.user.points < cost) {
-        notify('积分不足', `还需要 ${cost - state.user.points} 积分`, 'warn');
-        return;
-      }
-      if (!await confirmAction({
-        title: '确认兑换？',
-        message: `兑换「${title}」将扣除 ${cost} 积分。`,
-        confirmLabel: '兑换'
-      })) return;
-      state.user.points -= cost;
-      state.user.transactions.unshift({
-        id: 'tx-' + Date.now(),
-        type: 'points',
-        title: `兑换：${title}`,
-        amount: `-${cost} 积分`,
-        time: new Date().toLocaleString('zh-CN')
-      });
-      notify('兑换成功', `已解锁「${title}」`);
-    }
+    const headerMeta = computed(() => {
+      const d = state.now;
+      const weeks = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+      const pad = (n) => String(n).padStart(2, '0');
+      const timeText = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      let lunarText = '';
+      try {
+        if (window.Lunar) {
+          const l = window.Lunar.fromDate(d);
+          lunarText = ` · 农历${l.getMonthInChinese()}月${l.getDayInChinese()}`;
+        }
+      } catch {}
+      return {
+        dateText: `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${weeks[d.getDay()]}${lunarText}`,
+        timeText
+      };
+    });
 
-    return { state, tab, mask, exchangeGift };
+    return { metrics, headerMeta };
   },
   template: `
-    <div class="app-main-pane wallet-app">
-      <div class="system-toolbar">
-        <div class="pill-tabs">
-          <button :class="{ active: tab === 'assets' }" :aria-pressed="tab === 'assets'" @click="tab = 'assets'">资产概览</button>
-          <button :class="{ active: tab === 'shop' }" :aria-pressed="tab === 'shop'" @click="tab = 'shop'">积分商城</button>
+    <div class="app-main-pane countdown-app">
+      <header class="cd-hero-bar glass-panel-card">
+        <div class="cd-hero-copy">
+          <div class="cd-hero-date">{{ headerMeta.dateText }}</div>
+          <div class="cd-hero-sub">本地时间实时倒计时 · 日历剩余天数包含今日，每周自周一起算</div>
         </div>
-        <button v-if="tab === 'assets'" class="apple-btn secondary" @click="mask = !mask">
-          <MacSymbol :name="mask ? 'eye' : 'eyeOff'" />{{ mask ? '显示金额' : '隐藏金额' }}
-        </button>
-      </div>
+        <time class="cd-hero-clock"><MacSymbol name="clock" :size="15" />{{ headerMeta.timeText }}</time>
+      </header>
 
-      <template v-if="tab === 'assets'">
-        <div class="wallet-card">
-          <div style="display:flex;justify-content:space-between;font-size:12.5px;opacity:0.78;">
-            <span>Mac OS 虚拟体验卡</span>
-            <span>有效期 12/99</span>
-          </div>
-          <div class="wallet-number">
-            ••••  ••••  ••••  2580
-          </div>
-          <div class="wallet-balances">
-            <div>
-              <div style="font-size:11.5px;opacity:0.7;">体验金余额</div>
-              <div style="font-size:24px;font-weight:700;">{{ mask ? '¥ ****' : ('¥ ' + state.user.balance.toFixed(2)) }}</div>
-            </div>
-            <div>
-              <div style="font-size:11.5px;opacity:0.7;">可用积分</div>
-              <div style="font-size:24px;font-weight:700;color:#fbbf24;">{{ mask ? '****' : state.user.points }}</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="glass-panel-card">
-          <div style="font-weight:700;margin-bottom:8px;">资产流水明细</div>
-          <p v-if="!state.user.transactions.length" class="system-empty">暂无交易记录</p>
-          <div v-for="tx in state.user.transactions" :key="tx.id" class="setting-row">
-            <div>
-              <div style="font-weight:600;">{{ tx.title }}</div>
-              <div style="font-size:11.5px;color:var(--text-muted);">{{ tx.time }}</div>
-            </div>
-            <span style="font-weight:700;color:var(--accent-green);">{{ mask ? '****' : tx.amount }}</span>
-          </div>
-        </div>
-      </template>
-
-      <div v-else style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:12px;">
-        <div
-          v-for="g in [
-            { title: 'SVIP 钻石纪念勋章', cost: 300, desc: '点亮个人主页专属钻石徽章' },
-            { title: '液态极光限定主题包', cost: 500, desc: '解锁全套动态流体壁纸特效' }
-          ]"
-          :key="g.title"
-          class="glass-panel-card"
-          style="margin:0;"
+      <section class="cd-cards-grid" aria-label="时间倒计时概览">
+        <article
+          v-for="item in metrics.items"
+          :key="item.id"
+          class="cd-period-card glass-panel-card"
+          :data-countdown="item.id"
+          :data-tone="item.tone"
         >
-          <div style="font-weight:700;font-size:15px;">{{ g.title }}</div>
-          <div style="font-size:12px;color:var(--text-secondary);margin:6px 0 12px;">{{ g.desc }}</div>
-          <button class="apple-btn" @click="exchangeGift(g.title, g.cost)">{{ g.cost }} 积分兑换</button>
+          <div class="cd-card-top">
+            <h3 class="cd-card-title"><i class="cd-tone-dot" aria-hidden="true"></i>{{ item.title }}</h3>
+            <span class="cd-card-badge">{{ item.progressLabel }}</span>
+          </div>
+
+          <div class="cd-card-body">
+            <div
+              class="cd-ring-wrap"
+              role="progressbar"
+              :aria-label="item.title + '剩余比例'"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              :aria-valuenow="item.displayPct"
+              :aria-valuetext="'还剩 ' + item.days + ' 天，剩余 ' + item.percentText"
+            >
+              <svg viewBox="0 0 100 100" class="cd-ring-svg" aria-hidden="true">
+                <circle class="cd-ring-bg" cx="50" cy="50" r="41" />
+                <circle
+                  class="cd-ring-fg"
+                  cx="50"
+                  cy="50"
+                  r="41"
+                  pathLength="100"
+                  stroke-dasharray="100"
+                  :stroke-dashoffset="100 - item.percent"
+                />
+              </svg>
+              <div class="cd-ring-center">
+                <strong>{{ item.percentText }}</strong>
+                <span>剩余</span>
+              </div>
+            </div>
+
+            <div class="cd-card-info">
+              <div class="cd-days-line">
+                <span>还剩</span>
+                <strong>{{ item.days }}</strong>
+                <span>天</span>
+              </div>
+              <div class="cd-exact-clock">距结束 {{ item.exactClock }}</div>
+              <div class="cd-range-text">{{ item.rangeText }}</div>
+            </div>
+          </div>
+
+          <div class="cd-bar-track" aria-hidden="true">
+            <div class="cd-bar-fill" :style="{ width: item.percent + '%' }"></div>
+          </div>
+          <div class="cd-card-foot">
+            <span>剩余时间 {{ item.percentText }}</span>
+            <span>已度过 {{ item.elapsedText }}</span>
+          </div>
+        </article>
+      </section>
+
+      <section class="glass-panel-card cd-scales-panel" aria-label="时间刻度分布">
+        <div class="cd-scale-block" data-tone="blue">
+          <div class="cd-scale-head">
+            <span class="cd-scale-title">本周七日刻度</span>
+            <span class="cd-scale-meta">还剩 {{ metrics.items[0].days }} 天 · {{ metrics.items[0].percentText }}</span>
+          </div>
+          <div class="cd-week-grid">
+            <span
+              v-for="cell in metrics.weekCells"
+              :key="cell.key"
+              class="cd-scale-chip"
+              :class="'is-' + cell.state"
+            >{{ cell.label }}</span>
+          </div>
         </div>
-      </div>
+
+        <div class="cd-scale-block" data-tone="emerald">
+          <div class="cd-scale-head">
+            <span class="cd-scale-title">本月日历刻度</span>
+            <span class="cd-scale-meta">还剩 {{ metrics.items[1].days }} 天 · {{ metrics.items[1].percentText }}</span>
+          </div>
+          <div class="cd-month-grid">
+            <span
+              v-for="cell in metrics.monthCells"
+              :key="cell.key"
+              class="cd-scale-chip is-compact"
+              :class="'is-' + cell.state"
+            >{{ cell.label }}</span>
+          </div>
+        </div>
+
+        <div class="cd-scale-block" data-tone="amber">
+          <div class="cd-scale-head">
+            <span class="cd-scale-title">今年月份刻度</span>
+            <span class="cd-scale-meta">还剩 {{ metrics.items[2].days }} 天 · {{ metrics.items[2].percentText }}</span>
+          </div>
+          <div class="cd-year-grid">
+            <span
+              v-for="cell in metrics.yearCells"
+              :key="cell.key"
+              class="cd-scale-chip"
+              :class="'is-' + cell.state"
+            >{{ cell.label }}</span>
+          </div>
+        </div>
+      </section>
     </div>
   `
 };
+
+export const WalletApp = CountdownApp;
 
 function useChatScroll(source) {
   const thread = ref(null);
