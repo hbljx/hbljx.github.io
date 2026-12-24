@@ -5,6 +5,7 @@ import { reactive, watch, computed } from '../../vendor/vue.esm-browser.prod.js'
 import { kvGet, kvSet, storeGetAll, storePut, storeDelete } from './db.js';
 import { loadMusicPlaylist, loadLyrics } from '../data/music.js';
 import { indexAt } from '../../../navigation/music-lyrics.js';
+import homeConfig from '../../../home.config.js';
 import { defaultPages, loadDirectory, migrateLegacyItems, syncDirectory, upgradeCountdownItems } from '../data/workspaces.js';
 import {
   PRESET_WALLPAPERS,
@@ -89,10 +90,12 @@ export const state = reactive({
     glassHighlight: 0.46,
 
     /* Wallpaper */
-    wallpaperId: 'vintage-poster',
+    wallpaperId: 'auto-scenery',
     customWallpaperUrl: '',
     wallpaperBlur: 0,
     wallpaperBrightness: 100,
+    wallpaperAutoMinutes: Number(homeConfig.wallpaper?.intervalMinutes) || 10,
+    wallpaperDefaultMigrated: true,
 
     /* Optional OpenAI-compatible AI Config */
     aiBaseUrl: '',
@@ -190,7 +193,14 @@ export const state = reactive({
   },
 
   /* Toast Notifications */
-  toasts: []
+  toasts: [],
+
+  /* Dynamic Auto-Updating Wallpaper Runtime */
+  wallpaperRuntime: {
+    blobUrls: { scenery: '', beauty: '' },
+    loading: false,
+    lastUpdatedAt: ''
+  }
 });
 
 /* ==========================================================================
@@ -564,7 +574,13 @@ export async function initTabOSStore() {
     .catch(() => notify('唱片机歌单加载失败', '仍可导入本地歌曲', 'warn'));
 
   const savedSettings = await kvGet('settings_v2', null);
-  if (savedSettings) Object.assign(state.settings, savedSettings);
+  if (savedSettings) {
+    if (!savedSettings.wallpaperDefaultMigrated && !savedSettings.customWallpaperUrl && savedSettings.wallpaperId === 'vintage-poster') {
+      savedSettings.wallpaperId = 'auto-scenery';
+    }
+    savedSettings.wallpaperDefaultMigrated = true;
+    Object.assign(state.settings, savedSettings);
+  }
 
   const desktop = loadDesktopPages();
 
@@ -652,6 +668,117 @@ export async function initTabOSStore() {
 
   /* Optional live weather refresh for Xiamen / current city via Open-Meteo (non-blocking) */
   refreshLiveWeather().catch(() => {});
+
+  /* Mount auto-updating dynamic wallpaper scheduler */
+  setupAutoWallpaperRotation();
+}
+
+export function resolveWallpaperEndpoint() {
+  return String(homeConfig.wallpaper?.endpoint || '').trim().replace(/\/+$/, '');
+}
+
+export function isAutoApiWallpaper(wallpaperId = state.settings.wallpaperId) {
+  if (state.settings.customWallpaperUrl) return false;
+  const wp = PRESET_WALLPAPERS.find((w) => w.id === wallpaperId);
+  return wp?.type === 'auto-api' ? wp : null;
+}
+
+export async function refreshAutoWallpaper(feedKey, { silent = true } = {}) {
+  const activeAuto = isAutoApiWallpaper();
+  const key = feedKey || activeAuto?.feedKey;
+  if (!key) return false;
+
+  const endpoint = resolveWallpaperEndpoint();
+  if (!endpoint) {
+    if (!silent) {
+      notify('待接入壁纸服务', '部署 backend/wallpaper 后填入 home.config.js 即可自动拉取高清壁纸');
+    }
+    return false;
+  }
+
+  const targetUrl = `${endpoint}/${encodeURIComponent(key)}?t=${Date.now()}`;
+  state.wallpaperRuntime.loading = true;
+  try {
+    const res = await fetch(targetUrl, { cache: 'no-store' });
+    if (!res.ok) throw new Error('status ' + res.status);
+    const ct = (res.headers.get('Content-Type') || '').toLowerCase();
+    if (!ct.startsWith('image/') && !ct.includes('octet-stream')) throw new Error('not image');
+    const blob = await res.blob();
+    if (!blob.size) throw new Error('empty');
+    const nextUrl = URL.createObjectURL(blob);
+    const img = new Image();
+    img.src = nextUrl;
+    await img.decode().catch(() => {});
+
+    const prevUrl = state.wallpaperRuntime.blobUrls[key];
+    state.wallpaperRuntime.blobUrls[key] = nextUrl;
+    state.wallpaperRuntime.lastUpdatedAt = new Date().toLocaleTimeString('zh-CN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit'
+    });
+    if (prevUrl && prevUrl.startsWith('blob:')) {
+      setTimeout(() => URL.revokeObjectURL(prevUrl), 800);
+    }
+    if (!silent) {
+      notify('壁纸已更新', key === 'beauty' ? '已切换新一张美女壁纸' : '已切换新一张风景壁纸');
+    }
+    return true;
+  } catch {
+    if (!silent) {
+      notify('壁纸刷新失败', '当前暂无法连接壁纸节点，已保持现有壁纸', 'warn');
+    }
+    return false;
+  } finally {
+    state.wallpaperRuntime.loading = false;
+  }
+}
+
+let wallpaperTimer = null;
+let lastWallpaperRefreshMs = 0;
+
+function setupAutoWallpaperRotation() {
+  function scheduleNext() {
+    clearInterval(wallpaperTimer);
+    wallpaperTimer = null;
+    const autoWp = isAutoApiWallpaper();
+    const mins = Number(state.settings.wallpaperAutoMinutes) || 0;
+    if (!autoWp || mins <= 0 || !resolveWallpaperEndpoint()) return;
+    const intervalMs = mins * 60_000;
+    wallpaperTimer = setInterval(() => {
+      if (document.hidden || state.wallpaperRuntime.loading) return;
+      const cur = isAutoApiWallpaper();
+      if (cur) {
+        lastWallpaperRefreshMs = Date.now();
+        refreshAutoWallpaper(cur.feedKey, { silent: true }).catch(() => {});
+      }
+    }, intervalMs);
+  }
+
+  watch(
+    () => [state.settings.wallpaperId, state.settings.customWallpaperUrl],
+    () => {
+      const cur = isAutoApiWallpaper();
+      if (cur && resolveWallpaperEndpoint()) {
+        lastWallpaperRefreshMs = Date.now();
+        refreshAutoWallpaper(cur.feedKey, { silent: true }).catch(() => {});
+      }
+      scheduleNext();
+    },
+    { immediate: true }
+  );
+
+  watch(() => state.settings.wallpaperAutoMinutes, scheduleNext);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    const cur = isAutoApiWallpaper();
+    const mins = Number(state.settings.wallpaperAutoMinutes) || 0;
+    if (cur && mins > 0 && resolveWallpaperEndpoint() && Date.now() - lastWallpaperRefreshMs >= mins * 60_000) {
+      lastWallpaperRefreshMs = Date.now();
+      refreshAutoWallpaper(cur.feedKey, { silent: true }).catch(() => {});
+    }
+  });
 }
 
 export async function refreshLiveWeather() {

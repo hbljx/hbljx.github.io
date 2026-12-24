@@ -424,9 +424,9 @@
   touch-action: pan-y pinch-zoom;
 }
 
-/* Keep the scrolling viewport above the dock, including its magnified icons and labels. */
+/* Keep the scrolling viewport clear of the dock without wasting bottom desktop space. */
 .desktop-workspace.has-dock {
-  bottom: calc(var(--dock-bottom) + var(--dock-height) + 54px);
+  bottom: calc(var(--dock-bottom) + var(--dock-height) + 20px);
 }
 @media (max-width: 519px), (hover: none) {
   .desktop-workspace.has-dock {
@@ -464,7 +464,7 @@
 .hero-search-container {
   position: relative;
   width: min(680px, calc(100vw - 80px));
-  margin-bottom: clamp(16px, 2.5vh, 32px);
+  margin-bottom: clamp(14px, 2vh, 24px);
   z-index: 90;
 }
 
@@ -563,7 +563,7 @@
 .desk-grid {
   display: grid;
   grid-template-columns: repeat(var(--grid-cols), var(--cell-size));
-  grid-auto-rows: calc(var(--cell-size) + 18px);
+  grid-auto-rows: calc(var(--cell-size) + 20px);
   grid-auto-flow: dense;
   gap: var(--grid-gap-y) var(--grid-gap-x);
   justify-content: center;
@@ -571,7 +571,7 @@
 
 /* Categorized Directory Sections (自用 / 开发 / 设计 / 影音) */
 .directory-sections {
-  width: min(1180px, calc(100vw - 28px));
+  width: min(1760px, calc(100vw - clamp(28px, 5vw, 104px)));
   display: flex;
   flex-direction: column;
   gap: 18px;
@@ -732,8 +732,8 @@ html[data-glass-disabled="true"] .directory-section-pill {
 
 .app-icon-box {
   position: relative;
-  width: calc(var(--cell-size) * 0.69);
-  height: calc(var(--cell-size) * 0.69);
+  width: calc(var(--cell-size) * 0.76);
+  height: calc(var(--cell-size) * 0.76);
   border-radius: var(--desk-icon-radius);
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.18));
   transition: transform 0.18s ease, filter 0.18s ease;
@@ -831,9 +831,9 @@ html[data-glass-disabled="true"] .directory-section-pill {
 
 /* Tabs Mode Layout */
 .tabs-mode-grid {
-  width: min(1160px, 94vw);
+  width: min(1760px, 94vw);
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 12px;
 }
 

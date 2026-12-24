@@ -8,6 +8,9 @@ import {
   currentTrack,
   currentLyricLine,
   togglePlayMusic,
+  isAutoApiWallpaper,
+  refreshAutoWallpaper,
+  resolveWallpaperEndpoint,
   notify
 } from '../store/state.js';
 import { PRESET_WALLPAPERS } from '../data/defaults.js';
@@ -115,12 +118,17 @@ export const DynamicIsland = {
         state.timer.running = true;
         openApp('clock');
         state.islandAssistantReply = `已为你开启 ${mins} 分钟倒计时，并打开时钟应用。`;
-      } else if (q.includes('换壁纸') || q.includes('壁纸')) {
-        const curIdx = PRESET_WALLPAPERS.findIndex((w) => w.id === state.settings.wallpaperId);
-        const nextWp = PRESET_WALLPAPERS[(curIdx + 1) % PRESET_WALLPAPERS.length];
-        state.settings.customWallpaperUrl = '';
-        state.settings.wallpaperId = nextWp.id;
-        state.islandAssistantReply = `已为你切换壁纸至「${nextWp.title}」，也可在壁纸应用中挑选更多。`;
+      } else if (q.includes('换壁纸') || q.includes('换一张') || q.includes('壁纸')) {
+        if ((q.includes('换一张') || q.includes('刷新')) && isAutoApiWallpaper() && resolveWallpaperEndpoint()) {
+          refreshAutoWallpaper(null, { silent: false });
+          state.islandAssistantReply = `正在为你刷新「${isAutoApiWallpaper().title}」…`;
+        } else {
+          const curIdx = PRESET_WALLPAPERS.findIndex((w) => w.id === state.settings.wallpaperId);
+          const nextWp = PRESET_WALLPAPERS[(curIdx + 1) % PRESET_WALLPAPERS.length];
+          state.settings.customWallpaperUrl = '';
+          state.settings.wallpaperId = nextWp.id;
+          state.islandAssistantReply = `已为你切换壁纸至「${nextWp.title}」，也可在壁纸应用中挑选更多。`;
+        }
       } else if (q.includes('浅色') || q.includes('亮色')) {
         state.settings.theme = 'light';
         state.islandAssistantReply = '已切换为浅色液态玻璃外观。';

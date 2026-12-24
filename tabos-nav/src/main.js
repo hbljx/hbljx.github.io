@@ -35,9 +35,11 @@ const App = {
 
     const wallpaperStyle = computed(() => {
       const wp = activeWallpaper.value;
-      const bg = wp.fallbackUrl
-        ? `url("${wp.url}"), url("${wp.fallbackUrl}")`
-        : `url("${wp.url}")`;
+      const liveBlob = wp.type === 'auto-api' ? state.wallpaperRuntime.blobUrls[wp.feedKey] : '';
+      const primaryUrl = liveBlob || wp.url;
+      const bg = wp.fallbackUrl && primaryUrl !== wp.fallbackUrl
+        ? `url("${primaryUrl}"), url("${wp.fallbackUrl}")`
+        : `url("${primaryUrl}")`;
       return { backgroundImage: bg };
     });
 

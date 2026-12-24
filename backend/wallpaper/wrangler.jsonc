@@ -1,0 +1,19 @@
+// Private wallpaper proxy Worker: streams random scenery & beauty wallpapers
+// without exposing upstream API URLs to the browser or public GitHub repository.
+//
+// One-time deployment:
+//   1. cd backend/wallpaper
+//   2. Run .\deploy.local.ps1 (or manually set SCENERY_API_URL & BEAUTY_API_URL secrets and npx wrangler deploy)
+//   3. Paste the deployed Worker URL (e.g. https://li-wallpaper.<your-subdomain>.workers.dev)
+//      into home.config.js -> wallpaper.endpoint
+{
+  "name": "li-wallpaper-proxy",
+  "main": "src/index.js",
+  "compatibility_date": "2026-05-15",
+  "workers_dev": true,
+  "vars": {
+    // Allowed origins (leave empty to allow any origin, or list your site + local preview ports)
+    "SITE": "https://hbljx.github.io,http://127.0.0.1:5573,http://localhost:5573,http://127.0.0.1:8680,http://localhost:8680"
+  },
+  "observability": { "enabled": true }
+}

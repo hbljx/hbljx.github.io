@@ -129,10 +129,48 @@ const TITANIUM_DARK_SVG = toSvgDataUri(`
   <circle cx="1520" cy="260" r="380" fill="#8b5cf6" opacity="0.15"/>
 </svg>`);
 
+const ROSE_AURORA_SVG = toSvgDataUri(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="ra-1" cx="28%" cy="28%" r="65%">
+      <stop offset="0%" stop-color="#f472b6"/>
+      <stop offset="52%" stop-color="#fb7185"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </radialGradient>
+    <radialGradient id="ra-2" cx="78%" cy="70%" r="58%">
+      <stop offset="0%" stop-color="#fdba74"/>
+      <stop offset="55%" stop-color="#c084fc"/>
+      <stop offset="100%" stop-color="rgba(30,27,75,0)"/>
+    </radialGradient>
+  </defs>
+  <rect width="1920" height="1080" fill="url(#ra-1)"/>
+  <rect width="1920" height="1080" fill="url(#ra-2)"/>
+  <circle cx="1420" cy="310" r="240" fill="rgba(255,255,255,0.14)"/>
+  <path d="M0,760 C460,650 980,860 1480,720 C1680,665 1820,700 1920,680 L1920,1080 L0,1080 Z" fill="rgba(15,23,42,0.52)"/>
+</svg>`);
+
 export const PRESET_WALLPAPERS = [
   {
+    id: 'auto-scenery',
+    title: '风景自动壁纸 · 默认',
+    category: '风景',
+    type: 'auto-api',
+    feedKey: 'scenery',
+    url: SONOMA_HORIZON_SVG,
+    fallbackUrl: SONOMA_HORIZON_SVG
+  },
+  {
+    id: 'auto-beauty',
+    title: '美女自动壁纸',
+    category: '美女',
+    type: 'auto-api',
+    feedKey: 'beauty',
+    url: ROSE_AURORA_SVG,
+    fallbackUrl: ROSE_AURORA_SVG
+  },
+  {
     id: 'vintage-poster',
-    title: '原版复古画报 · 默认',
+    title: '原版复古画报',
     category: '风景',
     type: 'static',
     url: 'https://ios.25pan.com/wallpaper/MacOSBright%20Mode%20-%20Mint%20Green.png',

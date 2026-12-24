@@ -2,6 +2,9 @@ dist/
 .DS_Store
 node_modules
 backend/mailbox/.wrangler/
+backend/wallpaper/.wrangler/
+.dev.vars
+*.local.ps1
 tools/.check/
 tools/.serve-url
 .impeccable/

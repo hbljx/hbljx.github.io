@@ -472,12 +472,13 @@ html[data-glass-disabled="true"] .widget-countdown {
   transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 @container (min-width: 240px) and (min-height: 170px) {
-  .widget-countdown { padding: 13px 15px; }
-  .wcd-title { font-size: 12.5px; }
-  .wcd-days { font-size: 11px; }
-  .wcd-days strong { font-size: 14.5px; }
-  .wcd-pct { font-size: 11px; }
-  .wcd-track { height: 6.5px; }
+  .widget-countdown { padding: 14px 16px; }
+  .wcd-title { font-size: 13.5px; gap: 6px; }
+  .wcd-dot { width: 7px; height: 7px; }
+  .wcd-days { font-size: 12px; }
+  .wcd-days strong { font-size: 16px; }
+  .wcd-pct { font-size: 12px; }
+  .wcd-track { height: 7px; }
 }
 @container (max-width: 175px) {
   .wcd-pct { display: none; }
@@ -692,8 +693,10 @@ html[data-glass-disabled="true"] .widget-countdown {
 }
 .folder-mini-icon svg,
 .folder-mini-icon img {
-  width: 100%;
-  height: 100%;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
   aspect-ratio: 1 / 1;
   border-radius: 11px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.16);

@@ -12,6 +12,8 @@ import {
   openAddModal,
   handleDesktopItemClick,
   moveItemToTrash,
+  isAutoApiWallpaper,
+  refreshAutoWallpaper,
   savePages,
   notify
 } from '../store/state.js';
@@ -216,6 +218,8 @@ export const DesktopGrid = {
       addBookmarkToActiveFolder,
       onFolderChildClick,
       openExternal,
+      isAutoApiWallpaper,
+      refreshAutoWallpaper,
       openApp
     };
   },
@@ -442,6 +446,7 @@ export const DesktopGrid = {
         <button class="menu-item" @click="openAddModal('folder')"><span>新建文件夹…</span></button>
         <div class="menu-divider"></div>
         <button class="menu-item" @click="state.contextMenu.visible=false; state.displayGridModal=true"><span>显示与网格…</span></button>
+        <button v-if="isAutoApiWallpaper()" class="menu-item" @click="state.contextMenu.visible=false; refreshAutoWallpaper(null, { silent: false })"><span>换一张随机壁纸</span></button>
         <button class="menu-item" @click="state.contextMenu.visible=false; openApp('wallpaper')"><span>更换壁纸…</span></button>
         <button class="menu-item" @click="state.contextMenu.visible=false; openApp('taskmgr')"><span>任务管理器</span></button>
         <button class="menu-item" @click="toggleFullscreen"><span>全屏显示</span></button>

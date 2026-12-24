@@ -3,7 +3,14 @@
  * & WallpaperApp (壁纸中心 — dynamic/static themes, custom URL & local image upload)
  */
 import { ref, computed, onMounted } from '../../vendor/vue.esm-browser.prod.js';
-import { state, notify, resetDesktopPages } from '../store/state.js';
+import {
+  state,
+  notify,
+  resetDesktopPages,
+  isAutoApiWallpaper,
+  refreshAutoWallpaper,
+  resolveWallpaperEndpoint
+} from '../store/state.js';
 import { getStorageQuotaInfo } from '../store/db.js';
 import { PRESET_WALLPAPERS } from '../data/defaults.js';
 import { MacSymbol } from '../components/MacSymbol.js';
@@ -32,16 +39,36 @@ const WallpaperGallery = {
   components: { MacSymbol },
   props: { images: Array, compact: Boolean },
   setup() {
+    function previewSrc(wp) {
+      if (wp.type === 'auto-api' && state.wallpaperRuntime.blobUrls[wp.feedKey]) {
+        return state.wallpaperRuntime.blobUrls[wp.feedKey];
+      }
+      return wp.url;
+    }
+    function badgeLabel(wp) {
+      if (wp.type === 'auto-api') return '自动更新';
+      if (wp.type === 'dynamic') return '动态';
+      return wp.category;
+    }
     function applyWallpaper(wp) {
+      const alreadyActive = !state.settings.customWallpaperUrl && state.settings.wallpaperId === wp.id;
       state.settings.customWallpaperUrl = '';
       state.settings.wallpaperId = wp.id;
-      notify('壁纸已应用', wp.title);
+      if (wp.type === 'auto-api') {
+        if (alreadyActive) {
+          refreshAutoWallpaper(wp.feedKey, { silent: false });
+        } else {
+          notify('壁纸已应用', `${wp.title}（支持自动轮换）`);
+        }
+      } else {
+        notify('壁纸已应用', wp.title);
+      }
     }
     function fallback(event, wp) {
       if (wp.fallbackUrl && event.target.src !== wp.fallbackUrl) event.target.src = wp.fallbackUrl;
       else event.target.hidden = true;
     }
-    return { state, applyWallpaper, fallback };
+    return { state, previewSrc, badgeLabel, applyWallpaper, fallback };
   },
   template: `
     <div class="wallpaper-gallery" :class="{ compact }">
@@ -50,12 +77,12 @@ const WallpaperGallery = {
         @click="applyWallpaper(wp)">
         <span class="wallpaper-preview">
           <MacSymbol name="photos" :size="30" />
-          <img :src="wp.url" alt="" loading="lazy" @error="fallback($event, wp)" />
+          <img :src="previewSrc(wp)" alt="" loading="lazy" @error="fallback($event, wp)" />
           <span class="wallpaper-check"><MacSymbol name="check" :size="14" /></span>
         </span>
         <span class="wallpaper-caption">
           <span>{{ wp.title }}</span>
-          <small v-if="!compact">{{ wp.type === 'dynamic' ? '动态' : wp.category }}</small>
+          <small v-if="!compact">{{ badgeLabel(wp) }}</small>
         </span>
       </button>
     </div>
@@ -123,8 +150,16 @@ export const SettingsApp = {
       PRESET_WALLPAPERS,
       sections,
       sectionTitle: computed(() => sections.flatMap(group => group.items).find(([id]) => id === tab.value)?.[1]),
-      preview: computed(() => state.settings.customWallpaperUrl ||
-        PRESET_WALLPAPERS.find(wp => wp.id === state.settings.wallpaperId)?.url),
+      preview: computed(() => {
+        if (state.settings.customWallpaperUrl) return state.settings.customWallpaperUrl;
+        const wp = PRESET_WALLPAPERS.find((w) => w.id === state.settings.wallpaperId);
+        if (wp?.type === 'auto-api' && state.wallpaperRuntime.blobUrls[wp.feedKey]) {
+          return state.wallpaperRuntime.blobUrls[wp.feedKey];
+        }
+        return wp?.url;
+      }),
+      isAutoApiWallpaper,
+      refreshAutoWallpaper,
       resetGlassDefaults,
       resetDefaultDesktop
     };
@@ -347,6 +382,23 @@ export const SettingsApp = {
               <span>背景亮度 ({{ state.settings.wallpaperBrightness }}%)</span>
               <input type="range" v-slider aria-label="背景亮度" min="45" max="125" v-model.number="state.settings.wallpaperBrightness" />
             </div>
+            <div v-if="isAutoApiWallpaper()" class="setting-row">
+              <span>自动壁纸更新频率</span>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                <div class="pill-tabs">
+                  <button
+                    v-for="opt in [[0,'仅打开时'],[5,'5分钟'],[10,'10分钟'],[30,'30分钟']]"
+                    :key="opt[0]"
+                    :class="{ active: state.settings.wallpaperAutoMinutes === opt[0] }"
+                    :aria-pressed="state.settings.wallpaperAutoMinutes === opt[0]"
+                    @click="state.settings.wallpaperAutoMinutes = opt[0]"
+                  >{{ opt[1] }}</button>
+                </div>
+                <button class="apple-btn secondary" :disabled="state.wallpaperRuntime.loading" @click="refreshAutoWallpaper(null, { silent: false })">
+                  <MacSymbol name="refresh" :size="14" />{{ state.wallpaperRuntime.loading ? '换图中…' : '换一张' }}
+                </button>
+              </div>
+            </div>
           </div>
 
           <WallpaperGallery compact :images="PRESET_WALLPAPERS" />
@@ -412,7 +464,7 @@ export const WallpaperApp = {
     const cat = ref('全部');
     const customUrlInput = ref('');
 
-    const categories = ['全部', '风景', '分区', '双屏', '动漫', '萌宠', '游戏'];
+    const categories = ['全部', '风景', '美女', '分区', '双屏', '动漫', '萌宠', '游戏'];
     const filtered = computed(() =>
       PRESET_WALLPAPERS.filter((w) => cat.value === '全部' || w.category === cat.value)
     );
@@ -439,7 +491,22 @@ export const WallpaperApp = {
       reader.readAsDataURL(f);
     }
 
-    return { state, cat, categories, filtered, customUrlInput, fileInput, applyUrl, onLocalWallpaper };
+    const isLocalPreview = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+    const showProxyDeployHint = computed(() => isLocalPreview && !resolveWallpaperEndpoint());
+
+    return {
+      state,
+      cat,
+      categories,
+      filtered,
+      customUrlInput,
+      fileInput,
+      showProxyDeployHint,
+      isAutoApiWallpaper,
+      refreshAutoWallpaper,
+      applyUrl,
+      onLocalWallpaper
+    };
   },
   template: `
     <div class="app-split-layout wallpaper-app">
@@ -455,6 +522,31 @@ export const WallpaperApp = {
         <input ref="fileInput" type="file" accept="image/*" hidden @change="onLocalWallpaper" />
       </aside>
       <main class="app-main-pane">
+        <div v-if="isAutoApiWallpaper()" class="glass-panel-card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+          <div>
+            <div style="font-weight:650;font-size:13.5px;">{{ isAutoApiWallpaper().title }} · 自动轮换已启用</div>
+            <div style="font-size:11.5px;color:var(--text-secondary);">
+              {{ state.wallpaperRuntime.lastUpdatedAt ? ('上次更新 ' + state.wallpaperRuntime.lastUpdatedAt) : '每次打开页面或按设定间隔自动切换随机高清壁纸' }}
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div class="pill-tabs">
+              <button
+                v-for="opt in [[0,'仅打开时'],[5,'5分钟'],[10,'10分钟'],[30,'30分钟']]"
+                :key="opt[0]"
+                :class="{ active: state.settings.wallpaperAutoMinutes === opt[0] }"
+                :aria-pressed="state.settings.wallpaperAutoMinutes === opt[0]"
+                @click="state.settings.wallpaperAutoMinutes = opt[0]"
+              >{{ opt[1] }}</button>
+            </div>
+            <button class="apple-btn" :disabled="state.wallpaperRuntime.loading" @click="refreshAutoWallpaper(null, { silent: false })">
+              <MacSymbol name="refresh" :size="14" />{{ state.wallpaperRuntime.loading ? '正在换图…' : '立即换一张' }}
+            </button>
+          </div>
+        </div>
+        <div v-if="showProxyDeployHint" class="glass-panel-card" style="font-size:12px;color:var(--text-secondary);margin-bottom:14px;">
+          本地预览提示：部署 <code>backend/wallpaper</code> Worker 后，将 Worker 地址填入根目录 <code>home.config.js</code> 的 <code>wallpaper.endpoint</code>，即可在不暴露源 API 地址的前提下启用自动拉取。
+        </div>
         <form class="system-inline-form" @submit.prevent="applyUrl">
           <input v-model="customUrlInput" class="apple-input" aria-label="壁纸图片地址" placeholder="粘贴图片地址…" />
           <button type="submit" class="apple-btn" :disabled="!customUrlInput.trim()">应用直链</button>
