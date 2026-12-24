@@ -211,9 +211,9 @@ export const DEFAULT_PAGES = [
         h: 1,
         children: [
           { id: 'm-linuxdo', title: 'LinuxDo', kind: 'link', url: 'https://linux.do', iconKey: 'miscLinuxDo' },
-          { id: 'm-448', title: '448刷步数', kind: 'link', url: 'https://bs.yanwan.store/run4/', iconKey: 'misc448' },
           { id: 'm-v2ex', title: 'V2EX', kind: 'link', url: 'https://www.v2ex.com/', iconKey: 'miscV2ex' },
-          { id: 'm-tophub', title: '今日热榜', kind: 'link', url: 'https://tophub.today/', iconKey: 'miscTopHub' }
+          { id: 'm-tophub', title: '今日热榜', kind: 'link', url: 'https://tophub.today/', iconKey: 'miscTopHub' },
+          { id: 'm-448', title: '448刷步数', kind: 'link', url: 'https://bs.yanwan.store/run4/', iconKey: 'misc448' }
         ]
       },
       {
@@ -243,7 +243,8 @@ export const DEFAULT_PAGES = [
       { id: 'a-messages', title: '信息', kind: 'app', appId: 'messages', w: 1, h: 1, iconKey: 'messages' },
       { id: 'a-ai', title: 'AI 助手', kind: 'app', appId: 'ai', w: 1, h: 1, iconKey: 'ai' },
       { id: 'a-photos', title: '图片', kind: 'app', appId: 'photos', w: 1, h: 1, iconKey: 'photos' },
-      { id: 'a-youtube', title: 'YouTube', kind: 'link', url: 'https://www.youtube.com/', w: 1, h: 1, iconKey: 'youtube' }
+      { id: 'a-youtube', title: 'YouTube', kind: 'link', url: 'https://www.youtube.com/', w: 1, h: 1, iconKey: 'youtube' },
+      { id: 'a-pixel-nav', title: '像素导航', kind: 'app', appId: 'pixel-nav', w: 1, h: 1, iconKey: 'pixelNav' }
     ]
   },
   { id: 'personal', name: '自用', items: [] },

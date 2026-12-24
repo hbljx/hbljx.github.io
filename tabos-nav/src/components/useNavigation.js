@@ -8,11 +8,15 @@ const defaults = ['1rg9kkr', '38puz2', '1iulbtu', '129j19k', '1dx2srv', 'lnv6jj'
   .map(id => 'pixel-site-' + id);
 const widgetDefaults = ['calendar', 'notes'];
 
-export function useNavigation() {
+export function useNavigation(props) {
   const currentPage = computed(() => state.pages.find(p => p.id === state.currentPageId) || state.pages[0]);
   const home = computed(() => state.pages.find(p => p.id === 'home'));
   const minimal = computed(() => state.settings.desktopMode === 'minimal');
-  const classic = computed(() => currentPage.value.id === 'home' && !!state.settings.classicHome);
+  function pageLayout(id) {
+    if (id === 'home') return state.settings.classicHome ? 'classic' : 'favorites';
+    return state.settings.subpageLayout;
+  }
+  const classic = computed(() => pageLayout(currentPage.value.id) === 'classic');
   const showCards = computed(() => state.settings.desktopMode === 'tabs');
   const pinned = computed(() => state.settings.homeShortcuts || defaults);
   const allSites = computed(() => new Map(state.pages.flatMap(p =>
@@ -49,6 +53,7 @@ export function useNavigation() {
     state.settings.homeWidgets = ids.includes(type) ? ids.filter(id => id !== type) : ids.concat(type);
   }
   function selectPage(id) {
+    if (side.value) resetSwipe();
     restoreDesktopMode();
     if (id === state.currentPageId) {
       viewport.value?.querySelector('.workspace-page')?.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' });
@@ -75,6 +80,7 @@ export function useNavigation() {
   // Only mount a second page during a drag. Keep one scroll position per layout.
   const viewport = ref(null);
   const offset = ref(0);
+  const distance = ref(0);
   const side = ref(0);
   const settling = ref(false);
   const positions = new Map();
@@ -88,7 +94,7 @@ export function useNavigation() {
     if (!e.isPrimary || e.button !== 0) return;
     suppressTabClick = false;
     const button = e.target.closest('button');
-    if (!button || !window.matchMedia('(max-width: 760px)').matches) return;
+    if (!button || !props.mobile) return;
     button.setPointerCapture(e.pointerId);
     tabGesture = { id: e.pointerId, x: e.clientX, rect: e.currentTarget.getBoundingClientRect() };
   }
@@ -118,45 +124,74 @@ export function useNavigation() {
     const index = state.pages.indexOf(currentPage.value);
     return state.pages[(index + step + state.pages.length) % state.pages.length];
   };
-  const pagesInView = computed(() => {
+  // A full desktop and a glass directory have different bounds on wide screens.
+  // Give each its final frame before sliding. Other swipes share a stationary toolbar.
+  const framesInView = computed(() => {
     const list = [currentPage.value];
     if (side.value) list.push(nextPage(side.value));
-    return list.map((page, i) => ({
-      page, shift: i ? side.value : 0,
-      classic: page.id === 'home' && state.settings.classicHome,
-      sections: page.id === 'home' ? homeSections.value : groupPageItems(page)
-    }));
+    const frames = [];
+    for (const [index, page] of list.entries()) {
+      const layout = pageLayout(page.id);
+      const wide = layout === 'classic' || layout === 'wide';
+      const key = wide && !props.mobile ? 'desktop' : 'directory';
+      const shift = index ? side.value : 0;
+      let frame = frames.at(-1);
+      if (frame?.key !== key) {
+        frame = { key, page, wide, classic: layout === 'classic', shift, views: [] };
+        frames.push(frame);
+      }
+      frame.views.push({
+        page, layout, shift: shift - frame.shift,
+        sections: page.id === 'home' ? homeSections.value : groupPageItems(page)
+      });
+    }
+    return frames;
   });
+  const slideFrames = computed(() => framesInView.value.length > 1);
+  function slideStyle(shift, frame) {
+    if (!side.value || frame !== slideFrames.value) return;
+    return { transform: `translate3d(${shift * distance.value + offset.value}px,0,0)` };
+  }
   function rememberScroll(e) { positions.set(e.currentTarget.dataset.layout, e.currentTarget.scrollTop); }
   function layoutKey(id) {
-    return [id, id === 'home' && !!state.settings.classicHome, state.settings.desktopMode].join('/');
+    return [id, pageLayout(id), state.settings.desktopMode].join('/');
   }
   function restorePosition(el) { if (el) el.scrollTop = positions.get(el.dataset.layout) || 0; }
-  let timer;
+  let swipeId = 0;
   function resetSwipe() {
-    clearTimeout(timer);
+    swipeId++;
     settling.value = false;
     side.value = offset.value = 0;
   }
   function dragPage(dx) {
-    if (!viewport.value || settling.value || reduced()) return;
-    const width = viewport.value.clientWidth;
-    side.value = dx < 0 ? 1 : -1;
-    offset.value = Math.min(width, Math.max(-width, dx));
+    if (!viewport.value || minimal.value || settling.value || reduced()) return;
+    const direction = dx < 0 ? 1 : -1;
+    if (side.value !== direction) {
+      side.value = direction;
+      distance.value = slideFrames.value ? window.innerWidth
+        : viewport.value.querySelector('.workspace-viewport').getBoundingClientRect().width;
+    }
+    offset.value = Math.min(distance.value, Math.max(-distance.value, dx));
   }
-  function releasePage(step) {
+  async function releasePage(step) {
     if (settling.value) return;
     const dest = step ? nextPage(step) : null;
-    const finish = () => {
-      resetSwipe();
-      if (dest) selectPage(dest.id);
-    };
-    if (!side.value || !viewport.value || reduced()) return finish();
-    settling.value = true;
-    offset.value = -step * viewport.value.clientWidth;
-    timer = setTimeout(finish, 205);
+    if (side.value && viewport.value && !reduced()) {
+      const id = swipeId;
+      const moving = viewport.value.querySelector(slideFrames.value ? '.nav-frame' : '.workspace-page');
+      settling.value = true;
+      offset.value = -step * distance.value;
+      // A timeout can fire before the last painted frame, especially on a busy phone.
+      await nextTick();
+      const slide = moving?.getAnimations?.().find(a => a.transitionProperty === 'transform');
+      if (slide) await slide.finished.catch(() => {});
+      if (id !== swipeId) return;
+    }
+    resetSwipe();
+    if (dest) selectPage(dest.id);
   }
-  watch([() => state.currentPageId, () => state.settings.desktopMode, classic], () => {
+  watch([() => state.currentPageId, () => state.settings.desktopMode, classic,
+    () => state.settings.subpageLayout, () => props.mobile], () => {
     resetSwipe();
     state.contextMenu.visible = false;
     if (state.settings.desktopMode === 'minimal') state.editJiggleMode = false;
@@ -177,7 +212,7 @@ export function useNavigation() {
   onBeforeUnmount(resetSwipe);
   return { currentPage, classic, minimal, showCards, pinned, homeWidgets, widgetTypes, widgets, editor,
     editorSites, filter, editHome, toggleShortcut, toggleWidget, selectPage, toggleHome, copyAddress,
-    viewport, offset, side, pagesInView, rememberScroll, layoutKey, restorePosition, settling,
+    viewport, framesInView, slideStyle, rememberScroll, layoutKey, restorePosition, settling,
     tabPreview, startTabGesture, moveTabGesture, finishTabGesture, activateTab,
-    dragPage, releasePage, restoreDesktopMode };
+    dragPage, releasePage, resetSwipe, restoreDesktopMode };
 }

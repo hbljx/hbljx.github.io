@@ -3,6 +3,7 @@
  */
 import { ref, computed } from '../../vendor/vue.esm-browser.prod.js';
 import { MacSymbol } from '../components/MacSymbol.js';
+import { MusicCatalog } from './MusicCatalog.js';
 import { confirmAction } from '../components/Dialogs.js';
 import { marked } from '../../vendor/marked.esm.js';
 import {
@@ -25,7 +26,7 @@ function fmtTime(s) {
 }
 
 export const MusicApp = {
-  components: { MacSymbol },
+  components: { MacSymbol, MusicCatalog },
   setup() {
     const activeTab = ref('all');
     const tr = computed(() => currentTrack());
@@ -43,7 +44,7 @@ export const MusicApp = {
       return state.music.tracks;
     });
 
-    function onImportLocalAudio(e) {
+    function onImportLocalAudio(e, song) {
       const files = Array.from(e.target.files || []);
       if (!files.length) return;
       for (const f of files) {
@@ -51,9 +52,10 @@ export const MusicApp = {
         const cleanName = f.name.replace(/\.[^.]+$/, '');
         state.music.tracks.unshift({
           id: 'tr-local-' + Date.now() + Math.random().toString(36).slice(2, 5),
-          title: cleanName,
-          artist: '本地音频导入',
-          album: '本地音乐库',
+          title: song?.name || cleanName,
+          artist: song?.singer || '本地音频导入',
+          album: song?.album || '本地音乐库',
+          catalogId: song?.catalogId,
           duration: 0,
           isLocal: true,
           audioUrl: url,
@@ -96,6 +98,9 @@ export const MusicApp = {
         <div class="sidebar-group-title">资料库</div>
         <button class="sidebar-nav-btn" :class="{ active: activeTab === 'all' }" :aria-current="activeTab === 'all'" @click="activeTab = 'all'">
           <MacSymbol name="music" /> 全部歌曲
+        </button>
+        <button class="sidebar-nav-btn" :class="{ active: activeTab === 'catalog' }" :aria-current="activeTab === 'catalog'" @click="activeTab = 'catalog'">
+          <MacSymbol name="search" /> 在线找歌
         </button>
         <button class="sidebar-nav-btn" :class="{ active: activeTab === 'liked' }" :aria-current="activeTab === 'liked'" @click="activeTab = 'liked'">
           <MacSymbol name="heart" /> 我喜欢的音乐 ({{ state.music.likedIds.length }})
@@ -149,7 +154,8 @@ export const MusicApp = {
           </div>
         </div>
 
-        <div class="glass-panel-card">
+        <MusicCatalog v-show="activeTab === 'catalog'" @import-file="onImportLocalAudio" />
+        <div v-if="activeTab !== 'catalog'" class="glass-panel-card">
           <div style="font-weight:600;margin-bottom:10px;">播放列表 ({{ filteredTracks.length }})</div>
           <div v-if="!filteredTracks.length" class="media-empty">
             {{ activeTab === 'liked' ? '点击歌曲旁的爱心即可收藏' : activeTab === 'jukebox' ? '暂无共享歌曲' : '可点击「导入本地歌曲」添加音频' }}

@@ -98,6 +98,10 @@ ol.dialog-message { padding-left: 18px; }
   gap: 10px 8px;
   margin-top: 14px;
 }
+.folder-children-grid.four-items { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 355px) {
+  .folder-children-grid.four-items { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .folder-child-item {
   display: grid;
   justify-items: center;

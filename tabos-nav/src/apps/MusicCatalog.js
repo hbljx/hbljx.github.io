@@ -1,0 +1,190 @@
+import { computed, nextTick, onBeforeUnmount, ref, watch } from '../../vendor/vue.esm-browser.prod.js';
+import { MacSymbol } from '../components/MacSymbol.js';
+import { endpoint, officialPage, providers, queryCatalog } from '../data/music-catalog.js';
+import { state, selectTrack } from '../store/state.js';
+
+const errors = {
+  400: '请检查关键词或歌曲编号。',
+  429: '查询太频繁，请稍后再试。',
+  503: '站内曲库尚未启用，可以前往官网搜索。',
+  504: '查询超时，请重试。'
+};
+
+export const MusicCatalog = {
+  components: { MacSymbol },
+  emits: ['import-file'],
+  setup(_, { emit }) {
+    const source = ref('qq');
+    const provider = computed(() => providers[source.value]);
+    const mode = ref('keyword');
+    const quality = ref('flac');
+    const input = ref('');
+    const query = computed(() => input.value.trim());
+    const byId = computed(() => mode.value === 'id');
+    const results = ref(null);
+    const song = ref(null);
+    const detail = ref(null);
+    const pending = ref(false);
+    const error = ref('');
+    const catalogId = computed(() => song.value && source.value + ':' + song.value.id);
+    const localIndex = computed(() => state.music.tracks.findIndex(track =>
+      track.isLocal && catalogId.value && track.catalogId === catalogId.value));
+    const official = computed(() => officialPage(source.value, query.value, byId.value));
+    let current;
+
+    function reset() {
+      current?.abort();
+      current = null;
+      pending.value = false;
+      error.value = '';
+      song.value = null;
+      results.value = null;
+    }
+    watch([source, input, mode], reset);
+    watch(mode, () => { input.value = ''; });
+    watch(source, () => { if (byId.value) input.value = ''; });
+    onBeforeUnmount(() => current?.abort());
+
+    async function search(item = null) {
+      if (!query.value) return;
+      if (byId.value && !/^[a-zA-Z0-9_-]{1,64}$/.test(query.value)) {
+        error.value = '请检查' + provider.value.label + '，只需输入编号。';
+        return;
+      }
+      if (!endpoint) {
+        window.open(official.value, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      if (!item) reset();
+      current?.abort();
+      const controller = new AbortController();
+      current = controller;
+      pending.value = true;
+      error.value = '';
+      const timeout = setTimeout(() => controller.abort(), 14000);
+      try {
+        const idKey = provider.value.field;
+        const params = byId.value ? { [idKey]: query.value } : { msg: query.value };
+        if (item) params.n = item.n;
+        if (item || byId.value) params.size = quality.value;
+        else if (source.value === 'qq') params.num = 10;
+        let data = await queryCatalog(source.value, params, controller.signal);
+        if (current !== controller) return;
+        // Results can change order between the keyword and detail requests.
+        if (item && data.song && data.song.id !== item.id) {
+          data = await queryCatalog(source.value, { [idKey]: item.id, size: quality.value }, controller.signal);
+          if (current !== controller) return;
+        }
+        if (data.status) {
+          error.value = errors[data.status] || (params.size ? '暂无详情，可更换音质重试。' : '暂时查不到歌曲信息，请重试或前往官网。');
+        } else if (data.song) {
+          song.value = data.song;
+          await nextTick();
+          detail.value?.scrollIntoView({ block: 'nearest' });
+        } else {
+          results.value = data.list;
+        }
+      } catch {
+        if (current === controller) error.value = controller.signal.aborted ? errors[504] : '无法连接曲库，请检查网络或前往官网。';
+      } finally {
+        clearTimeout(timeout);
+        if (current === controller) {
+          current = null;
+          pending.value = false;
+        }
+      }
+    }
+
+    function importFile(event) {
+      if (song.value) emit('import-file', event, { ...song.value, catalogId: catalogId.value });
+    }
+
+    return {
+      source, providers, provider, mode, quality, byId, input, query, results, song, detail, error, pending,
+      endpoint, official, officialPage, search, importFile, localIndex, selectTrack,
+      duration: seconds => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+    };
+  },
+  template: `
+    <section class="glass-panel-card music-catalog" aria-label="在线找歌">
+      <div class="catalog-heading">
+        <strong><MacSymbol name="search" :size="17" />在线找歌</strong>
+        <div class="pill-tabs" role="group" aria-label="音乐平台">
+          <button v-for="(p, key) in providers" :key="key" :class="{active: source === key}"
+            :aria-pressed="source === key" @click="source = key">{{ p.title }}</button>
+        </div>
+      </div>
+      <form class="catalog-form" role="search" @submit.prevent="search()">
+        <select class="apple-input" v-model="mode" aria-label="查询方式">
+          <option value="keyword">关键词</option>
+          <option value="id">{{ provider.label }}</option>
+        </select>
+        <input class="apple-input" type="search" v-model="input" autocomplete="off" spellcheck="false"
+          :maxlength="byId ? 64 : 100" :aria-label="byId ? provider.label : '歌曲名或歌手'"
+          :placeholder="byId ? '输入' + provider.label : '歌曲名或歌手'" />
+        <button class="apple-btn" :disabled="!query || pending">
+          {{ endpoint ? (byId ? '查询' : '搜索') : (byId ? '官网查看' : '官网搜索') }}
+        </button>
+      </form>
+      <div v-if="!song" class="catalog-status">
+        <span role="status">
+          <template v-if="error">{{ error }}</template>
+          <template v-else-if="pending">正在查询{{ provider.title }}…</template>
+          <template v-else-if="!endpoint">将在新标签页打开{{ provider.title }}。</template>
+          <template v-else-if="results">{{ results.length ? '找到 ' + results.length + ' 首歌曲' : '没有找到歌曲，试试其他关键词或平台。' }}</template>
+          <template v-else>{{ byId ? '输入编号查看歌曲详情。' : '可查看歌曲详情，或关联本地音频播放。' }}</template>
+          <a v-if="error && query" :href="official" target="_blank" rel="noopener noreferrer">前往官网 ↗</a>
+        </span>
+        <label v-if="endpoint && (byId || results?.length)">
+          查询音质
+          <select class="apple-input" v-model="quality" :disabled="pending">
+            <option value="flac">FLAC 无损</option>
+            <option value="320k">320K</option>
+            <option value="128k">128K</option>
+          </select>
+        </label>
+      </div>
+      <div v-if="song" ref="detail" class="catalog-detail">
+        <button class="catalog-back" @click="song = null">
+          <MacSymbol name="back" :size="14" />{{ results ? '返回搜索结果' : '返回查询' }}
+        </button>
+        <div class="catalog-song">
+          <div class="catalog-disc"><MacSymbol name="disc" :size="30" /></div>
+          <div>
+            <strong>{{ song.name }}</strong>
+            <div>{{ [song.singer, song.album].filter(Boolean).join(' · ') || provider.title }}</div>
+          </div>
+        </div>
+        <div class="catalog-meta">
+          <span class="selectable-text">{{ provider.label }}　{{ song.id }}</span>
+          <span v-if="song.duration">{{ duration(song.duration) }}</span>
+          <span v-if="song.format" class="catalog-format">{{ song.format.toUpperCase() }}</span>
+        </div>
+        <div class="catalog-actions">
+          <a class="apple-btn" :href="officialPage(source, song.id, true)" target="_blank" rel="noopener noreferrer">
+            在{{ provider.title }}打开 ↗
+          </a>
+          <button v-if="localIndex >= 0" class="apple-btn secondary" @click="selectTrack(localIndex)">
+            <MacSymbol name="play" :size="13" />播放本地音频
+          </button>
+          <button v-else class="apple-btn secondary" @click="$refs.audioPicker.click()">
+            <MacSymbol name="folder" />关联本地音频
+          </button>
+          <input hidden type="file" accept="audio/*" ref="audioPicker" @change="importFile" />
+        </div>
+      </div>
+      <div v-else-if="results?.length" class="catalog-results">
+        <button v-for="item in results" :key="item.n" class="setting-row music-track track-select"
+          @click="search(item)" :aria-label="'查看第 ' + item.n + ' 首 ' + item.name + ' 的详情'">
+          <span class="track-number">{{ item.n }}</span>
+          <span class="catalog-track-name">
+            <span class="media-title" :title="item.name">{{ item.name }}</span>
+            <span class="music-subtitle">{{ [item.singer, item.album].filter(Boolean).join(' · ') || provider.title }}</span>
+          </span>
+          <span v-if="item.duration" class="track-duration">{{ duration(item.duration) }}</span>
+          <MacSymbol name="forward" :size="15" />
+        </button>
+      </div>
+    </section>
+  `
+};

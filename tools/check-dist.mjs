@@ -136,6 +136,16 @@ try {
       assert.equal(await frame.locator('.menubar-right [data-switch-style], .menubar-right [data-world-link], .icon-badge').count(), 0);
       const labels = await frame.locator('.tile-caption').allTextContents();
       assert(labels.includes('软件资讯') && labels.includes('YouTube') && labels.includes('时间倒计时'));
+      assert.equal(labels[labels.indexOf('YouTube') + 1], '像素导航');
+      const pixelShortcut = frame.locator('.desk-tile[title="像素导航"] .app-icon-box');
+      await pixelShortcut.locator('img[src$=".png"]').evaluate(img => img.decode());
+      const news = frame.getByRole('button', { name: '软件资讯', exact: true });
+      assert.equal(await news.locator('.folder-mini-icon').count(), 4);
+      await news.click();
+      const folder = frame.getByRole('dialog', { name: '软件资讯', exact: true });
+      assert.deepEqual(await folder.locator('.folder-child-label').allTextContents(),
+        ['LinuxDo', 'V2EX', '今日热榜', '448刷步数']);
+      await folder.getByRole('button', { name: '关闭文件夹' }).click();
       assert(!labels.some(label => ['游戏', '排行榜', '影视TV', '钱包'].includes(label)));
       const countdownTitles = ['本周倒计时', '本月倒计时', '今年倒计时'];
       assert.deepEqual(await frame.locator('.widget-countdown .wcd-title').allTextContents(), countdownTitles);
@@ -230,10 +240,29 @@ try {
         await page.mouse.move(from, y);
         await page.mouse.down();
         await page.mouse.move(to, y, { steps: 5 });
+        const incoming = frame.locator('.workspace-page').nth(1);
+        const preview = await incoming.boundingBox();
         await page.mouse.up();
         await selectedWorkspace.filter({ hasText: expected }).waitFor();
         await frame.getByRole('heading', { name: expected, exact: true, level: 1 }).waitFor();
+        await incoming.waitFor({ state: 'detached' });
+        const settled = await frame.locator('.workspace-page').boundingBox();
+        assert.equal(preview.width, settled.width, 'Keep the preview at its final width throughout a swipe');
+        assert.equal(preview.height, settled.height, 'Keep the preview at its final height throughout a swipe');
       };
+      await frame.locator('.desktop-toggle').click();
+      const desktopWidth = (await frame.locator('.classic-page').boundingBox()).width;
+      await swipe(1050, 750, '自用');
+      assert((await frame.locator('.workspace-page').boundingBox()).width < desktopWidth);
+      await frame.locator('.nav-preferences').click();
+      const layout = gridDialog.getByRole('group', { name: '子页面布局' });
+      await layout.getByRole('button', { name: '与首页同宽' }).click();
+      assert.equal((await frame.locator('.workspace-page').boundingBox()).width, desktopWidth);
+      assert(await frame.locator('.workspace-tabs').isHidden(), 'No workspace bar on the wide desktop');
+      await layout.getByRole('button', { name: '玻璃面板' }).click();
+      await gridDialog.getByRole('button', { name: '完成' }).click();
+      await dockBar.locator('[data-dock-app="home"]').click();
+      await favorites.first().waitFor();
       await swipe(1050, 750, '自用');
       await swipe(750, 1050, '首页');
       const pixel = JSON.parse(readFileSync(resolve(root, 'navigation/data.json')));
@@ -264,6 +293,10 @@ try {
       await search.press('Enter');
       await settings.getByRole('button', { name: '返回，关闭设置' }).click();
       await sidebar.waitFor();
+      await frame.getByRole('button', { name: '打开完整桌面' }).click();
+      await pixelShortcut.click();
+      await page.locator('html[data-site-style="craft"]:not(.style-transitioning) #flat-home').waitFor();
+      assert.equal(new URL(page.url()).searchParams.get('style'), 'craft');
       assert(!scripts.some(name => name.startsWith('navigation/main-') || name.includes('world-entry')), 'Liquid loaded the 3D world');
     } else if (mode === 'directory') {
       await page.waitForSelector('body[data-ready="true"] .site-card');

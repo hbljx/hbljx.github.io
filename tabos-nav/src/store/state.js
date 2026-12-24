@@ -7,7 +7,7 @@ import { loadMusicPlaylist, loadLyrics } from '../data/music.js';
 import { loadWallpaper } from '../data/wallpapers.js';
 import { indexAt } from '../../../navigation/music-lyrics.js';
 import homeConfig from '../../../home.config.js';
-import { defaultPages, loadDirectory, migrateLegacyItems, syncDirectory, upgradeDesktopItems } from '../data/workspaces.js';
+import { addPixelShortcut, defaultPages, loadDirectory, migrateLegacyItems, syncDirectory, upgradeDesktopItems } from '../data/workspaces.js';
 import {
   PRESET_WALLPAPERS,
   DEFAULT_WEATHER_CITIES,
@@ -61,6 +61,7 @@ export const state = reactive({
   settings: {
     theme: 'auto',                // 'auto' | 'dark' | 'light'
     desktopMode: 'desktop',       // 'desktop' | 'tabs' | 'minimal'
+    subpageLayout: 'glass',        // 'glass' | 'wide'
     windowStyle: 'mac27',         // 'mac26' | 'mac27'
     liquidGlass: 'refractive',    // 'refractive' | 'standard'
     glassTint: 25,                // 0 (clear) to 100 (fully tinted)
@@ -350,12 +351,29 @@ export function openAddModal(mode) {
   Object.assign(state.addBookmarkModal, { mode, title: '', url: 'https://', glyph: '', visible: true });
 }
 
+export function switchSiteStyle(targetStyle) {
+  try {
+    if (window.parent !== window) {
+      if (typeof window.parent.__liSwitchSiteStyle === 'function') {
+        window.parent.__liSwitchSiteStyle(targetStyle);
+      } else {
+        window.parent.postMessage({ type: 'li-switch-style', style: targetStyle }, window.location.origin);
+      }
+      return;
+    }
+  } catch {}
+  const url = new URL('../', window.location.href);
+  url.searchParams.set('style', targetStyle);
+  window.location.href = url.href;
+}
+
 export function openApp(appId, options = {}) {
   if (appId === 'wallet') appId = 'countdown';
   state.activeTopMenu = null;
   state.contextMenu.visible = false;
   state.activeFolder = null;
 
+  if (appId === 'pixel-nav') return switchSiteStyle('craft');
   if (appId === 'lockscreen') {
     state.isScreenLocked = true;
     return;
@@ -555,7 +573,7 @@ let directory = new Map();
 let knownSiteIds = new Set();
 
 export async function savePages() {
-  await kvSet('pages_v4', { pages: state.pages, siteIds: [...knownSiteIds] });
+  await kvSet('pages_v4', { pages: state.pages, siteIds: [...knownSiteIds], desktopRevision: 1 });
 }
 
 export async function resetDesktopPages() {
@@ -579,16 +597,15 @@ async function loadDesktopPages() {
   const saved = savedV4 || await kvGet('pages_v3');
   const trash = await kvGet('trash', []);
   const needsSectionOrder = !savedV4;
+  let upgradedPages = false;
   if (saved?.pages?.length) {
     state.pages = saved.pages;
     knownSiteIds = new Set(saved.siteIds);
     state.trash = trash;
-    let upgradedPages = false;
     for (const page of state.pages) {
       if (upgradeDesktopItems(page.items)) upgradedPages = true;
     }
     const upgradedTrash = upgradeDesktopItems(state.trash);
-    if (upgradedPages) savePages().catch(() => {});
     if (upgradedTrash) saveTrash().catch(() => {});
   } else {
     const legacy = await kvGet('pages_v2', []);
@@ -599,6 +616,11 @@ async function loadDesktopPages() {
     state.trash = migrateLegacyItems(trash);
     if (trash.length) await saveTrash();
   }
+  if (!saved?.desktopRevision) {
+    addPixelShortcut(state.pages, state.trash);
+    upgradedPages = true;
+  }
+  if (upgradedPages && savedV4) await savePages();
   await loadDirectory(sites => {
     directory = sites;
     syncDirectory(state.pages, sites, knownSiteIds, needsSectionOrder);

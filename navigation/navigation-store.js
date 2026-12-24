@@ -129,11 +129,24 @@ export const NavigationStore = (() => {
           const keep = item => !(item.id === 'site-1sm065g' && new URL(item.url).hostname === 'real-cugan.webgpu.me');
           data.quickLinks = data.quickLinks.filter(keep);
           for (const group of data.groups) group.items = group.items.filter(keep);
-          // Saved directories are full snapshots. Update only the untouched MiMo shortcut.
+          // Saved directories are full snapshots. Keep custom names and edited URLs.
           const savedItems = allItems(data);
+          const previousNames = new Map([
+            ['site-1ypukbr', 'ChKSz API - 免费稳定的多平台音乐 API 服务'],
+            ['site-nphia', '验证 OpenAI 生成的图像 | OpenAI'],
+            ['site-1agtj86', 'image-2 API 的图片生成与编辑工具'],
+            ['site-1uph2ir', 'WPS政府版/安装版/绿色版/单文件版（全网最全）'],
+            ['site-al7dyd', '全国图书馆参考咨询联盟 文献传递'],
+          ]);
+          const defaults = new Map(allItems(base).map(item => [item.id, item]));
+          for (const item of savedItems) {
+            if (item.name !== previousNames.get(item.id)) continue;
+            const current = defaults.get(item.id);
+            if (current?.url === item.url) item.name = current.name;
+          }
           const mimo = savedItems.find(item => item.id === 'site-187vukk');
           if (mimo?.url === 'https://tts.cngov.cc.cd/' && /^mimo\s?tts$/i.test(mimo.name)) {
-            const current = allItems(base).find(item => item.id === mimo.id);
+            const current = defaults.get(mimo.id);
             if (current && !savedItems.some(item => item.url === current.url)) {
               mimo.name = current.name;
               mimo.url = current.url;

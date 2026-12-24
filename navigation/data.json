@@ -228,7 +228,7 @@
         },
         {
           "id": "site-1ypukbr",
-          "name": "ChKSz API - 免费稳定的多平台音乐 API 服务",
+          "name": "音乐API",
           "url": "https://api.chksz.com/",
           "description": "",
           "icon": "uploads/site-1ypukbr.png",
@@ -413,7 +413,7 @@
         },
         {
           "id": "site-nphia",
-          "name": "验证 OpenAI 生成的图像 | OpenAI",
+          "name": "验证OpenAI生成的图像",
           "url": "https://openai.com/zh-Hans-CN/research/verify/",
           "description": "",
           "icon": "uploads/site-nphia.png",
@@ -425,7 +425,7 @@
         },
         {
           "id": "site-1agtj86",
-          "name": "image-2 API 的图片生成与编辑工具",
+          "name": "GPT Image Playground",
           "url": "https://github.com/CookSleep/gpt_image_playground",
           "description": "",
           "icon": "uploads/site-1agtj86.png",
@@ -658,7 +658,7 @@
         },
         {
           "id": "site-1uph2ir",
-          "name": "WPS政府版/安装版/绿色版/单文件版（全网最全）",
+          "name": "WPS绿色版",
           "url": "https://www.yuque.com/xiaoshuai-09eym/bhsttx/zx3av2#Iespd",
           "description": "",
           "icon": "uploads/site-1uph2ir.png",
@@ -1333,7 +1333,7 @@
         },
         {
           "id": "site-al7dyd",
-          "name": "全国图书馆参考咨询联盟 文献传递",
+          "name": "全国图书馆参考咨询联盟",
           "url": "http://www.ucdrs.superlib.net/",
           "description": "",
           "icon": "uploads/site-al7dyd.png",

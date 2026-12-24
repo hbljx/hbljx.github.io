@@ -7,12 +7,20 @@ import { dirname, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { withoutCover } from './music-stream.mjs';
+import config from '../home.config.js';
+import { endpoint as catalogOrigin } from '../tabos-nav/src/data/music-catalog.js';
 import './bundle-home.mjs';
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
 const read = path => readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
 const hash = data => createHash('sha256').update(data).digest('hex').slice(0, 12);
 const target = ['chrome89', 'edge89', 'firefox108', 'safari16.4', 'ios16.4'];
+if (config.music?.endpoint && !catalogOrigin) {
+  throw new Error('music.endpoint must be the public HTTPS Worker origin, without a path, key or query.');
+}
+if (/chksz_[\w-]{16,}/i.test(read('home.config.js'))) {
+  throw new Error('Remove the music key from public configuration and rotate it before deploying.');
+}
 rmSync('dist', { recursive: true, force: true });
 for (const file of [
   '.nojekyll', 'homecraft.json', 'vendor/three/LICENSE', 'engine/assets',

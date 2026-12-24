@@ -13,11 +13,12 @@ import {
 import { makeBrandIcon, resolveIconSvg } from '../data/icons.js';
 
 import { ConfirmationDialog, MacDialog, bookmarkUrl } from './Dialogs.js';
-import { restoreDesktopMode, setDesktopMode, showHome } from './HeroClockSearch.js';
+import { restoreDesktopMode } from './HeroClockSearch.js';
+import { DesktopLayoutOptions } from './DesktopLayoutOptions.js';
 import { MacSymbol } from './MacSymbol.js';
 
 export const SystemOverlays = {
-  components: { MacDialog, ConfirmationDialog, MacSymbol },
+  components: { MacDialog, ConfirmationDialog, MacSymbol, DesktopLayoutOptions },
   setup() {
     const lockDialog = ref(null);
     const controlCenter = ref(null);
@@ -125,7 +126,7 @@ export const SystemOverlays = {
 
     return {
       state, bookmark, canSubmit, dismissGuide, controlCenter, closeControls, dismissToast,
-      modifier, setDesktopMode, toggleEditing, showHome, destinationName,
+      modifier, toggleEditing, destinationName,
       resolveIconSvg,
       lockDialog,
       unlock,
@@ -209,21 +210,7 @@ export const SystemOverlays = {
 
     <MacDialog v-if="state.displayGridModal" title="显示与网格" @dismiss="state.displayGridModal = false">
       <template #icon><span class="dialog-emblem"><MacSymbol name="display" :size="28" /></span></template>
-      <div class="setting-row">
-        <span>首页内容</span>
-        <div class="pill-tabs" role="group" aria-label="首页内容">
-          <button :class="{ active: !state.settings.classicHome }" :aria-pressed="!state.settings.classicHome" @click="showHome(false)">常用网站</button>
-          <button :class="{ active: state.settings.classicHome }" :aria-pressed="!!state.settings.classicHome" @click="showHome(true)">完整桌面</button>
-        </div>
-      </div>
-      <div class="setting-row">
-        <span>显示方式</span>
-        <div class="pill-tabs layout-options" role="group" aria-label="显示方式">
-          <button v-for="(label, mode) in {desktop: '图标视图', tabs: '列表视图', minimal: '简洁模式'}" :key="mode"
-            :class="{ active: state.settings.desktopMode === mode }" :aria-pressed="state.settings.desktopMode === mode"
-            @click="setDesktopMode(mode)">{{ label }}</button>
-        </div>
-      </div>
+      <DesktopLayoutOptions />
       <div class="setting-row">
         <span>图标玻璃背板</span>
         <button class="apple-switch" role="switch" aria-label="图标玻璃背板" :aria-checked="state.settings.iconBgEnabled"
@@ -243,6 +230,7 @@ export const SystemOverlays = {
       <ol v-if="state.showOobeGuide" class="dialog-message">
         <li>从电脑侧栏或手机底栏选择工作区，也可以左右轻扫切换。</li>
         <li>在「显示与网格」中选择首页内容。选择「完整桌面」可以查看全部小组件和应用。</li>
+        <li>「子页面布局」控制自用、开发、设计和影音。选择「与首页同宽」可将网址铺在壁纸上，选择「玻璃面板」可将网址集中在面板内。</li>
         <li>按 {{ modifier }} + K 搜索应用和网址，用方向键选择，按回车打开。按 {{ modifier }} + 回车直接搜索网页。</li>
         <li>点「编辑」选择常用网站，点「自定」选择首页小组件。移除常用网站会保留原网址。</li>
         <li>拖动图标可调整顺序。用鼠标右键或在手机上长按图标，可打开操作菜单。手机上先点「整理图标」，再拖动排序。</li>

@@ -13,7 +13,7 @@ import {
 import { AboutDevice } from './AboutDevice.js';
 import { PRESET_WALLPAPERS } from '../data/defaults.js';
 import { MacSymbol } from '../components/MacSymbol.js';
-import { setDesktopMode, showHome } from '../components/HeroClockSearch.js';
+import { DesktopLayoutOptions } from '../components/DesktopLayoutOptions.js';
 import { confirmAction } from '../components/Dialogs.js';
 
 const sections = [
@@ -86,7 +86,7 @@ const WallpaperGallery = {
 };
 
 export const SettingsApp = {
-  components: { MacSymbol, WallpaperGallery, AboutDevice },
+  components: { MacSymbol, WallpaperGallery, AboutDevice, DesktopLayoutOptions },
   setup() {
     const tab = computed({
       get: () => state.settingsInitialTab || 'display',
@@ -139,8 +139,6 @@ export const SettingsApp = {
       state,
       tab,
       sidebar,
-      setDesktopMode,
-      showHome,
       displaySubTab,
       contrast: computed(() => state.settings.highContrast || state.appearance.increasedContrast),
       opaque: computed(() => state.settings.glassDisabled || state.appearance.reducedTransparency),
@@ -323,20 +321,7 @@ export const SettingsApp = {
         <!-- 3. 桌面与程序坞 -->
         <template v-else-if="tab === 'desktop'">
           <div class="glass-panel-card">
-            <div class="setting-row">
-              <span>首页内容</span>
-              <div class="pill-tabs" role="group" aria-label="首页内容">
-                <button :class="{ active: !state.settings.classicHome }" :aria-pressed="!state.settings.classicHome" @click="showHome(false)">常用网站</button>
-                <button :class="{ active: state.settings.classicHome }" :aria-pressed="!!state.settings.classicHome" @click="showHome(true)">完整桌面</button>
-              </div>
-            </div>
-            <div class="setting-row">
-              <span>显示方式</span>
-              <div class="pill-tabs">
-                <button v-for="[value, label] in [['desktop','图标视图'],['tabs','列表视图'],['minimal','简洁模式']]" :key="value"
-                  :class="{ active: state.settings.desktopMode === value }" :aria-pressed="state.settings.desktopMode === value" @click="setDesktopMode(value)">{{ label }}</button>
-              </div>
-            </div>
+            <DesktopLayoutOptions />
             <div class="setting-row">
               <span>显示程序坞</span>
               <button class="apple-switch" role="switch" aria-label="显示程序坞" :aria-checked="state.settings.showDock"

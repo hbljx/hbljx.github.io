@@ -9,7 +9,7 @@ import {
   savePages,
   notify
 } from '../store/state.js';
-import { resolveIconSvg } from '../data/icons.js';
+import { prepareWorkspaceIcons, resolveIconSvg } from '../data/icons.js';
 import { useNavigation } from './useNavigation.js';
 import { HeroClockSearch, setDesktopMode } from './HeroClockSearch.js';
 import {
@@ -42,8 +42,9 @@ export const DesktopGrid = {
   components: {
     MacDialog, MacSymbol, HeroClockSearch, FolderWidget
   },
-  setup() {
-    const nav = useNavigation();
+  props: { mobile: Boolean },
+  setup(props) {
+    const nav = useNavigation(props);
     const { currentPage, classic, pinned } = nav;
     const draggingId = ref(null);
     const dropTarget = ref('');
@@ -78,6 +79,7 @@ export const DesktopGrid = {
     });
 
     function itemDetail(item) {
+      if (item.appId === 'pixel-nav') return '切换为像素风格';
       if (item.kind === 'folder') return (item.children?.length || 0) + ' 个项目';
       if (!item.url) return '应用程序';
       try { return new URL(item.url).hostname.replace(/^www\./, ''); }
@@ -320,7 +322,7 @@ export const DesktopGrid = {
       folderNewTitle,
       folderNewUrl,
       tileGridStyle,
-      resolveIconSvg,
+      resolveIconSvg, prepareWorkspaceIcons,
       savePages,
       handleDesktopItemClick,
       moveItemToTrash,
@@ -336,23 +338,26 @@ export const DesktopGrid = {
     };
   },
   template: `
-    <div class="workspace-grid" :class="{ 'is-minimal': minimal, 'is-classic': classic && !minimal }">
+    <div ref="viewport" class="workspace-grid" :class="{ 'is-minimal': minimal, 'is-settling': settling }">
       <template v-if="minimal">
         <HeroClockSearch />
         <button class="show-sites menu-dropdown-glass" @click="restoreDesktopMode"><MacSymbol name="grid" /> 显示网址</button>
       </template>
-      <div v-else class="directory-sections nav-frame" :class="{ 'liquid-glass': !classic }">
+      <div v-else v-for="frame in framesInView" :key="frame.key" class="directory-sections nav-frame"
+        :class="{ 'is-wide': frame.wide, 'liquid-glass': !frame.wide }"
+        :style="slideStyle(frame.shift, true)" :inert="!!frame.shift">
         <aside class="directory-sidebar workspace-tabs">
-          <button class="desktop-toggle" @click="toggleHome"><MacSymbol :name="classic ? 'home' : 'grid'" :size="19" />
-            {{ classic ? '常用网站' : '完整桌面' }}
+          <button class="desktop-toggle" @click="toggleHome"><MacSymbol :name="frame.classic ? 'home' : 'grid'" :size="19" />
+            {{ frame.classic ? '常用网站' : '完整桌面' }}
           </button>
           <h2>工作区</h2>
           <nav aria-label="工作区" :class="{ 'is-tracking': tabPreview !== null }"
-            :style="{ '--current-tab': tabPreview ?? state.pages.indexOf(currentPage), '--tab-count': state.pages.length }"
+            :style="{ '--current-tab': tabPreview ?? state.pages.indexOf(frame.page), '--tab-count': state.pages.length }"
             @pointerdown="startTabGesture" @pointermove="moveTabGesture" @pointerup="finishTabGesture"
             @pointercancel="finishTabGesture" @lostpointercapture="finishTabGesture">
-            <button v-for="(page, index) in state.pages" :key="page.id" :aria-current="currentPage.id === page.id ? 'page' : null"
+            <button v-for="(page, index) in state.pages" :key="page.id" :aria-current="frame.page.id === page.id ? 'page' : null"
               :class="{ 'is-preview': tabPreview !== null && index === Math.round(tabPreview) }"
+              @pointerenter="prepareWorkspaceIcons(page)" @focus="prepareWorkspaceIcons(page)"
               @click="activateTab($event, page.id)">
               <MacSymbol :name="workspaceSymbols[page.id] || 'folder'" :size="19" />
               <span>{{ page.id === 'home' ? '首页' : page.name }}</span>
@@ -363,14 +368,14 @@ export const DesktopGrid = {
         </aside>
 
         <div class="nav-body">
-          <header class="nav-toolbar">
-            <h1>{{ classic ? '完整桌面' : currentPage.id === 'home' ? '首页' : currentPage.name }}</h1>
-            <HeroClockSearch />
+          <header class="nav-toolbar" @focusin="resetSwipe">
+            <h1>{{ frame.classic ? '完整桌面' : frame.page.id === 'home' ? '首页' : frame.page.name }}</h1>
+            <HeroClockSearch :preview="!!frame.shift" />
             <div class="toolbar-actions">
               <button v-if="state.editJiggleMode" class="apple-btn done-edit" @click="state.editJiggleMode=false">完成</button>
               <template v-else>
-                <button class="mobile-desktop-toggle" :aria-label="classic ? '返回常用网站' : '打开完整桌面'" @click="toggleHome">
-                  <MacSymbol :name="classic ? 'home' : 'display'" :size="21" />
+                <button class="mobile-desktop-toggle" :aria-label="frame.classic ? '返回常用网站' : '打开完整桌面'" @click="toggleHome">
+                  <MacSymbol :name="frame.classic ? 'home' : 'display'" :size="21" />
                 </button>
                 <button :title="showCards ? '切换到图标视图' : '切换到列表视图'" :aria-label="showCards ? '切换到图标视图' : '切换到列表视图'"
                   @click="setDesktopMode(showCards ? 'desktop' : 'tabs')"><MacSymbol :name="showCards ? 'grid' : 'rows'" :size="20" /></button>
@@ -378,11 +383,11 @@ export const DesktopGrid = {
               </template>
             </div>
           </header>
-          <div ref="viewport" class="workspace-viewport" :class="{ 'is-settling': settling }">
-            <div v-for="view in pagesInView" :key="layoutKey(view.page.id)" class="workspace-page"
-              :style="{ transform: side ? 'translate3d(calc(' + (view.shift*100) + '% + ' + offset + 'px),0,0)' : '' }"
+          <div class="workspace-viewport">
+            <div v-for="view in frame.views" :key="layoutKey(view.page.id)" class="workspace-page"
+              :class="view.layout + '-page'" :style="slideStyle(view.shift, false)"
               :inert="!!view.shift" :data-layout="layoutKey(view.page.id)" @scroll="rememberScroll" @vue:mounted="restorePosition($event.el)">
-              <div v-if="view.classic" :class="showCards ? 'tabs-mode-grid classic-list' : 'desk-grid classic-grid'">
+              <div v-if="view.layout === 'classic'" :class="showCards ? 'tabs-mode-grid classic-list' : 'desk-grid classic-grid'">
                 <div v-for="item in view.page.items" :key="item.id" class="desk-tile" v-bind="tileProps(item)"
                   :style="showCards ? null : tileGridStyle(item)"
                   :tabindex="!showCards && item.kind === 'widget' ? 0 : null"
@@ -499,7 +504,8 @@ export const DesktopGrid = {
         <input class="apple-input" v-model="folderNewUrl" inputmode="url" aria-label="网址" placeholder="https://example.com" required />
         <button type="submit" class="apple-btn" :disabled="!folderNewTitle.trim() || !bookmarkUrl(folderNewUrl)">添加</button>
       </form>
-      <div v-if="state.activeFolder.children?.length" class="folder-children-grid">
+      <div v-if="state.activeFolder.children?.length" class="folder-children-grid"
+        :class="{ 'four-items': state.activeFolder.children.length === 4 }">
         <button v-for="child in state.activeFolder.children" :key="child.id" class="folder-child-item"
           :title="child.title" @click="onFolderChildClick(child)">
           <span class="folder-child-icon" v-html="resolveIconSvg(child)"></span>

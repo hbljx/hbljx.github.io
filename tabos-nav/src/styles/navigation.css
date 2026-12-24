@@ -6,7 +6,11 @@
 .desktop-workspace .workspace-grid {
   flex:1 1 auto; min-height:0; justify-content:center;
 }
+.workspace-grid:not(.is-minimal) {
+  display:grid; grid-template:minmax(0,1fr) / minmax(0,1fr); place-items:center;
+}
 .nav-frame.directory-sections {
+  grid-area:1/1;
   --nav-padding:clamp(18px,2.3vw,36px);
   width:min(1120px,94vw);
   height:min(652px,100%);
@@ -83,7 +87,7 @@ html:not([data-reduce-motion="true"]) .toolbar-actions button:not(.done-edit):ac
 .toolbar-actions .done-edit { height:40px; border-radius:23px; }
 .workspace-viewport { position:relative; flex:1; min-height:0; overflow:clip; }
 .workspace-page { position:absolute; inset:0; overflow:hidden auto; overscroll-behavior:contain; }
-.workspace-viewport.is-settling .workspace-page { transition:transform .2s cubic-bezier(.22,.74,.29,1); }
+.workspace-grid.is-settling :is(.nav-frame,.workspace-page) { transition:transform .2s cubic-bezier(.22,.74,.29,1); }
 .nav-frame .directory-content {
   display:flex; flex-direction:column; align-items:stretch; flex-wrap:nowrap;
   min-height:0; overflow:visible; padding:10px var(--nav-padding) 28px;
@@ -149,17 +153,25 @@ html[data-theme="light"] .home-widget .widget-notes .wn-header { background:#fff
 .tile-delete-btn { top:0;left:2px; }
 .context-menu .move-choice {padding-left:26px;}
 .widget-size-picker {display:grid; grid-template-columns:repeat(3,1fr); gap:4px; padding:3px;}
-/* Preserve the full desktop as a separate, user-selectable home. */
-.is-classic .nav-frame {
+/* The full desktop and wide directories both sit directly on the wallpaper. */
+.nav-frame.is-wide {
   grid-template-columns:minmax(0,1fr); height:100%; width:100%;
   background:none; border:0; box-shadow:none; border-radius:0;
 }
-.is-classic .workspace-tabs {display:none;}
-.is-classic .nav-body {background:transparent;border:none;}
-.is-classic .nav-toolbar {justify-content:center; padding:4px 0 14px;}
-.is-classic .nav-toolbar h1 {display:none;}
-.is-classic .nav-toolbar .hero-search-container {margin:0; width:min(520px,60%);}
-.is-classic .mobile-desktop-toggle {display:block;}
+.is-wide .workspace-tabs {display:none;}
+.is-wide .nav-body {background:transparent;border:none;}
+.is-wide .nav-toolbar {justify-content:center; padding:4px 0 14px;}
+.is-wide .nav-toolbar h1 {display:none;}
+.is-wide .nav-toolbar .hero-search-container {margin:0; width:min(520px,60%);}
+.is-wide .mobile-desktop-toggle {display:block;}
+@media (min-width:761px) {
+  .wide-page .directory-section-title,.wide-page .app-icon-box .tile-caption {
+    color:#fff; text-shadow:0 1px 4px #041129da,0 0 10px #04112999;
+  }
+  .wide-page .directory-section-title svg {color:inherit; filter:drop-shadow(0 1px 2px #041129b3);}
+  .wide-page .directory-section .tab-mode-card {background:rgba(var(--glass-tint-rgb),.9);}
+  .wide-page .directory-section .tab-mode-card:hover {background:var(--surface-window-solid);}
+}
 .classic-grid { padding:9px 0 20px; }
 .classic-grid .tile-caption {font-size:12.5px;height:16px;text-shadow:0 1px 2px #000b,0 1px 6px #000a;}
 .classic-list {margin:10px auto; width:min(1200px,97%); padding:18px; gap:7px; border-radius:22px;
@@ -212,7 +224,7 @@ html[data-theme="light"] .home-widget .widget-notes .wn-header { background:#fff
     padding:7px var(--nav-edge) 15px;
   }
   .nav-frame .nav-toolbar h1 {display:block; font-size:30px;color:#fff;text-shadow:0 2px 8px #0005;}
-  .nav-frame .hero-search-container,.is-classic .nav-toolbar .hero-search-container {
+  .nav-frame .hero-search-container,.is-wide .nav-toolbar .hero-search-container {
     grid-area:2/1/3/3;
     width:100%; min-width:0; margin:0; --search-height:49px;
   }
@@ -285,7 +297,22 @@ html[data-theme="light"] .home-widget .widget-notes .wn-header { background:#fff
   }
   .is-minimal .hero-search-container {width:91vw;}
   .is-minimal .hero-search-results {max-height:clamp(132px,50dvh - 96px,400px);}
-  .is-classic .workspace-page {padding-inline:8px;}
+  .nav-frame :is(.classic-page,.wide-page) {padding-inline:8px;}
+  .nav-frame .glass-page {
+    inset:0 10px calc(90px + env(safe-area-inset-bottom)); padding:10px 12px 20px;
+    scroll-padding-block:10px; border-radius:24px; border:1px solid var(--glass-rim);
+    background:rgba(var(--glass-tint-rgb),calc(.72 + var(--glass-tint) * .25));
+    -webkit-backdrop-filter:blur(var(--blur-window-radius)) saturate(var(--liquid-saturation));
+    backdrop-filter:blur(var(--blur-window-radius)) saturate(var(--liquid-saturation));
+    box-shadow:inset 0 1px 1px #fff4,0 4px 16px #06163124;
+  }
+  .nav-frame .glass-page .directory-section-title,.nav-frame .glass-page .desk-grid.is-directory .tile-caption {
+    color:var(--text-primary); text-shadow:none;
+  }
+  .nav-frame .glass-page .directory-section-title svg {color:var(--directory-accent);}
+  html[data-glass-disabled="true"] .nav-frame .glass-page {
+    background:var(--surface-window-solid); backdrop-filter:none; -webkit-backdrop-filter:none;
+  }
   .nav-frame .workspace-page .classic-list {grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));}
   .nav-frame .desk-tile {min-width:0;}
   .nav-editor .apple-input,.folder-title-input,.folder-add-form .apple-input {font-size:16px;}

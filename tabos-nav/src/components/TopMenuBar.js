@@ -2,7 +2,7 @@
  * Desktop menu bar
  */
 import { computed, nextTick, onMounted, onBeforeUnmount, ref } from '../../vendor/vue.esm-browser.prod.js';
-import { state, activeWindow, openApp, openAddModal, focusWindow, minimizeWindow, closeWindow } from '../store/state.js';
+import { state, activeWindow, openApp, openAddModal, focusWindow, minimizeWindow, closeWindow, switchSiteStyle } from '../store/state.js';
 
 import { MacSymbol } from './MacSymbol.js';
 import { HeroClockSearch, restoreDesktopMode, setDesktopMode, showHome } from './HeroClockSearch.js';
@@ -245,22 +245,6 @@ export const TopMenuBar = {
         }
       } catch {}
       window.location.href = new URL('../?view=3d', window.location.href).href;
-    }
-
-    function switchSiteStyle(targetStyle) {
-      try {
-        if (window.parent && window.parent !== window) {
-          if (typeof window.parent.__liSwitchSiteStyle === 'function') {
-            window.parent.__liSwitchSiteStyle(targetStyle);
-          } else {
-            window.parent.postMessage({ type: 'li-switch-style', style: targetStyle }, window.location.origin);
-          }
-          return;
-        }
-      } catch {}
-      const url = new URL('../', window.location.href);
-      url.searchParams.set('style', targetStyle);
-      window.location.href = url.href;
     }
 
     return {

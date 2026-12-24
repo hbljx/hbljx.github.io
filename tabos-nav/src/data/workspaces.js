@@ -189,6 +189,16 @@ export function defaultPages() {
   return JSON.parse(JSON.stringify(DEFAULT_PAGES));
 }
 
+// Only run when upgrading a saved layout. Subsequent moves and deletions must stick.
+export function addPixelShortcut(pages, trash) {
+  const shortcut = DEFAULT_PAGES[0].items.find(item => item.id === 'a-pixel-nav');
+  const home = pages.find(page => page.id === 'home');
+  const exists = item => item.id === shortcut.id;
+  if (!home || pages.some(page => page.items.some(exists)) || trash.some(exists)) return;
+  const youtube = home.items.findIndex(item => item.id === 'a-youtube');
+  home.items.splice(youtube < 0 ? home.items.length : youtube + 1, 0, { ...shortcut });
+}
+
 export function upgradeDesktopItems(items) {
   if (!Array.isArray(items)) return false;
   const home = DEFAULT_PAGES[0].items;
@@ -211,6 +221,13 @@ export function upgradeDesktopItems(items) {
       else if (child.id === 'm-52pojie' && child.url === 'https://www.52pojie.cn') replacementId = 'm-448';
       else continue;
       item.children[index] = { ...links.find(link => link.id === replacementId) };
+      changed = true;
+    }
+    // Move just the old built-in shortcut, leaving extra bookmarks after the four defaults.
+    const steps = item.children.findIndex(child => child.id === 'm-448');
+    if (steps >= 0 && steps < 3 && item.children.length >= 4) {
+      const [shortcut] = item.children.splice(steps, 1);
+      item.children.splice(3, 0, shortcut);
       changed = true;
     }
   }

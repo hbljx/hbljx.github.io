@@ -1,0 +1,15 @@
+{
+  "name": "li-music-catalog",
+  "main": "src/index.js",
+  "compatibility_date": "2026-05-15",
+  "workers_dev": true,
+  "vars": { "SITE": "https://hbljx.github.io" },
+  "ratelimits": [
+    {
+      "name": "MUSIC_LIMIT",
+      "namespace_id": "28715",
+      "simple": { "limit": 30, "period": 60 }
+    }
+  ],
+  "observability": { "enabled": false }
+}

@@ -852,6 +852,10 @@ html[data-theme="light"] .directory-sections { --directory-accent: #0068cf; }
   object-fit: contain;
   border-radius: var(--desk-icon-radius);
 }
+.pixel-nav-icon {
+  image-rendering: pixelated;
+  border-radius: var(--desk-icon-radius);
+}
 .site-icon {
   overflow: hidden;
   background: #ffffff;

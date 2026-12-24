@@ -462,8 +462,7 @@ export const FolderWidget = {
   props: ['item'],
   setup(props) {
     const previewChildren = computed(() => {
-      const limit = props.item.folderStyle === '2x1' ? 3 : 4;
-      return (props.item.children || []).slice(0, limit);
+      return (props.item.children || []).slice(0, 4);
     });
     return { previewChildren, resolveIconSvg };
   },
@@ -473,6 +472,7 @@ export const FolderWidget = {
       role="button" tabindex="0" :aria-label="item.title"
       @keydown.enter.space.prevent="$event.currentTarget.click()"
       :class="item.folderStyle === '2x1' ? 'folder-2x1' : 'folder-2x2'"
+      :style="{ '--folder-columns': Math.max(3, previewChildren.length) }"
     >
       <div
         v-for="child in previewChildren"

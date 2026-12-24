@@ -236,6 +236,9 @@ export const APP_ICONS = {
     <path fill="#fff" d="M34 31v18l16-9Z"/>
   </svg>`,
 
+  // House assembled from Kenney's Tiny Town PNG tiles (CC0) https://opengameart.org/content/tiny-town
+  pixelNav: '<img class="pixel-nav-icon" src="../navigation/icons/pixel-nav.png" alt="" draggable="false" />',
+
   music: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
     <defs><linearGradient id="ic-mus" x2="0" y2="100%">
       <stop stop-color="#ff6479"/><stop offset=".54" stop-color="#ff3055"/><stop offset="1" stop-color="#ef123a"/>
@@ -378,6 +381,18 @@ function escapeXml(str) {
 // Resolve by URL so previously installed store links also replace their old glyphs.
 const STORE_ICONS = new Map(STORE_CATALOG.map(({ url, iconFile }) => [url, iconFile]));
 
+// Warm only the first rows of a workspace the pointer or keyboard is heading towards.
+export function prepareWorkspaceIcons(page) {
+  if (page.id === 'home' || page.id === state.currentPageId) return;
+  for (const item of page.items.slice(0, 18)) {
+    const path = localSiteIcon(item.siteIcon);
+    if (!path) continue;
+    const icon = new Image();
+    icon.src = '../' + path;
+    icon.decode().catch(() => {});
+  }
+}
+
 export function resolveIconSvg(item) {
   if (item.customSvg) return item.customSvg;
   const storeIcon = !item.siteIcon && STORE_ICONS.get(item.url);
@@ -395,14 +410,15 @@ export function resolveIconSvg(item) {
     );
     if (path) {
       const cls = path.endsWith('.svg') ? 'site-icon is-svg' : 'site-icon';
-      return `<span class="${cls}">${fallback}<img src="../${escapeXml(path)}" alt="" decoding="async" draggable="false" onerror="this.hidden=true" /></span>`;
+      // Keep the fallback visible until the white-backed image has loaded.
+      return `<span class="${cls}">${fallback}<img src="../${escapeXml(path)}" alt="" decoding="sync" draggable="false" hidden onload="this.hidden=false" /></span>`;
     }
     if (item.url) {
       try {
         const host = new URL(item.url).hostname;
         if (host) {
           const onlineSrc = `https://favicon.im/${encodeURIComponent(host)}?larger=true`;
-          return `<span class="site-icon is-remote">${fallback}<img src="${escapeXml(onlineSrc)}" alt="" decoding="async" draggable="false" onerror="this.hidden=true" /></span>`;
+          return `<span class="site-icon is-remote">${fallback}<img src="${escapeXml(onlineSrc)}" alt="" decoding="async" draggable="false" hidden onload="this.hidden=false" /></span>`;
         }
       } catch {}
     }

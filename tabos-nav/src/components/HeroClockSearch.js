@@ -45,7 +45,7 @@ export function showHome(classic) {
 
 export const HeroClockSearch = {
   components: { MacSymbol },
-  props: { spotlight: Boolean },
+  props: { spotlight: Boolean, preview: Boolean },
   emits: ['done'],
   setup(props, { emit }) {
     const query = ref('');
@@ -53,7 +53,8 @@ export const HeroClockSearch = {
     const input = ref(null);
     const list = ref(null);
     const selected = ref(0);
-    const inputId = props.spotlight ? 'spotlight-search' : 'tabos-hero-search-input';
+    const inputId = computed(() => props.spotlight ? 'spotlight-search'
+      : props.preview ? 'tabos-preview-search-input' : 'tabos-hero-search-input');
     const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
     const term = computed(() => query.value.trim());
     const expanded = computed(() => focused.value && !!term.value);

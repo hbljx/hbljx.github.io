@@ -3,6 +3,9 @@ dist/
 node_modules
 backend/mailbox/.wrangler/
 backend/wallpaper/.wrangler/
+backend/music/.wrangler/
+backend/music/.dev.vars.*
+backend/music/.env*
 .dev.vars
 *.local.ps1
 tools/.check/

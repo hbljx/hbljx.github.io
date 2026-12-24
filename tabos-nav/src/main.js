@@ -188,7 +188,7 @@ const App = {
 
     return {
       state, clockHands, activeWallpaper, wallpaperStyle, onGlobalClick, onRootContextMenu,
-      grid, covered, startSwipe, moveSwipe, endSwipe, onWorkspaceClick, onWorkspaceWheel
+      grid, mobile, covered, startSwipe, moveSwipe, endSwipe, onWorkspaceClick, onWorkspaceWheel
     };
   },
   template: `
@@ -225,7 +225,7 @@ const App = {
         class="desktop-workspace"
         :class="{ 'has-dock': state.settings.showDock }"
       >
-        <DesktopGrid ref="grid" />
+        <DesktopGrid ref="grid" :mobile="mobile" />
       </main>
 
       <!-- Floating macOS 26 / 27 Liquid Glass Windows -->
