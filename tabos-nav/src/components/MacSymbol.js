@@ -42,6 +42,10 @@ const symbols = {
   pause: 'M6 4h4v16H6zM14 4h4v16h-4z',
   previous: 'M3 5h2v14H3zM20 5v14L6 12z',
   next: 'M19 5h2v14h-2zM4 5v14l14-7z',
+  rewind: 'M11.5 5.5v13L2 12zM22 5.5v13L12.5 12z',
+  fastForward: 'M2 5.5v13l9.5-6.5zM12.5 5.5v13L22 12z',
+  lyrics: 'M6 4h12q3 0 3 3v8q0 3-3 3h-6l-5 3.5V18H6q-3 0-3-3V7q0-3 3-3ZM10 9H8v2h2l-1 2M16 9h-2v2h2l-1 2',
+  ellipsis: 'M5 12h.1M12 12h.1M19 12h.1',
   music: 'M9 17V6l11-3v11M9 17a3.5 2.8 0 1 1-7 0 3.5 2.8 0 1 1 7 0ZM20 14a3.5 2.8 0 1 1-7 0 3.5 2.8 0 1 1 7 0ZM9 10l11-3',
   check: 'm4.5 12.5 5 5 10-11',
   expand: 'M13 4h7v7M20 4 4 20m7 0H4v-7',
@@ -56,7 +60,7 @@ export const MacSymbol = {
   setup() { return { symbols }; },
   template: `
     <svg :width="size" :height="size" viewBox="0 0 24 24" aria-hidden="true"
-      :fill="['play','pause','previous','next'].includes(name) ? 'currentColor' : 'none'"
+      :fill="['play','pause','previous','next','rewind','fastForward'].includes(name) ? 'currentColor' : 'none'"
       stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9">
       <path :d="symbols[name]" />
     </svg>

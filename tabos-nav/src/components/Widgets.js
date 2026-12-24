@@ -1,8 +1,5 @@
 import { confirmAction } from './Dialogs.js';
 import { MacSymbol } from './MacSymbol.js';
-/**
- * All 9 Pixel-Calibrated Desktop Widgets matching ios.25pan.com 1:1
- */
 import { ref, computed } from '../../vendor/vue.esm-browser.prod.js';
 import {
   state,
@@ -39,14 +36,11 @@ const CALC_ICON_FALLBACK =
   );
 
 export const MusicWidget = {
+  components: { MacSymbol },
   setup() {
     const tr = computed(() => currentTrack());
-    const coverFailed = ref(false);
+    const musicIcon = resolveIconSvg({ iconKey: 'music' });
     const isLiked = computed(() => tr.value && state.music.likedIds.includes(tr.value.id));
-    const progressPct = computed(() => {
-      if (!tr.value || !tr.value.duration) return 0;
-      return Math.min(100, (state.music.currentTime / tr.value.duration) * 100);
-    });
 
     function toggleLike() {
       if (!tr.value) return;
@@ -59,13 +53,6 @@ export const MusicWidget = {
       }
     }
 
-    function onScrub(e) {
-      if (!tr.value) return;
-      const rect = e.currentTarget.getBoundingClientRect();
-      const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-      seekMusic(ratio * tr.value.duration);
-    }
-
     function toggleLyrics() {
       state.music.showDesktopLyrics = !state.music.showDesktopLyrics;
       notify('桌面歌词', state.music.showDesktopLyrics ? '已开启悬浮桌面歌词' : '已关闭桌面歌词');
@@ -74,12 +61,11 @@ export const MusicWidget = {
     return {
       state,
       tr,
-      coverFailed,
+      musicIcon,
       isLiked,
-      progressPct,
       formatSec,
       toggleLike,
-      onScrub,
+      seekMusic,
       toggleLyrics,
       togglePlayMusic,
       nextTrack,
@@ -89,76 +75,42 @@ export const MusicWidget = {
   },
   template: `
     <div class="widget-card widget-music" @click="openApp('music')">
-      <!-- Blurred Album Backdrop -->
-      <div
-        v-if="tr?.coverUrl && !coverFailed"
-        class="wm-backdrop"
-        :style="{ backgroundImage: 'url(' + tr.coverUrl + ')' }"
-      ></div>
-      <div class="wm-overlay"></div>
-
       <div class="wm-inner">
         <div class="wm-top">
-          <div class="wm-cover">
-            <img
-              v-if="tr?.coverUrl && !coverFailed"
-              :src="tr.coverUrl"
-              alt=""
-              @error="coverFailed = true"
-            />
-            <svg v-else width="28" height="28" viewBox="0 0 32 32">
-              <circle cx="16" cy="16" r="11" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="1.4"/>
-              <circle cx="16" cy="16" r="4" fill="#93c5fd"/>
-              <circle cx="9" cy="10" r="1.2" fill="#fff"/><circle cx="23" cy="11" r="1" fill="#fde047"/>
-            </svg>
-          </div>
+          <span class="wm-cover" v-html="musicIcon" aria-hidden="true"></span>
           <div class="wm-meta">
             <div class="wm-title">{{ tr?.title || '唱片机歌单' }}</div>
             <div class="wm-artist">{{ tr?.artist }}</div>
           </div>
+          <button class="wm-more" title="音乐设置" aria-label="打开音乐播放器" @click.stop="openApp('music')">
+            <MacSymbol name="ellipsis" :size="18" />
+          </button>
         </div>
 
-        <div class="wm-progress-row" @click.stop="onScrub">
-          <span class="wm-time">{{ formatSec(state.music.currentTime) }}</span>
-          <div class="wm-bar-track">
-            <div class="wm-bar-fill" :style="{ width: progressPct + '%' }"></div>
-          </div>
-          <span class="wm-time">{{ formatSec(tr?.duration || 0) }}</span>
+        <div class="wm-progress-row" @click.stop>
+          <input type="range" v-slider aria-label="播放进度" min="0" :max="tr?.duration || 1" step="0.1"
+            :value="state.music.currentTime" :disabled="!tr?.duration" :aria-valuetext="formatSec(state.music.currentTime)"
+            @input="seekMusic($event.target.valueAsNumber)" />
+          <span>{{ formatSec(state.music.currentTime) }}</span>
+          <span>−{{ formatSec((tr?.duration || 0) - state.music.currentTime) }}</span>
         </div>
 
         <div class="wm-controls" @click.stop>
-          <!-- Exact Unified Dual-Button Pill Group (Settings | Favorite) -->
-          <div class="wm-control-group">
-            <button class="wm-group-btn" title="音乐设置" @click="openApp('music')">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/>
-                <circle cx="12" cy="12" r="3"/>
-              </svg>
-            </button>
-            <span class="wm-group-sep"></span>
-            <button class="wm-group-btn" :aria-pressed="isLiked" :class="{ 'is-liked': isLiked }" title="喜欢" @click="toggleLike">
-              <svg width="15" height="15" viewBox="0 0 24 24" :fill="isLiked ? '#ff453a' : 'none'" :stroke="isLiked ? '#ff453a' : 'currentColor'" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
-              </svg>
-            </button>
-          </div>
-
-          <!-- Center Transport: Plain Prev, Glass Circle Play, Plain Next -->
-          <div class="wm-transport">
-            <button class="wm-plain-btn" title="上一首" @click="prevTrack">
-              <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
-            </button>
-            <button class="wm-play-circle" title="播放/暂停" @click="togglePlayMusic()">
-              <svg v-if="!state.music.playing" width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-              <svg v-else width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
-            </button>
-            <button class="wm-plain-btn" title="下一首" @click="nextTrack">
-              <svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
-            </button>
-          </div>
-
-          <!-- Right Lyric Circle -->
-          <button class="wm-lyric-circle" :aria-pressed="state.music.showDesktopLyrics" :class="{ 'is-active-lyric': state.music.showDesktopLyrics }" title="桌面歌词" @click="toggleLyrics">词</button>
+          <button class="wm-like" title="喜欢" :aria-pressed="!!isLiked" :disabled="!tr" @click="toggleLike">
+            <MacSymbol name="heart" :size="20" />
+          </button>
+          <button class="wm-skip" title="上一首" :disabled="!tr" @click="prevTrack">
+            <MacSymbol name="rewind" :size="24" />
+          </button>
+          <button class="wm-play" :title="state.music.playing ? '暂停' : '播放'" :disabled="!tr" @click="togglePlayMusic()">
+            <MacSymbol :name="state.music.playing ? 'pause' : 'play'" :size="30" />
+          </button>
+          <button class="wm-skip" title="下一首" :disabled="!tr" @click="nextTrack">
+            <MacSymbol name="fastForward" :size="24" />
+          </button>
+          <button class="wm-lyrics" title="桌面歌词" :aria-pressed="state.music.showDesktopLyrics" @click="toggleLyrics">
+            <MacSymbol name="lyrics" :size="21" />
+          </button>
         </div>
       </div>
     </div>
@@ -381,37 +333,25 @@ export const NotesWidget = {
 export const CountdownWidget = {
   setup() {
     const metrics = computed(() => buildCountdownMetrics(state.now));
-    function onCountdownClick() {
-      openApp('countdown');
-    }
-    return { metrics, onCountdownClick };
+    return { metrics, openApp };
   },
   template: `
-    <div class="widget-card widget-countdown" role="group" aria-label="时间倒计时" @click="onCountdownClick">
-      <div
-        v-for="item in metrics.items"
-        :key="item.id"
-        class="wcd-row"
-        :data-countdown="item.id"
-        :data-tone="item.tone"
-      >
-        <div class="wcd-head">
-          <span class="wcd-title"><i class="wcd-dot" aria-hidden="true"></i>{{ item.title }}</span>
-          <span class="wcd-stats">
-            <span class="wcd-days">还剩 <strong>{{ item.days }}</strong> 天</span>
-            <span class="wcd-pct">{{ item.percentText }}</span>
-          </span>
-        </div>
-        <div
-          class="wcd-track"
-          role="progressbar"
-          :aria-label="item.title"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          :aria-valuenow="item.displayPct"
-          :aria-valuetext="'还剩 ' + item.days + ' 天，剩余 ' + item.percentText"
-        >
-          <div class="wcd-fill" :style="{ width: item.percent + '%' }"></div>
+    <div class="widget-card widget-countdown" role="group" aria-label="时间倒计时" @click="openApp('countdown')">
+      <div class="wcd-content">
+        <svg class="wcd-rings" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="11" aria-hidden="true">
+          <g v-for="(item, index) in metrics.items" :key="item.id" :data-countdown="item.id" transform="rotate(-90 50 50)">
+            <circle cx="50" cy="50" :r="44 - index * 13" stroke-opacity=".22" />
+            <circle cx="50" cy="50" :r="44 - index * 13" stroke-linecap="round"
+              pathLength="100" :stroke-dasharray="item.percent + ' 100'" />
+          </g>
+        </svg>
+        <div class="wcd-legend">
+          <div v-for="item in metrics.items" :key="item.id" class="wcd-row" :data-countdown="item.id"
+            role="progressbar" :aria-label="item.title" aria-valuemin="0" aria-valuemax="100"
+            :aria-valuenow="item.displayPct" :aria-valuetext="'还剩 ' + item.days + ' 天，剩余 ' + item.percentText">
+            <span class="wcd-title">{{ item.title }}</span>
+            <span class="wcd-stats"><strong>{{ item.days }}</strong>天<span class="wcd-pct">{{ item.percentText }}</span></span>
+          </div>
         </div>
       </div>
     </div>
@@ -423,33 +363,32 @@ export const WalletWidget = CountdownWidget;
 export const CalendarWidget = {
   components: { MacSymbol },
   setup() {
+    const showTodos = ref(false);
     const todoTab = ref('pending');
+    const pendingCount = computed(() => state.todos.filter(t => !t.done).length);
     const showQuickAdd = ref(false);
     const newTodoText = ref('');
     const newTodoRemind = ref(false);
 
+    // Only rebuild the month and lunar date when the local calendar day changes.
+    const today = computed(() => new Date(state.now).setHours(0, 0, 0, 0));
     const calMeta = computed(() => {
-      const d = state.now;
+      const d = new Date(today.value);
       const year = d.getFullYear();
-      const month = d.getMonth() + 1;
-      const day = d.getDate();
-      const weeks = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-      const startOfYear = new Date(year, 0, 0);
-      const dayOfYear = Math.floor((d - startOfYear) / 86400000);
-      const jan1Day = new Date(year, 0, 1).getDay();
-      const weekOfYear = Math.ceil((dayOfYear + jan1Day) / 7);
-      let lunarStr = '冬月十五';
-      try {
-        if (window.Lunar) {
-          const l = window.Lunar.fromDate(d);
-          lunarStr = `${l.getMonthInChinese()}月${l.getDayInChinese()}`;
-        }
-      } catch {}
+      const month = d.getMonth();
+      const firstWeekday = new Date(year, month, 1).getDay();
+      const dayCount = new Date(year, month + 1, 0).getDate();
+      const dayOfYear = (Date.UTC(year, month, d.getDate()) - Date.UTC(year, 0, 0)) / 86400000;
+      const weekOfYear = Math.ceil((dayOfYear + new Date(year, 0, 1).getDay()) / 7);
+      const lunar = window.Lunar?.fromDate(d);
       return {
-        yearMonth: `${year}年${month}月`,
-        day,
-        lunarWeek: `${lunarStr} ${weeks[d.getDay()]}`,
-        dayWeekCount: `第${dayOfYear}天·第${weekOfYear}周`
+        yearMonth: `${year}年${month + 1}月`,
+        day: d.getDate(),
+        weekday: '星期' + '日一二三四五六'[d.getDay()],
+        lunar: lunar ? `${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}` : '',
+        dayWeekCount: `第${dayOfYear}天 · 第${weekOfYear}周`,
+        firstWeekday,
+        dayCount
       };
     });
 
@@ -490,7 +429,9 @@ export const CalendarWidget = {
     }
 
     return {
+      showTodos,
       todoTab,
+      pendingCount,
       showQuickAdd,
       newTodoText,
       newTodoRemind,
@@ -505,13 +446,31 @@ export const CalendarWidget = {
   template: `
     <div class="widget-card widget-calendar" @click="openApp('calendar')">
       <div class="wcal-left">
-        <div class="wcal-ym">{{ calMeta.yearMonth }}</div>
+        <div class="wcal-weekday">{{ calMeta.weekday }}</div>
         <div class="wcal-day">{{ calMeta.day }}</div>
-        <div class="wcal-lunar">{{ calMeta.lunarWeek }}</div>
+        <div class="wcal-lunar">{{ calMeta.lunar }}</div>
         <div class="wcal-weeknum">{{ calMeta.dayWeekCount }}</div>
+        <button class="wcal-toggle" :aria-expanded="showTodos" @click.stop="showTodos = !showTodos">
+          <MacSymbol :name="showTodos ? 'calendar' : 'list'" :size="15" />
+          {{ showTodos ? '月历' : '待办' }}<span v-if="!showTodos && pendingCount">{{ pendingCount }}</span>
+        </button>
       </div>
 
-      <div class="wcal-right" @click.stop>
+      <div v-if="!showTodos" class="wcal-month">
+        <div class="wcal-ym">
+          {{ calMeta.yearMonth }}
+          <button class="wcal-circle-btn" title="新建待办" @click.stop="showTodos = true; showQuickAdd = true">
+            <MacSymbol name="plus" :size="16" />
+          </button>
+        </div>
+        <div class="wcal-grid">
+          <span v-for="label in '日一二三四五六'" :key="label" class="wcal-label">{{ label }}</span>
+          <span v-for="n in calMeta.firstWeekday" :key="'blank' + n"></span>
+          <span v-for="day in calMeta.dayCount" :key="day" :aria-current="day === calMeta.day ? 'date' : null">{{ day }}</span>
+        </div>
+      </div>
+
+      <div v-else class="wcal-right" @click.stop>
         <div class="wcal-toolbar">
           <div class="wcal-tabs">
             <button :class="{ active: todoTab === 'pending' }" @click="todoTab = 'pending'">进行中</button>
@@ -519,16 +478,14 @@ export const CalendarWidget = {
           </div>
           <div class="wcal-actions">
             <button class="wcal-circle-btn" :aria-pressed="newTodoRemind" :class="{ active: newTodoRemind }" title="设提醒" @click="newTodoRemind = !newTodoRemind; showQuickAdd = true">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M12 6v6h4"/><circle cx="12" cy="12" r="10"/>
-              </svg>
+              <MacSymbol name="bell" :size="15" />
             </button>
             <button class="wcal-circle-btn" title="新建待办" @click="showQuickAdd = !showQuickAdd"><MacSymbol name="plus" :size="14" /></button>
           </div>
         </div>
 
         <form v-if="showQuickAdd" class="wcal-quick-form" @submit.prevent="addQuickTodo">
-          <input v-model="newTodoText" placeholder="输入待办回车保存…" autofocus />
+          <input v-model="newTodoText" placeholder="新建待办" aria-label="待办内容" autofocus />
           <button type="submit">保存</button>
         </form>
 
@@ -542,10 +499,7 @@ export const CalendarWidget = {
           </div>
         </div>
 
-        <div v-else class="wcal-empty">
-          <div style="font-weight:600;margin-bottom:2px;font-size:12px;">暂无待办</div>
-          <div style="font-size:10.5px;color:rgba(255,255,255,0.52);">点 + 新建，点时钟设提醒</div>
-        </div>
+        <div v-else class="wcal-empty">{{ todoTab === 'pending' ? '暂无待办' : '暂无已完成事项' }}</div>
       </div>
     </div>
   `

@@ -129,6 +129,16 @@ export const NavigationStore = (() => {
           const keep = item => !(item.id === 'site-1sm065g' && new URL(item.url).hostname === 'real-cugan.webgpu.me');
           data.quickLinks = data.quickLinks.filter(keep);
           for (const group of data.groups) group.items = group.items.filter(keep);
+          // Saved directories are full snapshots. Update only the untouched MiMo shortcut.
+          const savedItems = allItems(data);
+          const mimo = savedItems.find(item => item.id === 'site-187vukk');
+          if (mimo?.url === 'https://tts.cngov.cc.cd/' && /^mimo\s?tts$/i.test(mimo.name)) {
+            const current = allItems(base).find(item => item.id === mimo.id);
+            if (current && !savedItems.some(item => item.url === current.url)) {
+              mimo.name = current.name;
+              mimo.url = current.url;
+            }
+          }
         }
       } catch {
         notice = "无法读取本地收藏，已显示网站默认内容。原有本地数据未覆盖。";

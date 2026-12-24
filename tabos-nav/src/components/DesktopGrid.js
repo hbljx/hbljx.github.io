@@ -87,7 +87,8 @@ export const DesktopGrid = {
 
     /* Drag & Drop Reordering */
     function onDragStart(e, item) {
-      if (state.settings.lockDesktop) {
+      // A slider drag belongs to the widget, even when the browser targets its draggable tile.
+      if (state.settings.lockDesktop || e.currentTarget.querySelector('input:active')) {
         e.preventDefault();
         return;
       }

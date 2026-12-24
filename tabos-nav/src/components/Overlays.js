@@ -24,7 +24,7 @@ export const SystemOverlays = {
 
     const lockTime = computed(() => {
       const d = state.now;
-      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      return [d.getHours(), d.getMinutes(), d.getSeconds()].map(n => String(n).padStart(2, '0'));
     });
 
     const lockDate = computed(() => {
@@ -202,12 +202,20 @@ export const SystemOverlays = {
 
     <dialog v-if="state.isScreenLocked" ref="lockDialog" class="lock-screen" aria-label="Mac OS 桌面已锁定"
       @cancel.prevent @keydown.stop @contextmenu.stop.prevent @click.stop>
-      <div class="lock-date">{{ lockDate }}<div class="lock-time">{{ lockTime }}</div></div>
-      <div class="lock-user">
-        <div class="lock-badge"><MacSymbol name="lock" :size="30" /></div>
-        <div>Mac OS 桌面已锁定</div>
-        <button type="button" class="apple-btn" @click="state.isScreenLocked = false">解锁进入</button>
-      </div>
+      <div class="lock-date">{{ lockDate }}</div>
+      <time class="lock-time" :datetime="lockTime.join(':')" :aria-label="lockTime.join(':')">
+        <span v-for="(value, index) in lockTime" :key="index" class="flip-card" aria-hidden="true">
+          <Transition name="flip" :duration="520">
+            <span class="flip-sheet" :key="value">
+              <span class="flip-top"><span>{{ value }}</span></span>
+              <span class="flip-bottom"><span>{{ value }}</span></span>
+            </span>
+          </Transition>
+        </span>
+      </time>
+      <button type="button" class="apple-btn lock-unlock" @click="state.isScreenLocked = false">
+        <MacSymbol name="lock" :size="16" />解锁进入
+      </button>
     </dialog>
 
     <div class="toast-stack" aria-live="polite">

@@ -192,9 +192,12 @@ export const APP_ICONS = {
   </svg>`,
 
   music: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-    <defs><linearGradient id="ic-mus" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#ff5e7a"/><stop offset="100%" stop-color="#fa243c"/></linearGradient></defs>
+    <defs><linearGradient id="ic-mus" x2="0" y2="100%">
+      <stop stop-color="#ff6479"/><stop offset=".54" stop-color="#ff3055"/><stop offset="1" stop-color="#ef123a"/>
+    </linearGradient></defs>
     <rect width="80" height="80" rx="18" fill="url(#ic-mus)"/>
-    <path d="M54,19 L31,24 L31,51 C29.3,50 27,49.8 24.6,50.5 C20.8,51.6 18.5,55 19.5,58 C20.5,61 24.4,62.4 28.2,61.2 C31.4,60.2 33.8,57.6 33.8,55 L33.8,32.5 L51.2,28.8 L51.2,46.5 C49.5,45.5 47.2,45.3 44.8,46 C41,47.1 38.7,50.5 39.7,53.5 C40.7,56.5 44.6,57.9 48.4,56.7 C51.6,55.7 54,53.1 54,50.5 Z" fill="#fff"/>
+    <rect x=".75" y=".75" width="78.5" height="78.5" rx="17.25" fill="none" stroke="#fff" stroke-opacity=".24" stroke-width="1.5"/>
+    <path fill="white" d="M56 13.5 31 18.6q-3 .6-3 3.7v25q0 2.4-2.4 2.9l-5 1.1c-4.8 1-7.3 4.1-6.6 8.4.7 4.1 4.4 6.3 9.4 5.3 5.5-1.1 8.1-4.3 8.1-9.3V32.1q0-1.9 1.9-2.3l20.3-4.2q1.8-.4 1.8 1.5v14.6q0 2.4-2.4 2.9l-5 1.1c-4.8 1-7.3 4.1-6.6 8.4.7 4.1 4.4 6.3 9.4 5.3 5.5-1.1 8.1-4.3 8.1-9.3V16q0-3.1-3-2.5Z" transform="translate(3 1)"/>
   </svg>`,
 
   weather: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">

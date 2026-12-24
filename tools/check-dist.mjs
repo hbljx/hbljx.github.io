@@ -72,6 +72,13 @@ try {
       assert(!labels.some(label => ['游戏', '排行榜', '影视TV', '钱包'].includes(label)));
       const countdownTitles = ['本周倒计时', '本月倒计时', '今年倒计时'];
       assert.deepEqual(await frame.locator('.widget-countdown .wcd-title').allTextContents(), countdownTitles);
+      assert.equal(await frame.locator('.wcd-rings circle[stroke-dasharray]').count(), 3);
+      const calendar = frame.locator('.widget-calendar');
+      assert.equal(await calendar.locator('[aria-current="date"]').textContent(), await calendar.locator('.wcal-day').textContent());
+      await calendar.getByTitle('新建待办').click();
+      await calendar.getByRole('textbox', { name: '待办内容' }).waitFor();
+      await calendar.getByRole('button', { name: '月历' }).click();
+      await calendar.locator('.wcal-grid').waitFor();
       await frame.locator('.widget-countdown').click();
       const countdownWin = frame.locator('.app-window.is-active[data-app="countdown"]');
       await countdownWin.waitFor();
@@ -83,7 +90,11 @@ try {
       assert(grid.y + grid.height + 12 <= dock.y, 'Keep the desktop clear of the dock');
       const { tracks } = JSON.parse(readFileSync(resolve(root, 'navigation/music-playlist.json')));
       await frame.locator('.wm-title').filter({ hasText: tracks[0].title }).waitFor();
+      await frame.locator('.widget-music').getByRole('slider', { name: '播放进度' }).waitFor();
       await frame.locator('.desk-tile[title="锁屏"] .app-icon-box').click();
+      const clock = frame.locator('dialog[open] time.lock-time');
+      assert.match(await clock.getAttribute('datetime'), /^\d{2}:\d{2}:\d{2}$/);
+      assert.equal(await clock.locator('.flip-card').count(), 3);
       await frame.getByRole('button', { name: '解锁进入' }).click();
       await frame.getByRole('button', { name: '设置', exact: true }).click();
       await frame.locator('.settings-layout .app-sidebar').getByText('践行').waitFor();
