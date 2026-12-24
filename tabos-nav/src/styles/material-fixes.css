@@ -1,0 +1,156 @@
+/* Functional controls share a single material. The input itself and the
+   results never go through the optical filter. */
+.desktop-workspace .hero-search-container:not(:focus-within) .search-surface {
+  background: linear-gradient(170deg, #fff1, transparent 45%),
+    rgba(var(--glass-tint-rgb), var(--glass-search-alpha));
+  color: var(--text-primary);
+  box-shadow: inset 0 0 0 1px var(--glass-rim),
+    inset 0 1px 2px rgba(255,255,255,var(--liquid-highlight-opacity)),
+    0 2px 7px rgba(0,0,0,.09);
+}
+html[data-theme="light"] .desktop-workspace .hero-search-container:not(:focus-within) :is(.hero-search-input, .search-shortcut) {
+  text-shadow: none;
+}
+html[data-theme="light"] .search-shortcut {
+  background: #00000009;
+  border-color: #0000001c;
+}
+@media (hover: hover) {
+  .desktop-workspace .hero-search-container:not(:focus-within):hover .search-surface {
+    background-color: rgba(var(--glass-tint-rgb), max(.84, var(--glass-search-alpha)));
+  }
+}
+.widget-card.widget-folder {
+  background: rgba(var(--glass-tint-rgb), var(--glass-folder-alpha));
+  border-color: var(--glass-rim);
+  box-shadow: inset 0 1px 1px rgba(255,255,255,var(--liquid-highlight-opacity)), var(--shadow-widget);
+  -webkit-backdrop-filter: blur(var(--blur-folders-radius)) saturate(var(--liquid-saturation));
+  backdrop-filter: blur(var(--blur-folders-radius)) saturate(var(--liquid-saturation));
+}
+html[data-liquid-glass="refractive"] .desktop-workspace .hero-search-container:not(:focus-within) .search-surface {
+  backdrop-filter: blur(var(--blur-search-radius)) saturate(var(--liquid-saturation));
+}
+/* WebKit can parse SVG filter references without applying them to a backdrop.
+   Keep its native blur and specular edge, including on iOS browsers. */
+@supports (backdrop-filter: url("#tabos-liquid-bar")) and (not (-webkit-backdrop-filter: blur(1px))) {
+  html[data-glass-maps="ready"][data-liquid-glass="refractive"] .dock-glass-surface {
+    backdrop-filter: blur(var(--blur-dock-radius)) saturate(var(--liquid-saturation)) url("#tabos-liquid-bar");
+  }
+  @media (max-width:760px) {
+    html[data-glass-maps="ready"][data-liquid-glass="refractive"] .nav-frame .workspace-tabs {
+      backdrop-filter: blur(18px) saturate(var(--liquid-saturation)) url("#tabos-liquid-bar");
+    }
+  }
+  html[data-glass-maps="ready"][data-liquid-glass="refractive"] .widget-folder {
+    backdrop-filter: blur(var(--blur-folders-radius)) saturate(var(--liquid-saturation)) url("#tabos-liquid-square");
+  }
+  html[data-glass-maps="ready"][data-liquid-glass="refractive"] .desktop-workspace .hero-search-container:not(:focus-within) .search-surface {
+    backdrop-filter: blur(var(--blur-search-radius)) saturate(var(--liquid-saturation)) url("#tabos-liquid-search");
+  }
+}
+
+html[data-high-contrast="true"] .dock-glass-surface {
+  background: rgba(var(--glass-tint-rgb), .88);
+  border-color: var(--border-subtle);
+}
+html[data-theme="light"] .dock-running-dot { background: #24242a; box-shadow: 0 0 1px white; }
+html[data-theme="light"] .dock-divider { background: #15151e42; }
+html[data-theme="light"] .dock-tooltip { background: #fafafaea; color: var(--text-primary); border-color: var(--border-subtle); }
+.menu-item:focus-visible, .menu-item:hover:not(.is-disabled), .size-chip-btn:is(.active, :hover),
+.search-result-row[aria-selected="true"], .apple-switch.on {
+  background: var(--action-blue);
+}
+.settings-layout .apple-btn:not(.secondary,.danger) { background: var(--action-blue); }
+.settings-layout .app-main-pane {
+  background: color-mix(in srgb, var(--surface-window-solid) 52%, transparent);
+}
+html[data-theme="light"] .settings-layout .glass-panel-card { background: #ffffffa8; }
+.weather-source, .weather-example {
+  display: inline-block;
+  color: white;
+  background: #00182d57;
+  border-radius: 7px;
+  padding: 3px 6px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: 0;
+  vertical-align: middle;
+}
+.weather-source { margin-left: 8px; }
+.ww-temp .weather-example { display: none; }
+@container weather (max-width: 120px) and (max-height: 115px) {
+  .ww-temp .weather-example { display: block; font-size: 10px; padding: 1px 3px; }
+}
+
+.settings-layout .setting-row small {
+  display: block;
+  margin-top: 4px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.settings-layout .setting-row input[type="range"]:disabled { opacity: .45; cursor: default; }
+.settings-layout .display-tabs { display: flex; margin-bottom: 14px; }
+.settings-layout .display-tabs button { flex: 1; padding: 6px 4px; white-space: nowrap; }
+.appearance-picker { display: flex; gap: 10px; }
+.appearance-picker button {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 6px 3px 3px;
+  border-radius: 10px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.appearance-picker button[aria-pressed="true"] { color: var(--text-primary); font-weight: 600; }
+.appearance-sample {
+  width: 70px;
+  height: 43px;
+  position: relative;
+  overflow: hidden;
+  border-radius: 9px;
+  background: linear-gradient(135deg,#55cbff,#5071ec 45%,#ac79f6 70%,#ffb085);
+  box-shadow: inset 0 0 0 1px #0001;
+  --preview-color: #fafbff;
+}
+.appearance-sample[data-preview="dark"] { --preview-color: #262834; }
+.appearance-sample[data-preview="auto"] {
+  --preview-color: linear-gradient(to right, #fafbff 50%, #262834 50%);
+}
+.appearance-sample::before {
+  content: "";
+  position: absolute;
+  inset: 9px 8px -5px;
+  border-radius: 5px;
+  background: linear-gradient(to right, #8884 29%, transparent 29%), var(--preview-color);
+  box-shadow: 0 1px 8px #1826553d;
+}
+.appearance-sample::after {
+  content: "";
+  position: absolute;
+  top: 14px;
+  left: 12px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #f45d52;
+  box-shadow: 4px 0 #feb344, 8px 0 #41bd61;
+}
+.appearance-picker button[aria-pressed="true"] .appearance-sample {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
+}
+@container split-window (max-width: 420px) {
+  .settings-layout .glass-panel-card { padding: 8px 12px; }
+  .settings-layout .display-tabs { gap: 2px; }
+  .settings-layout .display-tabs button { padding-inline: 2px; font-size: 12px; }
+  .appearance-picker { gap: 6px; }
+  .appearance-sample { width: 60px; height: 39px; }
+}
+@media (pointer: coarse) {
+  .settings-layout :is(.sidebar-nav-btn,.pill-tabs button,.setting-row) { min-height: 44px; }
+  .settings-layout .apple-switch::before { content:""; position:absolute; inset: -11px -4px; }
+  .settings-layout .setting-row { padding-block: 12px; }
+  .settings-layout .apple-input { font-size: 16px; }
+}

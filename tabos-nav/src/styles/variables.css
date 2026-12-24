@@ -5,7 +5,8 @@
   --control-raised: #636369;
   --control-shadow: inset 0 1px 0 rgba(255,255,255,.13), 0 1px 2px rgba(0,0,0,.18);
   --focus-ring: rgba(62, 162, 255, .8);
-  --action-blue: #0878e5;
+  /* The selection blue needs contrast against white type in both themes. */
+  --action-blue: #086ddb;
   --action-red: #d62e28;
   --app-viewport-width: 100vw;
   --app-viewport-height: 100vh;
@@ -64,6 +65,12 @@
   --liquid-refraction-strength: 24;
   --liquid-saturation: 135%;
   --liquid-highlight-opacity: 0.46;
+  --glass-tint-rgb: 29, 31, 37;
+  --glass-rim: rgba(255, 255, 255, .3);
+  --glass-tint: .25;
+  --glass-search-alpha: calc(.53 + var(--glass-tint) * .4);
+  --glass-folder-alpha: calc(.2 + var(--glass-tint) * .56);
+  --glass-dock-weight: calc(.58 + var(--glass-tint) * .4);
   --window-genie-duration: 350ms;
 
   /* Dark Theme Semantic Tokens */
@@ -76,11 +83,11 @@
   --surface-menu: rgba(34, 36, 42, var(--menu-opacity));
   --surface-dialog: rgba(32, 34, 40, var(--dialog-opacity));
   --text-primary: rgba(255, 255, 255, 0.95);
-  --text-secondary: rgba(255, 255, 255, 0.68);
-  --text-muted: rgba(255, 255, 255, 0.6);
+  --text-secondary: rgba(255, 255, 255, 0.79);
+  --text-muted: rgba(255, 255, 255, 0.72);
   --border-subtle: rgba(255, 255, 255, 0.14);
   --border-highlight: rgba(255, 255, 255, 0.36);
-  --accent-blue: #0a84ff;
+  --accent-blue: #62b5ff;
   --accent-green: #30d158;
   --accent-red: #ff453a;
   --accent-orange: #ff9f0a;
@@ -99,7 +106,12 @@ html[data-theme="light"] {
   --control-raised: #fff;
   --control-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(0,0,0,.13);
   --focus-ring: rgba(0, 122, 255, .6);
-  --accent-blue: #0071e3;
+  --accent-blue: #005dbb;
+  --glass-tint-rgb: 251, 252, 255;
+  --glass-rim: rgba(255, 255, 255, .55);
+  --glass-search-alpha: calc(.63 + var(--glass-tint) * .32);
+  --glass-folder-alpha: calc(.3 + var(--glass-tint) * .48);
+  --glass-dock-weight: calc(.66 + var(--glass-tint) * .32);
   --accent-green: #218638;
   --accent-red: #cf2a22;
   --accent-orange: #bc5800;
@@ -113,11 +125,26 @@ html[data-theme="light"] {
   --surface-menu: rgba(248, 249, 252, var(--menu-opacity));
   --surface-dialog: rgba(248, 249, 252, var(--dialog-opacity));
   --text-primary: rgba(18, 20, 26, 0.94);
-  --text-secondary: rgba(28, 30, 38, 0.66);
-  --text-muted: rgba(28, 30, 38, 0.58);
+  --text-secondary: rgba(20, 22, 29, 0.78);
+  --text-muted: rgba(20, 22, 29, 0.71);
   --border-subtle: rgba(0, 0, 0, 0.1);
   --border-highlight: rgba(255, 255, 255, 0.72);
   --shadow-window: 0 24px 64px rgba(0, 0, 0, 0.22), 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+
+html[data-high-contrast="true"] {
+  --text-primary: #fff;
+  --text-secondary: #f2f2f7;
+  --text-muted: #dedee4;
+  --border-subtle: rgba(255, 255, 255, .46);
+  --action-blue: #0054aa;
+}
+
+html[data-high-contrast="true"][data-theme="light"] {
+  --text-primary: #000;
+  --text-secondary: #17171a;
+  --text-muted: #33333a;
+  --border-subtle: rgba(0, 0, 0, .46);
 }
 
 html[data-cursor="mac"] body {

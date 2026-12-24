@@ -317,6 +317,18 @@
   line-height: 1.55;
   color: #686865;
 }
+html[data-theme="dark"] .widget-notes {
+  background: linear-gradient(#222226, #1b1b1e);
+  color: var(--text-primary);
+}
+html[data-theme="dark"] .wn-header {
+  color: #ffce49;
+  background: #383329;
+  box-shadow: inset 0 1px 0 #ffffff16;
+}
+html[data-theme="dark"] :is(.wn-body, .wn-empty) { border-color: #ffffff26; }
+html[data-theme="dark"] :is(.wn-empty, .wn-body p) { color: var(--text-secondary); }
+html[data-theme="dark"] .wn-empty svg { color: #ffca38; }
 @container memo (max-width: 122px) or (max-height: 114px) {
   .wn-body, .wn-header, .wn-empty { display: none; }
   .wn-small { display: grid; height: 100%; place-items: center; }

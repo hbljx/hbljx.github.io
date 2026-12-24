@@ -1,0 +1,192 @@
+/* Keep the activity title, not the controls, responsible for truncation. */
+.di-collapsed {
+  gap: 8px;
+  justify-content: center;
+  padding-inline: 16px;
+}
+.di-collapsed > :not(.di-activity-label) { flex: none; }
+.di-activity-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.di-activity-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.di-activity-row svg { color: #ffae37; }
+.di-activity-row button {
+  padding: 6px 12px;
+  border-radius: 100px;
+  font-size: 13px;
+  background: #ffffff26;
+}
+.di-activity-row button:first-of-type { margin-left: auto; }
+.di-activity-row button:hover { background: #ffffff40; }
+.di-overview :focus-visible, .di-assistant :focus-visible { outline-color: white; }
+.di-overview .di-ov-title { gap: 4px; flex-wrap: wrap; }
+.di-assistant .apple-input { min-width: 0; }
+.di-assistant .apple-btn { flex: none; }
+.menubar-left .menubar-app-name { font-weight: 650; }
+.menubar-dropdown .menu-item { gap: 18px; }
+.menubar-dropdown .menu-shortcut { white-space: nowrap; }
+.bookmark-customize { border-top: 1px solid var(--border-subtle); }
+.bookmark-customize summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 550;
+  cursor: pointer;
+  list-style: none;
+}
+.bookmark-customize summary::-webkit-details-marker { display: none; }
+.bookmark-customize[open] summary svg { transform: rotate(90deg); }
+.bookmark-customize .bookmark-colors { margin-top: 10px; }
+.bookmark-form:has(.bookmark-customize) .dialog-actions { margin-top: 0; }
+.mac-dialog .layout-options { max-width: 100%; }
+.mac-dialog .layout-options button { padding-inline: clamp(5px, 1.8vw, 10px); white-space: nowrap; }
+.toast.has-action { grid-template-columns: auto minmax(0,1fr) auto auto; }
+.toast-action {
+  pointer-events: auto;
+  color: var(--accent-blue);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px;
+  border-radius: 9px;
+}
+.toast-action:hover { background: var(--surface-card-hover); }
+@media (pointer: coarse) and (max-width: 900px) {
+  .top-menubar .menubar-left > .menubar-btn:first-child,
+  .top-menubar .menubar-right > .menubar-control-center {
+    min-width: 44px;
+    position: relative;
+  }
+  .menubar-left > .menubar-btn:first-child::after,
+  .menubar-right > .menubar-control-center::after {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 44px;
+  }
+}
+@media (pointer: coarse) {
+  .bookmark-form .apple-input, .bookmark-customize summary, .mac-dialog .dialog-actions button,
+  .mac-dialog .setting-row .pill-tabs button { min-height: 44px; }
+  .menubar-dropdown .menu-item, .di-activity-row button, .di-assistant .di-chip,
+  .toast-action, .di-wrapper .icon-btn, .control-center .icon-btn,
+  .hero-search-pill .search-control, .hero-search-pill .search-cancel {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .hero-search-pill .search-go { width: 44px; height: 44px; }
+  .di-assistant .apple-input, .bookmark-form .apple-input { font-size: 16px; }
+  .di-overview, .di-assistant { padding-inline: 12px; }
+  .di-activity-row { gap: 5px; }
+  .control-center .cc-player { gap: 0; padding-inline: 8px; }
+}
+
+/* The modal owns an opaque background so an open note or website never shows through. */
+dialog.lock-screen[open] {
+  isolation: isolate;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #21344e;
+  color: white;
+  margin: 0;
+  padding: max(env(safe-area-inset-top), 10dvh) 16px max(env(safe-area-inset-bottom), 8dvh);
+  grid-template-rows: auto 1fr;
+  text-align: center;
+  text-shadow: 0 2px 14px rgb(0 0 0 / .23);
+}
+.lock-screen::backdrop { background: #21344e; }
+.lock-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.lock-backdrop::before {
+  content: "";
+  position: absolute;
+  inset: -22px;
+  background-image: linear-gradient(rgb(4 12 28 / .41), rgb(4 12 28 / .18) 52%, rgb(4 12 28 / .5)), var(--lock-wallpaper, none);
+  background-position: center;
+  background-size: cover;
+  filter: blur(7px);
+  pointer-events: none;
+}
+.lock-screen .lock-date {
+  font-size: clamp(17px, min(4.7vw, 3.5dvh), 29px);
+  line-height: 1.5;
+  font-weight: 550;
+  word-spacing: .12em;
+  letter-spacing: normal;
+}
+.lock-screen .lock-time {
+  flex-flow: row nowrap;
+  gap: 0;
+  justify-content: center;
+  font-family: var(--font-family-system);
+  font-size: clamp(54px, min(29vw, 18dvh), 178px);
+  font-weight: 650;
+  line-height: 1.04;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.045em;
+  color: white;
+}
+.lock-screen button.lock-unlock {
+  align-self: end;
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  padding: 8px 12px;
+  background: none;
+  border: 0;
+  border-radius: 18px;
+  color: white;
+  font-size: 14px;
+  font-weight: 550;
+  text-shadow: inherit;
+}
+.lock-screen button.lock-unlock:focus-visible { outline: none; }
+.lock-unlock:focus-visible .unlock-symbol { outline: 2px solid white; outline-offset: 3px; }
+.unlock-symbol {
+  width: 54px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  color: white;
+  border-radius: 50%;
+  background: rgb(255 255 255 / .19);
+  border: 1px solid rgb(255 255 255 / .4);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .32), 0 6px 18px rgb(0 0 0 / .15);
+}
+.lock-unlock:hover .unlock-symbol { background: rgb(255 255 255 / .3); }
+.lock-unlock:active .unlock-symbol { background: rgb(255 255 255 / .4); }
+html[data-glass-disabled="true"] .unlock-symbol { background: #34445c; }
+html[data-high-contrast="true"] .lock-backdrop::before { filter: blur(7px) brightness(.55); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduce-motion="true"]) .unlock-symbol { transition: transform .16s ease, background-color .16s ease; }
+  html:not([data-reduce-motion="true"]) .lock-unlock:active .unlock-symbol { transform: scale(.94); }
+}
+@media (max-height: 340px) {
+  dialog.lock-screen[open] { padding-block: 4dvh; overflow-y: auto; }
+  .lock-screen button.lock-unlock { grid-auto-flow: column; align-items: center; }
+  .unlock-symbol { width: 44px; }
+}
+@media (forced-colors: active) {
+  .lock-backdrop::before { content: none; }
+  .lock-screen button.lock-unlock { border: 1px solid ButtonText; }
+}

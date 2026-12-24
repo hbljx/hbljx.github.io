@@ -73,12 +73,22 @@ try {
     } else if (mode === 'liquid') {
       const frame = page.frameLocator('#liquid-shell iframe.liquid-frame');
       await frame.locator('.tabos-root .desktop-workspace').waitFor();
-      assert.equal(await frame.locator('.menubar-app-name').textContent(), '践行');
+      assert.equal((await frame.locator('.menubar-app-name').textContent()).trim(), 'Li+ 导航');
+      const sidebar = frame.getByRole('navigation', { name: '工作区', exact: true });
+      const selectedWorkspace = sidebar.locator('button[aria-current="page"]');
+      await selectedWorkspace.filter({ hasText: '首页' }).waitFor();
+      const favorites = frame.locator('.favorites a.app-icon-box');
+      await favorites.first().waitFor();
+      assert(await favorites.count() > 0, 'Show saved sites on the navigation homepage');
+      await frame.locator('.home-widgets .widget-calendar').waitFor();
+      const dockBar = frame.locator('.dock-bar');
+      assert.deepEqual(await dockBar.locator('[data-dock-app]').evaluateAll(items =>
+        items.map(item => item.dataset.dockApp)), ['home', 'browser', 'mail', 'files', 'ai', 'settings']);
       const wallpaper = frame.locator('.wallpaper-layer[style*="blob:"]');
       await wallpaper.waitFor();
       // The site owns keyboard focus until the first interaction with its desktop iframe.
       await page.keyboard.press('Control+k');
-      const search = frame.getByRole('combobox', { name: '搜索应用、网站或网页' });
+      const search = frame.getByRole('combobox', { name: '搜索应用、网站或输入网址' });
       assert(await search.evaluate(input => input === document.activeElement));
       await search.fill('时');
       await search.press('ArrowDown');
@@ -101,6 +111,8 @@ try {
       await frame.getByRole('button', { name: '换一张随机壁纸' }).click();
       await frame.getByText('壁纸已更新', { exact: true }).waitFor();
       assert.notEqual(await wallpaper.getAttribute('style'), first);
+      await frame.locator('.workspace-tabs .desktop-toggle').click();
+      await frame.locator('.classic-grid').waitFor();
       await frame.locator('.desk-tile[title="联系人"] .app-icon-box').click();
       await frame.locator('.contacts-app').getByText('暂无联系人').waitFor();
       await frame.locator('.app-window[data-app="contacts"] .tl-close').click();
@@ -131,8 +143,8 @@ try {
       }
       await countdownWin.locator('.tl-close').click();
       assert.equal(await frame.getByRole('link', { name: 'YouTube' }).getAttribute('href'), 'https://www.youtube.com/');
-      const grid = await frame.locator('.desk-grid').boundingBox();
-      const dock = await frame.locator('.dock-bar').boundingBox();
+      const grid = await frame.locator('.workspace-viewport').boundingBox();
+      const dock = await dockBar.boundingBox();
       assert(grid.y + grid.height + 12 <= dock.y, 'Keep the desktop clear of the dock');
       const { tracks } = JSON.parse(readFileSync(resolve(root, 'navigation/music-playlist.json')));
       await frame.locator('.wm-title').filter({ hasText: tracks[0].title }).waitFor();
@@ -142,11 +154,20 @@ try {
       assert.match(await clock.getAttribute('datetime'), /^\d{2}:\d{2}:\d{2}$/);
       assert.equal(await clock.locator('.flip-card').count(), 3);
       await frame.getByRole('button', { name: '解锁进入' }).click();
-      await frame.getByRole('button', { name: '设置', exact: true }).click();
-      await frame.locator('.settings-layout .app-sidebar').getByText('践行').waitFor();
-      await frame.locator('.settings-layout .app-main-pane').getByText('Mac OS', { exact: true }).waitFor();
+      await frame.locator('.classic-grid').getByRole('button', { name: '设置', exact: true }).click();
       const settings = frame.locator('.app-window.is-active[data-app="settings"]');
-      assert.equal(await settings.locator('.win-traffic-lights button').count(), 3);
+      await settings.locator('.app-sidebar').getByText('践行').waitFor();
+      await settings.locator('.app-main-pane').getByRole('heading', { name: '显示与亮度' }).waitFor();
+      const tint = settings.getByRole('slider', { name: '液态玻璃色调' });
+      if (await tint.isEnabled()) {
+        const original = await tint.inputValue();
+        await tint.fill('84');
+        assert.equal(await frame.locator('html').evaluate(el => el.style.getPropertyValue('--glass-tint')), '0.84');
+        await tint.fill(original);
+      }
+      await settings.getByRole('button', { name: '关于本机', exact: true }).click();
+      await settings.locator('.app-main-pane').getByText('Mac OS', { exact: true }).waitFor();
+      assert.equal(await settings.locator('.win-traffic-lights .tl-btn').count(), 3);
       const about = settings.locator('.about-device');
       await about.getByRole('button', { name: '全部展开' }).click();
       const hardware = about.locator('[data-info="hardware"]');
@@ -173,33 +194,53 @@ try {
       await settings.locator('.tl-max').click();
       await settings.locator('.tl-min').click();
       await frame.locator('.app-window').waitFor({ state: 'hidden' });
-      await frame.getByRole('button', { name: '在程序坞打开设置' }).click();
+      await dockBar.locator('[data-dock-app="settings"]').click();
       await settings.getByRole('button', { name: '恢复默认桌面图标布局' }).click();
       const confirm = frame.getByRole('alertdialog');
       await confirm.waitFor();
       assert(await confirm.getByRole('button', { name: '取消' }).evaluate(button => button === document.activeElement));
       await page.keyboard.press('Escape');
       await settings.locator('.tl-close').click();
+      await dockBar.locator('[data-dock-app="home"]').click();
+      await favorites.first().waitFor();
       const swipe = async (from, to, expected) => {
-        await page.mouse.move(from, 115);
+        const y = Math.round((await frame.locator('.desktop-workspace').boundingBox()).y + 4);
+        await page.mouse.move(from, y);
         await page.mouse.down();
-        await page.mouse.move(to, 115, { steps: 5 });
+        await page.mouse.move(to, y, { steps: 5 });
         await page.mouse.up();
-        await frame.locator('.di-idle-page').filter({ hasText: expected }).waitFor();
+        await selectedWorkspace.filter({ hasText: expected }).waitFor();
+        await frame.getByRole('heading', { name: expected, exact: true, level: 1 }).waitFor();
       };
       await swipe(1050, 750, '自用');
-      await swipe(750, 1050, '主页面');
+      await swipe(750, 1050, '首页');
       const pixel = JSON.parse(readFileSync(resolve(root, 'navigation/data.json')));
       const shared = [...pixel.quickLinks, ...pixel.groups.flatMap(group => group.items)];
       const sharedLinks = [];
       for (const name of ['自用', '开发', '设计', '影音']) {
-        await frame.locator('.di-collapsed').click();
-        await frame.locator('.di-pages-dropdown .menu-item').filter({ hasText: name }).click();
+        await sidebar.getByRole('button', { name, exact: true }).click();
+        await frame.getByRole('heading', { name, exact: true, level: 1 }).waitFor();
         await frame.locator('.tile-caption').first().waitFor();
         sharedLinks.push(...await frame.locator('.desk-tile a.app-icon-box').evaluateAll(links =>
           links.map(link => [link.getAttribute('aria-label'), link.href])));
       }
       assert.deepEqual(sharedLinks.sort(), shared.map(site => [site.name, new URL(site.url).href]).sort());
+      // Check the compact layout in the same embedded desktop and retain its saved bookmarks.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await sidebar.getByRole('button', { name: '首页', exact: true }).click();
+      await favorites.first().waitFor();
+      const tabBox = await sidebar.boundingBox();
+      assert(tabBox.y > 700 && tabBox.height >= 44, 'Keep phone tabs at the bottom with usable hit areas');
+      await frame.getByRole('button', { name: '打开完整桌面' }).click();
+      const fullWidth = (await search.boundingBox()).width;
+      assert(fullWidth > 240, 'Keep the complete desktop search wide enough on phones');
+      await frame.getByRole('button', { name: '返回常用网站' }).click();
+      await search.fill('设置');
+      await frame.getByRole('listbox', { name: '搜索结果' }).waitFor();
+      assert(await sidebar.isHidden(), 'Hide the tab bar while searching');
+      await search.press('Enter');
+      await settings.getByRole('button', { name: '返回，关闭设置' }).click();
+      await sidebar.waitFor();
       assert(!scripts.some(name => name.startsWith('navigation/main-') || name.includes('world-entry')), 'Liquid loaded the 3D world');
     } else if (mode === 'directory') {
       await page.waitForSelector('body[data-ready="true"] .site-card');

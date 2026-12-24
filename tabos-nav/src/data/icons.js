@@ -1,16 +1,20 @@
-/**
- * Mac OS 1:1 Apple Squircle Icons, Original Asset Bindings & Multi-Layer Vector Artwork
- */
+/* Local application artwork and website icon fallbacks. */
 
+import { computed } from '../../vendor/vue.esm-browser.prod.js';
+import { state } from '../store/state.js';
 import { localSiteIcon } from '../../../navigation/category-icons.js';
 import { STORE_CATALOG } from './defaults.js';
 
-const ORIG_ICON_URLS = {
-  lockscreen: 'https://ios.25pan.com/icons/lock.png',
-  ai: 'https://ios.25pan.com/icons/AI.png',
-  trashEmpty: 'https://ios.25pan.com/icons/recycle.png',
-  trashFull: 'https://ios.25pan.com/icons/recycle.png'
-};
+// Share the desktop clock so cached Dock and search icons turn over at midnight.
+const calendarDay = computed(() => state.now.toDateString());
+const calendarIcon = computed(() => {
+  const today = new Date(calendarDay.value);
+  return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+    <rect width="80" height="80" rx="18" fill="#ffffff"/>
+    <text x="40" y="23" text-anchor="middle" fill="#d72d27" font-size="14" font-weight="600">周${'日一二三四五六'[today.getDay()]}</text>
+    <text x="40" y="63" text-anchor="middle" fill="#1c1c1e" font-size="42" font-weight="300">${today.getDate()}</text>
+  </svg>`;
+});
 
 // The widget, Dock and Spotlight all use this dial.
 const dialNumbers = Array.from({ length: 12 }, (_, i) => {
@@ -281,11 +285,7 @@ export const APP_ICONS = {
     <path d="M0 38h80M0 52h80M1 66h78" stroke="#c9c9cc" stroke-width="1.1"/>
   </svg>`,
 
-  calendar: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-    <rect width="80" height="80" rx="18" fill="#ffffff"/>
-    <text x="40" y="24" text-anchor="middle" fill="#ff3b30" font-size="13" font-weight="700">周三</text>
-    <text x="40" y="61" text-anchor="middle" fill="#1c1c1e" font-size="38" font-weight="300">23</text>
-  </svg>`,
+  get calendar() { return calendarIcon.value; },
 
   calculator: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
     <defs>
@@ -409,11 +409,6 @@ export function resolveIconSvg(item) {
     return fallback;
   }
   const key = item.iconKey;
-  if (key && ORIG_ICON_URLS[key]) {
-    const fallbackDataUri =
-      'data:image/svg+xml;utf8,' + encodeURIComponent(APP_ICONS[key] || '').replaceAll("'", '%27');
-    return `<img src="${ORIG_ICON_URLS[key]}" alt="" onerror="this.onerror=null;this.src='${fallbackDataUri}'" style="width:100%;height:100%;object-fit:contain;display:block;" />`;
-  }
   if (key && APP_ICONS[key]) return APP_ICONS[key];
   if (key && FOLDER_MINI_ICONS[key]) return FOLDER_MINI_ICONS[key];
   return makeBrandIcon(item.title || 'App', item.color1 || '#3b82f6', item.color2 || '#1d4ed8', item.glyph || '');

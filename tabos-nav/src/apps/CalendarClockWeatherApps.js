@@ -417,7 +417,7 @@ export const WeatherApp = {
           :class="{ active: state.weather.currentCity === name }" :aria-current="state.weather.currentCity === name"
           @click="selectCity(name)">
           <MacSymbol name="location" /> {{ name }}
-          <strong>{{ info.temp }}°</strong>
+          <strong>{{ info.isExample ? '—' : info.temp + '°' }}</strong>
         </button>
       </aside>
 
@@ -425,14 +425,15 @@ export const WeatherApp = {
         <div class="weather-summary">
           <div>
             <strong>{{ cityData.city }}</strong>
+            <span class="weather-source">{{ cityData.isExample ? '示例天气' : 'Open-Meteo · ' + cityData.updatedAt + ' 更新' }}</span>
             <div class="weather-temp">{{ cityData.temp }}°</div>
             <div>{{ cityData.condition }} · 最高 {{ cityData.high }}° 最低 {{ cityData.low }}°</div>
           </div>
           <div>
             <MacSymbol :name="cityData.condition === '晴' ? 'sun' : 'cloud'" :size="40" />
-            <div>空气质量 {{ cityData.aqi }} · {{ cityData.wind }}</div>
+            <div>体感 {{ cityData.feelsLike }}° · {{ cityData.wind }}</div>
             <button class="apple-btn" :disabled="refreshing === cityData.city" @click="selectCity(cityData.city)">
-              <MacSymbol name="refresh" /> {{ refreshing === cityData.city ? '正在刷新…' : '刷新实时气温' }}
+              <MacSymbol name="refresh" /> {{ refreshing === cityData.city ? '正在刷新…' : '刷新天气' }}
             </button>
           </div>
         </div>

@@ -192,7 +192,7 @@ export const PRESET_WALLPAPERS = [
 export const DEFAULT_PAGES = [
   {
     id: 'home',
-    name: '主页面',
+    name: '首页',
     items: [
       { id: 'w-music', title: '音乐', kind: 'widget', widgetType: 'music', appId: 'music', w: 4, h: 2, iconKey: 'music' },
       { id: 'w-weather', title: '天气', kind: 'widget', widgetType: 'weather', appId: 'weather', w: 4, h: 2, iconKey: 'weather' },

@@ -151,6 +151,7 @@ export function syncDirectory(pages, sites, knownIds, reorderSections = false) {
   const pending = new Map(sites);
   for (const id of knownIds) pending.delete(id);
   for (const page of pages) {
+    if (page.id === 'home' && page.name === '主页面') page.name = '首页';
     page.items = page.items.filter((item) => {
       if (!item.id.startsWith('pixel-')) return true;
       const site = sites.get(item.id);

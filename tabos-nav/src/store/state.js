@@ -53,21 +53,25 @@ export const state = reactive({
   notesPrivacyMask: false,
   calculatorDisplay: '0',
 
+  // Browser state is transient. Keep system preferences out of saved settings.
+  networkOnline: typeof navigator === 'undefined' || navigator.onLine !== false,
+  appearance: { dark: false, reducedTransparency: false, reducedMotion: false, increasedContrast: false },
+
   /* Settings & Visual Parameters */
   settings: {
-    theme: 'dark',                // 'dark' | 'light'
+    theme: 'auto',                // 'auto' | 'dark' | 'light'
     desktopMode: 'desktop',       // 'desktop' | 'tabs' | 'minimal'
-    windowStyle: 'mac26',         // 'mac26' | 'mac27'
+    windowStyle: 'mac27',         // 'mac26' | 'mac27'
     liquidGlass: 'refractive',    // 'refractive' | 'standard'
+    glassTint: 25,                // 0 (clear) to 100 (fully tinted)
     glassDisabled: false,
+    highContrast: false,
     colorMode: 'standard',        // 'standard' | 'vivid' | 'soft' | 'natural'
     fontStyle: 'system',          // 'system' | 'rounded' | 'serif' | 'mono'
     cursorStyle: 'mac',           // 'mac' | 'native'
     screenBrightness: 100,
     soundVolume: 80,
     eyeCare: false,
-    wifiEnabled: true,
-    bluetoothEnabled: false,
     showDock: true,
     dockMagnification: true,
     lockDesktop: false,
@@ -114,17 +118,16 @@ export const state = reactive({
   },
 
   /* Dynamic Island & Popovers */
-  islandMode: 'collapsed',        // 'collapsed' | 'pages' | 'overview' | 'assistant'
+  islandMode: 'collapsed',        // 'collapsed' | 'overview' | 'assistant'
   islandAssistantInput: '',
   islandAssistantReply: '',
   activeTopMenu: null,
   showControlCenter: false,
-  showBatteryPopover: false,
   showAnnouncement: false,
   showOobeGuide: false,
   isScreenLocked: false,
   activeFolder: null,             // folder item currently popped open
-  settingsInitialTab: 'about',
+  settingsInitialTab: 'display',
   filesInitialSection: 'disk',
   browserInitialUrl: '',
 
@@ -165,7 +168,8 @@ export const state = reactive({
   weather: {
     currentCity: '厦门',
     forecastMode: 'hourly',       // 'hourly' | 'daily'
-    cities: JSON.parse(JSON.stringify(DEFAULT_WEATHER_CITIES))
+    cities: Object.fromEntries(Object.entries(DEFAULT_WEATHER_CITIES)
+      .map(([name, sample]) => [name, { ...sample, isExample: true }]))
   },
 
   /* Persistent App Collections */
@@ -208,29 +212,94 @@ export const state = reactive({
 /* ==========================================================================
    Toast Helper
    ========================================================================== */
-export function notify(title, message = '', type = 'info') {
+export function notify(title, message = '', type = 'info', action = null) {
   const id = 'toast-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
-  state.toasts.push({ id, title, message, type });
+  state.toasts.push({ id, title, message, type, action });
   setTimeout(() => {
     const idx = state.toasts.findIndex((t) => t.id === id);
     if (idx !== -1) state.toasts.splice(idx, 1);
-  }, 3400);
+  }, action ? 8000 : 3400);
 }
 
 /* ==========================================================================
    CSS Variable Synchronizer
    ========================================================================== */
+let preferences;
+
+function watchSystemPreferences() {
+  preferences = {
+    dark: window.matchMedia('(prefers-color-scheme: dark)'),
+    reducedTransparency: window.matchMedia('(prefers-reduced-transparency: reduce)'),
+    reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)'),
+    increasedContrast: window.matchMedia('(prefers-contrast: more)')
+  };
+  const updateNetwork = () => { state.networkOnline = navigator.onLine !== false; };
+  window.addEventListener('online', updateNetwork);
+  window.addEventListener('offline', updateNetwork);
+  for (const query of Object.values(preferences)) {
+    query.addEventListener('change', syncSettingsToDOM);
+  }
+  syncSettingsToDOM();
+}
+
+// A small reusable RG map for each shape, built once. Red/green encode the
+// horizontal/vertical normal of a rounded rectangle. A flat interior samples
+// the original pixel. Only an eight-pixel perimeter bends the background.
+function installGlassMaps() {
+  // WebKit parses url() but only its native blur reliably filters the backdrop.
+  if (!CSS.supports('backdrop-filter', 'url("#tabos-liquid-bar")') ||
+      CSS.supports('-webkit-backdrop-filter', 'blur(1px)')) return;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  for (const [name, width, height, radius] of [
+    ['square', 144, 110, 19], ['bar', 448, 78, 23], ['search', 560, 50, 25]
+  ]) {
+    const source = document.querySelector(`#tabos-liquid-${name} feImage`);
+    if (!source) continue;
+    canvas.width = width;
+    canvas.height = height;
+    const pixels = ctx.createImageData(width, height);
+    const data = pixels.data;
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const nx = Math.max(radius - x - .5, 0) - Math.max(x + .5 - width + radius, 0);
+        const ny = Math.max(radius - y - .5, 0) - Math.max(y + .5 - height + radius, 0);
+        const distance = Math.hypot(nx, ny);
+        const t = Math.max(0, Math.min(1, (radius - distance) / 8));
+        const bend = 124 * (1 - t) ** 2 / (distance || 1);
+        const i = 4 * (y * width + x);
+        data[i] = 128 + nx * bend;
+        data[i + 1] = 128 + ny * bend;
+        data[i + 3] = 255;
+      }
+    }
+    ctx.putImageData(pixels, 0, 0);
+    source.setAttribute('href', canvas.toDataURL());
+  }
+  document.documentElement.dataset.glassMaps = 'ready';
+}
+
 export function syncSettingsToDOM() {
   const s = state.settings;
   const html = document.documentElement;
-  html.setAttribute('data-theme', s.theme);
-  html.classList.toggle('dark', s.theme === 'dark');
+  const appearance = state.appearance;
+  appearance.dark = s.theme === 'auto' ? preferences.dark.matches : s.theme === 'dark';
+  appearance.reducedTransparency = preferences.reducedTransparency.matches;
+  appearance.reducedMotion = preferences.reducedMotion.matches;
+  appearance.increasedContrast = preferences.increasedContrast.matches;
+  const opaque = s.glassDisabled || appearance.reducedTransparency;
+  const highContrast = s.highContrast || appearance.increasedContrast;
+  const refractive = !opaque && s.liquidGlass === 'refractive';
+  html.setAttribute('data-theme', appearance.dark ? 'dark' : 'light');
+  html.classList.toggle('dark', appearance.dark);
   html.setAttribute('data-window-style', s.windowStyle);
-  html.setAttribute('data-liquid-glass', s.liquidGlass);
-  html.setAttribute('data-glass-disabled', String(s.glassDisabled));
+  html.setAttribute('data-liquid-glass', refractive ? 'refractive' : 'standard');
+  html.setAttribute('data-glass-disabled', String(opaque));
+  html.setAttribute('data-high-contrast', String(highContrast));
   html.setAttribute('data-color-mode', s.colorMode);
   html.setAttribute('data-cursor', s.cursorStyle);
-  html.setAttribute('data-reduce-motion', String(s.reduceMotion));
+  html.setAttribute('data-reduce-motion', String(s.reduceMotion || appearance.reducedMotion));
 
   const fontMap = {
     system: 'var(--font-family-system)',
@@ -240,11 +309,16 @@ export function syncSettingsToDOM() {
   };
   const st = html.style;
   st.setProperty('--font-family-current', fontMap[s.fontStyle] || fontMap.system);
-  st.setProperty('--window-opacity', s.windowOpacity);
-  st.setProperty('--sidebar-opacity', s.sidebarOpacity);
-  st.setProperty('--dialog-opacity', s.dialogOpacity);
-  st.setProperty('--menu-opacity', s.menuOpacity);
-  st.setProperty('--dock-opacity', s.dockOpacity);
+  // Preserve per-surface opacity controls. Adjusting tint never overwrites them.
+  const tint = highContrast ? 1 : Math.max(0, Math.min(1, s.glassTint / 100));
+  st.setProperty('--glass-tint', tint);
+  const alpha = value => tint < .25 ? value * (.88 + .48 * tint)
+    : value + (1 - value) * (tint - .25) * 1.1;
+  st.setProperty('--window-opacity', alpha(s.windowOpacity));
+  st.setProperty('--sidebar-opacity', alpha(s.sidebarOpacity));
+  st.setProperty('--dialog-opacity', alpha(s.dialogOpacity));
+  st.setProperty('--menu-opacity', alpha(s.menuOpacity));
+  st.setProperty('--dock-opacity', alpha(s.dockOpacity));
   st.setProperty('--blur-window-radius', `${s.windowBlur}px`);
   st.setProperty('--blur-sidebar-radius', `${s.sidebarBlur}px`);
   st.setProperty('--blur-dock-radius', `${s.dockBlur}px`);
@@ -252,15 +326,17 @@ export function syncSettingsToDOM() {
   st.setProperty('--blur-search-radius', `${s.searchBlur}px`);
   st.setProperty('--liquid-refraction-strength', s.refractionStrength);
   st.setProperty('--liquid-saturation', `${s.glassSaturation}%`);
-  st.setProperty('--liquid-highlight-opacity', s.glassHighlight);
+  st.setProperty('--liquid-highlight-opacity', refractive ? s.glassHighlight : 0);
   st.setProperty('--window-genie-duration', `${s.genieDuration}ms`);
   st.setProperty('--wallpaper-blur', `${s.wallpaperBlur}px`);
   st.setProperty('--wallpaper-brightness', (s.wallpaperBrightness / 100).toFixed(2));
   st.setProperty('--screen-brightness', (s.screenBrightness / 100).toFixed(2));
   st.setProperty('--eyecare-opacity', s.eyeCare ? '0.18' : '0');
 
-  const disp = document.getElementById('tabos-liquid-displacement');
-  if (disp) disp.setAttribute('scale', String(Math.round(s.refractionStrength * 0.45)));
+  const scale = refractive ? (s.refractionStrength * 0.4).toFixed(1) : '0';
+  for (const map of document.querySelectorAll('.web-liquid-glass-definitions feDisplacementMap')) {
+    if (map.getAttribute('scale') !== scale) map.setAttribute('scale', scale);
+  }
 }
 
 /* ==========================================================================
@@ -346,7 +422,8 @@ export function minimizeWindow(winId) {
   win.minimizeTimer = setTimeout(() => {
     win.minimized = true;
     win.minimizing = false;
-  }, state.settings.reduceMotion ? 10 : state.settings.genieDuration);
+  }, (state.settings.reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+    ? 10 : state.settings.genieDuration);
 }
 
 export function toggleMaximizeWindow(winId) {
@@ -484,10 +561,17 @@ export async function savePages() {
 export async function resetDesktopPages() {
   state.pages = defaultPages();
   state.currentPageId = 'home';
+  // Optional arrays override the built-in shortcuts, widgets and Dock pins.
+  // Removing them restores future defaults, unlike persisting an empty array.
+  for (const key of ['homeShortcuts', 'homeWidgets', 'dockBookmarks', 'classicHome', 'previousDesktopMode']) {
+    delete state.settings[key];
+  }
+  state.settings.desktopMode = 'desktop';
+  state.editJiggleMode = false;
   syncDirectory(state.pages, directory, new Set(), true);
   const restored = new Set(state.pages.flatMap(page => page.items.map(item => item.id)));
   state.trash = state.trash.filter(item => !restored.has(item.id));
-  await Promise.all([savePages(), saveTrash()]);
+  await Promise.all([savePages(), saveTrash(), kvSet('settings_v2', state.settings)]);
 }
 
 async function loadDesktopPages() {
@@ -543,11 +627,15 @@ export async function moveItemToTrash(item, pageId = state.currentPageId) {
     state.trash.unshift({
       ...removed,
       deletedAt: new Date().toLocaleString('zh-CN'),
-      originPageId: pageId
+      originPageId: pageId,
+      originIndex: idx
     });
     await savePages();
     await saveTrash();
-    notify('已移入废纸篓', `「${removed.title}」可在 Dock 废纸篓中还原`);
+    notify('已移入废纸篓', removed.title, 'info', {
+      label: '撤销',
+      run: () => restoreFromTrash(removed)
+    });
   }
 }
 
@@ -556,10 +644,12 @@ export async function restoreFromTrash(trashItem) {
   if (idx === -1) return;
   const [item] = state.trash.splice(idx, 1);
   const targetPage = state.pages.find((p) => p.id === item.originPageId) || state.pages[0];
+  const index = Number.isInteger(item.originIndex) ? Math.max(0, item.originIndex) : targetPage.items.length;
   delete item.deletedAt;
   delete item.originPageId;
+  delete item.originIndex;
   if (!state.pages.some(page => page.items.some(tile => tile.id === item.id))) {
-    targetPage.items.push(item);
+    targetPage.items.splice(index, 0, item);
   }
   await savePages();
   await saveTrash();
@@ -567,6 +657,10 @@ export async function restoreFromTrash(trashItem) {
 }
 
 export async function initTabOSStore() {
+  watchSystemPreferences();
+  // A browser may expose SVG filters while disallowing canvas readback.
+  // Native blur and CSS edge lighting still work without a displacement map.
+  try { installGlassMaps(); } catch {}
   watch(currentTrack, loadLyrics);
   watch(() => state.settings.soundVolume, volume => {
     if (htmlAudio) htmlAudio.volume = volume / 100;
@@ -581,7 +675,12 @@ export async function initTabOSStore() {
       savedSettings.wallpaperId = 'auto-scenery';
     }
     savedSettings.wallpaperDefaultMigrated = true;
+    if (!Number.isFinite(savedSettings.glassTint)) {
+      savedSettings.glassTint = savedSettings.glassStyle === 'tinted' ? 100 : 25;
+    }
+    delete savedSettings.glassStyle;
     Object.assign(state.settings, savedSettings);
+    syncSettingsToDOM();
   }
 
   const desktop = loadDesktopPages();
@@ -753,17 +852,60 @@ function setupAutoWallpaperRotation() {
   document.addEventListener('visibilitychange', scheduleWallpaper);
 }
 
+// WMO weather codes used by Open-Meteo, shared by the current reading and charts.
+function sky(code, night = false) {
+  if (code === 0) return ['晴', night ? '🌙' : '☀️'];
+  if (code <= 2) return ['多云', night ? '🌙' : '⛅'];
+  if (code === 3) return ['阴', '☁️'];
+  if (code <= 48) return ['雾', '🌫️'];
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return ['雪', '❄️'];
+  if (code >= 95) return ['雷雨', '⛈️'];
+  return ['雨', '🌦️'];
+}
+
 export async function refreshLiveWeather() {
   const cur = state.weather.cities[state.weather.currentCity];
   if (!cur) return;
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${cur.lat}&longitude=${cur.lng}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=auto`;
-  const res = await fetch(url);
-  if (!res.ok) return;
-  const data = await res.json();
-  if (data && data.current) {
-    cur.temp = Math.round(data.current.temperature_2m);
-    cur.feelsLike = Math.round(data.current.apparent_temperature);
+  const query = new URLSearchParams({
+    latitude: cur.lat, longitude: cur.lng, timezone: 'auto', forecast_days: 6,
+    current: 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day',
+    hourly: 'temperature_2m,weather_code,is_day',
+    daily: 'temperature_2m_min,temperature_2m_max,weather_code'
+  });
+  const res = await fetch('https://api.open-meteo.com/v1/forecast?' + query, {
+    signal: AbortSignal.timeout?.(10000)
+  });
+  if (!res.ok) throw new Error('天气服务暂不可用');
+  const { current, hourly, daily } = await res.json();
+  const start = hourly.time.findIndex(time => time.slice(0, 13) === current.time.slice(0, 13));
+  const complete = (items, keys, from, count) =>
+    Array.from({ length: count }, (_, index) => from + index)
+      .every(i => keys.every(key => Number.isFinite(items[key]?.[i])));
+  // Replace the sample atomically. A partial response must never mix with a
+  // previous forecast or display missing readings as zero degrees.
+  if (start < 0 || ![current.temperature_2m, current.apparent_temperature, current.weather_code].every(Number.isFinite)
+      || !complete(hourly, ['temperature_2m', 'weather_code'], start, 6)
+      || !complete(daily, ['temperature_2m_min', 'temperature_2m_max', 'weather_code'], 0, 6)
+      || daily.time.length < 6 || hourly.time.length < start + 6) {
+    throw new Error('天气数据不完整');
   }
+  const days = daily.time.slice(0, 6).map((day, i) => ({
+    label: ['今天', '明天'][i] || '周' + '日一二三四五六'[new Date(day + 'T12:00:00').getDay()],
+    icon: sky(daily.weather_code[i])[1],
+    low: Math.round(daily.temperature_2m_min[i]), high: Math.round(daily.temperature_2m_max[i])
+  }));
+  const temp = Math.round(current.temperature_2m);
+  const [condition, icon] = sky(current.weather_code, current.is_day === 0);
+  const hours = hourly.time.slice(start, start + 6).map((time, i) => i === 0
+    ? { label: '现在', icon, temp }
+    : { label: time.slice(11, 16), icon: sky(hourly.weather_code[start + i], hourly.is_day?.[start + i] === 0)[1],
+        temp: Math.round(hourly.temperature_2m[start + i]) });
+  Object.assign(cur, {
+    isExample: false, updatedAt: current.time.slice(5).replace('T', ' '),
+    night: current.is_day === 0, condition, temp, feelsLike: Math.round(current.apparent_temperature),
+    wind: Number.isFinite(current.wind_speed_10m) ? '风速 ' + Math.round(current.wind_speed_10m) + ' km/h' : '风速未知',
+    high: days[0].high, low: days[0].low, daily: days, hourly: hours
+  });
 }
 
 export async function persistNote(note) {

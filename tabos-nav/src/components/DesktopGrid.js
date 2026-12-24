@@ -1,11 +1,4 @@
-/**
- * DesktopGrid Component:
- * - 16x4 Dense Responsive Grid (Desktop Mode), Card Grid (Tabs Mode), Minimal Mode
- * - HTML5 Drag-and-Drop Tile Reordering
- * - Right-Click Context Menus (Desktop Wallpaper & Tile Layout Resize 1x1 | 1x2 | 2x1 | 2x2 | 2x3 | 2x4)
- * - Folder Glass Popup Modal
- */
-import { ref, computed, watch, nextTick } from '../../vendor/vue.esm-browser.prod.js';
+import { ref, watch, nextTick, onBeforeUnmount } from '../../vendor/vue.esm-browser.prod.js';
 import {
   state,
   openApp,
@@ -17,7 +10,8 @@ import {
   notify
 } from '../store/state.js';
 import { resolveIconSvg } from '../data/icons.js';
-import { groupPageItems } from '../data/workspaces.js';
+import { useNavigation } from './useNavigation.js';
+import { HeroClockSearch, setDesktopMode } from './HeroClockSearch.js';
 import {
   MusicWidget,
   WeatherWidget,
@@ -33,7 +27,7 @@ import { MacDialog, bookmarkUrl } from './Dialogs.js';
 import { MacSymbol } from './MacSymbol.js';
 
 const workspaceSymbols = {
-  home: 'display', personal: 'bookmark', dev: 'code', design: 'brush', media: 'play'
+  home: 'home', personal: 'bookmark', dev: 'code', design: 'brush', media: 'play'
 };
 const sectionSymbols = {
   chat: 'sparkles', mail: 'mail', documents: 'folder', finance: 'chart',
@@ -46,19 +40,21 @@ const sectionSymbols = {
 
 export const DesktopGrid = {
   components: {
-    MacDialog, MacSymbol, MusicWidget,
-    WeatherWidget,
-    ClockWidget,
-    NotesWidget,
-    CountdownWidget,
-    CalendarWidget,
-    CalculatorWidget,
-    FolderWidget
+    MacDialog, MacSymbol, HeroClockSearch, FolderWidget
   },
   setup() {
+    const nav = useNavigation();
+    const { currentPage, classic, pinned } = nav;
     const draggingId = ref(null);
+    const dropTarget = ref('');
+    const moveMenu = ref(false);
+    const shortcutMenu = ref(false);
+    const widgetComponents = {
+      music: MusicWidget, weather: WeatherWidget, clock: ClockWidget, notes: NotesWidget,
+      countdown: CountdownWidget, calendar: CalendarWidget, calculator: CalculatorWidget
+    };
     const contextPanel = ref(null);
-    watch([contextPanel, () => state.contextMenu.x, () => state.contextMenu.y, () => state.contextMenu.targetItem], () => {
+    watch([contextPanel, moveMenu, () => state.contextMenu.x, () => state.contextMenu.y, () => state.contextMenu.targetItem], () => {
       const panel = contextPanel.value;
       if (!panel) return;
       const menu = state.contextMenu;
@@ -81,23 +77,6 @@ export const DesktopGrid = {
       }
     });
 
-    const currentPage = computed(() =>
-      state.pages.find((p) => p.id === state.currentPageId) || state.pages[0]
-    );
-
-    const groupedSections = computed(() => groupPageItems(currentPage.value).map(group => ({
-      ...group,
-      slots: group.items.reduce((sum, item) => sum + (item.w || 1), 0)
-    })));
-    const showCards = computed(() => state.settings.desktopMode === 'tabs');
-    const directoryNav = ref(null);
-
-    async function selectPage(id) {
-      state.currentPageId = id;
-      await nextTick();
-      directoryNav.value?.querySelector('[aria-current="page"]')?.focus({ preventScroll: true });
-    }
-
     function itemDetail(item) {
       if (item.kind === 'folder') return (item.children?.length || 0) + ' 个项目';
       if (!item.url) return '应用程序';
@@ -106,6 +85,7 @@ export const DesktopGrid = {
     }
 
     function tileGridStyle(item) {
+      if (item.kind === 'link') return {};
       const w = item.w || 1;
       const h = item.h || 1;
       return {
@@ -114,28 +94,42 @@ export const DesktopGrid = {
       };
     }
 
-    /* Drag & Drop Reordering */
+    const isShortcut = item => !classic.value && currentPage.value.id === 'home' && pinned.value.includes(item.id);
+    function endDrag() {
+      draggingId.value = null;
+      dropTarget.value = '';
+    }
     function onDragStart(e, item) {
-      // A slider drag belongs to the widget, even when the browser targets its draggable tile.
       if (state.settings.lockDesktop || e.currentTarget.querySelector('input:active')) {
         e.preventDefault();
         return;
       }
       draggingId.value = item.id;
-      e.dataTransfer.effectAllowed = 'move';
-      e.dataTransfer.setData(
-        'application/x-tabos-item',
-        JSON.stringify({ item, pageId: currentPage.value.id })
-      );
+      e.dataTransfer.effectAllowed = 'copyMove';
+      e.dataTransfer.setData('application/x-tabos-item', JSON.stringify({
+        item, pageId: currentPage.value.id, shortcut: isShortcut(item)
+      }));
     }
 
     async function onDropOnTile(e, targetItem) {
       e.preventDefault();
-      if (!draggingId.value || draggingId.value === targetItem.id) return;
+      const id = draggingId.value;
+      endDrag();
+      if (!id || id === targetItem.id || state.settings.lockDesktop) return;
+      if (!classic.value && currentPage.value.id === 'home' && pinned.value.includes(id)) {
+        const ids = [...pinned.value];
+        const to = ids.indexOf(targetItem.id);
+        if (to < 0) return;
+        ids.splice(ids.indexOf(id), 1);
+        ids.splice(to, 0, id);
+        state.settings.homeShortcuts = ids;
+        return;
+      }
+      if (isShortcut(targetItem)) return;
       const list = currentPage.value.items;
-      const fromIdx = list.findIndex((i) => i.id === draggingId.value);
-      const toIdx = list.findIndex((i) => i.id === targetItem.id);
-      if (fromIdx === -1 || toIdx === -1) return;
+      const fromIdx = list.findIndex(i => i.id === id);
+      const toIdx = list.findIndex(i => i.id === targetItem.id);
+      if (fromIdx < 0 || toIdx < 0) return;
       const [moved] = list.splice(fromIdx, 1);
       if (currentPage.value.id !== 'home' && targetItem.sectionId && moved.sectionId !== targetItem.sectionId) {
         moved.sectionId = targetItem.sectionId;
@@ -143,21 +137,117 @@ export const DesktopGrid = {
         moved.sectionOrder = targetItem.sectionOrder;
       }
       list.splice(toIdx, 0, moved);
-      draggingId.value = null;
       await savePages();
     }
 
-    /* Context Menus */
     function onTileContextMenu(e, item) {
       e.preventDefault();
       e.stopPropagation();
+      moveMenu.value = false;
+      shortcutMenu.value = isShortcut(item);
       state.activeTopMenu = null;
-      state.showControlCenter = state.showBatteryPopover = false;
+      state.islandMode = 'collapsed';
+      state.showControlCenter = false;
       Object.assign(state.contextMenu, {
         visible: true, targetType: 'item', targetItem: item, x: e.clientX, y: e.clientY
       });
     }
 
+    // A short tap opens the link. Holding it exposes the same actions as a right click.
+    let holdTimer;
+    let touch;
+    let swallowTap = false;
+    function cancelHold() { clearTimeout(holdTimer); touch = null; }
+    function beginTouch(e, item) {
+      swallowTap = false;
+      cancelHold();
+      if (e.pointerType !== 'touch' || !e.isPrimary || e.target.closest('input,.tile-delete-btn,.widget-card button')) return;
+      touch = { x: e.clientX, y: e.clientY, id: e.pointerId, item, tile: e.currentTarget };
+      if (state.editJiggleMode && !state.settings.lockDesktop) return;
+      holdTimer = setTimeout(() => {
+        swallowTap = true;
+        onTileContextMenu(e, item);
+        cancelHold();
+      }, 490);
+    }
+    function dragTouch(e) {
+      if (touch?.id !== e.pointerId) return;
+      if (!draggingId.value && Math.hypot(e.clientX-touch.x, e.clientY-touch.y) < 9) return;
+      if (!state.editJiggleMode || state.settings.lockDesktop) return cancelHold();
+      draggingId.value = touch.item.id;
+      swallowTap = true;
+      const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('.desk-tile');
+      dropTarget.value = target?.dataset.itemId || '';
+      touch.tile.style.transform = 'translate(' + (e.clientX-touch.x) + 'px,' + (e.clientY-touch.y) + 'px) scale(1.05)';
+    }
+    function finishTouch(e) {
+      if (touch?.id !== e.pointerId) return;
+      touch.tile.style.removeProperty('transform');
+      const id = dropTarget.value;
+      cancelHold();
+      if (!id || e.type === 'pointercancel') return endDrag();
+      onDropOnTile(e, currentPage.value.items.find(i => i.id === id) || { id });
+    }
+    function guardTap(e) {
+      if (swallowTap || (state.editJiggleMode && !e.target.closest('.tile-delete-btn'))) {
+        e.preventDefault();
+        e.stopPropagation();
+        swallowTap = false;
+      }
+    }
+    onBeforeUnmount(cancelHold);
+
+    // Keep gestures identical for shortcuts, full desktop icons and list rows.
+    function tileProps(item) {
+      return {
+        'data-item-id': item.id,
+        title: item.title,
+        draggable: !state.settings.lockDesktop,
+        class: {
+          'is-jiggling': state.editJiggleMode,
+          'is-dragging': draggingId.value === item.id,
+          'is-target': dropTarget.value === item.id && draggingId.value !== item.id
+        },
+        onPointerdown: e => beginTouch(e, item),
+        onPointermove: dragTouch,
+        onPointerup: finishTouch,
+        onPointercancel: finishTouch,
+        onClickCapture: guardTap,
+        onDragstart: e => onDragStart(e, item),
+        onDragend: endDrag,
+        onDragover: e => {
+          if (!draggingId.value) return;
+          e.preventDefault();
+          dropTarget.value = item.id;
+        },
+        onDrop: e => onDropOnTile(e, item),
+        onContextmenu: e => onTileContextMenu(e, item)
+      };
+    }
+
+    function linkProps(item) {
+      if (item.kind !== 'link') return { type: 'button' };
+      return { href: state.editJiggleMode ? null : item.url, target: '_blank', rel: 'noopener noreferrer' };
+    }
+
+    function contextOpen() {
+      state.editJiggleMode = false;
+      state.contextMenu.visible = false;
+      handleDesktopItemClick(state.contextMenu.targetItem);
+    }
+    function contextKeys(e) {
+      if (!['ArrowDown','ArrowUp'].includes(e.key)) return;
+      const buttons = [...contextPanel.value.querySelectorAll('button:enabled')];
+      const idx = buttons.indexOf(document.activeElement);
+      e.preventDefault();
+      buttons[(idx + (e.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length]?.focus();
+    }
+    watch(contextPanel, panel => panel?.querySelector('button:enabled')?.focus({ preventScroll: true }), { flush: 'post' });
+    function toggleMinimal() {
+      state.contextMenu.visible = false;
+      if (nav.minimal.value) nav.restoreDesktopMode();
+      else setDesktopMode('minimal');
+    }
     async function resizeItem(w, h) {
       const item = state.contextMenu.targetItem;
       if (!item) return;
@@ -221,15 +311,11 @@ export const DesktopGrid = {
       handleDesktopItemClick(child);
     }
 
-    function openExternal(url) {
-      if (url) window.open(url, '_blank', 'noopener');
-    }
-
     return {
       state,
-      currentPage,
-      groupedSections,
-      workspaceSymbols, sectionSymbols, directoryNav, selectPage, showCards, itemDetail,
+      ...nav, workspaceSymbols, sectionSymbols, itemDetail, widgetComponents, setDesktopMode,
+      tileProps, linkProps,
+      moveMenu, shortcutMenu, contextOpen, contextKeys, toggleMinimal,
       showFolderAdd,
       folderNewTitle,
       folderNewUrl,
@@ -238,188 +324,165 @@ export const DesktopGrid = {
       savePages,
       handleDesktopItemClick,
       moveItemToTrash,
-      onDragStart,
-      onDropOnTile,
       bookmarkUrl, folderTitle, contextPanel,
-      onTileContextMenu,
       resizeItem,
       moveItemToPage,
       openAddModal,
       toggleFullscreen,
       addBookmarkToActiveFolder,
       onFolderChildClick,
-      openExternal,
       refreshAutoWallpaper,
       openApp
     };
   },
   template: `
-    <div class="workspace-grid" :key="currentPage.id">
-      <!-- Desktop Mode: Home Page (widgets + system apps) -->
-      <div v-if="state.settings.desktopMode === 'desktop' && currentPage.id === 'home'" class="desk-grid">
-        <div
-          v-for="item in currentPage.items"
-          :key="item.id"
-          class="desk-tile"
-          :title="item.title"
-          :tabindex="item.kind === 'widget' ? 0 : null"
-          :aria-label="item.kind === 'widget' ? item.title : null"
-          @keydown.enter.space.self.prevent="item.kind === 'widget' && openApp(item.appId || item.widgetType)"
-          :class="{
-            'is-jiggling': state.editJiggleMode,
-            'is-widget-interactive': item.kind === 'widget'
-          }"
-          :style="tileGridStyle(item)"
-          draggable="true"
-          @dragstart="onDragStart($event, item)"
-          @dragover.prevent
-          @drop="onDropOnTile($event, item)"
-          @contextmenu="onTileContextMenu($event, item)"
-        >
-          <button
-            v-if="state.editJiggleMode && item.appId !== 'settings'"
-            class="tile-delete-btn"
-            @click.stop="moveItemToTrash(item)"
-            title="移入废纸篓"
-          >−</button>
-
-          <div class="tile-body">
-            <!-- Widgets -->
-            <MusicWidget v-if="item.kind === 'widget' && item.widgetType === 'music'" />
-            <WeatherWidget v-else-if="item.kind === 'widget' && item.widgetType === 'weather'" />
-            <ClockWidget v-else-if="item.kind === 'widget' && item.widgetType === 'clock'" />
-            <NotesWidget v-else-if="item.kind === 'widget' && item.widgetType === 'notes'" />
-            <CountdownWidget v-else-if="item.kind === 'widget' && (item.widgetType === 'countdown' || item.widgetType === 'wallet')" />
-            <CalendarWidget v-else-if="item.kind === 'widget' && item.widgetType === 'calendar'" />
-            <CalculatorWidget v-else-if="item.kind === 'widget' && item.widgetType === 'calculator'" />
-
-            <!-- Folders (2x2 & 2x1) -->
-            <FolderWidget
-              v-else-if="item.kind === 'folder'"
-              :item="item"
-              @click="handleDesktopItemClick(item)"
-            />
-
-            <!-- 1x1 or Resized App / Bookmark Squircle Icon -->
-            <component
-              v-else
-              :is="item.kind === 'link' ? 'a' : 'button'"
-              class="app-icon-box"
-              v-bind="item.kind === 'link' ? {href: state.editJiggleMode ? null : item.url, target: '_blank', rel: 'noopener noreferrer'} : {type: 'button'}"
-              :aria-label="item.title"
-              draggable="false"
-              :style="state.settings.iconBgEnabled ? 'background:rgba(255,255,255,0.14);padding:5px;' : ''"
-              @click="item.kind !== 'link' && handleDesktopItemClick(item)"
-            >
-              <div v-html="resolveIconSvg(item)" style="width:100%;height:100%;"></div>
-            </component>
-          </div>
-
-          <div class="tile-caption" :class="{ 'site-caption': item.kind === 'link' }">{{ item.title }}</div>
-        </div>
-      </div>
-
-      <!-- Shared directory for the icon and bookmark views. -->
-      <div v-else-if="currentPage.id !== 'home' && (showCards || state.settings.desktopMode === 'desktop')"
-        class="directory-sections liquid-glass" :class="{ 'show-cards': showCards }">
-        <aside class="directory-sidebar">
-          <nav ref="directoryNav" aria-label="工作区">
-            <h2>工作区</h2>
-            <button v-for="page in state.pages" :key="page.id"
-              :aria-current="currentPage.id === page.id ? 'page' : null"
-              @click="selectPage(page.id)">
-              <MacSymbol :name="workspaceSymbols[page.id] || 'folder'" :size="18" />
-              <span>{{ page.name }}</span>
+    <div class="workspace-grid" :class="{ 'is-minimal': minimal, 'is-classic': classic && !minimal }">
+      <template v-if="minimal">
+        <HeroClockSearch />
+        <button class="show-sites menu-dropdown-glass" @click="restoreDesktopMode"><MacSymbol name="grid" /> 显示网址</button>
+      </template>
+      <div v-else class="directory-sections nav-frame" :class="{ 'liquid-glass': !classic }">
+        <aside class="directory-sidebar workspace-tabs">
+          <button class="desktop-toggle" @click="toggleHome"><MacSymbol :name="classic ? 'home' : 'grid'" :size="19" />
+            {{ classic ? '常用网站' : '完整桌面' }}
+          </button>
+          <h2>工作区</h2>
+          <nav aria-label="工作区" :class="{ 'is-tracking': tabPreview !== null }"
+            :style="{ '--current-tab': tabPreview ?? state.pages.indexOf(currentPage), '--tab-count': state.pages.length }"
+            @pointerdown="startTabGesture" @pointermove="moveTabGesture" @pointerup="finishTabGesture"
+            @pointercancel="finishTabGesture" @lostpointercapture="finishTabGesture">
+            <button v-for="(page, index) in state.pages" :key="page.id" :aria-current="currentPage.id === page.id ? 'page' : null"
+              :class="{ 'is-preview': tabPreview !== null && index === Math.round(tabPreview) }"
+              @click="activateTab($event, page.id)">
+              <MacSymbol :name="workspaceSymbols[page.id] || 'folder'" :size="19" />
+              <span>{{ page.id === 'home' ? '首页' : page.name }}</span>
               <span v-if="page.id !== 'home'" class="directory-count" aria-hidden="true">{{ page.items.length }}</span>
             </button>
           </nav>
-          <div class="directory-layout" role="group" aria-label="桌面显示方式">
-            <button :aria-pressed="!showCards" title="桌面模式" @click="state.settings.desktopMode = 'desktop'">
-              <MacSymbol name="grid" :size="14" />图标
-            </button>
-            <button :aria-pressed="showCards" title="标签模式" @click="state.settings.desktopMode = 'tabs'">
-              <MacSymbol name="rows" :size="15" />标签
-            </button>
-          </div>
-          <button class="directory-compact-view" :aria-label="showCards ? '切换到图标视图' : '切换到标签视图'"
-            @click="state.settings.desktopMode = showCards ? 'desktop' : 'tabs'">
-            <MacSymbol :name="showCards ? 'grid' : 'rows'" :size="19" />
-            {{ showCards ? '图标' : '标签' }}
-          </button>
+          <button class="nav-preferences" @click="state.displayGridModal=true"><MacSymbol name="options" :size="18" /> 显示与网格</button>
         </aside>
 
-        <div class="directory-content" :aria-label="currentPage.name" role="region">
-          <section v-for="group in groupedSections" :key="group.id"
-            class="directory-section" :style="{ '--slots': group.slots }">
-            <h2 class="directory-section-title">
-              <MacSymbol :name="sectionSymbols[group.id] || 'folder'" :size="19" />
-              {{ group.title }}
-            </h2>
-            <div :class="showCards ? 'tabs-mode-grid' : 'desk-grid is-directory'">
-              <div v-for="item in group.items" :key="item.id"
-                class="desk-tile" :title="item.title"
-                :class="{ 'is-jiggling': state.editJiggleMode }"
-                :style="showCards ? null : tileGridStyle(item)"
-                draggable="true"
-                @dragstart="onDragStart($event, item)"
-                @dragover.prevent
-                @drop="onDropOnTile($event, item)"
-                @contextmenu="onTileContextMenu($event, item)">
-                <button v-if="state.editJiggleMode && item.appId !== 'settings'"
-                  class="tile-delete-btn" @click.stop="moveItemToTrash(item)"
-                  :aria-label="'移入废纸篓 ' + item.title">−</button>
-                <template v-if="!showCards && item.kind === 'folder'">
-                  <div class="tile-body">
-                    <FolderWidget :item="item" @click="handleDesktopItemClick(item)" />
+        <div class="nav-body">
+          <header class="nav-toolbar">
+            <h1>{{ classic ? '完整桌面' : currentPage.id === 'home' ? '首页' : currentPage.name }}</h1>
+            <HeroClockSearch />
+            <div class="toolbar-actions">
+              <button v-if="state.editJiggleMode" class="apple-btn done-edit" @click="state.editJiggleMode=false">完成</button>
+              <template v-else>
+                <button class="mobile-desktop-toggle" :aria-label="classic ? '返回常用网站' : '打开完整桌面'" @click="toggleHome">
+                  <MacSymbol :name="classic ? 'home' : 'display'" :size="21" />
+                </button>
+                <button :title="showCards ? '切换到图标视图' : '切换到列表视图'" :aria-label="showCards ? '切换到图标视图' : '切换到列表视图'"
+                  @click="setDesktopMode(showCards ? 'desktop' : 'tabs')"><MacSymbol :name="showCards ? 'grid' : 'rows'" :size="20" /></button>
+                <button aria-label="添加书签" title="添加书签" @click="openAddModal('bookmark')"><MacSymbol name="plus" :size="21" /></button>
+              </template>
+            </div>
+          </header>
+          <div ref="viewport" class="workspace-viewport" :class="{ 'is-settling': settling }">
+            <div v-for="view in pagesInView" :key="layoutKey(view.page.id)" class="workspace-page"
+              :style="{ transform: side ? 'translate3d(calc(' + (view.shift*100) + '% + ' + offset + 'px),0,0)' : '' }"
+              :inert="!!view.shift" :data-layout="layoutKey(view.page.id)" @scroll="rememberScroll" @vue:mounted="restorePosition($event.el)">
+              <div v-if="view.classic" :class="showCards ? 'tabs-mode-grid classic-list' : 'desk-grid classic-grid'">
+                <div v-for="item in view.page.items" :key="item.id" class="desk-tile" v-bind="tileProps(item)"
+                  :style="showCards ? null : tileGridStyle(item)"
+                  :tabindex="!showCards && item.kind === 'widget' ? 0 : null"
+                  :aria-label="!showCards && item.kind === 'widget' ? item.title : null"
+                  @keydown.enter.space.self.prevent="handleDesktopItemClick(item)">
+                  <button v-if="state.editJiggleMode && item.appId !== 'settings'" class="tile-delete-btn"
+                    @click.stop="moveItemToTrash(item)" :aria-label="'移入废纸篓 ' + item.title">−</button>
+
+                  <component v-if="showCards" :is="item.kind === 'link' ? 'a' : 'button'"
+                    class="tab-mode-card" :aria-label="item.title" draggable="false" v-bind="linkProps(item)"
+                    @click="item.kind !== 'link' && handleDesktopItemClick(item)">
+                    <span class="tab-mode-icon" v-html="resolveIconSvg(item)"></span>
+                    <span class="directory-label">
+                      <span class="classic-list-title">{{ item.title }}</span>
+                      <span class="directory-detail">{{ itemDetail(item) }}</span>
+                    </span>
+                  </component>
+                  <template v-else>
+                    <div class="tile-body">
+                      <component v-if="item.kind === 'widget'" :is="widgetComponents[item.widgetType]" />
+                      <FolderWidget v-else-if="item.kind === 'folder'" :item="item" @click="handleDesktopItemClick(item)" />
+                      <component v-else :is="item.kind === 'link' ? 'a' : 'button'" class="app-icon-box"
+                        v-bind="linkProps(item)" :aria-label="item.title" draggable="false"
+                        :class="{ 'has-backing': state.settings.iconBgEnabled }"
+                        @click="item.kind !== 'link' && handleDesktopItemClick(item)">
+                        <span class="classic-icon" v-html="resolveIconSvg(item)"></span>
+                      </component>
+                    </div>
+                    <div class="tile-caption" :class="{ 'site-caption': item.kind === 'link' }">{{ item.title }}</div>
+                  </template>
+                </div>
+              </div>
+
+              <div v-else class="directory-content" :aria-label="view.page.name" role="region">
+                <section v-for="group in view.sections" :key="group.id" class="directory-section"
+                  :class="{ favorites: group.id === 'favorites' }">
+                  <h2 class="directory-section-title">
+                    <MacSymbol v-if="sectionSymbols[group.id]" :name="sectionSymbols[group.id]" :size="19" />
+                    {{ group.title }}
+                    <button v-if="group.id === 'favorites'" class="text-action" @click="editHome('sites')">编辑</button>
+                  </h2>
+                  <div :class="showCards ? 'tabs-mode-grid' : 'desk-grid is-directory'">
+                    <div v-for="item in group.items" :key="item.id" class="desk-tile" v-bind="tileProps(item)">
+                      <button v-if="state.editJiggleMode && item.appId !== 'settings'" class="tile-delete-btn"
+                        @click.stop="group.id === 'favorites' ? toggleShortcut(item) : moveItemToTrash(item)"
+                        :aria-label="(group.id === 'favorites' ? '取消常用 ' : '移入废纸篓 ') + item.title">−</button>
+                      <template v-if="!showCards && item.kind === 'folder'">
+                        <div class="tile-body">
+                          <FolderWidget :item="item" @click="handleDesktopItemClick(item)" />
+                        </div>
+                        <span class="tile-caption">{{ item.title }}</span>
+                      </template>
+                      <component v-else :is="item.kind === 'link' ? 'a' : 'button'"
+                        :class="showCards ? 'tab-mode-card' : 'app-icon-box'"
+                        v-bind="linkProps(item)" :aria-label="item.title" draggable="false"
+                        @click="item.kind !== 'link' && handleDesktopItemClick(item)">
+                        <span class="directory-icon" :class="{ 'has-backing': state.settings.iconBgEnabled }"
+                          aria-hidden="true" v-html="resolveIconSvg(item)"></span>
+                        <span class="directory-label">
+                          <span class="tile-caption">{{ item.title }}</span>
+                          <span v-if="showCards" class="directory-detail">{{ itemDetail(item) }}</span>
+                        </span>
+                      </component>
+                    </div>
                   </div>
-                  <span class="tile-caption">{{ item.title }}</span>
-                </template>
-                <component v-else :is="item.kind === 'link' ? 'a' : 'button'"
-                  :class="showCards ? 'tab-mode-card' : 'app-icon-box'"
-                  v-bind="item.kind === 'link' ? {href: state.editJiggleMode ? null : item.url, target: '_blank', rel: 'noopener noreferrer'} : {type: 'button'}"
-                  :aria-label="item.title" draggable="false"
-                  @click="item.kind !== 'link' && handleDesktopItemClick(item)">
-                  <span class="directory-icon" :class="{ 'has-backing': state.settings.iconBgEnabled }"
-                    aria-hidden="true" v-html="resolveIconSvg(item)"></span>
-                  <span class="directory-label">
-                    <span class="tile-caption">{{ item.title }}</span>
-                    <span v-if="showCards" class="directory-detail">{{ itemDetail(item) }}</span>
-                  </span>
-                </component>
+                  <button v-if="!group.items.length" class="apple-btn secondary" @click="editHome('sites')">选择常用网站</button>
+                </section>
+                <button v-if="!view.sections.length" class="apple-btn" @click="openAddModal('bookmark')">
+                  <MacSymbol name="plus" :size="15" />添加书签
+                </button>
+                <section v-if="view.page.id === 'home'" class="directory-section">
+                  <h2 class="directory-section-title">小组件<button class="text-action" @click="editHome('widgets')">自定</button></h2>
+                  <div class="home-widgets">
+                    <div v-for="item in widgets" :key="item.id" class="home-widget" tabindex="0" :aria-label="item.title"
+                      @keydown.enter.space.self.prevent="openApp(item.appId || item.widgetType)">
+                      <component :is="widgetComponents[item.widgetType]" />
+                    </div>
+                  </div>
+                  <button v-if="!widgets.length" class="apple-btn secondary" @click="editHome('widgets')">添加小组件</button>
+                </section>
               </div>
             </div>
-          </section>
-          <button v-if="!groupedSections.length" class="apple-btn" @click="openAddModal('bookmark')">
-            <MacSymbol name="plus" :size="15" />添加网址书签
-          </button>
+          </div>
         </div>
       </div>
-
-      <!-- Mode 2: Clean Bookmark Cards (标签模式) -->
-      <div v-else-if="state.settings.desktopMode === 'tabs' && currentPage.id === 'home'" class="tabs-mode-grid">
-        <button
-          v-for="item in currentPage.items"
-          :key="item.id"
-          class="tab-mode-card liquid-glass"
-          :title="item.title"
-          @click="handleDesktopItemClick(item)"
-          @contextmenu="onTileContextMenu($event, item)"
-        >
-          <div class="tab-mode-icon" v-html="resolveIconSvg(item)"></div>
-          <div style="min-width:0;">
-            <div style="font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ item.title }}</div>
-            <div style="font-size:11.5px;color:var(--text-secondary);">
-              {{ item.kind === 'folder' ? (item.children?.length + ' 个收纳项') : (item.url ? '外部网站 ↗' : '系统应用') }}
-            </div>
-          </div>
-        </button>
-      </div>
-
-      <!-- Mode 3: Minimal Mode (简洁模式 — clean wallpaper + clock + search only) -->
-      <div v-else style="margin-top:16px;font-size:12.5px;color:rgba(255,255,255,0.72);text-shadow:0 1px 4px rgba(0,0,0,0.4);">
-        当前为简洁模式 · 点击上方时间或通过顶栏「显示」切回桌面模式
-      </div>
     </div>
+
+    <MacDialog v-if="editor" class="nav-editor" :title="editor === 'sites' ? '编辑常用网站' : '自定小组件'" @dismiss="editor=''">
+      <input v-if="editor === 'sites'" v-model="filter" class="apple-input" aria-label="查找网站" type="search" placeholder="查找网站或网址" autofocus />
+      <div class="nav-options">
+        <button v-for="item in (editor === 'sites' ? editorSites : homeWidgets)" :key="item.id"
+          :aria-pressed="editor === 'sites' ? pinned.includes(item.id) : widgetTypes.includes(item.widgetType)"
+          @click="editor === 'sites' ? toggleShortcut(item) : toggleWidget(item.widgetType)">
+          <span class="option-icon" v-html="resolveIconSvg(item)"></span>
+          <span>{{ item.title }}</span><MacSymbol name="check" :size="18" />
+        </button>
+        <p v-if="editor === 'sites' && !editorSites.length">没有匹配的网站</p>
+      </div>
+      <div class="dialog-actions"><button class="apple-btn" @click="editor=''">完成</button></div>
+    </MacDialog>
 
     <MacDialog v-if="state.activeFolder" class="folder-modal" :title="state.activeFolder.title || '文件夹'" @dismiss="state.activeFolder = null">
       <div class="folder-modal-header">
@@ -452,7 +515,7 @@ export const DesktopGrid = {
       v-if="state.contextMenu.visible"
       ref="contextPanel" class="context-menu menu-dropdown-glass"
       :style="{ left: state.contextMenu.x + 'px', top: state.contextMenu.y + 'px' }"
-      @click.stop @contextmenu.prevent
+      @click.stop @contextmenu.prevent @keydown="contextKeys"
     >
       <!-- Empty Wallpaper Context Menu -->
       <template v-if="state.contextMenu.targetType === 'desktop'">
@@ -469,7 +532,7 @@ export const DesktopGrid = {
         <button class="menu-item" @click="state.contextMenu.visible=false; state.editJiggleMode=!state.editJiggleMode">
           <span>{{ state.editJiggleMode ? '完成图标整理' : '整理图标' }}</span>
         </button>
-        <button class="menu-item" @click="state.contextMenu.visible=false; state.settings.desktopMode = state.settings.desktopMode === 'minimal' ? 'desktop' : 'minimal'">
+        <button class="menu-item" @click="toggleMinimal()">
           <span>{{ state.settings.desktopMode === 'minimal' ? '退出简洁模式' : '简洁模式' }}</span>
         </button>
       </template>
@@ -479,45 +542,35 @@ export const DesktopGrid = {
         <div style="padding:5px 11px;font-size:11.5px;font-weight:700;color:var(--text-secondary);">
           {{ state.contextMenu.targetItem.title }}
         </div>
-        <button class="menu-item" @click="handleDesktopItemClick(state.contextMenu.targetItem); state.contextMenu.visible=false">
-          <span>打开</span>
-        </button>
-        <button
-          v-if="state.contextMenu.targetItem.url"
-          class="menu-item"
-          @click="openExternal(state.contextMenu.targetItem.url); state.contextMenu.visible=false"
-        >
-          <span>新窗口打开 ↗</span>
-        </button>
+
+        <button class="menu-item" @click="contextOpen"><span>{{ state.contextMenu.targetItem.url ? '在新标签页打开' : '打开' }}</span></button>
+        <template v-if="state.contextMenu.targetItem.url">
+          <button class="menu-item" @click="copyAddress(state.contextMenu.targetItem)">复制链接</button>
+          <button class="menu-item" @click="toggleShortcut(state.contextMenu.targetItem)">
+            {{ pinned.includes(state.contextMenu.targetItem.id) ? '从常用网站移除' : '添加到常用网站' }}
+          </button>
+        </template>
+        <template v-if="!shortcutMenu">
+          <template v-if="state.contextMenu.targetItem.kind === 'widget' && classic && !showCards">
+            <div class="menu-divider"></div>
+            <div class="widget-size-picker">
+              <button v-for="sz in [[1,1],[2,1],[2,2],[3,2],[4,2],[1,2]]" :key="sz.join('x')" class="size-chip-btn"
+                :class="{ active: (state.contextMenu.targetItem.w||1)===sz[0] && (state.contextMenu.targetItem.h||1)===sz[1] }"
+                @click="resizeItem(sz[0],sz[1])">{{ sz[0] }}×{{ sz[1] }}</button>
+            </div>
+          </template>
+          <button class="menu-item" :aria-expanded="moveMenu" @click="moveMenu=!moveMenu">移动到…<span>{{ moveMenu ? '−' : '›' }}</span></button>
+          <template v-if="moveMenu">
+            <button v-for="pg in state.pages.filter(p=>p.id!==currentPage.id)" :key="pg.id" class="menu-item move-choice"
+              @click="moveItemToPage(pg.id)">{{ pg.name }}</button>
+          </template>
+        </template>
         <div class="menu-divider"></div>
-        <div style="padding:4px 11px;font-size:11px;color:var(--text-muted);">网格尺寸布局</div>
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px 8px 6px;">
-          <button
-            v-for="sz in [[1,1],[2,1],[2,2],[3,2],[4,2],[1,2]]"
-            :key="sz.join('x')"
-            class="size-chip-btn"
-            :class="{ active: (state.contextMenu.targetItem.w||1)===sz[0] && (state.contextMenu.targetItem.h||1)===sz[1] }"
-            @click="resizeItem(sz[0], sz[1])"
-          >{{ sz[0] }}×{{ sz[1] }}</button>
-        </div>
-        <div class="menu-divider"></div>
-        <div style="padding:4px 11px;font-size:11px;color:var(--text-muted);">移动到页面</div>
-        <div style="display:flex;flex-wrap:wrap;gap:4px;padding:2px 8px 6px;">
-          <button
-            v-for="pg in state.pages"
-            :key="pg.id"
-            class="size-chip-btn"
-            :class="{ active: pg.id === state.currentPageId }"
-            @click="moveItemToPage(pg.id)"
-          >{{ pg.name }}</button>
-        </div>
-        <div class="menu-divider"></div>
-        <button
-          class="menu-item is-destructive"
-          @click="moveItemToTrash(state.contextMenu.targetItem); state.contextMenu.visible=false"
-        >
-          <span>移入废纸篓</span>
+        <button class="menu-item" @click="state.contextMenu.visible=false; state.editJiggleMode=!state.editJiggleMode">
+          {{ state.editJiggleMode ? '完成图标整理' : '整理图标' }}
         </button>
+        <button v-if="!shortcutMenu && state.contextMenu.targetItem.appId !== 'settings'" class="menu-item is-destructive"
+          @click="moveItemToTrash(state.contextMenu.targetItem); state.contextMenu.visible=false">移入废纸篓</button>
       </template>
     </div>
     </Teleport>

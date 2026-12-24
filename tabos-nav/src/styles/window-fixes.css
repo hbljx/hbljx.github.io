@@ -1,0 +1,200 @@
+/* Floating windows use the space between the menu and the Dock. Normal
+   bounds remain intact while tiling or filling the available workspace. */
+.app-window:focus { outline: none; }
+.app-window:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.app-window.is-shrinking { pointer-events: none; }
+@media (min-width: 761px) {
+  .app-window[data-tile] {
+    inset: 0 auto 0 0;
+    width: calc(50% - 3px);
+    height: 100%;
+    border-radius: 16px;
+  }
+  .app-window[data-tile="right"] { left: auto; right: 0; }
+}
+.win-titlebar { position: relative; z-index: 5; }
+.win-zoom { position: relative; }
+.win-zoom-menu {
+  position: absolute;
+  top: calc(100% + 3px);
+  left: -36px;
+  width: 160px;
+  padding: 5px;
+  border-radius: 15px;
+  color: var(--text-primary);
+}
+.win-zoom-menu button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 31px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 13px;
+}
+.win-zoom-menu button:enabled:is(:hover, :focus-visible) {
+  background: var(--action-blue);
+  color: white;
+  outline: none;
+}
+.win-layout-icon {
+  display: flex;
+  width: 21px;
+  height: 15px;
+  padding: 1px;
+  border: 1.3px solid currentColor;
+  border-radius: 4px;
+}
+.win-layout-icon::before {
+  content: "";
+  width: 50%;
+  background: currentColor;
+  border-radius: 2px;
+}
+.win-layout-icon[data-layout="right"]::before { margin-left: auto; }
+.win-layout-icon[data-layout="fill"]::before { width: 100%; }
+.win-layout-icon[data-layout="restore"]::before { width: 68%; height: 75%; align-self: end; }
+@media (pointer: coarse) {
+  .win-zoom-menu button { min-height: 44px; }
+}
+
+/* All eight handles stay inside the visible border and out of the scrollbars. */
+.win-resize-handle { inset: auto; width: 15px; height: 15px; }
+.win-resize-handle[data-edge^="n"] { top: 0; }
+.win-resize-handle[data-edge^="s"] { bottom: 0; }
+.win-resize-handle[data-edge$="w"] { left: 0; }
+.win-resize-handle[data-edge$="e"] { right: 0; }
+.win-resize-handle:is([data-edge="n"], [data-edge="s"]) {
+  left: 15px;
+  right: 15px;
+  width: auto;
+  height: 5px;
+  cursor: ns-resize;
+}
+.win-resize-handle:is([data-edge="w"], [data-edge="e"]) {
+  top: 15px;
+  bottom: 15px;
+  height: auto;
+  width: 4px;
+  cursor: ew-resize;
+}
+.win-resize-handle:is([data-edge="ne"], [data-edge="sw"]) { cursor: nesw-resize; }
+
+/* Keep status dots and hit areas at their natural size as an icon rises. */
+.dock-bar { position: relative; }
+.dock-bar .dock-item {
+  flex: none;
+  transform: translateX(var(--dock-shift, 0));
+  transition: transform .13s cubic-bezier(.2,.72,.28,1);
+}
+.dock-bar .dock-icon-inner {
+  transform-origin: center bottom;
+  transform: translateY(var(--dock-rise, 0)) scale(var(--dock-zoom, 1));
+  transition: transform .13s cubic-bezier(.2,.72,.28,1);
+}
+.dock-bar .dock-tooltip {
+  top: auto;
+  bottom: calc(100% * var(--dock-zoom, 1) - var(--dock-rise, 0px) + 7px);
+  transition: opacity .12s, transform .12s, bottom .13s cubic-bezier(.2,.72,.28,1);
+}
+.dock-bar .dock-item:focus-visible .dock-tooltip { transform: translateY(0); }
+.dock-bar.is-compact { overscroll-behavior-inline: contain; }
+.dock-bar.is-compact .dock-item:focus-visible { outline-offset: -2px; }
+.dock-home-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  border-radius: var(--desk-icon-radius);
+  font: 700 calc(var(--dock-icon-size) * .5)/1 var(--font-family-rounded);
+  letter-spacing: -.045em;
+  text-shadow: 0 1px 2px #00326744;
+  background: linear-gradient(148deg, #62d9ff, #1678ee 52%, #354ac8);
+  box-shadow: inset 0 1px 2px #ffffff96, inset 0 -1px 1px #001a8c52;
+}
+.dock-home-mark span { margin-left: .05em; font-size: .86em; }
+.dock-bookmark, .dock-pin-menu a { color: inherit; text-decoration: none; }
+.dock-bookmark .dock-icon-inner { display: block; overflow: hidden; border-radius: var(--desk-icon-radius); }
+.dock-bookmark .dock-tooltip {
+  max-width: 210px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dock-bar.is-dropping {
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+.dock-bar.is-dropping .dock-tooltip,
+.dock-bar:has(.dock-bookmark[aria-expanded="true"]) .dock-tooltip { visibility: hidden; }
+.dock-drop-hint {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  padding: 7px 14px;
+  border-radius: 20px;
+  font-size: 13px;
+}
+.dock-pin-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  z-index: 3;
+  width: 180px;
+  padding: 6px;
+  border-radius: 15px;
+}
+.dock-pin-menu .menu-item { min-height: 32px; border-radius: 9px; }
+.dock-pin-menu .menu-item:focus-visible { outline: none; }
+
+@media (max-width: 760px) {
+  .tabos-root .window-layer {
+    z-index: 900;
+    inset: var(--app-window-viewport-top) 0 0;
+  }
+  .window-layer .app-window {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    background: var(--surface-window-solid);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+  }
+  .window-layer .app-window:not(.is-active) { visibility: hidden; pointer-events: none; }
+  .window-layer .app-window.liquid-glass::before { display: none; }
+  .window-layer .win-titlebar {
+    height: 50px;
+    grid-template-columns: 78px minmax(0, 1fr) 78px;
+    padding: 0 6px;
+    touch-action: auto;
+    cursor: default;
+  }
+  .window-layer .win-title-text { font-size: 17px; }
+  .win-back {
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    min-width: 68px;
+    min-height: 44px;
+    font-size: 16px;
+    border-radius: 22px;
+    color: var(--accent-blue);
+  }
+  .win-back svg {
+    width: 16px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .win-back:active { background: var(--surface-card-hover); }
+}

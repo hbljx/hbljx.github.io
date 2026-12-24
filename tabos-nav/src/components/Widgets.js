@@ -11,6 +11,7 @@ import {
   seekMusic,
   persistTodo,
   removeTodo,
+  refreshLiveWeather,
   notify
 } from '../store/state.js';
 import { resolveIconSvg } from '../data/icons.js';
@@ -114,7 +115,12 @@ const WeatherSymbol = {
         case '晴': return props.night ? 'moon' : 'sun';
         case '☀️': return 'sun';
         case '🌙': return 'moon';
+        case '雨':
+        case '雷雨':
+        case '⛈️':
         case '🌦️': return 'showers';
+        case '雪':
+        case '❄️': return 'snow';
         case '⛅': return 'partly';
         case '多云':
         case '晴间多云': return props.night ? 'cloudMoon' : 'partly';
@@ -140,6 +146,8 @@ const WeatherSymbol = {
         d="M14 32a7 7 0 0 1-.8-13.95A10.2 10.2 0 0 1 33 20a6 6 0 0 1 0 12Z" />
       <path v-if="symbol === 'showers'" d="M17 30l-2 4m9-4-2 4m9-4-2 4"
         stroke="#a9e6ff" stroke-width="2.7" stroke-linecap="round" />
+      <path v-if="symbol === 'snow'" d="M14 34h.1m7 0h.1m7 0h.1"
+        stroke="white" stroke-width="3" stroke-linecap="round" />
     </svg>
   `
 };
@@ -149,12 +157,10 @@ export const WeatherWidget = {
   setup() {
     const cityData = computed(() => state.weather.cities[state.weather.currentCity] || state.weather.cities['厦门']);
     const hourly = computed(() => state.weather.forecastMode === 'hourly');
-    const night = computed(() => state.now.getHours() < 6 || state.now.getHours() >= 18);
+    const night = computed(() => cityData.value.night ?? (state.now.getHours() < 6 || state.now.getHours() >= 18));
     const forecast = computed(() => {
       const city = cityData.value;
-      if (!hourly.value) return city.daily;
-      // The live temperature can change independently of the bundled forecast.
-      return [{ label: '现在', icon: city.condition, temp: city.temp }, ...city.hourly.slice(1)];
+      return hourly.value ? city.hourly : city.daily;
     });
 
     function toggleForecastMode() {
@@ -165,6 +171,7 @@ export const WeatherWidget = {
       const names = Object.keys(state.weather.cities);
       const idx = names.indexOf(state.weather.currentCity);
       state.weather.currentCity = names[(idx + 1) % names.length];
+      refreshLiveWeather().catch(() => {});
     }
 
     return { cityData, hourly, night, forecast, toggleForecastMode, cycleCity, openApp };
@@ -177,16 +184,16 @@ export const WeatherWidget = {
         <div class="ww-current">
           <div>
             <button class="ww-city" @click.stop="cycleCity" title="切换城市">
-              {{ cityData.city }}
+              {{ cityData.city }}<small v-if="cityData.isExample" class="weather-example">示例</small>
               <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                 <path d="M14.8 1.2a.8.8 0 0 0-.9-.16L1.4 6.45a.79.79 0 0 0 .2 1.5l5.65.8.8 5.65a.79.79 0 0 0 1.5.2l5.4-12.5a.8.8 0 0 0-.15-.9Z" />
               </svg>
             </button>
-            <div class="ww-temp">{{ cityData.temp }}°</div>
+            <div class="ww-temp">{{ cityData.temp }}°<small v-if="cityData.isExample" class="weather-example">示例</small></div>
           </div>
           <button class="ww-details" @click.stop="openApp('weather')"
-            :title="'打开天气 · 体感 ' + cityData.feelsLike + '° · 空气质量 ' + cityData.aqi + ' · ' + cityData.wind"
-            :aria-label="'打开' + cityData.city + '天气，' + cityData.condition + '，最高' + cityData.high + '°，最低' + cityData.low + '°'">
+            :title="(cityData.isExample ? '示例天气' : cityData.updatedAt + ' 更新') + ' · 体感 ' + cityData.feelsLike + '° · ' + cityData.wind"
+            :aria-label="'打开' + cityData.city + (cityData.isExample ? '示例天气，' : '天气，') + cityData.condition + '，最高' + cityData.high + '°，最低' + cityData.low + '°'">
             <WeatherSymbol class="ww-top-icon" :condition="cityData.condition" :night="night" />
             <span class="ww-cond">{{ cityData.condition }}</span>
             <span class="ww-range">最高{{ cityData.high }}°&ensp;最低{{ cityData.low }}°</span>

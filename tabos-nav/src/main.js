@@ -1,12 +1,11 @@
 /**
  * Mac OS desktop entry
  */
-import { createApp, computed, onMounted, onBeforeUnmount, ref, watch } from '../vendor/vue.esm-browser.prod.js';
-import { state, initTabOSStore, togglePlayMusic } from './store/state.js';
+import { createApp, computed, onMounted, onBeforeUnmount, ref } from '../vendor/vue.esm-browser.prod.js';
+import { state, initTabOSStore, togglePlayMusic, activeWindow } from './store/state.js';
 import { PRESET_WALLPAPERS } from './data/defaults.js';
 import { TopMenuBar } from './components/TopMenuBar.js';
 import { DynamicIsland } from './components/DynamicIsland.js';
-import { HeroClockSearch } from './components/HeroClockSearch.js';
 import { DesktopGrid } from './components/DesktopGrid.js';
 import { BottomDock } from './components/BottomDock.js';
 import { WindowManager } from './components/WindowManager.js';
@@ -16,7 +15,6 @@ const App = {
   components: {
     TopMenuBar,
     DynamicIsland,
-    HeroClockSearch,
     DesktopGrid,
     BottomDock,
     WindowManager,
@@ -58,36 +56,26 @@ const App = {
       state.activeTopMenu = null;
       state.contextMenu.visible = false;
       state.showControlCenter = false;
-      state.showBatteryPopover = false;
-      if (state.islandMode === 'pages') {
+      if (state.islandMode !== 'collapsed') {
         state.islandMode = 'collapsed';
       }
     }
 
-    const workspace = ref(null);
+    const grid = ref(null);
+    const small = window.matchMedia('(max-width: 760px)');
+    const mobile = ref(small.matches);
+    const resize = () => { mobile.value = small.matches; };
+    const covered = computed(() => mobile.value && !!activeWindow.value);
     let swipe = null;
     let ignoreClick = false;
     let wheelDistance = 0;
     let wheelTime = 0;
     const swipeThreshold = 56;
 
-    watch(() => state.currentPageId, () => {
-      workspace.value.scrollTop = 0;
-    });
-
-    function changePage(step) {
-      const pages = state.pages;
-      if (pages.length < 2) return;
-      const index = pages.findIndex(p => p.id === state.currentPageId);
-      workspace.value.style.setProperty('--slide-offset', (step * 40) + 'px');
-      state.currentPageId = pages[(index + step + pages.length) % pages.length].id;
-      onGlobalClick();
-    }
-
     function canSwipe(e) {
-      return !state.isScreenLocked && !state.editJiggleMode && !state.activeFolder &&
+      return !covered.value && !state.isScreenLocked && !state.editJiggleMode && !state.activeFolder &&
         e.target.closest('.desktop-workspace, .wallpaper-layer') &&
-        !e.target.closest('.context-menu, .hero-search-container, button:not(.app-icon-box), input, textarea, select, a:not(.app-icon-box)');
+        !e.target.closest('.context-menu, .hero-search-container, .workspace-tabs, .nav-toolbar, button:not(.app-icon-box,.tab-mode-card), input, textarea, select, a:not(.app-icon-box,.tab-mode-card)');
     }
 
     function startSwipe(e) {
@@ -95,20 +83,38 @@ const App = {
       swipe = null;
       if (!e.isPrimary || e.button !== 0 || !canSwipe(e)) return;
       // Leave mouse drags on icons and widgets to the desktop's native drag-and-drop.
-      if (e.pointerType === 'mouse' && e.target.closest('.app-icon-box, .widget-card')) return;
-      swipe = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      if (e.pointerType === 'mouse' && e.target.closest('.desk-tile, .widget-card')) return;
+      swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp };
       e.target.setPointerCapture(e.pointerId);
       if (e.pointerType === 'mouse') e.preventDefault();
+    }
+
+    function moveSwipe(e) {
+      if (swipe?.id !== e.pointerId) return;
+      const dx = e.clientX - swipe.x;
+      const dy = e.clientY - swipe.y;
+      if (!swipe.dragging) {
+        if (Math.abs(dy) > 9 && Math.abs(dy) > Math.abs(dx)) { swipe = null; return; }
+        if (Math.abs(dx) < 9 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        if (state.contextMenu.visible) { swipe = null; return; }
+        swipe.dragging = true;
+      }
+      grid.value?.dragPage(dx);
     }
 
     function endSwipe(e) {
       if (swipe?.id !== e.pointerId) return;
       const dx = e.clientX - swipe.x;
       const dy = e.clientY - swipe.y;
+      const gesture = swipe;
       swipe = null;
-      if (e.type === 'pointercancel' || Math.abs(dx) < swipeThreshold || Math.abs(dx) <= Math.abs(dy) * 1.5) return;
+      if (!gesture.dragging) return;
       ignoreClick = true;
-      changePage(dx < 0 ? 1 : -1);
+      const speed = Math.abs(dx) / Math.max(1, e.timeStamp - gesture.time);
+      const advance = e.type !== 'pointercancel' && Math.abs(dx) > Math.abs(dy) * 1.5 &&
+        (Math.abs(dx) >= swipeThreshold || (Math.abs(dx) > 28 && speed > .5));
+      grid.value?.releasePage(advance ? (dx < 0 ? 1 : -1) : 0);
+      onGlobalClick();
     }
 
     function onWorkspaceClick(e) {
@@ -128,18 +134,18 @@ const App = {
       wheelTime = e.timeStamp;
       if (Math.abs(wheelDistance) >= swipeThreshold) return;
       wheelDistance += dx * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerWidth : 1);
-      if (Math.abs(wheelDistance) >= swipeThreshold) changePage(Math.sign(wheelDistance));
+      if (Math.abs(wheelDistance) >= swipeThreshold) {
+        grid.value?.releasePage(Math.sign(wheelDistance));
+        onGlobalClick();
+      }
     }
 
     function onGlobalKeydown(e) {
       if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return;
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        state.islandMode = state.islandMode === 'assistant' ? 'collapsed' : 'assistant';
-      } else if (e.key === 'Escape') {
+      if (e.key === 'Escape') {
+        const hadMenu = state.contextMenu.visible || state.islandMode !== 'collapsed' || state.showControlCenter;
         onGlobalClick();
-        state.editJiggleMode = false;
-        if (state.islandMode !== 'collapsed') state.islandMode = 'collapsed';
+        if (!hadMenu) state.editJiggleMode = false;
       }
     }
 
@@ -154,6 +160,7 @@ const App = {
     onMounted(async () => {
       window.addEventListener('keydown', onGlobalKeydown);
       window.addEventListener('message', onParentMessage);
+      small.addEventListener('change', resize);
       await initTabOSStore();
       if (window.parent && window.parent !== window) {
         try {
@@ -163,12 +170,13 @@ const App = {
     });
 
     onBeforeUnmount(() => {
+      small.removeEventListener('change', resize);
       window.removeEventListener('keydown', onGlobalKeydown);
       window.removeEventListener('message', onParentMessage);
     });
 
     function onRootContextMenu(e) {
-      if (e.target.closest('.app-window, .dock-wrapper, .top-menubar, .di-wrapper, dialog')) return;
+      if (e.target.closest('.app-window, .dock-wrapper, .top-menubar, .di-wrapper, dialog, input, textarea, [contenteditable], .hero-search-container, .workspace-tabs, .nav-toolbar, button:not(.app-icon-box)')) return;
       e.preventDefault();
       onGlobalClick();
       state.contextMenu.targetType = 'desktop';
@@ -180,7 +188,7 @@ const App = {
 
     return {
       state, clockHands, activeWallpaper, wallpaperStyle, onGlobalClick, onRootContextMenu,
-      workspace, startSwipe, endSwipe, onWorkspaceClick, onWorkspaceWheel
+      grid, covered, startSwipe, moveSwipe, endSwipe, onWorkspaceClick, onWorkspaceWheel
     };
   },
   template: `
@@ -190,6 +198,7 @@ const App = {
       @click="onGlobalClick"
       @contextmenu="onRootContextMenu"
       @pointerdown="startSwipe"
+      @pointermove="moveSwipe"
       @pointerup="endSwipe"
       @pointercancel="endSwipe"
       @click.capture="onWorkspaceClick"
@@ -212,12 +221,11 @@ const App = {
       <DynamicIsland />
 
       <main
-        ref="workspace"
+        :inert="covered"
         class="desktop-workspace"
         :class="{ 'has-dock': state.settings.showDock }"
       >
-        <HeroClockSearch />
-        <DesktopGrid />
+        <DesktopGrid ref="grid" />
       </main>
 
       <!-- Floating macOS 26 / 27 Liquid Glass Windows -->
@@ -225,22 +233,6 @@ const App = {
 
       <!-- Bottom Refractive Glass Dock -->
       <BottomDock />
-
-      <!-- Right-Edge Peeking Mascot Quick Assistant -->
-      <button
-        class="edge-mascot-ball"
-        title="点击唤起灵动岛 AI 快捷助手"
-        @click.stop="state.islandMode = state.islandMode === 'assistant' ? 'collapsed' : 'assistant'"
-      >
-        <svg width="24" height="24" viewBox="0 0 36 36">
-          <circle cx="18" cy="18" r="15" fill="#f5efe2"/>
-          <circle cx="13" cy="16" r="2.2" fill="#292524"/>
-          <circle cx="23" cy="16" r="2.2" fill="#292524"/>
-          <ellipse cx="10" cy="19.5" rx="2.4" ry="1.4" fill="#fca5a5"/>
-          <ellipse cx="26" cy="19.5" rx="2.4" ry="1.4" fill="#fca5a5"/>
-          <path d="M15.5,20.5 Q18,23 20.5,20.5" fill="none" stroke="#dc2626" stroke-width="1.8" stroke-linecap="round"/>
-        </svg>
-      </button>
 
       <!-- Control Center, Lock Screen, Modals & Toasts -->
       <SystemOverlays />
