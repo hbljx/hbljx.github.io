@@ -377,7 +377,7 @@
   font-weight: 650;
 }
 
-/* Countdown App. Keep ring colors in sync with the desktop widget. */
+/* Countdown app. Period colors are shared with the widget in apps.css. */
 .countdown-app {
   --cd-card: rgba(48, 49, 54, .86);
   --cd-gap: clamp(12px, 2cqi, 16px);
@@ -385,13 +385,7 @@
   font-variant-numeric: tabular-nums;
   line-height: 1.45;
 }
-.countdown-app [data-countdown="week"] { --cd-accent: #ff416a; }
-.countdown-app [data-countdown="month"] { --cd-accent: #a6ed25; }
-.countdown-app [data-countdown="year"] { --cd-accent: #37dfee; }
 html[data-theme="light"] .countdown-app { --cd-card: rgba(255,255,255,.88); }
-html[data-theme="light"] .countdown-app [data-countdown="week"] { --cd-accent: #d50844; }
-html[data-theme="light"] .countdown-app [data-countdown="month"] { --cd-accent: #437b00; }
-html[data-theme="light"] .countdown-app [data-countdown="year"] { --cd-accent: #007d91; }
 
 .cd-content {
   max-width: 980px;

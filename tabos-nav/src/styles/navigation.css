@@ -291,6 +291,12 @@ html[data-theme="light"] .home-widget .widget-notes .wn-header { background:#fff
   .nav-editor .apple-input,.folder-title-input,.folder-add-form .apple-input {font-size:16px;}
   .nav-frame .tile-delete-btn {top:-7px; left:-2px;}
 }
+@media(max-width:550px) {
+  /* Give the month a full row and let unpaired widgets fill their row. */
+  .home-widgets:has(.widget-calendar) {display:flex;flex-wrap:wrap;}
+  .home-widget {flex:1 0 45%;}
+  .home-widget:has(.widget-calendar) {flex-basis:100%;}
+}
 @media(max-width:760px) and (max-height:590px) {
   .nav-toolbar:has(.hero-search-container:focus-within) :is(h1,.toolbar-actions) {display:none;}
   .nav-toolbar:has(.hero-search-container:focus-within) {gap:0;}

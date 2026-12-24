@@ -34,6 +34,8 @@ try {
   ]) {
     const base = 'http://127.0.0.1' + (path.startsWith('/project/') ? '/project/' : '/');
     const page = await browser.newPage({ viewport: { width, height: 844 }, javaScriptEnabled: mode !== 'profile' });
+    // August 2026 needs six rows of dates, with the 31st on the last row.
+    if (mode === 'liquid') await page.clock.install({ time: new Date(2026, 7, 31, 12) });
     const errors = [], scripts = [];
     let bytes = 0;
     page.on('pageerror', error => errors.push(error.message));
@@ -80,7 +82,22 @@ try {
       const favorites = frame.locator('.favorites a.app-icon-box');
       await favorites.first().waitFor();
       assert(await favorites.count() > 0, 'Show saved sites on the navigation homepage');
-      await frame.locator('.home-widgets .widget-calendar').waitFor();
+      const checkHomeCalendar = async () => {
+        const card = frame.locator('.home-widgets .widget-calendar');
+        assert.equal(await card.locator('.wcal-grid span:last-child').textContent(), '31');
+        // The card clips overflow, so even a visible element can be cut off.
+        assert(await card.evaluate(el => {
+          const bounds = el.getBoundingClientRect();
+          return ['.wcal-toggle', '.wcal-grid span:last-child'].every(selector => {
+            const box = el.querySelector(selector).getBoundingClientRect();
+            return box.width > 0 && box.height > 0 && box.top >= bounds.top && box.bottom <= bounds.bottom
+              && box.left >= bounds.left && box.right <= bounds.right;
+          });
+        }), 'Keep the todo button and final date inside the home calendar');
+      };
+      await page.setViewportSize({ width, height: 720 });
+      await checkHomeCalendar();
+      await page.setViewportSize({ width, height: 844 });
       const dockBar = frame.locator('.dock-bar');
       assert.deepEqual(await dockBar.locator('[data-dock-app]').evaluateAll(items =>
         items.map(item => item.dataset.dockApp)), ['home', 'browser', 'mail', 'files', 'ai', 'settings']);
@@ -122,7 +139,11 @@ try {
       assert(!labels.some(label => ['游戏', '排行榜', '影视TV', '钱包'].includes(label)));
       const countdownTitles = ['本周倒计时', '本月倒计时', '今年倒计时'];
       assert.deepEqual(await frame.locator('.widget-countdown .wcd-title').allTextContents(), countdownTitles);
-      assert.equal(await frame.locator('.wcd-rings circle[stroke-dasharray]').count(), 3);
+      const ringColors = parent => parent.locator('circle[stroke-dasharray]').evaluateAll(
+        rings => rings.map(ring => getComputedStyle(ring).stroke));
+      const widgetColors = await ringColors(frame.locator('.wcd-rings'));
+      assert.equal(widgetColors.length, 3);
+      assert.equal(new Set(widgetColors).size, 3, 'Give each countdown period a distinct color');
       const calendar = frame.locator('.widget-calendar');
       assert.equal(await calendar.locator('[aria-current="date"]').textContent(), await calendar.locator('.wcal-day').textContent());
       await calendar.getByTitle('新建待办').click();
@@ -133,6 +154,7 @@ try {
       const countdownWin = frame.locator('.app-window.is-active[data-app="countdown"]');
       await countdownWin.waitFor();
       assert.deepEqual(await countdownWin.locator('.cd-card-title').allTextContents(), countdownTitles);
+      assert.deepEqual(await ringColors(countdownWin.locator('.cd-ring-wrap')), widgetColors);
       for (const [name, period, count] of [['本周', 'week', 7], ['本月', 'month'], ['今年', 'year', 12]]) {
         await countdownWin.getByRole('button', { name, exact: true }).click();
         const grid = countdownWin.locator('.cd-' + period + '-grid');
@@ -229,6 +251,7 @@ try {
       await page.setViewportSize({ width: 390, height: 844 });
       await sidebar.getByRole('button', { name: '首页', exact: true }).click();
       await favorites.first().waitFor();
+      await checkHomeCalendar();
       const tabBox = await sidebar.boundingBox();
       assert(tabBox.y > 700 && tabBox.height >= 44, 'Keep phone tabs at the bottom with usable hit areas');
       await frame.getByRole('button', { name: '打开完整桌面' }).click();
