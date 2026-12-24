@@ -5,10 +5,30 @@ import { state, selectTrack } from '../store/state.js';
 
 const errors = {
   400: '请检查关键词或歌曲编号。',
+  403: '当前网站没有访问曲库的权限。',
   429: '查询太频繁，请稍后再试。',
+  502: '曲库查询失败（502），请稍后再试。',
   503: '站内曲库尚未启用，可以前往官网搜索。',
   504: '查询超时，请重试。'
 };
+
+// Display only our own messages, never upstream text, URLs or credentials.
+const catalogErrors = new Map([
+  ['configuration', '站内曲库尚未配置密钥。'],
+  ['limiter', '站内曲库的限流服务不可用。'],
+  ['auth', '曲库授权失败，请站长核对音乐服务密钥。'],
+  ['quota', '曲库查询额度已用完，请明天再试。'],
+  ['denied', '音乐服务限制了本站的访问。'],
+  ['parameters', '音乐服务未接受查询参数，请检查关键词或歌曲编号。'],
+  ['missing', '音乐服务找不到这项资源。'],
+  ['method', '音乐服务不接受当前的查询方式。'],
+  ['gateway', '曲库服务连接音乐平台失败，请稍后再试。'],
+  ['offline', '曲库服务暂时停用或不可用。'],
+  ['redirect', '曲库地址发生跳转，已停止请求。'],
+  ['format', '曲库返回的数据格式无法识别。'],
+  ['network', '站内服务无法连接音乐平台。'],
+  ['provider', '音乐平台暂时无法提供查询，请稍后再试。']
+]);
 
 export const MusicCatalog = {
   components: { MacSymbol },
@@ -76,7 +96,7 @@ export const MusicCatalog = {
           if (current !== controller) return;
         }
         if (data.status) {
-          error.value = errors[data.status] || (params.size ? '暂无详情，可更换音质重试。' : '暂时查不到歌曲信息，请重试或前往官网。');
+          error.value = catalogErrors.get(data.reason) || errors[data.status] || '曲库查询失败，请稍后再试。';
         } else if (data.song) {
           song.value = data.song;
           await nextTick();

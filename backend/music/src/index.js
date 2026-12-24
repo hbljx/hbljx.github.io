@@ -79,7 +79,26 @@ function catalogResult(data, idKey, query) {
     const song = songInfo(item, idKey);
     if (song) list.push({ ...song, n: validIndex.test(item.n) ? Number(item.n) : index + 1 });
   }
-  return { list };
+  // A non-empty but unrecognizable list is a schema error, not zero matches.
+  return data.list.length && !list.length ? null : { list };
+}
+
+// Both HTTP and JSON can carry provider errors. Only return fixed categories.
+function providerError(code) {
+  if (code >= 300 && code < 400) return 'redirect';
+  switch (code) {
+    case 400: return 'parameters';
+    case 401: return 'auth';
+    case 402: return 'quota';
+    case 403: return 'denied';
+    case 404: return 'missing';
+    case 405: return 'method';
+    case 429: return 'rate';
+    case 502: return 'gateway';
+    case 503: return 'offline';
+    case 504: return 'timeout';
+    default: return 'provider';
+  }
 }
 
 export default {
@@ -91,7 +110,11 @@ export default {
       'X-Content-Type-Options': 'nosniff',
       Vary: 'Origin'
     };
-    const fail = status => new Response(JSON.stringify({ status }), { status, headers });
+    const fail = (status, reason) => new Response(JSON.stringify({ status, reason }), { status, headers });
+    const upstreamFailure = code => {
+      const reason = providerError(code);
+      return fail(reason === 'rate' ? 429 : reason === 'timeout' ? 504 : 502, reason);
+    };
     if (!origin || origin === 'null' || !env.SITE?.split(',').map(s => s.trim()).includes(origin)) {
       return fail(403);
     }
@@ -101,15 +124,21 @@ export default {
     if (!idKey) return fail(404);
     if (request.method !== 'GET') return fail(405);
     const query = catalogQuery(url.searchParams, idKey);
-    if (!query) return fail(400);
+    if (!query) return fail(400, 'parameters');
     const key = env.MUSIC_API_KEY?.trim();
-    if (!key || !env.MUSIC_LIMIT) return fail(503);
+    if (!key) return fail(503, 'configuration');
+    if (!env.MUSIC_LIMIT) return fail(503, 'limiter');
+    try {
+      const client = request.headers.get('CF-Connecting-IP') || 'unknown';
+      if (!(await env.MUSIC_LIMIT.limit({ key: client })).success) return fail(429, 'rate');
+    } catch {
+      return fail(503, 'limiter');
+    }
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10000);
+    let stage = 'network';
     try {
-      const client = request.headers.get('CF-Connecting-IP') || 'unknown';
-      if (!(await env.MUSIC_LIMIT.limit({ key: client })).success) return fail(429);
       const upstream = new URL(url.pathname, 'https://api.chksz.com');
       upstream.search = query.toString();
       upstream.searchParams.set('apikey', key);
@@ -119,19 +148,21 @@ export default {
         // Never follow a redirect. The response.ok check below rejects 3xx.
         redirect: 'manual', cache: 'no-store', signal: controller.signal
       });
-      if (response.status === 429) return fail(429);
-      if (!response.ok || !response.headers.get('Content-Type')?.toLowerCase().includes('application/json')) {
-        return fail(502);
-      }
+      if (!response.ok) return upstreamFailure(response.status);
+      stage = 'format';
+      // Accept valid JSON even if the upstream labels it text/plain.
       const data = await response.json();
-      if (Number(data?.code) === 429) return fail(429);
-      if (Number(data?.code) !== 200) return fail(502);
-      const result = catalogResult(data, idKey, query);
+      const code = Number(data?.code);
+      if (code >= 300) return upstreamFailure(code);
+      if (data?.code != null && code !== 200 && code !== 0) return fail(502, 'format');
+      const payload = (data?.list || data?.[idKey]) ? data : (data?.data ?? data);
+      const result = catalogResult(payload, idKey, query);
+      if (!result) return fail(502, 'format');
       const body = JSON.stringify(result);
-      if (!result || body.includes(key)) return fail(502);
+      if (body.includes(key)) return fail(502, 'format');
       return new Response(body, { headers });
     } catch {
-      return fail(controller.signal.aborted ? 504 : 502);
+      return controller.signal.aborted ? fail(504, 'timeout') : fail(502, stage);
     } finally {
       clearTimeout(timeout);
     }

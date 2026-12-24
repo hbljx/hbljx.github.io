@@ -27,6 +27,11 @@ try {
       if (url.origin === proxy) {
         requests.push(url);
         const params = url.searchParams;
+        const failure = new Map([['授权', 'auth'], ['额度', 'quota'], ['异常', 'do-not-render']]).get(params.get('msg'));
+        if (failure) return route.fulfill({
+          status: 502, headers: { 'Access-Control-Allow-Origin': site },
+          json: { status: 502, reason: failure, msg: 'do-not-render' }
+        });
         const index = params.get('n');
         const id = params.get('id') || params.get('mid');
         const song = id ? { ...first, id } : index === '2' ? second : first;
@@ -78,6 +83,13 @@ try {
       await field.fill('限流');
       await field.press('Enter');
       await catalog.getByText(/查询太频繁/).waitFor();
+      for (const [query, text] of [['授权', '曲库授权失败'], ['额度', '查询额度已用完'], ['异常', '查询失败（502）']]) {
+        await field.fill(query);
+        await field.press('Enter');
+        const status = catalog.getByRole('status');
+        await status.filter({ hasText: text }).waitFor();
+        assert.doesNotMatch(await status.textContent(), /do-not-render/);
+      }
       await mode.selectOption('id');
       await catalog.getByRole('combobox', { name: '查询音质' }).selectOption('flac');
       const hash = '48C685F679FFC7CF08B8A8341CA9DB44';

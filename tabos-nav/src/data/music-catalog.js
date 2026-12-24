@@ -33,7 +33,10 @@ export async function queryCatalog(source, params, signal) {
   const url = new URL('/api/' + source + '_music', endpoint);
   url.search = new URLSearchParams(params).toString();
   const response = await fetch(url, { signal, credentials: 'omit', redirect: 'error', cache: 'no-store' });
-  if (!response.ok) return { status: response.status };
+  if (!response.ok) {
+    const error = await response.json().catch(() => null);
+    return { status: response.status, reason: error?.reason };
+  }
   const data = await response.json();
   if (!data?.song && !Array.isArray(data?.list)) throw new Error('Invalid catalog response');
   return data;
