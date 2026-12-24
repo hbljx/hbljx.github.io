@@ -59,11 +59,7 @@ export const StoreApp = {
         kind: 'link',
         url: storeItem.url,
         w: 1,
-        h: 1,
-        iconKey: storeItem.iconKey,
-        color1: storeItem.color1,
-        color2: storeItem.color2,
-        glyph: storeItem.glyph
+        h: 1
       });
       await savePages();
       notify('已添加到桌面', `「${storeItem.title}」已安装到 ${curPage.name}`);
@@ -114,6 +110,11 @@ export const CountdownApp = {
   components: { MacSymbol },
   setup() {
     const metrics = computed(() => buildCountdownMetrics(state.now));
+    const selected = ref(0);
+    const period = computed(() => metrics.value.items[selected.value]);
+    const cells = computed(() => metrics.value[period.value.id + 'Cells']);
+    const details = ref(null);
+    watch(selected, () => details.value.scrollIntoView({ block: 'nearest' }), { flush: 'post' });
 
     const headerMeta = computed(() => {
       const d = state.now;
@@ -128,37 +129,29 @@ export const CountdownApp = {
         }
       } catch {}
       return {
-        dateText: `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${weeks[d.getDay()]}${lunarText}`,
+        dateText: `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`,
+        subtitle: weeks[d.getDay()] + lunarText,
         timeText
       };
     });
 
-    return { metrics, headerMeta };
+    return { metrics, headerMeta, selected, period, cells, details };
   },
   template: `
     <div class="app-main-pane countdown-app">
-      <header class="cd-hero-bar glass-panel-card">
-        <div class="cd-hero-copy">
-          <div class="cd-hero-date">{{ headerMeta.dateText }}</div>
-          <div class="cd-hero-sub">本地时间实时倒计时 · 日历剩余天数包含今日，每周自周一起算</div>
-        </div>
-        <time class="cd-hero-clock"><MacSymbol name="clock" :size="15" />{{ headerMeta.timeText }}</time>
-      </header>
-
-      <section class="cd-cards-grid" aria-label="时间倒计时概览">
-        <article
-          v-for="item in metrics.items"
-          :key="item.id"
-          class="cd-period-card glass-panel-card"
-          :data-countdown="item.id"
-          :data-tone="item.tone"
-        >
-          <div class="cd-card-top">
-            <h3 class="cd-card-title"><i class="cd-tone-dot" aria-hidden="true"></i>{{ item.title }}</h3>
-            <span class="cd-card-badge">{{ item.progressLabel }}</span>
+      <div class="cd-content">
+        <header class="cd-hero-bar">
+          <div>
+            <h2 class="cd-hero-date">{{ headerMeta.dateText }}</h2>
+            <p>{{ headerMeta.subtitle }}</p>
           </div>
+          <time class="cd-hero-clock" title="本地时间"><MacSymbol name="clock" :size="18" />{{ headerMeta.timeText }}</time>
+        </header>
 
-          <div class="cd-card-body">
+        <section class="cd-cards-grid" aria-label="时间倒计时概览">
+          <article v-for="item in metrics.items" :key="item.id" class="cd-period-card" :data-countdown="item.id"
+            :title="item.progressLabel + ' · 已过 ' + item.elapsedText">
+            <h3 class="cd-card-title">{{ item.title }}</h3>
             <div
               class="cd-ring-wrap"
               role="progressbar"
@@ -168,91 +161,44 @@ export const CountdownApp = {
               :aria-valuenow="item.displayPct"
               :aria-valuetext="'还剩 ' + item.days + ' 天，剩余 ' + item.percentText"
             >
-              <svg viewBox="0 0 100 100" class="cd-ring-svg" aria-hidden="true">
-                <circle class="cd-ring-bg" cx="50" cy="50" r="41" />
-                <circle
-                  class="cd-ring-fg"
-                  cx="50"
-                  cy="50"
-                  r="41"
-                  pathLength="100"
-                  stroke-dasharray="100"
-                  :stroke-dashoffset="100 - item.percent"
-                />
+              <svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="9" aria-hidden="true">
+                <circle cx="50" cy="50" r="45" stroke-opacity=".18" />
+                <circle cx="50" cy="50" r="45" pathLength="100" stroke-linecap="round"
+                  :stroke-dasharray="item.percent + ' 100'" transform="rotate(-90 50 50)" />
               </svg>
-              <div class="cd-ring-center">
-                <strong>{{ item.percentText }}</strong>
-                <span>剩余</span>
-              </div>
+              <div class="cd-days-line"><strong>{{ item.days }}</strong>天</div>
             </div>
+            <span class="cd-percent">剩余 {{ item.percentText }}</span>
+          </article>
+        </section>
 
-            <div class="cd-card-info">
-              <div class="cd-days-line">
-                <span>还剩</span>
-                <strong>{{ item.days }}</strong>
-                <span>天</span>
-              </div>
-              <div class="cd-exact-clock">距结束 {{ item.exactClock }}</div>
-              <div class="cd-range-text">{{ item.rangeText }}</div>
+        <section ref="details" class="cd-scales-panel" aria-label="时间刻度" :data-countdown="period.id">
+          <div class="cd-scale-head">
+            <div>
+              <h3 class="cd-scale-title">{{ period.rangeText }}</h3>
+              <p>距{{ period.next }}还有 <span class="cd-exact-clock">{{ period.exactClock }}</span></p>
+            </div>
+            <div class="pill-tabs" role="group" aria-label="选择时间范围">
+              <button v-for="(item, index) in metrics.items" :key="item.id"
+                :aria-pressed="selected === index" :class="{ active: selected === index }"
+                @click="selected = index">{{ item.shortTitle }}</button>
             </div>
           </div>
 
-          <div class="cd-bar-track" aria-hidden="true">
-            <div class="cd-bar-fill" :style="{ width: item.percent + '%' }"></div>
+          <div class="cd-scale" :class="'cd-' + period.id + '-grid'">
+            <template v-if="period.id === 'month'">
+              <span v-for="day in metrics.weekCells" :key="day.label" class="cd-weekday">{{ day.label }}</span>
+            </template>
+            <div v-for="(cell, i) in cells" :key="cell.key" class="cd-scale-cell"
+              :style="period.id === 'month' && i === 0 ? { gridColumnStart: metrics.monthStart + 1 } : null"
+              :class="'is-' + cell.state" :aria-current="cell.state === 'current' ? 'date' : null">
+              <span v-if="period.id === 'week'" class="cd-weekday">{{ cell.label }}</span>
+              <span class="cd-scale-value">{{ cell.day ?? cell.label }}</span>
+            </div>
           </div>
-          <div class="cd-card-foot">
-            <span>剩余时间 {{ item.percentText }}</span>
-            <span>已度过 {{ item.elapsedText }}</span>
-          </div>
-        </article>
-      </section>
-
-      <section class="glass-panel-card cd-scales-panel" aria-label="时间刻度分布">
-        <div class="cd-scale-block" data-tone="blue">
-          <div class="cd-scale-head">
-            <span class="cd-scale-title">本周七日刻度</span>
-            <span class="cd-scale-meta">还剩 {{ metrics.items[0].days }} 天 · {{ metrics.items[0].percentText }}</span>
-          </div>
-          <div class="cd-week-grid">
-            <span
-              v-for="cell in metrics.weekCells"
-              :key="cell.key"
-              class="cd-scale-chip"
-              :class="'is-' + cell.state"
-            >{{ cell.label }}</span>
-          </div>
-        </div>
-
-        <div class="cd-scale-block" data-tone="emerald">
-          <div class="cd-scale-head">
-            <span class="cd-scale-title">本月日历刻度</span>
-            <span class="cd-scale-meta">还剩 {{ metrics.items[1].days }} 天 · {{ metrics.items[1].percentText }}</span>
-          </div>
-          <div class="cd-month-grid">
-            <span
-              v-for="cell in metrics.monthCells"
-              :key="cell.key"
-              class="cd-scale-chip is-compact"
-              :class="'is-' + cell.state"
-            >{{ cell.label }}</span>
-          </div>
-        </div>
-
-        <div class="cd-scale-block" data-tone="amber">
-          <div class="cd-scale-head">
-            <span class="cd-scale-title">今年月份刻度</span>
-            <span class="cd-scale-meta">还剩 {{ metrics.items[2].days }} 天 · {{ metrics.items[2].percentText }}</span>
-          </div>
-          <div class="cd-year-grid">
-            <span
-              v-for="cell in metrics.yearCells"
-              :key="cell.key"
-              class="cd-scale-chip"
-              :class="'is-' + cell.state"
-            >{{ cell.label }}</span>
-          </div>
-        </div>
-      </section>
+        </section>
+        <p class="cd-note">剩余天数包含今天，每周从周一开始。</p>
+      </div>
     </div>
   `
 };
@@ -554,8 +500,14 @@ export const MapsApp = {
   setup() {
     const mapEl = ref(null);
     const searchQuery = ref('');
+    const selectedPlace = ref('厦门');
+    const amapUrl = computed(() => 'https://uri.amap.com/search?keyword=' +
+      encodeURIComponent(searchQuery.value.trim() || selectedPlace.value) + '&src=web&callnative=0');
+    const mapError = ref(false);
     let map = null;
     let marker = null;
+    let tiles, tileTimer, searchController;
+    let lastSearch = 0;
 
     const presets = [
       { name: '厦门', lat: 24.4798, lng: 118.0894 },
@@ -568,6 +520,9 @@ export const MapsApp = {
     let resizeObs = null;
 
     function flyTo(lat, lng, label) {
+      searchController?.abort();
+      selectedPlace.value = label;
+      if (searchQuery.value.trim() !== label) searchQuery.value = '';
       if (!map || !window.L) return;
       map.invalidateSize();
       map.setView([lat, lng], 12);
@@ -585,43 +540,89 @@ export const MapsApp = {
     async function searchPlace() {
       const q = searchQuery.value.trim();
       if (!q) return;
-      const hit = presets.find((p) => q.includes(p.name));
+      const hit = presets.find((p) => q === p.name || q === p.name + '市');
       if (hit) { flyTo(hit.lat, hit.lng, hit.name); return; }
+      if (Date.now() - lastSearch < 1000) {
+        notify('请稍后再试', '地点搜索每秒可查询一次');
+        return;
+      }
+      lastSearch = Date.now();
+      searchController?.abort();
+      const controller = new AbortController();
+      searchController = controller;
+      const timeout = setTimeout(() => controller.abort(), 10000);
       try {
-        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`);
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(q)}&limit=1`, {
+          referrerPolicy: 'strict-origin', signal: controller.signal
+        });
+        if (!res.ok) throw new Error('Search unavailable');
         const arr = await res.json();
+        if (controller.signal.aborted || searchQuery.value.trim() !== q) return;
         if (arr && arr[0]) {
           flyTo(parseFloat(arr[0].lat), parseFloat(arr[0].lon), q);
         } else {
           notify('未找到地点', q, 'warn');
         }
       } catch {
-        notify('网络受限', '可使用上方城市快捷按钮定位');
+        if (searchController === controller && searchQuery.value.trim() === q && map) {
+          notify('地点搜索暂不可用', '可选上方城市，或在高德地图中搜索');
+        }
+      } finally {
+        clearTimeout(timeout);
+        if (searchController === controller) searchController = null;
       }
+    }
+
+    function retryMap() {
+      tiles?.redraw();
     }
 
     onMounted(() => {
       if (window.L && mapEl.value) {
         map = window.L.map(mapEl.value).setView([24.4798, 118.0894], 12);
-        window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '© OpenStreetMap'
-        }).addTo(map);
-        flyTo(24.4798, 118.0894, '厦门 · 环岛海岸');
+        tiles = window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          // OSM requires the site's origin. Keep the desktop's no-referrer default elsewhere.
+          referrerPolicy: 'strict-origin',
+          maxZoom: 19,
+          attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors'
+        });
+        let hasTiles;
+        tiles.on('loading', () => {
+          hasTiles = false;
+          mapError.value = false;
+          clearTimeout(tileTimer);
+          tileTimer = setTimeout(() => { mapError.value = true; }, 10000);
+        });
+        tiles.on('tileload', () => {
+          hasTiles = true;
+          clearTimeout(tileTimer);
+          mapError.value = false;
+        });
+        tiles.on('load', () => {
+          clearTimeout(tileTimer);
+          mapError.value = !hasTiles;
+        });
+        tiles.addTo(map);
+        flyTo(24.4798, 118.0894, '厦门');
         if (window.ResizeObserver) {
           resizeObs = new ResizeObserver(() => map?.invalidateSize());
           resizeObs.observe(mapEl.value);
         }
+      } else {
+        mapError.value = true;
       }
     });
 
     onBeforeUnmount(() => {
+      clearTimeout(tileTimer);
+      searchController?.abort();
       if (resizeObs) resizeObs.disconnect();
       map?.remove();
       map = null;
       marker = null;
     });
 
-    return { mapEl, searchQuery, presets, flyTo, searchPlace };
+    return { mapEl, searchQuery, presets, flyTo, searchPlace, amapUrl, mapError, retryMap, canRetry: !!window.L };
   },
   template: `
     <div class="maps-app">
@@ -634,7 +635,12 @@ export const MapsApp = {
         </form>
         <div class="maps-presets">
           <button v-for="p in presets" :key="p.name" class="apple-btn secondary" @click="flyTo(p.lat, p.lng, p.name)">{{ p.name }}</button>
+          <a class="apple-btn secondary" :href="amapUrl" target="_blank" rel="noopener noreferrer">高德地图 ↗</a>
         </div>
+      </div>
+      <div v-if="mapError" class="map-error" role="status">
+        <span>地图暂时无法加载</span>
+        <button v-if="canRetry" class="apple-btn secondary" @click="retryMap"><MacSymbol name="refresh" :size="14" />重试</button>
       </div>
       <div ref="mapEl" class="map-canvas"></div>
     </div>

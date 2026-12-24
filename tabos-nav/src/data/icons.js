@@ -3,14 +3,22 @@
  */
 
 import { localSiteIcon } from '../../../navigation/category-icons.js';
+import { STORE_CATALOG } from './defaults.js';
 
 const ORIG_ICON_URLS = {
-  office: 'https://ios.25pan.com/icons/office.svg',
   lockscreen: 'https://ios.25pan.com/icons/lock.png',
   ai: 'https://ios.25pan.com/icons/AI.png',
   trashEmpty: 'https://ios.25pan.com/icons/recycle.png',
   trashFull: 'https://ios.25pan.com/icons/recycle.png'
 };
+
+// The widget, Dock and Spotlight all use this dial.
+const dialNumbers = Array.from({ length: 12 }, (_, i) => {
+  const angle = i * Math.PI / 6;
+  const x = (40 + 26 * Math.sin(angle)).toFixed(2);
+  const y = (43.3 - 26 * Math.cos(angle)).toFixed(2);
+  return `<text x="${x}" y="${y}">${i || 12}</text>`;
+}).join('');
 
 export const APP_ICONS = {
   settings: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
@@ -103,17 +111,50 @@ export const APP_ICONS = {
   </svg>`,
 
   wallpaper: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-    <defs><radialGradient id="ic-wp-orb" cx="38%" cy="32%" r="68%"><stop offset="0%" stop-color="#93c5fd"/><stop offset="35%" stop-color="#1e293b"/><stop offset="80%" stop-color="#0f172a"/><stop offset="100%" stop-color="#05070c"/></radialGradient></defs>
-    <rect width="80" height="80" rx="18" fill="#181920"/>
-    <circle cx="40" cy="40" r="27" fill="url(#ic-wp-orb)" stroke="rgba(255,255,255,0.62)" stroke-width="1.6"/>
-    <path d="M18,52 L33,40 L44,49 L53,42 L62,51 C56,62 24,62 18,52 Z" fill="rgba(255,255,255,0.75)"/>
-    <circle cx="30" cy="27" r="4.5" fill="#fff" opacity="0.88"/>
+    <defs>
+      <clipPath id="ic-wp-frame"><rect width="80" height="80" rx="18"/></clipPath>
+      <linearGradient id="ic-wp-sky" x2="0" y2="1">
+        <stop stop-color="#695bf4"/><stop offset=".34" stop-color="#ff9692"/><stop offset=".62" stop-color="#ffde91"/>
+      </linearGradient>
+      <linearGradient id="ic-wp-hill" x2=".65" y2="1">
+        <stop stop-color="#f74a9a"/><stop offset="1" stop-color="#432cbe"/>
+      </linearGradient>
+      <linearGradient id="ic-wp-wave" x1="0" y1="1" x2="1" y2="0">
+        <stop stop-color="#1a4be6"/><stop offset="1" stop-color="#49e3ff"/>
+      </linearGradient>
+    </defs>
+    <g clip-path="url(#ic-wp-frame)">
+      <path fill="url(#ic-wp-sky)" d="M0 0h80v80H0z"/>
+      <circle cx="52" cy="29" r="11" fill="#fff6ce"/>
+      <path fill="#ff7756" d="M0 51Q16 30 34 36T80 22V80H0Z"/>
+      <path fill="url(#ic-wp-hill)" d="M0 24C23 26 29 57 80 46V80H0Z"/>
+      <path fill="#3c32b0" d="M0 58C30 64 45 26 80 33V80H0Z"/>
+      <path fill="url(#ic-wp-wave)" d="M0 66C29 67 50 37 80 41V80H0Z"/>
+      <path fill="#0b3cc4" d="M0 79C49 76 61 57 80 55V80H0Z"/>
+    </g>
+    <rect x=".65" y=".65" width="78.7" height="78.7" rx="17.4" fill="none" stroke="#fff" stroke-opacity=".36"/>
   </svg>`,
 
   office: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-    <rect width="80" height="80" rx="18" fill="#ffffff"/>
-    <path d="M22,56 L22,24 L45,15 L58,19 L58,61 L45,65 L22,56 L45,59 L45,23 L31,29 L31,51 Z" fill="#0078d4"/>
-    <path d="M45,15 L58,19 L58,61 L45,65 Z" fill="#2997ff"/>
+    <defs>
+      <linearGradient id="ic-office-paper" x2="0" y2="1">
+        <stop stop-color="#fff"/><stop offset="1" stop-color="#f2f2f7"/>
+      </linearGradient>
+      <linearGradient id="ic-office-top" x1="0" y1=".7" x2="1" y2=".3">
+        <stop stop-color="#ff5631"/><stop offset=".5" stop-color="#ff9023"/><stop offset="1" stop-color="#fe4c12"/>
+      </linearGradient>
+      <linearGradient id="ic-office-side" x2=".35" y2="1">
+        <stop stop-color="#ff7122"/><stop offset=".7" stop-color="#ff3512"/><stop offset="1" stop-color="#d31011"/>
+      </linearGradient>
+      <linearGradient id="ic-office-fold" x1=".3" y1="0" x2=".8" y2="1">
+        <stop stop-color="#ff302d"/><stop offset="1" stop-color="#ae0049"/>
+      </linearGradient>
+    </defs>
+    <rect width="80" height="80" rx="18" fill="url(#ic-office-paper)"/>
+    <path fill="url(#ic-office-top)" d="M17 29q0-4 4-6l20-11q3-1.6 6-.5l12 4.6q4 1.5 4 6L31 28l-14 9Z"/>
+    <path fill="url(#ic-office-side)" d="M43 11.3q2-.7 5 .5l11 4.3q4 1.5 4 6v36q0 4-4 5.6l-12 4.8q-3 1.4-6-.5L20 56l25-2V19q0-6-2-7.7Z"/>
+    <path fill="url(#ic-office-fold)" d="M17 29q0-4 4-6l20-11q2-1 4-.9L32 21q-2.5 2-2.5 6v20L21 52q-4 2-4-2.5Z"/>
+    <path fill="url(#ic-office-fold)" d="m19 55.5 26-1.6v8q0 6 2 6.6-3 1.4-6-.5Z"/>
   </svg>`,
 
   mail: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
@@ -201,26 +242,43 @@ export const APP_ICONS = {
   </svg>`,
 
   weather: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-    <defs><linearGradient id="ic-wea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2b8eff"/><stop offset="100%" stop-color="#69c6ff"/></linearGradient></defs>
-    <rect width="80" height="80" rx="18" fill="url(#ic-wea)"/>
-    <circle cx="31" cy="31" r="12" fill="#ffd60a"/>
-    <path d="M27,56 L55,56 C60.5,56 64.5,52 64.5,46.8 C64.5,42 60.8,38.2 56,37.8 C54.5,31.2 48.6,26.5 41.5,26.5 C33.5,26.5 27,32.8 26.8,40.8 C22,41.4 18.5,45.3 18.5,50 C18.5,53.5 22.2,56 27,56 Z" fill="rgba(255,255,255,0.94)"/>
+    <defs>
+      <linearGradient id="ic-wea-sky" x2="0" y2="1"><stop stop-color="#0876e9"/><stop offset="1" stop-color="#64d9ff"/></linearGradient>
+      <linearGradient id="ic-wea-sun" x2="0" y2="1"><stop stop-color="#fff466"/><stop offset="1" stop-color="#ffaf00"/></linearGradient>
+      <linearGradient id="ic-wea-cloud" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#fff" stop-opacity=".84"/></linearGradient>
+    </defs>
+    <rect width="80" height="80" rx="18" fill="url(#ic-wea-sky)"/>
+    <circle cx="28" cy="32" r="15" fill="url(#ic-wea-sun)"/>
+    <path fill="url(#ic-wea-cloud)" d="M28 60a10.6 10.6 0 0 1-.8-21.2A16.4 16.4 0 0 1 59 37a11.6 11.6 0 0 1-.8 23Z"/>
   </svg>`,
 
   clock: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-    <rect width="80" height="80" rx="18" fill="#141518"/>
-    <circle cx="40" cy="40" r="30" fill="#1e2026" stroke="#3a3d46" stroke-width="2"/>
-    <line x1="40" y1="40" x2="40" y2="21" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
-    <line x1="40" y1="40" x2="55" y2="40" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>
-    <circle cx="40" cy="40" r="2.8" fill="#ff9f0a"/>
+    <rect width="80" height="80" rx="18" fill="#0b0b0c"/>
+    <circle cx="40" cy="40" r="35.5" fill="#fff"/>
+    <g fill="none" transform="rotate(-.52 40 40)">
+      <circle cx="40" cy="40" r="33" pathLength="60" stroke="#939398" stroke-width="2.4" stroke-dasharray=".17 .83"/>
+      <circle cx="40" cy="40" r="32.5" pathLength="60" stroke="#111112" stroke-width="3.4" stroke-dasharray=".2 4.8"/>
+    </g>
+    <g fill="#111113" text-anchor="middle" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-size="9.6" font-weight="550" letter-spacing="-.42">${dialNumbers}</g>
+    <g stroke="#111113" stroke-linecap="round">
+      <path class="wc-hour" d="M40 40V23" stroke-width="2.8"/>
+      <path class="wc-minute" d="M40 40V12" stroke-width="2.3"/>
+    </g>
+    <circle cx="40" cy="40" r="2.35" fill="#111113"/>
+    <path class="wc-second" d="M40 47V7" stroke="#ff8800" stroke-width=".95"/>
+    <circle cx="40" cy="40" r="1.35" fill="#ff8800"/>
+    <circle cx="40" cy="40" r=".52" fill="#fff"/>
   </svg>`,
 
   notes: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-    <rect width="80" height="80" rx="18" fill="#ffffff"/>
-    <path d="M0,18 C0,8 8,0 18,0 L62,0 C72,0 80,8 80,18 L80,23 L0,23 Z" fill="#ffd60a"/>
-    <line x1="14" y1="36" x2="66" y2="36" stroke="#dcdfe6" stroke-width="2"/>
-    <line x1="14" y1="48" x2="66" y2="48" stroke="#dcdfe6" stroke-width="2"/>
-    <line x1="14" y1="60" x2="50" y2="60" stroke="#dcdfe6" stroke-width="2"/>
+    <defs>
+      <linearGradient id="ic-note-paper" x2="0" y2="1"><stop stop-color="#f2f2f2"/><stop offset=".45" stop-color="#fff"/><stop offset="1" stop-color="#fafafa"/></linearGradient>
+      <linearGradient id="ic-note-band" x2="0" y2="1"><stop stop-color="#ffdd54"/><stop offset="1" stop-color="#ffbf0b"/></linearGradient>
+    </defs>
+    <rect width="80" height="80" rx="18" fill="url(#ic-note-paper)"/>
+    <path d="M0 18A18 18 0 0 1 18 0h44a18 18 0 0 1 18 18v3H0Z" fill="url(#ic-note-band)"/>
+    <path d="M0 24h80" stroke="#b5b5b5" stroke-width="1.8" stroke-dasharray="2.2 2.2"/>
+    <path d="M0 38h80M0 52h80M1 66h78" stroke="#c9c9cc" stroke-width="1.1"/>
   </svg>`,
 
   calendar: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
@@ -230,28 +288,28 @@ export const APP_ICONS = {
   </svg>`,
 
   calculator: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-    <rect width="80" height="80" rx="18" fill="#FD8501"/>
-    <rect x="20" y="14" width="40" height="52" rx="8" fill="#1c1c1e"/>
-    <rect x="25" y="19" width="30" height="11" rx="3" fill="#3a3a3c"/>
-    <circle cx="29" cy="38" r="3.5" fill="#8e8e93"/><circle cx="40" cy="38" r="3.5" fill="#8e8e93"/><circle cx="51" cy="38" r="3.5" fill="#ff9f0a"/>
-    <circle cx="29" cy="48" r="3.5" fill="#636366"/><circle cx="40" cy="48" r="3.5" fill="#636366"/><circle cx="51" cy="48" r="3.5" fill="#ff9f0a"/>
-    <circle cx="29" cy="58" r="3.5" fill="#636366"/><circle cx="40" cy="58" r="3.5" fill="#636366"/><circle cx="51" cy="58" r="3.5" fill="#ff9f0a"/>
+    <defs>
+      <linearGradient id="ic-calc-key" x2="0" y2="1"><stop stop-color="#636365"/><stop offset="1" stop-color="#404043"/></linearGradient>
+      <linearGradient id="ic-calc-equals" x2="0" y2="1"><stop stop-color="#ffb340"/><stop offset="1" stop-color="#ff8b00"/></linearGradient>
+    </defs>
+    <rect width="80" height="80" rx="18" fill="#161617"/>
+    <g fill="url(#ic-calc-key)" stroke="#fff" stroke-opacity=".14" stroke-width=".8">
+      <circle cx="23.5" cy="23.5" r="14.7"/><circle cx="56.5" cy="23.5" r="14.7"/>
+      <circle cx="23.5" cy="56.5" r="14.7"/><circle cx="56.5" cy="56.5" r="14.7" fill="url(#ic-calc-equals)"/>
+    </g>
+    <path d="M16 23.5h15M23.5 16v15M49 23.5h15M18 51l11 11m0-11L18 62M49 53.5h15M49 59.5h15" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="3.3"/>
   </svg>`,
 
   countdown: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-      <linearGradient id="ic-cd-bg" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#1e293b"/>
-        <stop offset="100%" stop-color="#0f172a"/>
-      </linearGradient>
-    </defs>
-    <rect width="80" height="80" rx="18" fill="url(#ic-cd-bg)"/>
-    <circle cx="40" cy="40" r="27" fill="none" stroke="rgba(56,189,248,0.2)" stroke-width="5.5"/>
-    <circle cx="40" cy="40" r="27" fill="none" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="116 170" transform="rotate(-90 40 40)"/>
-    <circle cx="40" cy="40" r="19" fill="none" stroke="rgba(52,211,153,0.2)" stroke-width="5.5"/>
-    <circle cx="40" cy="40" r="19" fill="none" stroke="#34d399" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="78 120" transform="rotate(-90 40 40)"/>
-    <circle cx="40" cy="40" r="11" fill="none" stroke="rgba(251,191,36,0.22)" stroke-width="5.5"/>
-    <circle cx="40" cy="40" r="11" fill="none" stroke="#fbbf24" stroke-width="5.5" stroke-linecap="round" stroke-dasharray="44 70" transform="rotate(-90 40 40)"/>
+    <rect width="80" height="80" rx="18" fill="#161619"/>
+    <g fill="none" stroke-width="7.5" transform="rotate(-90 40 40)" stroke-linecap="round">
+      <circle cx="40" cy="40" r="28" stroke="#ff416a" stroke-opacity=".22"/>
+      <circle cx="40" cy="40" r="28" stroke="#ff416a" stroke-dasharray="125 176"/>
+      <circle cx="40" cy="40" r="18.5" stroke="#a6ed25" stroke-opacity=".22"/>
+      <circle cx="40" cy="40" r="18.5" stroke="#a6ed25" stroke-dasharray="85 117"/>
+      <circle cx="40" cy="40" r="9" stroke="#37dfee" stroke-opacity=".22"/>
+      <circle cx="40" cy="40" r="9" stroke="#37dfee" stroke-dasharray="30 57"/>
+    </g>
   </svg>`,
 
   wallet: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
@@ -279,7 +337,7 @@ export const APP_ICONS = {
   </svg>`
 };
 
-/* Folder Mini-Tile SVGs matching screenshot details */
+/* Icons used in both the software folder preview and its expanded view. */
 export const FOLDER_MINI_ICONS = {
   miscLinuxDo: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
     <rect width="64" height="64" rx="14" fill="#ffffff"/>
@@ -294,13 +352,8 @@ export const FOLDER_MINI_ICONS = {
     <text x="19" y="49" text-anchor="middle" fill="#fecdd3" font-size="16" font-weight="800">解</text>
     <text x="45" y="49" text-anchor="middle" fill="#fecdd3" font-size="16" font-weight="800">爱</text>
   </svg>`,
-  miscGreasy: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-    <rect width="64" height="64" rx="14" fill="#090d16"/>
-    <text x="6" y="19" fill="#cbd5e1" font-family="monospace" font-size="7.5">var xhr=null</text>
-    <text x="6" y="31" fill="#94a3b8" font-family="monospace" font-size="7.5">window.GM_ap</text>
-    <text x="6" y="43" fill="#64748b" font-family="monospace" font-size="7.5">supportURL()</text>
-    <line x1="14" y1="8" x2="46" y2="54" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round"/>
-  </svg>`
+  miscV2ex: '<img src="../navigation/icons/site-98pgyg.png" alt="" draggable="false" />',
+  miscFuun: '<img src="../navigation/icons/fuun.png" alt="" draggable="false" />'
 };
 
 export function makeBrandIcon(label, bg1, bg2, glyph = '') {
@@ -328,8 +381,15 @@ function escapeXml(str) {
   return String(str).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
 }
 
+// Resolve by URL so previously installed store links also replace their old glyphs.
+const STORE_ICONS = new Map(STORE_CATALOG.map(({ url, iconFile }) => [url, iconFile]));
+
 export function resolveIconSvg(item) {
   if (item.customSvg) return item.customSvg;
+  const storeIcon = !item.siteIcon && STORE_ICONS.get(item.url);
+  if (storeIcon) {
+    return `<img class="store-site-icon" src="../navigation/icons/${storeIcon}" alt="" decoding="async" draggable="false" />`;
+  }
   if (item.siteIcon !== undefined || (item.kind === 'link' && item.url && !item.iconKey && !item.glyph)) {
     const path = localSiteIcon(item.siteIcon);
     const hue = Math.abs(hashCode(item.id || item.title || 'App')) % 360;
@@ -358,11 +418,7 @@ export function resolveIconSvg(item) {
   if (key && ORIG_ICON_URLS[key]) {
     const fallbackDataUri =
       'data:image/svg+xml;utf8,' + encodeURIComponent(APP_ICONS[key] || '').replaceAll("'", '%27');
-    const extraStyle =
-      key === 'office'
-        ? 'background:#ffffff;padding:12%;border-radius:22.5%;'
-        : '';
-    return `<img src="${ORIG_ICON_URLS[key]}" alt="" onerror="this.onerror=null;this.src='${fallbackDataUri}'" style="width:100%;height:100%;object-fit:contain;display:block;${extraStyle}" />`;
+    return `<img src="${ORIG_ICON_URLS[key]}" alt="" onerror="this.onerror=null;this.src='${fallbackDataUri}'" style="width:100%;height:100%;object-fit:contain;display:block;" />`;
   }
   if (key && APP_ICONS[key]) return APP_ICONS[key];
   if (key && FOLDER_MINI_ICONS[key]) return FOLDER_MINI_ICONS[key];

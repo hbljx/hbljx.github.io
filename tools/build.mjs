@@ -16,7 +16,7 @@ const target = ['chrome89', 'edge89', 'firefox108', 'safari16.4', 'ios16.4'];
 rmSync('dist', { recursive: true, force: true });
 for (const file of [
   '.nojekyll', 'homecraft.json', 'vendor/three/LICENSE', 'engine/assets',
-  'assets/bookmark-icons', 'assets/scenes', 'assets/ui', 'assets/li.png',
+  'assets/bookmark-icons', 'assets/scenes', 'assets/ui', 'assets/li.png', 'assets/wallpapers',
   'navigation/cursors', 'navigation/icons', 'music',
 ]) {
   cpSync(file, 'dist/' + file, {

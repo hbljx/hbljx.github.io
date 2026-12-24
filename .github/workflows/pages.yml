@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    # 05:17 China Standard Time. Update only the Pages artifact, never the repository.
+    - cron: '17 21 * * *'
 
 permissions:
   contents: read
@@ -26,6 +29,16 @@ jobs:
       - run: npm ci
       - run: npm run check:site
       - run: npm run build
+      - name: Install offline wallpaper filter
+        if: github.ref == 'refs/heads/main'
+        run: npm ci --prefix backend/wallpaper --ignore-scripts --no-audit --no-fund
+        continue-on-error: true
+      - name: Refresh the public gallery from private sources
+        if: github.ref == 'refs/heads/main'
+        env:
+          SCENERY_API_URL: ${{ secrets.SCENERY_API_URL }}
+          BEAUTY_API_URL: ${{ secrets.BEAUTY_API_URL }}
+        run: node backend/wallpaper/refresh.mjs
       - run: npm run check:dist
       - uses: actions/upload-pages-artifact@v4
         with:

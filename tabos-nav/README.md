@@ -5,6 +5,7 @@
 - 在 Windows 上双击 [启动导航站.bat](./启动导航站.bat)，浏览器会打开 [液玻桌面](http://localhost:8680/)。
 - 也可以从仓库根目录运行 `npm run serve`，在预览地址后加上 `?style=liquid` 直接进入液玻风格。
 - 发布时在仓库根目录运行 `npm run build` 和 `npm run check:dist`，部署生成的整个 `dist/` 目录。液玻桌面依赖站点共用的导航数据、图标、音乐和歌词，请保留它们的相对路径。
+- 在「壁纸」中选择风景或人物自动壁纸，右击桌面空白处可立即换一张。随站图库可以直接使用。配置 GitHub Actions 后可每天自动补充新图，详见[壁纸与 GitHub Pages 发布说明](../backend/wallpaper/README.md)。
 
 ## 使用桌面
 

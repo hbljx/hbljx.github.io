@@ -4,6 +4,7 @@ export default {
   start: {weather:'auto', time:'auto'},
   portal: {directory: [new URL('./navigation/portal-worlds.json', import.meta.url).href]},
   mailbox: {endpoint:'', email:'', turnstileSitekey:''},
-  wallpaper: {endpoint:'', intervalMinutes:10},
+  // Public settings only. The optional endpoint is a deployed proxy, never an upstream URL.
+  wallpaper: {endpoint:'', gallerySize:{scenery:6, beauty:4}, intervalMinutes:10},
   badge:true,
 };

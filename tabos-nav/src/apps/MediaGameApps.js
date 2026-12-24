@@ -2,7 +2,7 @@
  * Built-in Media Apps:
  * CalculatorApp, RecorderApp, CameraApp, PhotosApp
  */
-import { ref, computed, onMounted, onBeforeUnmount } from '../../vendor/vue.esm-browser.prod.js';
+import { ref, toRef, computed, onMounted, onBeforeUnmount } from '../../vendor/vue.esm-browser.prod.js';
 import { MacSymbol } from '../components/MacSymbol.js';
 import { state, notify } from '../store/state.js';
 import { storePut } from '../store/db.js';
@@ -10,9 +10,9 @@ import { storePut } from '../store/db.js';
 export const CalculatorApp = {
   components: { MacSymbol },
   setup() {
-    const display = ref('0');
+    const display = toRef(state, 'calculatorDisplay');
     const expr = ref('');
-    let resetNext = false;
+    let resetNext = true;
 
     function press(key) {
       if (key === 'AC') {

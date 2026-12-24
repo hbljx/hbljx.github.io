@@ -29,19 +29,19 @@ export function buildCountdownMetrics(now = new Date()) {
     week: {
       title: '本周倒计时',
       shortTitle: '本周',
-      tone: 'blue',
+      next: '下周',
       rangeLabel: () => `${fmtMonthDay(ranges.week[0])} – ${fmtMonthDay(sundayDate)}`
     },
     month: {
       title: '本月倒计时',
       shortTitle: '本月',
-      tone: 'emerald',
+      next: '下个月',
       rangeLabel: (totalDays) => `${year}年${month + 1}月 · 共 ${totalDays} 天`
     },
     year: {
       title: '今年倒计时',
       shortTitle: '今年',
-      tone: 'amber',
+      next: '明年',
       rangeLabel: (totalDays) => `${year}年 · 共 ${totalDays} 天`
     }
   };
@@ -59,14 +59,14 @@ export function buildCountdownMetrics(now = new Date()) {
     const hh = pad(Math.floor((remainMs % DAY) / 3600000));
     const mm = pad(Math.floor((remainMs % 3600000) / 60000));
     const ss = pad(Math.floor((remainMs % 60000) / 1000));
-    const exactClock = wholeDays > 0 ? `${wholeDays}天 ${hh}:${mm}:${ss}` : `${hh}:${mm}:${ss}`;
+    const exactClock = wholeDays > 0 ? `${wholeDays} 天 ${hh}:${mm}:${ss}` : `${hh}:${mm}:${ss}`;
 
     const info = meta[id];
     return {
       id,
       title: info.title,
       shortTitle: info.shortTitle,
-      tone: info.tone,
+      next: info.next,
       days,
       totalDays,
       currentDay,
@@ -84,6 +84,7 @@ export function buildCountdownMetrics(now = new Date()) {
   const weekCells = weekLabels.map((label, idx) => ({
     key: idx,
     label,
+    day: new Date(year, month, monday + idx).getDate(),
     state: idx < weekdayIndex ? 'past' : idx === weekdayIndex ? 'current' : 'future'
   }));
 
@@ -106,6 +107,7 @@ export function buildCountdownMetrics(now = new Date()) {
   return {
     items,
     weekCells,
+    monthStart: (ranges.month[0].getDay() + 6) % 7,
     monthCells,
     yearCells
   };

@@ -8,8 +8,7 @@ import {
   notify,
   resetDesktopPages,
   isAutoApiWallpaper,
-  refreshAutoWallpaper,
-  resolveWallpaperEndpoint
+  refreshAutoWallpaper
 } from '../store/state.js';
 import { getStorageQuotaInfo } from '../store/db.js';
 import { PRESET_WALLPAPERS } from '../data/defaults.js';
@@ -491,9 +490,6 @@ export const WallpaperApp = {
       reader.readAsDataURL(f);
     }
 
-    const isLocalPreview = ['localhost', '127.0.0.1'].includes(window.location.hostname);
-    const showProxyDeployHint = computed(() => isLocalPreview && !resolveWallpaperEndpoint());
-
     return {
       state,
       cat,
@@ -501,7 +497,6 @@ export const WallpaperApp = {
       filtered,
       customUrlInput,
       fileInput,
-      showProxyDeployHint,
       isAutoApiWallpaper,
       refreshAutoWallpaper,
       applyUrl,
@@ -524,9 +519,9 @@ export const WallpaperApp = {
       <main class="app-main-pane">
         <div v-if="isAutoApiWallpaper()" class="glass-panel-card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
           <div>
-            <div style="font-weight:650;font-size:13.5px;">{{ isAutoApiWallpaper().title }} · 自动轮换已启用</div>
+            <div style="font-weight:650;font-size:13.5px;">{{ isAutoApiWallpaper().title }}</div>
             <div style="font-size:11.5px;color:var(--text-secondary);">
-              {{ state.wallpaperRuntime.lastUpdatedAt ? ('上次更新 ' + state.wallpaperRuntime.lastUpdatedAt) : '每次打开页面或按设定间隔自动切换随机高清壁纸' }}
+              {{ state.wallpaperRuntime.loading ? '正在加载壁纸…' : state.wallpaperRuntime.lastUpdatedAt ? ('上次更新 ' + state.wallpaperRuntime.lastUpdatedAt) : '打开桌面时随机切换' }}
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -543,9 +538,6 @@ export const WallpaperApp = {
               <MacSymbol name="refresh" :size="14" />{{ state.wallpaperRuntime.loading ? '正在换图…' : '立即换一张' }}
             </button>
           </div>
-        </div>
-        <div v-if="showProxyDeployHint" class="glass-panel-card" style="font-size:12px;color:var(--text-secondary);margin-bottom:14px;">
-          本地预览提示：部署 <code>backend/wallpaper</code> Worker 后，将 Worker 地址填入根目录 <code>home.config.js</code> 的 <code>wallpaper.endpoint</code>，即可在不暴露源 API 地址的前提下启用自动拉取。
         </div>
         <form class="system-inline-form" @submit.prevent="applyUrl">
           <input v-model="customUrlInput" class="apple-input" aria-label="壁纸图片地址" placeholder="粘贴图片地址…" />

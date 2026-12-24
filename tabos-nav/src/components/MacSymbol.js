@@ -1,5 +1,12 @@
 // Monochrome controls inherit the foreground color, including in selected rows.
 const symbols = {
+  grid: 'M5 3h4q1 0 1 1v5q0 1-1 1H4q-1 0-1-1V4q0-1 2-1ZM15 3h5q1 0 1 1v5q0 1-1 1h-5q-1 0-1-1V4q0-1 1-1ZM4 14h5q1 0 1 1v5q0 1-1 1H4q-1 0-1-1v-5q0-1 1-1ZM15 14h5q1 0 1 1v5q0 1-1 1h-5q-1 0-1-1v-5q0-1 1-1Z',
+  rows: 'M4 5.5h.1m4.4 0H21M4 12h.1m4.4 0H21M4 18.5h.1m4.4 0H21',
+  code: 'm7 6-5 6 5 6m10-12 5 6-5 6M14 4l-4 16',
+  mail: 'M5 5h14q3 0 3 3v8q0 3-3 3H5q-3 0-3-3V8q0-3 3-3ZM3 6l7.5 6q1.5 1.2 3 0L21 6',
+  book: 'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14',
+  chart: 'M3 20h18M5 16v-4m7 4V4m7 12V8',
+  brush: 'M9 14c3-5 8-10 11-11 1-.4 1.4 0 1 1-1 3-6 8-11 11M10 16c0 4-3 5-8 4 3-1 1-6 5-6q3 0 3 2Z',
   download: 'M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4',
   options: 'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
   bluetooth: 'M6 7l12 10-6 5V2l6 5L6 17',

@@ -1,7 +1,7 @@
 /**
  * Desktop menu bar
  */
-import { computed, nextTick, ref } from '../../vendor/vue.esm-browser.prod.js';
+import { computed, nextTick, onMounted, onBeforeUnmount, ref } from '../../vendor/vue.esm-browser.prod.js';
 import { state, activeWindow, openApp, openAddModal, focusWindow } from '../store/state.js';
 
 import { HeroClockSearch } from './HeroClockSearch.js';
@@ -10,7 +10,7 @@ import { MacDialog } from './Dialogs.js';
 export const TopMenuBar = {
   components: { HeroClockSearch, MacDialog },
   setup() {
-    const activeAppTitle = computed(() => activeWindow.value?.title || '访达');
+    const activeAppTitle = computed(() => activeWindow.value?.title || '践行');
     const menuLeft = ref(12);
     const dropdown = ref(null);
     const searchOpen = ref(false);
@@ -143,6 +143,24 @@ export const TopMenuBar = {
       if (activeWindow.value) searchOpen.value = true;
       else document.getElementById('tabos-hero-search-input')?.focus();
     }
+
+    // Before the first click, the outer site still owns keyboard focus.
+    const portal = window.frameElement?.matches('.liquid-frame') ? window.parent : null;
+    function searchShortcut(e) {
+      if (e.defaultPrevented || e.isComposing || e.altKey || e.shiftKey || !(e.metaKey || e.ctrlKey)) return;
+      if (e.key.toLowerCase() !== 'k' || state.isScreenLocked || document.querySelector('dialog[open]')) return;
+      if (portal && portal.document.documentElement.dataset.siteStyle !== 'liquid') return;
+      e.preventDefault();
+      focusSearch();
+    }
+    onMounted(() => {
+      window.addEventListener('keydown', searchShortcut);
+      portal?.addEventListener('keydown', searchShortcut);
+    });
+    onBeforeUnmount(() => {
+      window.removeEventListener('keydown', searchShortcut);
+      portal?.removeEventListener('keydown', searchShortcut);
+    });
 
     function toggleAiIsland() {
       state.activeTopMenu = null;

@@ -1,0 +1,9 @@
+{
+  "name": "pages-wallpapers",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@tensorflow/tfjs": "4.22.0",
+    "nsfwjs": "4.4.0"
+  }
+}

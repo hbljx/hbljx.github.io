@@ -23,6 +23,17 @@ const App = {
     SystemOverlays
   },
   setup() {
+    // One clock tick drives every visible dial, including Dock and Spotlight icons.
+    const clockHands = computed(() => {
+      const d = state.now;
+      const minutes = d.getMinutes() + d.getSeconds() / 60;
+      return {
+        '--clock-hour': (d.getHours() % 12 + minutes / 60) * 30 + 'deg',
+        '--clock-minute': minutes * 6 + 'deg',
+        '--clock-second': d.getSeconds() * 6 + 'deg'
+      };
+    });
+
     const activeWallpaper = computed(() => {
       if (state.settings.customWallpaperUrl) {
         return { url: state.settings.customWallpaperUrl, dynamicMode: null };
@@ -168,13 +179,14 @@ const App = {
     }
 
     return {
-      state, activeWallpaper, wallpaperStyle, onGlobalClick, onRootContextMenu,
+      state, clockHands, activeWallpaper, wallpaperStyle, onGlobalClick, onRootContextMenu,
       workspace, startSwipe, endSwipe, onWorkspaceClick, onWorkspaceWheel
     };
   },
   template: `
     <div
       class="tabos-root"
+      :style="clockHands"
       @click="onGlobalClick"
       @contextmenu="onRootContextMenu"
       @pointerdown="startSwipe"

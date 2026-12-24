@@ -188,9 +188,11 @@ export function defaultPages() {
   return JSON.parse(JSON.stringify(DEFAULT_PAGES));
 }
 
-export function upgradeCountdownItems(items) {
-  const countdown = DEFAULT_PAGES[0].items.find((tile) => tile.id === 'w-countdown');
-  if (!countdown || !Array.isArray(items)) return false;
+export function upgradeDesktopItems(items) {
+  if (!Array.isArray(items)) return false;
+  const home = DEFAULT_PAGES[0].items;
+  const countdown = home.find((tile) => tile.id === 'w-countdown');
+  const links = home.find((tile) => tile.id === 'f-misc').children;
   let changed = false;
   for (const item of items) {
     if (item.id === 'w-wallet' || item.widgetType === 'wallet' || item.appId === 'wallet') {
@@ -199,18 +201,27 @@ export function upgradeCountdownItems(items) {
       Object.assign(item, countdown, { w: prevW, h: prevH });
       changed = true;
     }
+    // Update only the original bookmarks, preserving user additions, deletions and order.
+    if (item.id !== 'f-misc' || !Array.isArray(item.children)) continue;
+    for (const [index, child] of item.children.entries()) {
+      if (child.id === 'm-greasy' && child.url === 'https://greasyfork.org/zh-CN') {
+        item.children[index] = { ...links.find(link => link.id === 'm-v2ex') };
+        changed = true;
+      } else if (child.id === 'm-fuun' && child.url === 'https://fuun.fun' && !child.iconKey) {
+        item.children[index] = { ...links.find(link => link.id === 'm-fuun'), title: child.title };
+        changed = true;
+      }
+    }
   }
   return changed;
 }
 
 export function migrateLegacyItems(items, pageId) {
   const home = DEFAULT_PAGES[0].items;
+  upgradeDesktopItems(items);
   return items.flatMap((item) => {
     if (item.id === 'f-games' || item.appId === 'ranking' || item.kind === 'game') return [];
-    if (item.id === 'w-wallet' || item.widgetType === 'wallet' || item.appId === 'wallet') {
-      const countdown = home.find((tile) => tile.id === 'w-countdown');
-      Object.assign(item, countdown, { w: item.w || countdown.w, h: item.h || countdown.h });
-    } else if (item.id === 'a-tv') {
+    if (item.id === 'a-tv') {
       const youtube = home.find((tile) => tile.id === 'a-youtube');
       delete item.appId;
       Object.assign(item, youtube, { w: item.w || 1, h: item.h || 1 });

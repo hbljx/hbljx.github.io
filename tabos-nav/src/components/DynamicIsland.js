@@ -10,7 +10,6 @@ import {
   togglePlayMusic,
   isAutoApiWallpaper,
   refreshAutoWallpaper,
-  resolveWallpaperEndpoint,
   notify
 } from '../store/state.js';
 import { PRESET_WALLPAPERS } from '../data/defaults.js';
@@ -119,7 +118,7 @@ export const DynamicIsland = {
         openApp('clock');
         state.islandAssistantReply = `已为你开启 ${mins} 分钟倒计时，并打开时钟应用。`;
       } else if (q.includes('换壁纸') || q.includes('换一张') || q.includes('壁纸')) {
-        if ((q.includes('换一张') || q.includes('刷新')) && isAutoApiWallpaper() && resolveWallpaperEndpoint()) {
+        if ((q.includes('换一张') || q.includes('刷新')) && isAutoApiWallpaper()) {
           refreshAutoWallpaper(null, { silent: false });
           state.islandAssistantReply = `正在为你刷新「${isAutoApiWallpaper().title}」…`;
         } else {

@@ -212,8 +212,8 @@ export const DEFAULT_PAGES = [
         children: [
           { id: 'm-linuxdo', title: 'LinuxDo', kind: 'link', url: 'https://linux.do', iconKey: 'miscLinuxDo' },
           { id: 'm-52pojie', title: '吾爱破解', kind: 'link', url: 'https://www.52pojie.cn', iconKey: 'misc52Pojie' },
-          { id: 'm-greasy', title: 'Greasyfork', kind: 'link', url: 'https://greasyfork.org/zh-CN', iconKey: 'miscGreasy' },
-          { id: 'm-fuun', title: 'FUUN.FUN - 奇趣网站收藏家', kind: 'link', url: 'https://fuun.fun', color1: '#8b5cf6', color2: '#6d28d9', glyph: '趣' }
+          { id: 'm-v2ex', title: 'V2EX', kind: 'link', url: 'https://www.v2ex.com/', iconKey: 'miscV2ex' },
+          { id: 'm-fuun', title: 'FUUN.FUN - 奇趣网站收藏家', kind: 'link', url: 'https://fuun.fun', iconKey: 'miscFuun' }
         ]
       },
       {
@@ -254,24 +254,24 @@ export const DEFAULT_PAGES = [
 
 /* Store Catalog for One-Click Add to Desktop ("获取" -> "打开") */
 export const STORE_CATALOG = [
-  { id: 'st-v2ex', title: 'V2EX', category: '社交论坛', desc: '创意工作者们的社区与技术讨论', url: 'https://www.v2ex.com', color1: '#334155', color2: '#0f172a', glyph: 'V2' },
-  { id: 'st-juejin', title: '稀土掘金', category: '运维开发', desc: '面向全球中文开发者的技术内容分享社区', url: 'https://juejin.cn', color1: '#2563eb', color2: '#1d4ed8', glyph: '掘' },
-  { id: 'st-zhihu', title: '知乎', category: '社交论坛', desc: '有问题，就会有答案', url: 'https://www.zhihu.com', color1: '#0284c7', color2: '#0369a1', glyph: '知' },
-  { id: 'st-weibo', title: '微博热搜', category: '新闻资讯', desc: '随时随地发现新鲜事', url: 'https://weibo.com', color1: '#f97316', color2: '#dc2626', glyph: '微' },
-  { id: 'st-nodeseek', title: 'NodeSeek', category: '运维开发', desc: '主机、VPS、极客与开源项目交流社区', url: 'https://www.nodeseek.com', color1: '#0ea5e9', color2: '#1e3a8a', glyph: 'NS' },
-  { id: 'st-linuxdo', title: 'LINUX DO', category: '社交论坛', desc: '真诚、友善、团结、专业的技术社区', url: 'https://linux.do', iconKey: 'miscLinuxDo' },
-  { id: 'st-perplexity', title: 'Perplexity AI', category: 'AI', desc: '新一代 AI 实时联网深度搜索引擎', url: 'https://www.perplexity.ai', color1: '#14b8a6', color2: '#0f766e', glyph: 'Px' },
-  { id: 'st-midjourney', title: 'Midjourney', category: 'AI', desc: '顶级 AI 图像艺术创作平台', url: 'https://www.midjourney.com', color1: '#1e1b4b', color2: '#312e81', glyph: 'MJ' },
-  { id: 'st-notion', title: 'Notion', category: '效率办公', desc: '笔记、知识库与项目协作一体化工作空间', url: 'https://www.notion.so', color1: '#27272a', color2: '#09090b', glyph: 'N' },
-  { id: 'st-feishu', title: '飞书文档', category: '效率办公', desc: '先进企业协作与云文档平台', url: 'https://www.feishu.cn', color1: '#06b6d4', color2: '#2563eb', glyph: '飞' },
-  { id: 'st-excalidraw', title: 'Excalidraw', category: '创意设计', desc: '极简手绘风格在线白板与架构图工具', url: 'https://excalidraw.com', color1: '#6366f1', color2: '#4f46e5', glyph: 'Ex' },
-  { id: 'st-tinypng', title: 'TinyPNG', category: '工具', desc: '智能 WebP / PNG / JPEG 图片无损压缩', url: 'https://tinypng.com', color1: '#22c55e', color2: '#15803d', glyph: '🐼' },
-  { id: 'st-taobao', title: '淘宝网', category: '电商购物', desc: '太好逛了吧 · 万千好物随心淘', url: 'https://www.taobao.com', color1: '#ff5000', color2: '#ea580c', glyph: '淘' },
-  { id: 'st-jd', title: '京东商城', category: '电商购物', desc: '多快好省，品质自营数码家电', url: 'https://www.jd.com', color1: '#e11d48', color2: '#be123c', glyph: 'JD' },
-  { id: 'st-poki', title: 'Poki 小游戏', category: '游戏网站', desc: '免费畅玩数千款精品在线 HTML5 游戏', url: 'https://poki.com/zh', color1: '#38bdf8', color2: '#0284c7', glyph: 'Pk' },
-  { id: 'st-cloudflare', title: 'Cloudflare', category: '运维开发', desc: '全球 CDN、DNS、Workers 与零信任安全控制台', url: 'https://dash.cloudflare.com', color1: '#f59e0b', color2: '#d97706', glyph: 'CF' },
-  { id: 'st-weread', title: '微信读书', category: '阅读', desc: '海量正版书籍在线沉浸式阅读', url: 'https://weread.qq.com', color1: '#38bdf8', color2: '#2563eb', glyph: '读' },
-  { id: 'st-eastmoney', title: '东方财富', category: '财经', desc: '实时行情、基金股票与全球财经资讯', url: 'https://www.eastmoney.com', color1: '#ef4444', color2: '#b91c1c', glyph: '财' }
+  { id: 'st-v2ex', title: 'V2EX', category: '社交论坛', desc: '创意工作者们的社区与技术讨论', url: 'https://www.v2ex.com', iconFile: 'site-98pgyg.png' },
+  { id: 'st-juejin', title: '稀土掘金', category: '运维开发', desc: '面向全球中文开发者的技术内容分享社区', url: 'https://juejin.cn', iconFile: 'store-juejin.png' },
+  { id: 'st-zhihu', title: '知乎', category: '社交论坛', desc: '有问题，就会有答案', url: 'https://www.zhihu.com', iconFile: 'store-zhihu.png' },
+  { id: 'st-weibo', title: '微博热搜', category: '新闻资讯', desc: '随时随地发现新鲜事', url: 'https://weibo.com', iconFile: 'store-weibo.png' },
+  { id: 'st-nodeseek', title: 'NodeSeek', category: '运维开发', desc: '主机、VPS、极客与开源项目交流社区', url: 'https://www.nodeseek.com', iconFile: 'store-nodeseek.png' },
+  { id: 'st-linuxdo', title: 'LINUX DO', category: '社交论坛', desc: '真诚、友善、团结、专业的技术社区', url: 'https://linux.do', iconFile: 'site-5sphno.png' },
+  { id: 'st-perplexity', title: 'Perplexity AI', category: 'AI', desc: '新一代 AI 实时联网深度搜索引擎', url: 'https://www.perplexity.ai', iconFile: 'store-perplexity.png' },
+  { id: 'st-midjourney', title: 'Midjourney', category: 'AI', desc: '顶级 AI 图像艺术创作平台', url: 'https://www.midjourney.com', iconFile: 'store-midjourney.png' },
+  { id: 'st-notion', title: 'Notion', category: '效率办公', desc: '笔记、知识库与项目协作一体化工作空间', url: 'https://www.notion.so', iconFile: 'store-notion.png' },
+  { id: 'st-feishu', title: '飞书文档', category: '效率办公', desc: '先进企业协作与云文档平台', url: 'https://www.feishu.cn', iconFile: 'store-feishu.png' },
+  { id: 'st-excalidraw', title: 'Excalidraw', category: '创意设计', desc: '极简手绘风格在线白板与架构图工具', url: 'https://excalidraw.com', iconFile: 'store-excalidraw.png' },
+  { id: 'st-tinypng', title: 'TinyPNG', category: '工具', desc: '智能 WebP / PNG / JPEG 图片无损压缩', url: 'https://tinypng.com', iconFile: 'store-tinypng.png' },
+  { id: 'st-taobao', title: '淘宝网', category: '电商购物', desc: '太好逛了吧 · 万千好物随心淘', url: 'https://www.taobao.com', iconFile: 'store-taobao.png' },
+  { id: 'st-jd', title: '京东商城', category: '电商购物', desc: '多快好省，品质自营数码家电', url: 'https://www.jd.com', iconFile: 'store-jd.png' },
+  { id: 'st-poki', title: 'Poki 小游戏', category: '游戏网站', desc: '免费畅玩数千款精品在线 HTML5 游戏', url: 'https://poki.com/zh', iconFile: 'store-poki.png' },
+  { id: 'st-cloudflare', title: 'Cloudflare', category: '运维开发', desc: '全球 CDN、DNS、Workers 与零信任安全控制台', url: 'https://dash.cloudflare.com', iconFile: 'store-cloudflare.png' },
+  { id: 'st-weread', title: '微信读书', category: '阅读', desc: '海量正版书籍在线沉浸式阅读', url: 'https://weread.qq.com', iconFile: 'store-weread.png' },
+  { id: 'st-eastmoney', title: '东方财富', category: '财经', desc: '实时行情、基金股票与全球财经资讯', url: 'https://www.eastmoney.com', iconFile: 'site-khknnj.png' }
 ];
 
 export const DEFAULT_WEATHER_CITIES = {

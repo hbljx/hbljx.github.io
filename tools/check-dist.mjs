@@ -5,10 +5,17 @@ import { resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { chromium } from 'playwright';
+import config from '../home.config.js';
 
 const root = fileURLToPath(new URL('../dist/', import.meta.url));
-for (const path of ['work', 'legacy', 'tools', 'plugin', 'docs', '_headers', '.git', 'node_modules']) {
+for (const path of ['work', 'legacy', 'tools', 'plugin', 'docs', 'backend', '.dev.vars', '_headers', '.git', 'node_modules']) {
   assert(!existsSync(resolve(root, path)), 'Unexpected file in dist: ' + path);
+}
+for (const [feed, count] of Object.entries(config.wallpaper.gallerySize)) {
+  for (let slot = 1; slot <= count; slot++) {
+    const file = resolve(root, `assets/wallpapers/${feed}-${slot}.webp`);
+    assert.equal(readFileSync(file).toString('ascii', 8, 12), 'WEBP', file);
+  }
 }
 for (const track of JSON.parse(readFileSync(resolve(root, 'navigation/music-playlist.json'))).tracks) {
   for (const path of [track.src, track.lrc].filter(Boolean)) assert(existsSync(resolve(root, path)), path);
@@ -66,6 +73,37 @@ try {
     } else if (mode === 'liquid') {
       const frame = page.frameLocator('#liquid-shell iframe.liquid-frame');
       await frame.locator('.tabos-root .desktop-workspace').waitFor();
+      assert.equal(await frame.locator('.menubar-app-name').textContent(), '践行');
+      const wallpaper = frame.locator('.wallpaper-layer[style*="blob:"]');
+      await wallpaper.waitFor();
+      // The site owns keyboard focus until the first interaction with its desktop iframe.
+      await page.keyboard.press('Control+k');
+      const search = frame.getByRole('combobox', { name: '搜索应用、网站或网页' });
+      assert(await search.evaluate(input => input === document.activeElement));
+      await search.fill('时');
+      await search.press('ArrowDown');
+      assert.equal(await frame.getByRole('option', { selected: true }).locator('.search-title').textContent(), '时间倒计时');
+      await search.press('Escape');
+      assert.equal(await search.inputValue(), '');
+      await search.fill('商店');
+      await search.press('Enter');
+      const store = frame.locator('.app-window[data-app="store"]');
+      await store.waitFor();
+      const icons = store.locator('.store-icon img');
+      assert.equal(await icons.count(), await store.locator('.store-entry').count());
+      assert(await icons.count() > 0);
+      await icons.evaluateAll(images => Promise.all(images.map(image => image.decode())));
+      assert(await icons.evaluateAll((images, folder) => images.every(image =>
+        image.src.startsWith(folder) && image.src.endsWith('.png')), base + 'navigation/icons/'));
+      await store.locator('.tl-close').click();
+      const first = await wallpaper.getAttribute('style');
+      await page.mouse.click(35, 110, { button: 'right' });
+      await frame.getByRole('button', { name: '换一张随机壁纸' }).click();
+      await frame.getByText('壁纸已更新', { exact: true }).waitFor();
+      assert.notEqual(await wallpaper.getAttribute('style'), first);
+      await frame.locator('.desk-tile[title="联系人"] .app-icon-box').click();
+      await frame.locator('.contacts-app').getByText('暂无联系人').waitFor();
+      await frame.locator('.app-window[data-app="contacts"] .tl-close').click();
       assert.equal(await frame.locator('.menubar-right [data-switch-style], .menubar-right [data-world-link], .icon-badge').count(), 0);
       const labels = await frame.locator('.tile-caption').allTextContents();
       assert(labels.includes('软件资讯') && labels.includes('YouTube') && labels.includes('时间倒计时'));
@@ -83,6 +121,14 @@ try {
       const countdownWin = frame.locator('.app-window.is-active[data-app="countdown"]');
       await countdownWin.waitFor();
       assert.deepEqual(await countdownWin.locator('.cd-card-title').allTextContents(), countdownTitles);
+      for (const [name, period, count] of [['本周', 'week', 7], ['本月', 'month'], ['今年', 'year', 12]]) {
+        await countdownWin.getByRole('button', { name, exact: true }).click();
+        const grid = countdownWin.locator('.cd-' + period + '-grid');
+        assert.equal(await grid.locator('[aria-current="date"]').count(), 1);
+        const cells = await grid.locator('.cd-scale-cell').count();
+        if (period === 'month') assert(cells >= 28 && cells <= 31);
+        else assert.equal(cells, count);
+      }
       await countdownWin.locator('.tl-close').click();
       assert.equal(await frame.getByRole('link', { name: 'YouTube' }).getAttribute('href'), 'https://www.youtube.com/');
       const grid = await frame.locator('.desk-grid').boundingBox();

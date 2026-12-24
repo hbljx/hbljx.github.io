@@ -111,166 +111,216 @@
   .wm-progress-row, .wm-controls, .wm-meta, .wm-top .wm-more { display: none; }
 }
 
-/* 2. Weather Widget (4x2 Real Photographic Cloud Sky & 3D Weather Icons) */
+/* 2. Weather */
 .widget-weather {
-  background-size: cover;
-  background-position: center;
-  padding: 11px 15px 10px;
+  container: weather / size;
+  font-family: var(--font-family-system);
+  font-variant-numeric: tabular-nums;
+  color: white;
+  text-shadow: 0 1px 3px #12396054;
+  background:
+    radial-gradient(ellipse at 72% 120%, #bbe5ff42, transparent 67%),
+    radial-gradient(ellipse 80% 26% at 0% 56%, #e0f4ff32, transparent),
+    linear-gradient(165deg, #165aaa, #2a7cc8 54%, #346dad);
+  box-shadow: inset 0 1px 1px #ffffff4d, inset 0 0 0 1px #ffffff15, var(--shadow-widget);
+}
+.widget-weather.is-night {
+  background:
+    radial-gradient(ellipse at 87% 130%, #819fe955, transparent 65%),
+    linear-gradient(165deg, #101c40, #1e3564 50%, #435a8b);
+}
+.ww-body {
+  height: 100%;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  color: #ffffff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
+  padding: 7cqh 5.5cqw 8cqh;
+  line-height: 1.12;
 }
-.ww-top-icon {
-  position: absolute;
-  top: 8px;
-  right: 13px;
-  width: 30px;
-  height: 30px;
-  object-fit: contain;
+.widget-weather button {
+  border-radius: 8px;
+  text-shadow: inherit;
+  line-height: inherit;
+}
+.widget-weather button:focus-visible { outline-color: white; }
+.ww-current {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 .ww-city {
-  color: #ffffff;
-  font-size: 12.5px;
-  font-weight: 500;
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-.ww-main-row {
   display: flex;
-  align-items: flex-end;
-  gap: 8px;
-}
-.ww-temp {
-  font-size: 36px;
-  font-weight: 400;
-  line-height: 1;
-}
-.ww-deg {
-  font-size: 22px;
-  vertical-align: top;
-}
-.ww-sub-badges {
-  flex: 1;
-  min-width: 0;
-}
-.ww-aqi {
-  display: inline-block;
-  padding: 1.5px 5px;
-  border-radius: 3.5px;
-  background: rgb(63, 185, 80);
-  color: #ffffff;
-  font-size: 10.5px;
+  align-items: center;
+  gap: .24em;
+  font-size: clamp(14px, 5.4cqw, 22px);
   font-weight: 600;
-  text-shadow: none;
 }
-.ww-feel {
-  font-size: 11px;
-  opacity: 0.94;
-  margin-top: 2px;
-  white-space: nowrap;
+.ww-city svg { width: .73em; }
+.ww-temp {
+  font-size: min(26cqh, 16cqw);
+  font-weight: 300;
+  line-height: 1.05;
+  letter-spacing: -.045em;
+  margin: .04em 0 0 -.055em;
 }
-.ww-cond {
-  font-size: 13.5px;
-  font-weight: 500;
-  white-space: nowrap;
-  margin-left: auto;
-}
-.ww-forecast-grid {
+.ww-details {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  text-align: center;
-  gap: 2px;
+  justify-items: end;
+  gap: 1.4cqh;
+  font-size: clamp(12px, 4.15cqw, 17px);
+  font-weight: 500;
+}
+.ww-top-icon { width: min(16cqh, 10cqw); }
+.ww-cond { font-size: 1.1em; font-weight: 600; }
+.ww-forecast-grid {
+  display: flex;
+  justify-content: space-between;
+  margin-inline: -2.5cqw;
+  white-space: nowrap;
+  font-size: clamp(12px, 4.6cqw, 18px);
+  font-weight: 600;
 }
 .ww-fc-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-}
-.ww-fc-lbl { font-size: 10.5px; font-weight: 500; opacity: 0.9; }
-.ww-fc-img { width: 21px; height: 21px; object-fit: contain; }
-.ww-fc-val { font-size: 11.5px; font-weight: 600; }
-
-/* 3. Analog Clock Widget (2x2 Apple Watch / iOS Dark Dial) */
-.widget-clock {
-  background: #1c1c1e;
-  padding: 3px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.wc-svg {
-  width: 100%;
-  height: 100%;
-}
-
-/* 4. Notes Widget (2x2 Charcoal Ruled Memo Pad) */
-.widget-notes {
-  background: #27272a;
-  display: flex;
-  flex-direction: column;
-}
-.wn-header {
-  height: 25%;
-  padding: 0 11px;
-  background: #36363a;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-}
-.wn-eye {
-  color: rgba(255, 255, 255, 0.8);
-  display: inline-flex;
-  align-items: center;
-}
-.wn-dots {
-  height: 7px;
-  background-color: #2c2c30;
-  background-image: radial-gradient(circle, rgba(0, 0, 0, 0.48) 1.8px, transparent 2px);
-  background-size: 9px 7px;
-}
-.wn-body {
   flex: 1;
-  padding: 8px 12px;
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0px,
-    transparent 26px,
-    rgba(255, 255, 255, 0.075) 27px
-  );
+  display: grid;
+  justify-items: center;
+  gap: 2.5cqh;
+}
+.ww-fc-lbl {
+  font-size: clamp(11px, 3.85cqw, 16px);
+  font-weight: 500;
+  opacity: .9;
+}
+.ww-fc-img { width: min(13cqh, 7.5cqw); }
+.ww-forecast-grid.is-daily { font-size: clamp(10.5px, 3.55cqw, 15px); }
+.ww-low { opacity: .75; }
+@container weather (max-width: 280px) {
+  .ww-forecast-grid.is-daily .ww-fc-col:nth-child(n+6) { display: none; }
+}
+@container weather (max-width: 240px) {
+  .ww-forecast-grid .ww-fc-col:nth-child(n+5) { display: none; }
+  .ww-fc-img { width: 20px; }
+  .ww-top-icon { width: 24px; }
+  .ww-temp { font-size: 22cqh; }
+}
+@container weather (max-width: 190px) {
+  .ww-forecast-grid .ww-fc-col:nth-child(n+4), .ww-range { display: none; }
+  .ww-fc-col { gap: 2cqh; }
+  .ww-body { padding-inline: 8cqw; }
+}
+@container weather (max-height: 115px) or (max-width: 120px) {
+  .ww-forecast-grid, .ww-range { display: none; }
+  .ww-body { justify-content: center; }
+  /* Compact tiles open the weather app where the forecast would normally be. */
+  .widget-weather .ww-details:active { filter: none; opacity: .85; }
+  .ww-details::after { content: ""; position: absolute; inset: 0; }
+  .ww-city { position: relative; z-index: 1; }
+}
+@container weather (max-height: 115px) {
+  .ww-temp { font-size: 38cqh; }
+}
+@container weather (max-width: 120px) {
+  .ww-cond, .ww-city svg { display: none; }
+  .ww-current { flex-direction: column-reverse; gap: 5cqh; text-align: center; }
+  .ww-city { margin: 0 auto 4px; }
+  .ww-temp { font-size: min(37cqw, 30cqh); }
+  .ww-top-icon { width: min(60cqw, 40cqh); }
+}
+@container weather (max-width: 120px) and (max-height: 115px) {
+  .ww-city { display: none; }
+}
+
+/* 3. Analog clock */
+.widget-clock, .widget-calculator {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: inset 0 1px 1px #ffffff38, inset 0 0 0 1px #ffffff0a, var(--shadow-widget);
+}
+.widget-clock { background: #0b0b0c; }
+.wc-dial, .wc-dial svg { display: block; width: 100%; height: 100%; }
+:is(.wc-hour, .wc-minute, .wc-second) { transform-origin: center; }
+.wc-hour { transform: rotate(var(--clock-hour)); }
+.wc-minute { transform: rotate(var(--clock-minute)); }
+.wc-second { transform: rotate(var(--clock-second)); }
+
+/* 4. Notes */
+.widget-notes {
+  container: memo / size;
+  font-family: var(--font-family-system);
+  background: linear-gradient(#fff, #faf9f6);
+  color: #242426;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  transition: filter 0.2s;
 }
-.wn-body.is-masked {
-  filter: blur(6px);
+.wn-small { display: none; }
+.wn-header {
+  height: clamp(34px, 23cqh, 50px);
+  flex: none;
+  padding: 0 5cqw 0 9cqw;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: clamp(13px, 9cqw, 17px);
+  font-weight: 600;
+  color: #593900;
+  background: linear-gradient(#ffdf5a, #ffc22a);
+  box-shadow: inset 0 1px 1px #ffffff8c, 0 1px 2px #613a001f;
+}
+.wn-header > svg { fill: currentColor; width: 1.2em; }
+.wn-eye {
+  width: 31px;
+  height: 31px;
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+}
+.wn-eye:hover { background: #ffffff40; }
+.wn-body, .wn-empty {
+  flex: 1;
+  min-height: 0;
+  border-top: 2px dashed #deddd9;
+  margin-top: 4px;
+  padding: 6cqh 9cqw;
+  font-size: clamp(12px, 8.4cqw, 16px);
 }
 .wn-empty {
-  text-align: center;
-  color: rgba(255, 255, 255, 0.46);
-  font-size: 13.5px;
-  font-weight: 500;
+  display: flex;
+  flex-direction: column;
+  place-content: center;
+  align-items: center;
+  gap: 5cqh;
+  color: #73736f;
 }
-.wn-note-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: rgba(255, 255, 255, 0.92);
-  margin-bottom: 4px;
+.wn-empty svg {
+  width: min(26cqh, 25cqw);
+  height: auto;
+  color: #e6a100;
+  stroke-width: 1.65;
+}
+.wn-body { display: flex; flex-direction: column; gap: 4cqh; }
+.wn-body strong {
+  flex: none;
+  font-size: 1.24em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.wn-note-line {
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.68);
-  white-space: nowrap;
+.wn-body p {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
   overflow: hidden;
-  text-overflow: ellipsis;
-  margin-bottom: 3px;
+  line-height: 1.55;
+  color: #686865;
+}
+@container memo (max-width: 122px) or (max-height: 114px) {
+  .wn-body, .wn-header, .wn-empty { display: none; }
+  .wn-small { display: grid; height: 100%; place-items: center; }
+  .wn-small svg { width: min(100cqw, 100cqh); }
 }
 
 /* 5. Week, month and year rings */
@@ -484,39 +534,29 @@ html[data-theme="light"] .widget-calendar { --calendar-red: #d92d28; }
   .wcal-weekday { font-size: 11px; }
 }
 
-/* 7. Calculator Widget (2x1 Exact #FD8501 Brand Orange + app_jsq.png Watermark) */
+/* 7. Calculator, paired with the current readout */
 .widget-calculator {
-  background: #FD8501;
-  box-shadow: 0 8px 18px rgba(253, 133, 1, 0.34);
-  padding: 0 12px 0 10px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #ffffff;
+  container: calculator / size;
+  background: #161617;
+  color: #fff;
 }
-.wcalc-glyph {
-  width: 38px;
-  height: 38px;
-  object-fit: contain;
-  flex-shrink: 0;
-  z-index: 2;
+.wcalc-glyph { flex: none; width: min(90cqh, 47cqw); }
+.wcalc-glyph svg { display: block; width: 100%; }
+.wcalc-value {
+  flex: 1;
+  min-width: 0;
+  margin-right: 9cqw;
+  font: 300 clamp(13px, min(58cqh, 68cqw / var(--digits)), 28cqw)/1 var(--font-family-system);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.035em;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.wcalc-label {
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.3px;
-  z-index: 2;
-}
-.wcalc-watermark {
-  position: absolute;
-  right: -4px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 58px;
-  height: 58px;
-  object-fit: contain;
-  opacity: 0.16;
-  pointer-events: none;
+@container calculator (max-aspect-ratio: 3/2) {
+  .wcalc-glyph { width: min(100cqw, 100cqh); }
+  .wcalc-value { display: none; }
 }
 
 /* 8. Crystal Low-Blur Refractive Folder Widgets (2x2 & 2x1, blur 3px) */

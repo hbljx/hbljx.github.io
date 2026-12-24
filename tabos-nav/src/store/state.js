@@ -4,9 +4,10 @@
 import { reactive, watch, computed } from '../../vendor/vue.esm-browser.prod.js';
 import { kvGet, kvSet, storeGetAll, storePut, storeDelete } from './db.js';
 import { loadMusicPlaylist, loadLyrics } from '../data/music.js';
+import { loadWallpaper } from '../data/wallpapers.js';
 import { indexAt } from '../../../navigation/music-lyrics.js';
 import homeConfig from '../../../home.config.js';
-import { defaultPages, loadDirectory, migrateLegacyItems, syncDirectory, upgradeCountdownItems } from '../data/workspaces.js';
+import { defaultPages, loadDirectory, migrateLegacyItems, syncDirectory, upgradeDesktopItems } from '../data/workspaces.js';
 import {
   PRESET_WALLPAPERS,
   DEFAULT_WEATHER_CITIES,
@@ -50,6 +51,7 @@ export const state = reactive({
   currentPageId: 'home',
   editJiggleMode: false,
   notesPrivacyMask: false,
+  calculatorDisplay: '0',
 
   /* Settings & Visual Parameters */
   settings: {
@@ -499,9 +501,9 @@ async function loadDesktopPages() {
     state.trash = trash;
     let upgradedPages = false;
     for (const page of state.pages) {
-      if (upgradeCountdownItems(page.items)) upgradedPages = true;
+      if (upgradeDesktopItems(page.items)) upgradedPages = true;
     }
-    const upgradedTrash = upgradeCountdownItems(state.trash);
+    const upgradedTrash = upgradeDesktopItems(state.trash);
     if (upgradedPages) savePages().catch(() => {});
     if (upgradedTrash) saveTrash().catch(() => {});
   } else {
@@ -596,17 +598,11 @@ export async function initTabOSStore() {
   state.notes = (await storeGetAll('notes')).filter((n) => n.id !== 'note-welcome');
 
   state.todos = await storeGetAll('todos');
-  state.contacts = await storeGetAll('contacts');
-  const developer = state.contacts.find(c => c.id === 'ct-2' && c.name === '陈开发 (TabOS)');
-  if (developer) developer.name = '陈开发 (Mac OS)';
-  if (!state.contacts.length) {
-    const seedContacts = [
-      { id: 'ct-1', name: '林设计师', phone: '138-0592-8866', email: 'lin@design.studio', tag: '工作' },
-      { id: 'ct-2', name: '陈开发 (Mac OS)', phone: '139-1024-2048', email: 'dev@25pan.local', tag: '星标' }
-    ];
-    state.contacts = seedContacts;
-    for (const c of seedContacts) await storePut('contacts', c);
-  }
+  // Old demo records had fixed IDs. User-created contacts use timestamp IDs.
+  const contacts = await storeGetAll('contacts');
+  const isDemo = c => c.id === 'ct-1' || c.id === 'ct-2';
+  state.contacts = contacts.filter(c => !isDemo(c));
+  await Promise.all(contacts.filter(isDemo).map(c => storeDelete('contacts', c.id)));
 
   state.files = await storeGetAll('files');
   const manual = state.files.find(f => f.id === 'fl-1' && f.name === 'TabOS 系统架构说明.md');
@@ -673,43 +669,33 @@ export async function initTabOSStore() {
   setupAutoWallpaperRotation();
 }
 
-export function resolveWallpaperEndpoint() {
-  return String(homeConfig.wallpaper?.endpoint || '').trim().replace(/\/+$/, '');
-}
-
 export function isAutoApiWallpaper(wallpaperId = state.settings.wallpaperId) {
   if (state.settings.customWallpaperUrl) return false;
   const wp = PRESET_WALLPAPERS.find((w) => w.id === wallpaperId);
   return wp?.type === 'auto-api' ? wp : null;
 }
 
+let wallpaperRequest;
+
 export async function refreshAutoWallpaper(feedKey, { silent = true } = {}) {
-  const activeAuto = isAutoApiWallpaper();
-  const key = feedKey || activeAuto?.feedKey;
-  if (!key) return false;
-
-  const endpoint = resolveWallpaperEndpoint();
-  if (!endpoint) {
-    if (!silent) {
-      notify('待接入壁纸服务', '部署 backend/wallpaper 后填入 home.config.js 即可自动拉取高清壁纸');
-    }
-    return false;
+  const key = feedKey || isAutoApiWallpaper()?.feedKey;
+  if (!key) {
+    // The desktop shortcut also works when a static or custom picture is selected.
+    state.settings.customWallpaperUrl = '';
+    state.settings.wallpaperId = 'auto-scenery';
+    return;
   }
-
-  const targetUrl = `${endpoint}/${encodeURIComponent(key)}?t=${Date.now()}`;
+  wallpaperRequest?.abort();
+  const request = new AbortController();
+  wallpaperRequest = request;
+  clearTimeout(wallpaperTimer);
   state.wallpaperRuntime.loading = true;
   try {
-    const res = await fetch(targetUrl, { cache: 'no-store' });
-    if (!res.ok) throw new Error('status ' + res.status);
-    const ct = (res.headers.get('Content-Type') || '').toLowerCase();
-    if (!ct.startsWith('image/') && !ct.includes('octet-stream')) throw new Error('not image');
-    const blob = await res.blob();
-    if (!blob.size) throw new Error('empty');
-    const nextUrl = URL.createObjectURL(blob);
-    const img = new Image();
-    img.src = nextUrl;
-    await img.decode().catch(() => {});
-
+    const nextUrl = await loadWallpaper(key, request.signal);
+    if (request.signal.aborted) {
+      URL.revokeObjectURL(nextUrl);
+      return false;
+    }
     const prevUrl = state.wallpaperRuntime.blobUrls[key];
     state.wallpaperRuntime.blobUrls[key] = nextUrl;
     state.wallpaperRuntime.lastUpdatedAt = new Date().toLocaleTimeString('zh-CN', {
@@ -725,60 +711,46 @@ export async function refreshAutoWallpaper(feedKey, { silent = true } = {}) {
     }
     return true;
   } catch {
-    if (!silent) {
-      notify('壁纸刷新失败', '当前暂无法连接壁纸节点，已保持现有壁纸', 'warn');
+    if (!silent && !request.signal.aborted) {
+      notify('暂时无法更换壁纸', '已保留当前壁纸，请稍后再试。', 'warn');
     }
     return false;
   } finally {
-    state.wallpaperRuntime.loading = false;
+    if (request === wallpaperRequest) {
+      state.wallpaperRuntime.loading = false;
+      lastWallpaperRefreshMs = Date.now();
+      scheduleWallpaper();
+    }
   }
 }
 
 let wallpaperTimer = null;
 let lastWallpaperRefreshMs = 0;
 
-function setupAutoWallpaperRotation() {
-  function scheduleNext() {
-    clearInterval(wallpaperTimer);
-    wallpaperTimer = null;
-    const autoWp = isAutoApiWallpaper();
-    const mins = Number(state.settings.wallpaperAutoMinutes) || 0;
-    if (!autoWp || mins <= 0 || !resolveWallpaperEndpoint()) return;
-    const intervalMs = mins * 60_000;
-    wallpaperTimer = setInterval(() => {
-      if (document.hidden || state.wallpaperRuntime.loading) return;
-      const cur = isAutoApiWallpaper();
-      if (cur) {
-        lastWallpaperRefreshMs = Date.now();
-        refreshAutoWallpaper(cur.feedKey, { silent: true }).catch(() => {});
-      }
-    }, intervalMs);
-  }
+// Count from the last completed change, including manual changes. A background
+// tab catches up once on return without immediately triggering a second refresh.
+function scheduleWallpaper() {
+  clearTimeout(wallpaperTimer);
+  const mins = Number(state.settings.wallpaperAutoMinutes) || 0;
+  if (document.hidden || state.wallpaperRuntime.loading || !isAutoApiWallpaper() || mins <= 0) return;
+  const due = lastWallpaperRefreshMs + mins * 60_000;
+  wallpaperTimer = setTimeout(() => refreshAutoWallpaper(), Math.max(0, due - Date.now()));
+}
 
+function setupAutoWallpaperRotation() {
   watch(
-    () => [state.settings.wallpaperId, state.settings.customWallpaperUrl],
+    [() => state.settings.wallpaperId, () => state.settings.customWallpaperUrl],
     () => {
-      const cur = isAutoApiWallpaper();
-      if (cur && resolveWallpaperEndpoint()) {
-        lastWallpaperRefreshMs = Date.now();
-        refreshAutoWallpaper(cur.feedKey, { silent: true }).catch(() => {});
-      }
-      scheduleNext();
+      wallpaperRequest?.abort();
+      clearTimeout(wallpaperTimer);
+      state.wallpaperRuntime.lastUpdatedAt = '';
+      if (isAutoApiWallpaper()) refreshAutoWallpaper();
     },
     { immediate: true }
   );
 
-  watch(() => state.settings.wallpaperAutoMinutes, scheduleNext);
-
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) return;
-    const cur = isAutoApiWallpaper();
-    const mins = Number(state.settings.wallpaperAutoMinutes) || 0;
-    if (cur && mins > 0 && resolveWallpaperEndpoint() && Date.now() - lastWallpaperRefreshMs >= mins * 60_000) {
-      lastWallpaperRefreshMs = Date.now();
-      refreshAutoWallpaper(cur.feedKey, { silent: true }).catch(() => {});
-    }
-  });
+  watch(() => state.settings.wallpaperAutoMinutes, scheduleWallpaper);
+  document.addEventListener('visibilitychange', scheduleWallpaper);
 }
 
 export async function refreshLiveWeather() {

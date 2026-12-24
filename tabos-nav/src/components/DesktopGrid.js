@@ -12,7 +12,6 @@ import {
   openAddModal,
   handleDesktopItemClick,
   moveItemToTrash,
-  isAutoApiWallpaper,
   refreshAutoWallpaper,
   savePages,
   notify
@@ -32,6 +31,18 @@ import {
 
 import { MacDialog, bookmarkUrl } from './Dialogs.js';
 import { MacSymbol } from './MacSymbol.js';
+
+const workspaceSymbols = {
+  home: 'display', personal: 'bookmark', dev: 'code', design: 'brush', media: 'play'
+};
+const sectionSymbols = {
+  chat: 'sparkles', mail: 'mail', documents: 'folder', finance: 'chart',
+  library: 'book', daily: 'location', charity: 'heart', api: 'cloud',
+  coding: 'code', forums: 'chat', news: 'notes', software: 'download', network: 'wifi',
+  generation: 'sparkles', canvas: 'brush', publishing: 'compose', slides: 'display',
+  images: 'photos', icons: 'text', wallpaper: 'display', music: 'music',
+  video: 'play', voice: 'sound', courses: 'book'
+};
 
 export const DesktopGrid = {
   components: {
@@ -74,7 +85,25 @@ export const DesktopGrid = {
       state.pages.find((p) => p.id === state.currentPageId) || state.pages[0]
     );
 
-    const groupedSections = computed(() => groupPageItems(currentPage.value));
+    const groupedSections = computed(() => groupPageItems(currentPage.value).map(group => ({
+      ...group,
+      slots: group.items.reduce((sum, item) => sum + (item.w || 1), 0)
+    })));
+    const showCards = computed(() => state.settings.desktopMode === 'tabs');
+    const directoryNav = ref(null);
+
+    async function selectPage(id) {
+      state.currentPageId = id;
+      await nextTick();
+      directoryNav.value?.querySelector('[aria-current="page"]')?.focus({ preventScroll: true });
+    }
+
+    function itemDetail(item) {
+      if (item.kind === 'folder') return (item.children?.length || 0) + ' 个项目';
+      if (!item.url) return '应用程序';
+      try { return new URL(item.url).hostname.replace(/^www\./, ''); }
+      catch { return '网站'; }
+    }
 
     function tileGridStyle(item) {
       const w = item.w || 1;
@@ -200,6 +229,7 @@ export const DesktopGrid = {
       state,
       currentPage,
       groupedSections,
+      workspaceSymbols, sectionSymbols, directoryNav, selectPage, showCards, itemDetail,
       showFolderAdd,
       folderNewTitle,
       folderNewUrl,
@@ -219,7 +249,6 @@ export const DesktopGrid = {
       addBookmarkToActiveFolder,
       onFolderChildClick,
       openExternal,
-      isAutoApiWallpaper,
       refreshAutoWallpaper,
       openApp
     };
@@ -290,63 +319,80 @@ export const DesktopGrid = {
         </div>
       </div>
 
-      <!-- Desktop Mode: Directory Workspaces (自用 / 开发 / 设计 / 影音) grouped by category with title rows -->
-      <div v-else-if="state.settings.desktopMode === 'desktop'" class="directory-sections">
-        <section v-for="group in groupedSections" :key="group.id" class="directory-section">
-          <header class="directory-section-header">
-            <div class="directory-section-pill">
-              <span class="directory-section-dot" aria-hidden="true"></span>
-              <h3 class="directory-section-title">{{ group.title }}</h3>
-              <span class="directory-section-count">{{ group.items.length }}</span>
-            </div>
-            <span class="directory-section-line" aria-hidden="true"></span>
-          </header>
+      <!-- Shared directory for the icon and bookmark views. -->
+      <div v-else-if="currentPage.id !== 'home' && (showCards || state.settings.desktopMode === 'desktop')"
+        class="directory-sections liquid-glass" :class="{ 'show-cards': showCards }">
+        <aside class="directory-sidebar">
+          <nav ref="directoryNav" aria-label="工作区">
+            <h2>工作区</h2>
+            <button v-for="page in state.pages" :key="page.id"
+              :aria-current="currentPage.id === page.id ? 'page' : null"
+              @click="selectPage(page.id)">
+              <MacSymbol :name="workspaceSymbols[page.id] || 'folder'" :size="18" />
+              <span>{{ page.name }}</span>
+              <span v-if="page.id !== 'home'" class="directory-count" aria-hidden="true">{{ page.items.length }}</span>
+            </button>
+          </nav>
+          <div class="directory-layout" role="group" aria-label="桌面显示方式">
+            <button :aria-pressed="!showCards" title="桌面模式" @click="state.settings.desktopMode = 'desktop'">
+              <MacSymbol name="grid" :size="14" />图标
+            </button>
+            <button :aria-pressed="showCards" title="标签模式" @click="state.settings.desktopMode = 'tabs'">
+              <MacSymbol name="rows" :size="15" />标签
+            </button>
+          </div>
+          <button class="directory-compact-view" :aria-label="showCards ? '切换到图标视图' : '切换到标签视图'"
+            @click="state.settings.desktopMode = showCards ? 'desktop' : 'tabs'">
+            <MacSymbol :name="showCards ? 'grid' : 'rows'" :size="19" />
+            {{ showCards ? '图标' : '标签' }}
+          </button>
+        </aside>
 
-          <div class="desk-grid is-directory">
-            <div
-              v-for="item in group.items"
-              :key="item.id"
-              class="desk-tile"
-              :title="item.title"
-              :class="{ 'is-jiggling': state.editJiggleMode }"
-              :style="tileGridStyle(item)"
-              draggable="true"
-              @dragstart="onDragStart($event, item)"
-              @dragover.prevent
-              @drop="onDropOnTile($event, item)"
-              @contextmenu="onTileContextMenu($event, item)"
-            >
-              <button
-                v-if="state.editJiggleMode && item.appId !== 'settings'"
-                class="tile-delete-btn"
-                @click.stop="moveItemToTrash(item)"
-                title="移入废纸篓"
-              >−</button>
-
-              <div class="tile-body">
-                <FolderWidget
-                  v-if="item.kind === 'folder'"
-                  :item="item"
-                  @click="handleDesktopItemClick(item)"
-                />
-                <component
-                  v-else
-                  :is="item.kind === 'link' ? 'a' : 'button'"
-                  class="app-icon-box"
+        <div class="directory-content" :aria-label="currentPage.name" role="region">
+          <section v-for="group in groupedSections" :key="group.id"
+            class="directory-section" :style="{ '--slots': group.slots }">
+            <h2 class="directory-section-title">
+              <MacSymbol :name="sectionSymbols[group.id] || 'folder'" :size="19" />
+              {{ group.title }}
+            </h2>
+            <div :class="showCards ? 'tabs-mode-grid' : 'desk-grid is-directory'">
+              <div v-for="item in group.items" :key="item.id"
+                class="desk-tile" :title="item.title"
+                :class="{ 'is-jiggling': state.editJiggleMode }"
+                :style="showCards ? null : tileGridStyle(item)"
+                draggable="true"
+                @dragstart="onDragStart($event, item)"
+                @dragover.prevent
+                @drop="onDropOnTile($event, item)"
+                @contextmenu="onTileContextMenu($event, item)">
+                <button v-if="state.editJiggleMode && item.appId !== 'settings'"
+                  class="tile-delete-btn" @click.stop="moveItemToTrash(item)"
+                  :aria-label="'移入废纸篓 ' + item.title">−</button>
+                <template v-if="!showCards && item.kind === 'folder'">
+                  <div class="tile-body">
+                    <FolderWidget :item="item" @click="handleDesktopItemClick(item)" />
+                  </div>
+                  <span class="tile-caption">{{ item.title }}</span>
+                </template>
+                <component v-else :is="item.kind === 'link' ? 'a' : 'button'"
+                  :class="showCards ? 'tab-mode-card' : 'app-icon-box'"
                   v-bind="item.kind === 'link' ? {href: state.editJiggleMode ? null : item.url, target: '_blank', rel: 'noopener noreferrer'} : {type: 'button'}"
-                  :aria-label="item.title"
-                  draggable="false"
-                  :style="state.settings.iconBgEnabled ? 'background:rgba(255,255,255,0.14);padding:5px;' : ''"
-                  @click="item.kind !== 'link' && handleDesktopItemClick(item)"
-                >
-                  <div v-html="resolveIconSvg(item)" style="width:100%;height:100%;"></div>
+                  :aria-label="item.title" draggable="false"
+                  @click="item.kind !== 'link' && handleDesktopItemClick(item)">
+                  <span class="directory-icon" :class="{ 'has-backing': state.settings.iconBgEnabled }"
+                    aria-hidden="true" v-html="resolveIconSvg(item)"></span>
+                  <span class="directory-label">
+                    <span class="tile-caption">{{ item.title }}</span>
+                    <span v-if="showCards" class="directory-detail">{{ itemDetail(item) }}</span>
+                  </span>
                 </component>
               </div>
-
-              <div class="tile-caption" :class="{ 'site-caption': item.kind === 'link' }">{{ item.title }}</div>
             </div>
-          </div>
-        </section>
+          </section>
+          <button v-if="!groupedSections.length" class="apple-btn" @click="openAddModal('bookmark')">
+            <MacSymbol name="plus" :size="15" />添加网址书签
+          </button>
+        </div>
       </div>
 
       <!-- Mode 2: Clean Bookmark Cards (标签模式) -->
@@ -367,38 +413,6 @@ export const DesktopGrid = {
             </div>
           </div>
         </button>
-      </div>
-
-      <div v-else-if="state.settings.desktopMode === 'tabs'" class="directory-sections">
-        <section v-for="group in groupedSections" :key="group.id" class="directory-section">
-          <header class="directory-section-header">
-            <div class="directory-section-pill">
-              <span class="directory-section-dot" aria-hidden="true"></span>
-              <h3 class="directory-section-title">{{ group.title }}</h3>
-              <span class="directory-section-count">{{ group.items.length }}</span>
-            </div>
-            <span class="directory-section-line" aria-hidden="true"></span>
-          </header>
-
-          <div class="tabs-mode-grid">
-            <button
-              v-for="item in group.items"
-              :key="item.id"
-              class="tab-mode-card liquid-glass"
-              :title="item.title"
-              @click="handleDesktopItemClick(item)"
-              @contextmenu="onTileContextMenu($event, item)"
-            >
-              <div class="tab-mode-icon" v-html="resolveIconSvg(item)"></div>
-              <div style="min-width:0;">
-                <div style="font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ item.title }}</div>
-                <div style="font-size:11.5px;color:var(--text-secondary);">
-                  {{ item.kind === 'folder' ? (item.children?.length + ' 个收纳项') : (item.url ? group.title + ' ↗' : '系统应用') }}
-                </div>
-              </div>
-            </button>
-          </div>
-        </section>
       </div>
 
       <!-- Mode 3: Minimal Mode (简洁模式 — clean wallpaper + clock + search only) -->
@@ -447,7 +461,7 @@ export const DesktopGrid = {
         <button class="menu-item" @click="openAddModal('folder')"><span>新建文件夹…</span></button>
         <div class="menu-divider"></div>
         <button class="menu-item" @click="state.contextMenu.visible=false; state.displayGridModal=true"><span>显示与网格…</span></button>
-        <button v-if="isAutoApiWallpaper()" class="menu-item" @click="state.contextMenu.visible=false; refreshAutoWallpaper(null, { silent: false })"><span>换一张随机壁纸</span></button>
+        <button class="menu-item" @click="state.contextMenu.visible=false; refreshAutoWallpaper(null, { silent: false })"><span>换一张随机壁纸</span></button>
         <button class="menu-item" @click="state.contextMenu.visible=false; openApp('wallpaper')"><span>更换壁纸…</span></button>
         <button class="menu-item" @click="state.contextMenu.visible=false; openApp('taskmgr')"><span>任务管理器</span></button>
         <button class="menu-item" @click="toggleFullscreen"><span>全屏显示</span></button>

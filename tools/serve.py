@@ -16,6 +16,7 @@ url_file = root / 'tools' / '.serve-url'
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     left = None  # bytes still to send for a range reply
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map, '.webp': 'image/webp'}
 
     def end_headers(self):
         self.send_header('Cache-Control', 'no-cache')
@@ -26,6 +27,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def send_head(self):
         spec = self.headers.get('Range', '')
         path = self.translate_path(self.path)
+        # Local previews (including --lan) must not serve private deployment data.
+        resolved = pathlib.Path(path).resolve()
+        if not resolved.is_relative_to(root) or resolved.is_relative_to(root / 'backend') or resolved.is_relative_to(root / '.git'):
+            self.send_error(404)
+            return None
         if not spec.startswith('bytes=') or not os.path.isfile(path):
             return super().send_head()
         first, _, last = spec[6:].split(',')[0].strip().partition('-')
