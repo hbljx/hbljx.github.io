@@ -369,7 +369,10 @@ export const DesktopGrid = {
 
         <div class="nav-body">
           <header class="nav-toolbar" @focusin="resetSwipe">
-            <h1>{{ frame.classic ? '完整桌面' : frame.page.id === 'home' ? '首页' : frame.page.name }}</h1>
+            <h1>
+              <span>{{ frame.classic ? (mobile ? 'Li+ 导航' : '完整桌面') : frame.page.id === 'home' ? '首页' : frame.page.name }}</span>
+              <small v-if="mobile && frame.classic" class="ios-home-badge">iOS 27.2</small>
+            </h1>
             <HeroClockSearch :preview="!!frame.shift" />
             <div class="toolbar-actions">
               <button v-if="state.editJiggleMode" class="apple-btn done-edit" @click="state.editJiggleMode=false">完成</button>

@@ -1,7 +1,10 @@
 import { ref, computed, watch } from '../../vendor/vue.esm-browser.prod.js';
 import {
   state,
+  IOS_VERSION,
+  MACOS_VERSION,
   openApp,
+  switchSiteStyle,
   currentTrack,
   currentLyricLine,
   togglePlayMusic,
@@ -124,12 +127,31 @@ export const SystemOverlays = {
       notify('已添加到' + (curPage.id === 'home' ? '首页' : curPage.name), title);
     }
 
+    function enter3DWorld() {
+      state.showControlCenter = false;
+      try {
+        if (window.parent && window.parent !== window) {
+          window.top.location.href = new URL('?view=3d', window.parent.location.href).href;
+          return;
+        }
+      } catch {}
+      window.location.href = new URL('../?view=3d', window.location.href).href;
+    }
+
+    function unlockToCamera() {
+      unlock();
+      openApp('camera');
+    }
+
     return {
-      state, bookmark, canSubmit, dismissGuide, controlCenter, closeControls, dismissToast,
+      state, IOS_VERSION, MACOS_VERSION, bookmark, canSubmit, dismissGuide, controlCenter, closeControls, dismissToast,
       modifier, toggleEditing, destinationName,
       resolveIconSvg,
       lockDialog,
       unlock,
+      unlockToCamera,
+      enter3DWorld,
+      switchSiteStyle,
       lockTime,
       lockDate,
       previewCustomSvg,
@@ -146,6 +168,10 @@ export const SystemOverlays = {
     <ConfirmationDialog />
     <section v-if="state.showControlCenter" id="control-center" ref="controlCenter"
       class="menu-dropdown-glass control-center" aria-label="控制中心" @click.stop @keydown.esc.stop.prevent="closeControls">
+      <div class="cc-header">
+        <span>{{ state.isMobile ? 'iOS ' + IOS_VERSION + ' 控制中心' : 'macOS ' + MACOS_VERSION + ' 控制中心' }}</span>
+        <small>{{ state.networkOnline ? 'Wi-Fi 已连接' : '离线模式' }}</small>
+      </div>
       <button class="cc-toggle" :aria-pressed="state.appearance.dark" @click="state.settings.theme = state.appearance.dark ? 'light' : 'dark'">
         <span class="cc-symbol"><MacSymbol :name="state.appearance.dark ? 'night' : 'sun'" :size="20" /></span>
         <span>深色模式<small>{{ state.settings.theme === 'auto' ? '跟随系统' : state.appearance.dark ? '已开启' : '已关闭' }}</small></span>
@@ -175,6 +201,26 @@ export const SystemOverlays = {
         <MacSymbol name="sound" :size="18" />
         <input type="range" v-slider min="0" max="100" v-model.number="state.settings.soundVolume" />
       </label>
+      <div v-if="state.isMobile" class="cc-ios-actions" role="group" aria-label="iOS 快捷操作">
+        <button type="button" class="cc-pill-btn" :aria-pressed="state.editJiggleMode" @click="toggleEditing(); state.showControlCenter=false">
+          <MacSymbol name="grid" :size="16" /><span>{{ state.editJiggleMode ? '完成整理' : '编辑主屏' }}</span>
+        </button>
+        <button type="button" class="cc-pill-btn" @click="state.showControlCenter=false; openApp('lockscreen')">
+          <MacSymbol name="lock" :size="16" /><span>锁定屏幕</span>
+        </button>
+        <button type="button" class="cc-pill-btn" @click="state.showControlCenter=false; openApp('settings', { settingsTab: 'about' })">
+          <MacSymbol name="info" :size="16" /><span>关于本机</span>
+        </button>
+        <button type="button" class="cc-pill-btn" @click="state.showControlCenter=false; switchSiteStyle('craft')">
+          <MacSymbol name="home" :size="16" /><span>像素风格</span>
+        </button>
+        <button type="button" class="cc-pill-btn" @click="state.showControlCenter=false; switchSiteStyle('business')">
+          <MacSymbol name="globe" :size="16" /><span>商务风格</span>
+        </button>
+        <button type="button" class="cc-pill-btn" @click="enter3DWorld">
+          <MacSymbol name="sparkles" :size="16" /><span>3D 世界</span>
+        </button>
+      </div>
     </section>
 
     <div v-if="state.music.showDesktopLyrics" class="desktop-lyrics menu-dropdown-glass" @click.stop>
@@ -236,24 +282,33 @@ export const SystemOverlays = {
         <li>拖动图标可调整顺序。用鼠标右键或在手机上长按图标，可打开操作菜单。手机上先点「整理图标」，再拖动排序。</li>
         <li>在「设置 → 显示与亮度」中调整液态玻璃效果。</li>
       </ol>
-      <p v-else class="dialog-message">Li+ 导航是一个液态玻璃风格的网页桌面。桌面布局、个性化设置和备忘录保存在当前浏览器中。</p>
+      <p v-else class="dialog-message">Li+ 导航采用 Apple Liquid Glass 液态玻璃设计语言：电脑端呈现 macOS {{ MACOS_VERSION }} 桌面体验，手机端呈现 iOS {{ IOS_VERSION }} 灵动岛与液态胶囊体验。所有布局、个性化设置和备忘录均保存在当前浏览器中。</p>
       <div class="dialog-actions"><button class="apple-btn" autofocus @click="dismissGuide">我知道了</button></div>
     </MacDialog>
 
-    <dialog v-if="state.isScreenLocked" ref="lockDialog" class="lock-screen" aria-label="Li+ 导航网页已锁定"
+    <dialog v-if="state.isScreenLocked" ref="lockDialog" class="lock-screen" :class="{ 'is-ios-lock': state.isMobile }" aria-label="Li+ 导航网页已锁定"
       @cancel.prevent @keydown.stop @contextmenu.stop.prevent @click.stop>
       <div class="lock-backdrop" aria-hidden="true"></div>
       <div class="lock-clock">
+        <div class="lock-os-pill">{{ state.isMobile ? 'iOS ' + IOS_VERSION : 'macOS ' + MACOS_VERSION }}</div>
         <div class="lock-date">{{ lockDate }}</div>
         <time class="lock-time" :datetime="lockTime.join(':')" :aria-label="lockTime.join(':')">
           <span v-for="(value, index) in lockTime" :key="index" class="flip-card" aria-hidden="true"
             :hidden="index === 2">{{ index === 1 ? ':' : '' }}{{ value }}</span>
         </time>
       </div>
-      <button type="button" class="lock-unlock" autofocus @click="unlock">
-        <span class="unlock-symbol"><MacSymbol name="lock" :size="24" /></span>
-        <span>解锁进入</span>
-      </button>
+      <div class="lock-bottom-bar">
+        <button v-if="state.isMobile" type="button" class="lock-corner-btn" aria-label="切换夜览护眼" :aria-pressed="state.settings.eyeCare" @click="state.settings.eyeCare = !state.settings.eyeCare">
+          <MacSymbol name="sun" :size="21" />
+        </button>
+        <button type="button" class="lock-unlock" autofocus @click="unlock">
+          <span class="unlock-symbol"><MacSymbol name="lock" :size="24" /></span>
+          <span>解锁进入</span>
+        </button>
+        <button v-if="state.isMobile" type="button" class="lock-corner-btn" aria-label="打开相机" @click="unlockToCamera">
+          <MacSymbol name="camera" :size="21" />
+        </button>
+      </div>
     </dialog>
 
     <div class="toast-stack" aria-live="polite">

@@ -176,9 +176,9 @@ export const PRESET_WALLPAPERS = [
     url: 'https://ios.25pan.com/wallpaper/MacOSBright%20Mode%20-%20Mint%20Green.png',
     fallbackUrl: VINTAGE_POSTER_SVG
   },
-  { id: 'macos-sequoia', title: 'macOS Sequoia 晨曦', category: '风景', type: 'static', url: SEQUOIA_SUNRISE_SVG },
-  { id: 'macos-sonoma', title: 'macOS Sonoma 海岸', category: '风景', type: 'static', url: SONOMA_HORIZON_SVG },
-  { id: 'ios26-liquid', title: 'iOS 26 液态流光', category: '分区', type: 'static', url: IOS26_LIQUID_SVG },
+  { id: 'macos-sequoia', title: 'macOS 27.3 晨曦', category: '风景', type: 'static', url: SEQUOIA_SUNRISE_SVG },
+  { id: 'macos-sonoma', title: 'macOS 27.3 海岸', category: '风景', type: 'static', url: SONOMA_HORIZON_SVG },
+  { id: 'ios26-liquid', title: 'iOS 27.2 液态流光', category: '分区', type: 'static', url: IOS26_LIQUID_SVG },
   { id: 'ink-shanshui', title: '东方水墨丹青', category: '风景', type: 'static', url: SHANSHUI_INK_SVG },
   { id: 'titanium-dark', title: '暗夜钛金深空', category: '分区', type: 'static', url: TITANIUM_DARK_SVG },
   { id: 'dyn-aurora', title: '极光流体 (动态)', category: '双屏', type: 'dynamic', dynamicMode: 'aurora', url: IOS26_LIQUID_SVG },
@@ -398,10 +398,10 @@ export const DEFAULT_MESSAGES = [
     color: '#0a84ff',
     time: '14:52',
     messages: [
-      { from: 'Mac OS 助手', time: '14:20', text: '欢迎来到 Mac OS 苹果液态玻璃桌面系统！' },
-      { from: '极客玩家 A', time: '14:35', text: '顶部灵动岛左键能切桌面分页，右键还能展开 6 合 1 概览面板，太丝滑了！' },
-      { from: '设计师小林', time: '14:42', text: '在「设置 → 显示与亮度 → 玻璃」里调光学折射强度和高光，毛玻璃质感绝了。' },
-      { from: 'Mac OS 助手', time: '14:52', text: '小贴士：右键桌面空白处可新建书签或文件夹，右键任意图标还可以实时切换 1x1 / 2x1 / 2x2 尺寸哦！' }
+      { from: 'Apple 液璃助手', time: '14:20', text: '欢迎来到 macOS 27.3 / iOS 27.2 苹果液态玻璃双端导航系统！' },
+      { from: '极客玩家 A', time: '14:35', text: '电脑端是原汁原味的 macOS 27.3 液态玻璃桌面，手机打开自动切换为 iOS 27.2 灵动岛与液态胶囊导航！' },
+      { from: '设计师小林', time: '14:42', text: '在「设置 → 显示与亮度 → 液态玻璃」里调光学折射强度和高光，毛玻璃边缘折射质感绝了。' },
+      { from: 'Apple 液璃助手', time: '14:52', text: '小贴士：右键或长按图标可打开快捷菜单，还能新建书签、文件夹或自由切换小组件尺寸！' }
     ]
   },
   {
@@ -411,7 +411,7 @@ export const DEFAULT_MESSAGES = [
     color: '#30d158',
     time: '今天',
     messages: [
-      { from: '系统更新', time: '10:00', text: 'Mac OS 1.0.6 (Build 2026.06.06.1057) 本地增强版已就绪。' },
+      { from: '系统更新', time: '10:00', text: 'macOS 27.3 (桌面端) 与 iOS 27.2 (手机端) 液态玻璃系统已就绪。' },
       { from: '功能亮点', time: '10:01', text: '全部数据基于浏览器 IndexedDB 本地持久化，无需外网服务器即可离线保存笔记、待办、录音、拍照与自定义图标。' },
       { from: '快捷指令', time: '10:02', text: '按下 Ctrl/⌘ + Shift + K 可随时唤醒顶部灵动岛 AI 助手控制系统。' }
     ]
@@ -424,10 +424,10 @@ export const DEFAULT_EMAILS = [
     folder: 'inbox',
     starred: true,
     unread: true,
-    from: 'Mac OS 团队 <hello@macos.local>',
-    subject: '欢迎使用 Mac OS 1.0.6 苹果风格云桌面导航',
+    from: 'Li+ 导航团队 <hello@macos.local>',
+    subject: '欢迎使用 macOS 27.3 / iOS 27.2 苹果液态玻璃导航',
     date: '14:30',
-    body: '你好！\n\n欢迎使用 Mac OS 液态玻璃桌面。左右拖动桌面即可切换工作区，查看你的常用网址。\n\n• 点击「商店」可一键获取新网站到桌面\n• 右键桌面空白处可自定义添加任意网址书签或文件夹\n• 所有个人数据均安全存储在本地浏览器 IndexedDB 中。'
+    body: '你好！\n\n欢迎使用 Li+ 液态玻璃导航。电脑端呈现 macOS 27.3 桌面体验，手机端呈现 iOS 27.2 灵动岛与液态胶囊导航体验。左右轻扫或拖动即可切换工作区，查看你的常用网址。\n\n• 点击「商店」可一键获取新网站到主屏\n• 右键空白处或点击「＋」可自定义添加网址书签与文件夹\n• 所有个人数据均安全存储在本地浏览器 IndexedDB 中。'
   },
   {
     id: 'em-2',

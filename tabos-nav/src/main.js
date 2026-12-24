@@ -236,6 +236,9 @@ const App = {
 
       <!-- Control Center, Lock Screen, Modals & Toasts -->
       <SystemOverlays />
+
+      <!-- iOS 27.2 Home Indicator Bar (mobile only) -->
+      <div class="ios-home-indicator" aria-hidden="true"></div>
     </div>
   `
 };

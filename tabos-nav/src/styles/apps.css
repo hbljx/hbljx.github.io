@@ -682,14 +682,14 @@ html[data-theme="light"] .widget-calendar { --calendar-red: #d92d28; }
   top: clamp(0px, var(--win-y) - var(--app-window-viewport-top), 100% - var(--win-h));
   width: min(100%, var(--win-w));
   height: min(100%, var(--win-h));
-  border-radius: 20px;
+  border-radius: 22px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   pointer-events: auto;
   font-size: 13px;
   background: var(--surface-window);
-  background: color-mix(in srgb, var(--surface-window) 68%, var(--surface-window-solid));
+  background: color-mix(in srgb, var(--surface-window) 72%, var(--surface-window-solid));
 }
 
 .app-window:not(.is-active) {
@@ -726,6 +726,7 @@ html[data-theme="light"] .widget-calendar { --calendar-red: #d92d28; }
   justify-self: start;
   display: flex;
   align-items: center;
+  gap: 2px;
 }
 
 .tl-btn {
@@ -809,8 +810,6 @@ html[data-theme="light"] .widget-calendar { --calendar-red: #d92d28; }
   width: 215px;
   flex-shrink: 0;
   background: var(--surface-sidebar);
-  -webkit-backdrop-filter: blur(var(--blur-sidebar-radius));
-  backdrop-filter: blur(var(--blur-sidebar-radius));
   padding: 12px 10px;
   display: flex;
   flex-direction: column;

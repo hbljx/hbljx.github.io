@@ -15,6 +15,9 @@ import {
   DEFAULT_EMAILS
 } from '../data/defaults.js';
 
+export const MACOS_VERSION = '27.3';
+export const IOS_VERSION = '27.2';
+
 export const APP_META = {
   settings: { title: '设置', width: 780, height: 650, iconKey: 'settings' },
   music: { title: '音乐', width: 1020, height: 660, iconKey: 'music' },
@@ -55,6 +58,7 @@ export const state = reactive({
 
   // Browser state is transient. Keep system preferences out of saved settings.
   networkOnline: typeof navigator === 'undefined' || navigator.onLine !== false,
+  isMobile: typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches,
   appearance: { dark: false, reducedTransparency: false, reducedMotion: false, increasedContrast: false },
 
   /* Settings & Visual Parameters */
@@ -83,19 +87,20 @@ export const state = reactive({
     genieDuration: 320,
 
     /* Fine-grained Liquid Glass Sliders (default values) */
-    windowOpacity: 0.65,
-    sidebarOpacity: 0.65,
-    dialogOpacity: 0.9,
-    menuOpacity: 0.65,
-    dockOpacity: 0.5,
-    windowBlur: 20,
-    sidebarBlur: 40,
-    dockBlur: 2,
-    folderBlur: 3,
-    searchBlur: 3,
+    windowOpacity: 0.68,
+    sidebarOpacity: 0.62,
+    dialogOpacity: 0.88,
+    menuOpacity: 0.72,
+    dockOpacity: 0.52,
+    windowBlur: 26,
+    sidebarBlur: 42,
+    dockBlur: 18,
+    folderBlur: 14,
+    searchBlur: 18,
     refractionStrength: 24,
-    glassSaturation: 135,
-    glassHighlight: 0.46,
+    glassSaturation: 155,
+    glassHighlight: 0.54,
+    glassV27Migrated: true,
 
     /* Wallpaper */
     wallpaperId: 'auto-scenery',
@@ -227,14 +232,22 @@ export function notify(title, message = '', type = 'info', action = null) {
    CSS Variable Synchronizer
    ========================================================================== */
 let preferences;
+let parentDarkQuery;
 
 function watchSystemPreferences() {
   preferences = {
     dark: window.matchMedia('(prefers-color-scheme: dark)'),
+    mobile: window.matchMedia('(max-width: 760px)'),
     reducedTransparency: window.matchMedia('(prefers-reduced-transparency: reduce)'),
     reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)'),
     increasedContrast: window.matchMedia('(prefers-contrast: more)')
   };
+  try {
+    if (window.parent && window.parent !== window && window.parent.location.origin === window.location.origin) {
+      parentDarkQuery = window.parent.matchMedia('(prefers-color-scheme: dark)');
+      parentDarkQuery.addEventListener('change', syncSettingsToDOM);
+    }
+  } catch {}
   const updateNetwork = () => { state.networkOnline = navigator.onLine !== false; };
   window.addEventListener('online', updateNetwork);
   window.addEventListener('offline', updateNetwork);
@@ -286,15 +299,20 @@ export function syncSettingsToDOM() {
   const s = state.settings;
   const html = document.documentElement;
   const appearance = state.appearance;
-  appearance.dark = s.theme === 'auto' ? preferences.dark.matches : s.theme === 'dark';
+  const prefersDark = parentDarkQuery ? parentDarkQuery.matches : preferences.dark.matches;
+  state.isMobile = preferences.mobile.matches;
+  appearance.dark = s.theme === 'auto' ? prefersDark : s.theme === 'dark';
   appearance.reducedTransparency = preferences.reducedTransparency.matches;
   appearance.reducedMotion = preferences.reducedMotion.matches;
   appearance.increasedContrast = preferences.increasedContrast.matches;
   const opaque = s.glassDisabled || appearance.reducedTransparency;
   const highContrast = s.highContrast || appearance.increasedContrast;
   const refractive = !opaque && s.liquidGlass === 'refractive';
+  const osLabel = state.isMobile ? `iOS ${IOS_VERSION}` : `macOS ${MACOS_VERSION}`;
   html.setAttribute('data-theme', appearance.dark ? 'dark' : 'light');
   html.classList.toggle('dark', appearance.dark);
+  html.setAttribute('data-device', state.isMobile ? 'ios' : 'mac');
+  html.setAttribute('data-os-version', osLabel);
   html.setAttribute('data-window-style', s.windowStyle);
   html.setAttribute('data-liquid-glass', refractive ? 'refractive' : 'standard');
   html.setAttribute('data-glass-disabled', String(opaque));
@@ -302,6 +320,13 @@ export function syncSettingsToDOM() {
   html.setAttribute('data-color-mode', s.colorMode);
   html.setAttribute('data-cursor', s.cursorStyle);
   html.setAttribute('data-reduce-motion', String(s.reduceMotion || appearance.reducedMotion));
+  document.title = `${osLabel} · 液态玻璃导航`;
+  try {
+    if (window.parent && window.parent !== window &&
+        window.parent.document.documentElement.dataset.siteStyle === 'liquid') {
+      window.parent.document.title = document.title;
+    }
+  } catch {}
 
   const fontMap = {
     system: 'var(--font-family-system)',
@@ -702,6 +727,15 @@ export async function initTabOSStore() {
     if (!Number.isFinite(savedSettings.glassTint)) {
       savedSettings.glassTint = savedSettings.glassStyle === 'tinted' ? 100 : 25;
     }
+    if (!savedSettings.glassV27Migrated) {
+      if (savedSettings.dockBlur === 2) savedSettings.dockBlur = 18;
+      if (savedSettings.searchBlur === 3) savedSettings.searchBlur = 18;
+      if (savedSettings.folderBlur === 3) savedSettings.folderBlur = 14;
+      if (savedSettings.windowBlur === 20) savedSettings.windowBlur = 26;
+      if (savedSettings.glassSaturation === 135) savedSettings.glassSaturation = 155;
+      if (savedSettings.glassHighlight === 0.46) savedSettings.glassHighlight = 0.54;
+      savedSettings.glassV27Migrated = true;
+    }
     delete savedSettings.glassStyle;
     // Start on the full desktop even after a previous visit in favorites, list or minimal mode.
     delete savedSettings.classicHome;
@@ -735,8 +769,8 @@ export async function initTabOSStore() {
   if (manual) manual.name = 'Mac OS 系统架构说明.md';
   if (!state.files.length) {
     const seedFiles = [
-      { id: 'fl-1', name: 'Mac OS 系统架构说明.md', size: '4.2 KB', type: '文档', folder: 'disk', updatedAt: '2026-12-23 12:00', content: 'Vue 3 + IndexedDB + Apple Liquid Glass 桌面导航系统。' },
-      { id: 'fl-2', name: '个人常用书签备份.json', size: '12.8 KB', type: '数据', folder: 'favorites', updatedAt: '2026-12-22 19:40', content: '{"version":"1.0.6"}' },
+      { id: 'fl-1', name: 'Mac OS 系统架构说明.md', size: '4.2 KB', type: '文档', folder: 'disk', updatedAt: '2026-12-25 09:00', content: 'Vue 3 + IndexedDB + Apple Liquid Glass 双端导航系统（电脑端 macOS 27.3 / 手机端 iOS 27.2）。' },
+      { id: 'fl-2', name: '个人常用书签备份.json', size: '12.8 KB', type: '数据', folder: 'favorites', updatedAt: '2026-12-25 09:00', content: '{"macos":"27.3","ios":"27.2"}' },
       { id: 'fl-3', name: '厦门环岛路风景.svg', size: '28.5 KB', type: '图片', folder: 'disk', updatedAt: '2026-12-20 16:15', content: '' }
     ];
     state.files = seedFiles;

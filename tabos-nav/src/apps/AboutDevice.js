@@ -1,7 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowReactive, version } from '../../vendor/vue.esm-browser.prod.js';
 import { MacSymbol } from '../components/MacSymbol.js';
 import { getStorageQuotaInfo } from '../store/db.js';
-import { state } from '../store/state.js';
+import { IOS_VERSION, MACOS_VERSION, state } from '../store/state.js';
 import { readClientHints, readDeviceSystem } from './deviceSystem.js';
 import { readMediaDevices, watchDevicePermissions } from './devicePermissions.js';
 import {
@@ -258,7 +258,7 @@ export const AboutDevice = {
       else expanded.value.add(id);
     }
     const open = id => !!query.value || expanded.value.has(id);
-    return { state, info, name, subtitle, reload, refreshed, search, query, visible, open, allOpen, toggleAll, toggle, version };
+    return { state, IOS_VERSION, MACOS_VERSION, info, name, subtitle, reload, refreshed, search, query, visible, open, allOpen, toggleAll, toggle, version };
   },
   template: `
     <section class="about-device" aria-labelledby="about-heading">
@@ -273,11 +273,12 @@ export const AboutDevice = {
         </button>
       </div>
       <header v-if="!query" class="settings-about">
-        <div class="settings-monitor" :class="info.system.kind" aria-hidden="true">
+        <div class="settings-monitor" :class="state.isMobile ? 'phone' : info.system.kind" aria-hidden="true">
           <img v-if="preview" :src="preview" alt="" @error="$event.target.hidden = true" @load="$event.target.hidden = false" />
         </div>
         <h3 class="selectable-text">{{ name }}</h3>
         <p class="selectable-text">{{ subtitle }}</p>
+        <span class="about-os-badge">{{ state.isMobile ? 'iOS ' + IOS_VERSION + ' · Liquid Glass' : 'macOS ' + MACOS_VERSION + ' · Liquid Glass' }}</span>
       </header>
       <p v-if="!visible.length" role="status" class="system-empty">未找到匹配的本机信息</p>
       <section v-for="(section, index) in visible" :key="section.title" class="about-section">
@@ -314,15 +315,19 @@ export const AboutDevice = {
       <footer v-if="!query" class="about-footer">
         <p class="about-note"><MacSymbol name="lock" :size="13" />本机信息仅在此页面显示，不会上传。</p>
         <div class="about-list">
-          <div class="about-brand">
-            <strong>Mac OS</strong> 液态玻璃导航桌面
-            <span>版本 1.0.6</span>
+          <div v-if="state.isMobile" class="about-brand">
+            <strong>iOS</strong> {{ IOS_VERSION }} 液态玻璃导航系统
+            <span>版本 {{ IOS_VERSION }}</span>
           </div>
-          <div class="about-build about-note">构建版本 2026.06.06.1057 · Vue {{ version }}</div>
+          <div v-else class="about-brand">
+            <strong>Mac OS</strong> {{ MACOS_VERSION }} 液态玻璃导航桌面
+            <span>版本 {{ MACOS_VERSION }}</span>
+          </div>
+          <div class="about-build about-note">{{ state.isMobile ? '构建版本 27C65 (iOS ' + IOS_VERSION + ')' : '构建版本 27D52 (macOS ' + MACOS_VERSION + ')' }} · Apple Liquid Glass · Vue {{ version }}</div>
         </div>
         <div class="about-actions">
           <span class="about-note" role="status">{{ info.updated }} 更新</span>
-          <button class="apple-btn secondary" @click="$emit('reset')">恢复默认桌面图标布局</button>
+          <button class="apple-btn secondary" @click="$emit('reset')">{{ state.isMobile ? '恢复默认主屏幕布局' : '恢复默认桌面图标布局' }}</button>
         </div>
       </footer>
     </section>

@@ -5,6 +5,8 @@
 import { ref, computed, onMounted, watch } from '../../vendor/vue.esm-browser.prod.js';
 import {
   state,
+  IOS_VERSION,
+  MACOS_VERSION,
   notify,
   resetDesktopPages,
   isAutoApiWallpaper,
@@ -16,17 +18,17 @@ import { MacSymbol } from '../components/MacSymbol.js';
 import { DesktopLayoutOptions } from '../components/DesktopLayoutOptions.js';
 import { confirmAction } from '../components/Dialogs.js';
 
-const sections = [
+const buildSections = mobile => [
   { label: '个性化', items: [
     ['display', '显示与亮度', 'sun', '#e48719'],
     ['wallpaper', '壁纸与个性化', 'photos', '#159c85'],
-    ['desktop', '桌面与程序坞', 'display', '#3a80de'],
-    ['font', '字体与指针', 'text', '#727783']
+    ['desktop', mobile ? '主屏幕与布局' : '桌面与程序坞', 'display', '#3a80de'],
+    ['font', mobile ? '字体与外观' : '字体与指针', 'text', '#727783']
   ] },
   { label: '通用', items: [
     ['sound', '声音', 'sound', '#e34666'],
     ['wlan', '网络状态', 'globe', '#0878e5'],
-    ['guide', '桌面使用指南', 'book', '#7857cf'],
+    ['guide', mobile ? '系统使用指南' : '桌面使用指南', 'book', '#7857cf'],
     ['about', '关于本机', 'info', '#727783']
   ] }
 ];
@@ -107,17 +109,17 @@ export const SettingsApp = {
         confirmLabel: '重置', destructive: true
       })) return;
       Object.assign(state.settings, {
-        windowOpacity: 0.65,
-        sidebarOpacity: 0.65,
-        dockOpacity: 0.5,
-        windowBlur: 20,
-        sidebarBlur: 40,
-        dockBlur: 2,
-        folderBlur: 3,
-        searchBlur: 3,
+        windowOpacity: 0.68,
+        sidebarOpacity: 0.62,
+        dockOpacity: 0.52,
+        windowBlur: 26,
+        sidebarBlur: 42,
+        dockBlur: 18,
+        folderBlur: 14,
+        searchBlur: 18,
         refractionStrength: 24,
-        glassSaturation: 135,
-        glassHighlight: 0.46,
+        glassSaturation: 155,
+        glassHighlight: 0.54,
         glassDisabled: false,
         glassTint: 25,
         liquidGlass: 'refractive'
@@ -135,8 +137,11 @@ export const SettingsApp = {
       notify('桌面布局已恢复', '已还原默认工作区和桌面图标');
     }
 
+    const sections = computed(() => buildSections(state.isMobile));
     return {
       state,
+      IOS_VERSION,
+      MACOS_VERSION,
       tab,
       sidebar,
       displaySubTab,
@@ -144,7 +149,7 @@ export const SettingsApp = {
       opaque: computed(() => state.settings.glassDisabled || state.appearance.reducedTransparency),
       PRESET_WALLPAPERS,
       sections,
-      sectionTitle: computed(() => sections.flatMap(group => group.items).find(([id]) => id === tab.value)?.[1]),
+      sectionTitle: computed(() => sections.value.flatMap(group => group.items).find(([id]) => id === tab.value)?.[1]),
       preview: computed(() => {
         if (state.settings.customWallpaperUrl) return state.settings.customWallpaperUrl;
         const wp = PRESET_WALLPAPERS.find((w) => w.id === state.settings.wallpaperId);
@@ -164,7 +169,7 @@ export const SettingsApp = {
       <aside class="app-sidebar" ref="sidebar">
         <button class="settings-profile" @click="tab = 'about'">
           <span class="system-avatar" aria-hidden="true">{{ state.user.username[0] }}</span>
-          <span><strong>{{ state.user.username }}</strong><small>本地桌面</small></span>
+          <span><strong>{{ state.user.username }}</strong><small>{{ state.isMobile ? 'iPhone · iOS ' + IOS_VERSION : 'Mac · macOS ' + MACOS_VERSION }}</small></span>
         </button>
         <template v-for="group in sections" :key="group.label">
           <div class="sidebar-group-title">{{ group.label }}</div>

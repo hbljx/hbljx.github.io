@@ -326,7 +326,7 @@ export const CameraApp = {
         ctx.fillRect(0, 0, 640, 480);
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 28px sans-serif';
-        ctx.fillText(`Mac OS 艺术快门 · ${new Date().toLocaleTimeString('zh-CN')}`, 80, 250);
+        ctx.fillText(`${state.isMobile ? 'iOS 27.2' : 'macOS 27.3'} 艺术快门 · ${new Date().toLocaleTimeString('zh-CN')}`, 68, 250);
       }
       const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
       const ph = {

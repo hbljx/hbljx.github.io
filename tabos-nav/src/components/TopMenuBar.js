@@ -60,6 +60,11 @@ export const TopMenuBar = {
       return `${month}月${day}日${week}  ${String(h).padStart(2, '0')}:${m}`;
     });
 
+    const formattedIosTime = computed(() => {
+      const d = state.now;
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    });
+
     const homeAction = computed(() => ({
       label: state.settings.classicHome ? '返回常用网站首页' : '显示完整桌面',
       action: () => showHome(!state.settings.classicHome)
@@ -77,8 +82,8 @@ export const TopMenuBar = {
           { label: '添加书签…', compact: true, action: () => openAddModal('bookmark') },
           { label: '新建文件夹…', compact: true, action: () => openAddModal('folder') },
           { label: '显示与网格…', compact: true, action: () => { state.displayGridModal = true; } },
-          { label: state.editJiggleMode ? '完成图标整理' : '整理图标', action: toggleEditing },
-          { label: '锁定网页', action: () => openApp('lockscreen') },
+          { label: state.editJiggleMode ? '完成图标整理' : (state.isMobile ? '编辑主屏幕' : '整理图标'), action: toggleEditing },
+          { label: state.isMobile ? '锁定屏幕' : '锁定网页', action: () => openApp('lockscreen') },
           { divider: true },
           { label: '进入 3D 世界 ↗', action: enter3DWorld },
           { label: '切换为像素风格', action: () => switchSiteStyle('craft') },
@@ -251,6 +256,7 @@ export const TopMenuBar = {
       state,
       activeAppTitle,
       formattedTopDateTime,
+      formattedIosTime,
       menuConfigs, menuLeft, dropdown, keyMenu, searchOpen,
       toggleMenu,
       runMenuItem,
@@ -262,10 +268,11 @@ export const TopMenuBar = {
     };
   },
   template: `
-    <header class="top-menubar" @click.stop @keydown="keyMenu">
+    <header class="top-menubar" :class="{ 'is-ios-statusbar': state.isMobile }" @click.stop @keydown="keyMenu">
       <div class="menubar-left">
-        <button class="menubar-btn" style="padding:0 6px;" :class="{ 'is-active': state.activeTopMenu === 'system' }" aria-haspopup="true" :aria-expanded="state.activeTopMenu === 'system'" @click="toggleMenu('system', $event)" @pointerenter="$event.pointerType === 'mouse' && state.activeTopMenu && state.activeTopMenu !== 'system' && toggleMenu('system', $event)" title="苹果菜单">
-          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+        <button class="menubar-btn menubar-apple-btn" :class="{ 'is-active': state.activeTopMenu === 'system' }" aria-haspopup="true" :aria-expanded="state.activeTopMenu === 'system'" @click="toggleMenu('system', $event)" @pointerenter="$event.pointerType === 'mouse' && state.activeTopMenu && state.activeTopMenu !== 'system' && toggleMenu('system', $event)" :title="state.isMobile ? 'iOS 27.2 快捷菜单' : '苹果菜单'">
+          <span v-if="state.isMobile" class="ios-status-time">{{ formattedIosTime }}</span>
+          <svg v-else viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
             <path fill="currentColor" d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M13 3.5c.73-.83 1.94-1.46 2.94-1.5.13 1.17-.34 2.35-1.04 3.19-.69.85-1.83 1.51-2.95 1.42-.15-1.15.41-2.35 1.05-3.11z"/>
           </svg>
         </button>
@@ -278,9 +285,14 @@ export const TopMenuBar = {
       </div>
 
       <div class="menubar-right">
+        <button class="menubar-btn menubar-status-extra" @click="openApp('settings', { settingsTab: 'wlan' })"
+          :title="state.networkOnline ? '无线局域网：在线' : '无线局域网：离线'"
+          :class="{ 'is-offline': !state.networkOnline }">
+          <MacSymbol name="wifi" :size="15" />
+        </button>
         <button class="menubar-btn menubar-status-extra" @click="toggleOverview" title="桌面总览"
           :aria-expanded="state.islandMode === 'overview'" :class="{ 'is-active': state.islandMode === 'overview' }">
-          <MacSymbol name="grid" :size="16" />
+          <MacSymbol name="grid" :size="15" />
         </button>
         <button class="menubar-btn" @click="focusSearch" :title="'搜索 (' + searchKey + ')'">
           <svg width="14" height="14" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
@@ -295,8 +307,26 @@ export const TopMenuBar = {
           </svg>
         </button>
 
-        <button class="menubar-btn menubar-control-center" :class="{ 'is-active': state.showControlCenter }" @click="toggleControlCenter" title="控制中心" :aria-expanded="state.showControlCenter" aria-controls="control-center">
-          <svg viewBox="0 0 18 13" width="16" height="12" aria-hidden="true">
+        <button class="menubar-btn menubar-control-center" :class="{ 'is-active': state.showControlCenter }" @click="toggleControlCenter" title="控制中心" aria-label="控制中心" :aria-expanded="state.showControlCenter" aria-controls="control-center">
+          <span v-if="state.isMobile" class="ios-status-cluster" aria-hidden="true">
+            <svg class="ios-signal" width="16" height="11" viewBox="0 0 17 11" fill="currentColor">
+              <rect x="0.5" y="7.2" width="2.7" height="3.3" rx="0.9"/>
+              <rect x="4.7" y="5.1" width="2.7" height="5.4" rx="0.9"/>
+              <rect x="8.9" y="2.8" width="2.7" height="7.7" rx="0.9"/>
+              <rect x="13.1" y="0.5" width="2.7" height="10" rx="0.9"/>
+            </svg>
+            <svg class="ios-wifi" :class="{ 'is-offline': !state.networkOnline }" width="15" height="11" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round">
+              <path d="M1.4 4.1a10.4 10.4 0 0 1 13.2 0"/>
+              <path d="M3.9 6.9a6.7 6.7 0 0 1 8.2 0"/>
+              <circle cx="8" cy="10" r="1.15" fill="currentColor" stroke="none"/>
+            </svg>
+            <svg class="ios-battery" width="24" height="12" viewBox="0 0 25 12" fill="none">
+              <rect x="0.75" y="1" width="20.5" height="10" rx="3.2" stroke="currentColor" stroke-opacity="0.45" stroke-width="1.1"/>
+              <rect x="2.3" y="2.55" width="16.4" height="6.9" rx="1.8" fill="currentColor"/>
+              <path d="M22.6 4.2a1.6 1.6 0 0 1 0 3.6Z" fill="currentColor" fill-opacity="0.5"/>
+            </svg>
+          </span>
+          <svg v-else viewBox="0 0 18 13" width="16" height="12" aria-hidden="true">
             <path fill="currentColor" fill-rule="evenodd" d="M2.8 0.4h12.4a2.6 2.6 0 1 1 0 5.2H2.8a2.6 2.6 0 1 1 0-5.2ZM3.5 3a1.8 1.8 0 1 0 3.6 0 1.8 1.8 0 1 0-3.6 0ZM2.8 7.4h12.4a2.6 2.6 0 1 1 0 5.2H2.8a2.6 2.6 0 1 1 0-5.2ZM10.9 10a1.8 1.8 0 1 0 3.6 0 1.8 1.8 0 1 0-3.6 0Z"/>
           </svg>
         </button>

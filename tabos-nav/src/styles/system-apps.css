@@ -97,6 +97,16 @@
 
 .settings-about h3 { font-size: 22px; letter-spacing: -.025em; font-weight: 650; }
 .settings-about p { color: var(--text-secondary); font-size: 13px; }
+.about-os-badge {
+  margin-top: 8px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--about-blue);
+  background: color-mix(in srgb, var(--accent-blue) 14%, var(--surface-card));
+  border: 1px solid color-mix(in srgb, var(--accent-blue) 32%, var(--border-subtle));
+}
 .settings-monitor {
   position: relative;
   width: 134px;
@@ -130,15 +140,16 @@
   border-radius: 9px;
   border-width: 3px;
 }
-.settings-monitor.phone { width: 47px; border-radius: 11px; }
-.settings-monitor:is(.phone,.tablet) img { border-radius: 6px; }
+.settings-monitor.phone { width: 52px; height: 102px; border-radius: 13px; }
+.settings-monitor:is(.phone,.tablet) img { border-radius: 9px; }
 .settings-monitor.phone::before {
   content: "";
   position: absolute;
-  inset: 2px 34% auto;
-  height: 4px;
-  border-radius: 5px;
-  background: #101014;
+  inset: 4px 31% auto;
+  height: 4.5px;
+  border-radius: 999px;
+  background: #06070a;
+  z-index: 2;
 }
 .about-section-heading { min-height: 30px; margin: 12px 3px 3px; }
 .about-section-heading h3 { font-size: 13px; font-weight: 600; }

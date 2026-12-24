@@ -40,37 +40,37 @@
   --eyecare-opacity: 0;
 
   /* Glass opacity */
-  --window-opacity: 0.65;
-  --sidebar-opacity: 0.65;
-  --dock-opacity: 0.5;
-  --dialog-opacity: 0.9;
-  --menu-opacity: 0.65;
+  --window-opacity: 0.68;
+  --sidebar-opacity: 0.62;
+  --dock-opacity: 0.52;
+  --dialog-opacity: 0.88;
+  --menu-opacity: 0.72;
 
   /* Blur and refraction */
   --blur-enabled: 1;
   --blur-dock-enabled: 1;
-  --blur-dock-radius: 2px;
-  --dock-liquid-glass-border-width: 0.5px;
+  --blur-dock-radius: 18px;
+  --dock-liquid-glass-border-width: 1px;
   --blur-folders-enabled: 1;
-  --blur-folders-radius: 3px;
-  --folder-liquid-glass-border-width: 0.5px;
+  --blur-folders-radius: 14px;
+  --folder-liquid-glass-border-width: 1px;
   --blur-search-enabled: 1;
-  --blur-search-radius: 3px;
-  --blur-window-radius: 20px;
-  --blur-sidebar-radius: 40px;
-  --blur-dialog-radius: 20px;
-  --blur-menu-radius: 20px;
+  --blur-search-radius: 18px;
+  --blur-window-radius: 26px;
+  --blur-sidebar-radius: 42px;
+  --blur-dialog-radius: 26px;
+  --blur-menu-radius: 26px;
 
   /* Liquid Glass Material Parameters */
   --liquid-refraction-strength: 24;
-  --liquid-saturation: 135%;
-  --liquid-highlight-opacity: 0.46;
-  --glass-tint-rgb: 29, 31, 37;
-  --glass-rim: rgba(255, 255, 255, .3);
+  --liquid-saturation: 155%;
+  --liquid-highlight-opacity: 0.54;
+  --glass-tint-rgb: 26, 30, 40;
+  --glass-rim: rgba(255, 255, 255, .34);
   --glass-tint: .25;
-  --glass-search-alpha: calc(.53 + var(--glass-tint) * .4);
-  --glass-folder-alpha: calc(.2 + var(--glass-tint) * .56);
-  --glass-dock-weight: calc(.58 + var(--glass-tint) * .4);
+  --glass-search-alpha: calc(.48 + var(--glass-tint) * .42);
+  --glass-folder-alpha: calc(.22 + var(--glass-tint) * .54);
+  --glass-dock-weight: calc(.56 + var(--glass-tint) * .4);
   --window-genie-duration: 350ms;
 
   /* Dark Theme Semantic Tokens */
@@ -107,11 +107,11 @@ html[data-theme="light"] {
   --control-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(0,0,0,.13);
   --focus-ring: rgba(0, 122, 255, .6);
   --accent-blue: #005dbb;
-  --glass-tint-rgb: 251, 252, 255;
-  --glass-rim: rgba(255, 255, 255, .55);
-  --glass-search-alpha: calc(.63 + var(--glass-tint) * .32);
-  --glass-folder-alpha: calc(.3 + var(--glass-tint) * .48);
-  --glass-dock-weight: calc(.66 + var(--glass-tint) * .32);
+  --glass-tint-rgb: 250, 252, 255;
+  --glass-rim: rgba(255, 255, 255, .74);
+  --glass-search-alpha: calc(.64 + var(--glass-tint) * .3);
+  --glass-folder-alpha: calc(.34 + var(--glass-tint) * .46);
+  --glass-dock-weight: calc(.66 + var(--glass-tint) * .3);
   --accent-green: #218638;
   --accent-red: #cf2a22;
   --accent-orange: #bc5800;
@@ -236,6 +236,10 @@ button:enabled:active { filter: brightness(.88); }
 @media (max-width: 560px) {
   :root {
     --grid-cols: 4;
-    --cell-size: clamp(62px, 20.5vw, 82px);
+    --grid-gap-x: clamp(10px, 3.6vw, 15px);
+    --grid-gap-y: clamp(12px, 3.4vw, 15px);
+    --cell-size: clamp(56px, calc((100vw - 36px - 3 * var(--grid-gap-x)) / 4), 76px);
+    --desk-widget-radius: 22px;
+    --desk-label-font-size: 12px;
   }
 }

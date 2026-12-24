@@ -224,7 +224,7 @@ export const AiAssistantApp = {
     const history = reactive([
       {
         role: 'assistant',
-        content: '你好！我是 **Mac OS 内置 AI 助手**。\n\n你可以直接让我帮你操控桌面（如：`打开设置`、`播放音乐`、`切换浅色主题`），或者在 **API 接入配置** 中填入任何兼容 OpenAI 格式的接口（如 DeepSeek / 通义千问 / OpenAI）开启真实大模型对话！'
+        content: `你好！我是 **${state.isMobile ? 'iOS 27.2' : 'macOS 27.3'} 内置 AI 助手**。\n\n你可以直接让我帮你操控系统（如：\`打开设置\`、\`播放音乐\`、\`切换浅色主题\`），或者在 **API 接入配置** 中填入任何兼容 OpenAI 格式的接口（如 DeepSeek / 通义千问 / OpenAI）开启真实大模型对话！`
       }
     ]);
 
@@ -269,7 +269,7 @@ export const AiAssistantApp = {
       if (text.includes('代码') || text.toLowerCase().includes('vue')) {
         reply = '这是一段 **Vue 3 + Liquid Glass** 毛玻璃卡片示例：\n```css\n.glass-card {\n  background: rgba(255, 255, 255, 0.12);\n  backdrop-filter: blur(24px) saturate(145%);\n  border: 1px solid rgba(255, 255, 255, 0.28);\n  border-radius: 22px;\n}\n```';
       } else if (text.includes('玩法') || text.includes('功能')) {
-        reply = '### Mac OS 隐藏高效玩法\n1. **右键桌面任意图标**：可实时把图标调整为 `1×1`、`2×1`、`2×2` 等不同网格卡片。\n2. **顶部灵动岛**：点击可选择工作区，右键展开总览。也可以在桌面空白处按住鼠标左右拖动，切换工作区。\n3. **显示与亮度 → 玻璃**：可无级微调液态玻璃折射强度与饱和度。';
+        reply = `### ${state.isMobile ? 'iOS 27.2' : 'macOS 27.3'} 隐藏高效玩法\n1. **右键或长按任意图标**：可打开快捷菜单，在电脑完整桌面上还能实时调整小组件网格尺寸。\n2. **顶部灵动岛与工作区**：手机端点击灵动岛可展开系统总览与快捷指令，左右轻扫或拖动空白处即可丝滑切换工作区。\n3. **显示与亮度 → 液态玻璃**：可无级微调液态玻璃光学折射强度、色调与饱和度。`;
       } else {
         reply = `已收到你的指令：**“${text}”**\n\n当前处于本地离线智能模式。如需连接云端大模型，可在「API 接入配置」中填入 DeepSeek / OpenAI 兼容接口密钥。`;
       }

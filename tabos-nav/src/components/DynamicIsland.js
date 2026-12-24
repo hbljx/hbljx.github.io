@@ -153,7 +153,7 @@ export const DynamicIsland = {
     };
   },
   template: `
-    <div ref="island" class="di-wrapper" :class="{ 'is-idle': !hasActivity && state.islandMode === 'collapsed' }"
+    <div ref="island" class="di-wrapper" :class="{ 'is-idle': !hasActivity && state.islandMode === 'collapsed', 'is-ios-island': state.isMobile, 'is-active-pill': hasActivity }"
       @click.stop @keydown.esc.stop="!$event.isComposing && (state.islandMode = 'collapsed')">
       <div
         class="di-shell"
@@ -162,27 +162,28 @@ export const DynamicIsland = {
       >
         <!-- A timer takes precedence over the track title when both are active. -->
         <template v-if="state.islandMode === 'collapsed'">
-          <svg class="di-desk-shape" width="236.16" height="36" viewBox="-1 -2 236.16 36" aria-hidden="true">
+          <svg v-if="!state.isMobile" class="di-desk-shape" width="236.16" height="36" viewBox="-1 -2 236.16 36" aria-hidden="true">
             <path d="M -1 -2 L -1 0 L 0 0 C 10.54 0 19.08 8.54 19.08 19.08 L 19.08 21.08 C 19.08 28.22 24.86 34 32 34 L 202.16 34 C 209.3 34 215.08 28.22 215.08 21.08 L 215.08 19.08 C 215.08 8.54 223.62 0 234.16 0 L 235.16 0 L 235.16 -2 Z" fill="#000"/>
           </svg>
           <button
             class="di-collapsed" :aria-expanded="state.islandMode !== 'collapsed'"
-            @click="onIslandLeftClick" title="显示活动详情"
+            @click="onIslandLeftClick" :title="state.isMobile ? '灵动岛 · 点击展开系统总览' : '显示活动详情'"
           >
             <template v-if="hasActivity">
-              <MacSymbol v-if="state.timer.running" name="clock" :size="16" />
-              <MacSymbol v-else name="music" :size="16" />
+              <MacSymbol v-if="state.timer.running" name="clock" :size="15" />
+              <MacSymbol v-else name="music" :size="15" />
               <span v-if="state.timer.running" class="di-activity-label">计时器 {{ timerText }}</span>
               <span v-else class="di-activity-label">{{ currentTrack()?.title || '正在播放' }}</span>
               <span v-if="state.music.playing" class="di-playing-bars"><span></span><span></span><span></span></span>
             </template>
+            <span v-else-if="state.isMobile" class="di-camera-lens" aria-hidden="true"></span>
           </button>
         </template>
 
         <!-- Mode 2: 6-Module Expanded Overview (580px) -->
         <div v-else-if="state.islandMode === 'overview'" class="di-overview">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;font-size:12px;">
-            <span style="font-weight:650;">桌面总览</span>
+            <span style="font-weight:650;">{{ state.isMobile ? 'iOS 27.2 灵动岛总览' : '桌面总览' }}</span>
             <button class="icon-btn" title="收起" @click="state.islandMode='collapsed'"><MacSymbol name="up" /></button>
           </div>
           <div v-if="timerStarted && state.timer.remainSec > 0" class="di-activity-row">
@@ -200,7 +201,7 @@ export const DynamicIsland = {
               <div class="di-ov-sub">{{ state.now.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }) }}</div>
             </button>
             <button class="di-ov-card" @click="state.islandMode='assistant'">
-              <div class="di-ov-title"><span><MacSymbol name="sparkles" />快捷助手</span><span>{{ assistantKey }}</span></div>
+              <div class="di-ov-title"><span><MacSymbol name="sparkles" />快捷助手</span><span>{{ state.isMobile ? 'AI 指令' : assistantKey }}</span></div>
               <div class="di-ov-sub">打开应用、播放音乐、计时</div>
             </button>
             <button class="di-ov-card" @click="openApp('weather'); state.islandMode='collapsed'">
@@ -226,7 +227,7 @@ export const DynamicIsland = {
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
             <div style="display:flex;align-items:center;gap:8px;">
               <span style="font-weight:700;font-size:13.5px;color:#c4b5fd;">快捷助手</span>
-              <span style="font-size:11px;padding:1px 6px;border-radius:5px;background:rgba(255,255,255,0.12);color:rgba(255,255,255,0.7);">{{ assistantKey }}</span>
+              <span v-if="!state.isMobile" style="font-size:11px;padding:1px 6px;border-radius:5px;background:rgba(255,255,255,0.12);color:rgba(255,255,255,0.7);">{{ assistantKey }}</span>
             </div>
             <button class="icon-btn" title="关闭" @click="state.islandMode='collapsed'"><MacSymbol name="close" /></button>
           </div>
