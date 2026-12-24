@@ -9,7 +9,7 @@ try {
   const context=await browser.newContext({viewport:{width:1440,height:900}});
   for(const host of ['www.baidu.com','www.bing.com','www.google.com']) await context.route(`https://${host}/**`,route=>route.fulfill({body:'Search destination verified'}));
   const page=await context.newPage();
-  await page.goto(base);await page.waitForSelector('.room-card');
+  await page.goto(base+'/?style=craft');await page.waitForSelector('.room-card');
   const headerStyle=()=>page.locator('html').getAttribute('data-header-style');
   const initialHeader=await headerStyle();
   assert(['classic','light'].includes(initialHeader));
@@ -38,7 +38,7 @@ try {
   }else{
     await page.locator('#scene-links a[href="#category-common-sites"]').click();
     await page.waitForFunction(()=>Math.abs(document.querySelector('#category-common-sites').getBoundingClientRect().top)<innerHeight);
-    await page.goto(base);await page.waitForSelector('.room-card');
+    await page.goto(base+'/?style=craft');await page.waitForSelector('.room-card');
   }
   await page.screenshot({path:new URL('search-desktop.png',screenshots).pathname.replace(/^\/(?=[A-Z]:)/i,'')});
   await page.setViewportSize({width:390,height:844});await page.screenshot({path:new URL('search-phone.png',screenshots).pathname.replace(/^\/(?=[A-Z]:)/i,'')});

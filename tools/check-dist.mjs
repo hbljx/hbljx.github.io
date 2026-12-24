@@ -27,13 +27,17 @@ const browser = await chromium.launch({ channel: 'chrome', args })
   .catch(() => chromium.launch({ args }));
 try {
   for (const [mode, path, width] of [
-    ['home', '/', 1280], ['business', '/project/?style=business', 1280],
+    ['home', '/', 1280], ['home', '/project/', 390],
+    ['craft', '/?style=craft', 1280], ['business', '/project/?style=business', 1280],
     ['liquid', '/project/?style=liquid', 1280],
     ['profile', '/project/about.html', 390], ['directory', '/project/directory.html?zone=blog', 390],
     ['3D', '/project/?view=3d', 390],
   ]) {
     const base = 'http://127.0.0.1' + (path.startsWith('/project/') ? '/project/' : '/');
-    const page = await browser.newPage({ viewport: { width, height: 844 }, javaScriptEnabled: mode !== 'profile' });
+    const phone = mode === 'home' && width === 390;
+    const page = await browser.newPage({ viewport: { width, height: 844 }, javaScriptEnabled: mode !== 'profile',
+      isMobile: phone, hasTouch: phone });
+    const liquid = mode === 'home' || mode === 'liquid';
     // August 2026 needs six rows of dates, with the 31st on the last row.
     if (mode === 'liquid') await page.clock.install({ time: new Date(2026, 7, 31, 12) });
     const errors = [], scripts = [];
@@ -41,10 +45,10 @@ try {
     page.on('pageerror', error => errors.push(error.message));
     await page.route('**/*', async route => {
       const url = route.request().url();
-      if (mode === 'liquid' && !url.startsWith('http://127.0.0.1')) return route.abort();
+      if (liquid && !url.startsWith('http://127.0.0.1')) return route.abort();
       const name = url.startsWith(base) && decodeURIComponent(url.slice(base.length).split('?')[0] || 'index.html');
       if (mode === 'business' && name === 'navigation/data.json') errors.push('Unexpected pixel directory request ' + url);
-      if (mode === 'liquid' && name === 'navigation/business-sources.json') {
+      if (liquid && name === 'navigation/business-sources.json') {
         errors.push('Unexpected business directory request ' + url);
       }
       const file = name && resolve(root, name);
@@ -72,10 +76,26 @@ try {
       const cards = page.locator('#business-shell .biz-card:visible');
       await cards.first().waitFor();
       assert.equal(await cards.count(), 6, 'The Pages project subpath must load six business cards');
+    } else if (mode === 'home') {
+      const frame = page.frameLocator('html[data-site-style="liquid"] iframe.liquid-frame');
+      const desktop = frame.locator('.classic-grid .desk-tile').first();
+      await desktop.waitFor();
+      await frame.locator(phone ? '.mobile-desktop-toggle' : '[data-dock-app="home"]').click();
+      await frame.locator('.favorites a.app-icon-box').first().waitFor();
+      await page.evaluate(() => localStorage.setItem('li-site-style', 'craft'));
+      await page.reload();
+      await desktop.waitFor();
     } else if (mode === 'liquid') {
       const frame = page.frameLocator('#liquid-shell iframe.liquid-frame');
       await frame.locator('.tabos-root .desktop-workspace').waitFor();
       assert.equal((await frame.locator('.menubar-app-name').textContent()).trim(), 'Li+ 导航');
+      await frame.locator('.classic-grid').waitFor();
+      // Test the parent page's shortcut before the first click inside the iframe.
+      await page.keyboard.press('Control+k');
+      const search = frame.getByRole('combobox', { name: '搜索应用、网站或输入网址' });
+      assert(await search.evaluate(input => input === document.activeElement));
+      await search.press('Escape');
+      await frame.locator('[data-dock-app="home"]').click();
       const sidebar = frame.getByRole('navigation', { name: '工作区', exact: true });
       const selectedWorkspace = sidebar.locator('button[aria-current="page"]');
       await selectedWorkspace.filter({ hasText: '首页' }).waitFor();
@@ -103,10 +123,6 @@ try {
         items.map(item => item.dataset.dockApp)), ['home', 'browser', 'mail', 'files', 'ai', 'settings']);
       const wallpaper = frame.locator('.wallpaper-layer[style*="blob:"]');
       await wallpaper.waitFor();
-      // The site owns keyboard focus until the first interaction with its desktop iframe.
-      await page.keyboard.press('Control+k');
-      const search = frame.getByRole('combobox', { name: '搜索应用、网站或输入网址' });
-      assert(await search.evaluate(input => input === document.activeElement));
       await search.fill('时');
       await search.press('ArrowDown');
       assert.equal(await frame.getByRole('option', { selected: true }).locator('.search-title').textContent(), '时间倒计时');

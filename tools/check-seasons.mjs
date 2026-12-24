@@ -29,7 +29,7 @@ try {
       await page.setViewportSize({width:390,height:844});
       await page.emulateMedia({reducedMotion:'reduce'});
     }
-    await page.goto(base,{waitUntil:'domcontentloaded'});
+    await page.goto(new URL('?style=craft',base).href,{waitUntil:'domcontentloaded'});
     await page.waitForSelector('.search-environment[data-effect-ready] .search-observatory');
     const id=await model.getAttribute('data-effect'),name=names[id];
     assert.equal(await model.getAttribute('data-interactive'),'',name);
@@ -108,7 +108,7 @@ try {
   console.log('Rotation',round.join(''));
   // Install the simulated clock only after checking native resource timings.
   await page.clock.install();
-  await page.goto(base,{waitUntil:'domcontentloaded'});
+  await page.goto(new URL('?style=craft',base).href,{waitUntil:'domcontentloaded'});
   await page.waitForSelector('.search-environment[data-effect-ready] .search-observatory');
   const order=Object.keys(names);
   const displayMs=30000;
@@ -152,7 +152,7 @@ try {
     };
   });
   for(let i=0;i<4;i++) {
-    await page.goto(base,{waitUntil:'domcontentloaded'});
+    await page.goto(new URL('?style=craft',base).href,{waitUntil:'domcontentloaded'});
     await page.waitForSelector('.search-environment[data-effect-ready] .search-observatory');
     const name=names[await model.getAttribute('data-effect')];
     const src=await model.evaluate(el=>getComputedStyle(el).backgroundImage.slice(5,-2));

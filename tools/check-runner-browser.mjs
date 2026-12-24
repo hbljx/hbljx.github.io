@@ -16,7 +16,7 @@ try {
   const context = await browser.newContext({viewport:{width,height:900},isMobile:width<700,hasTouch:width<700});
   const page = await context.newPage(), errors=[];
   page.on('pageerror',e=>errors.push(e.message));
-  await page.goto(url);
+  await page.goto(new URL('?style=craft', url).href);
   await page.waitForSelector('.footer-runner');
   await page.locator('.home-footer').evaluate(el=>el.scrollIntoView({behavior:'instant',block:'end'}));
   await page.waitForSelector('.runner-canvas');

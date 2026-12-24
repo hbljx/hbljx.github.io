@@ -51,7 +51,7 @@ try {
       return route.fulfill({ path: file });
     });
     await page.goto(site + '/tabos-nav/index.html');
-    await page.getByRole('button', { name: /完整桌面$/ }).click();
+    await page.locator('.classic-grid').waitFor();
     await page.getByRole('button', { name: '打开音乐播放器' }).click();
     const app = page.locator('.music-app');
     const open = app.getByRole('button', { name: '在线找歌' });

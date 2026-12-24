@@ -41,7 +41,7 @@ try {
         await route.continue();
       });
     }
-    await page.goto(url);
+    await page.goto(new URL('?style=craft', url).href);
     await disc.waitFor();
     await page.waitForLoadState('networkidle');
     assert.deepEqual(metadata, [], 'Closed player requested lyrics or playlist');

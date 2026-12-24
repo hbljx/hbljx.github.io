@@ -100,10 +100,14 @@
         try { history.replaceState({ ...history.state, [key]: value }, ''); } catch {}
       }
     }
-    let s = params.get('style'), t;
-    try { s = s === 'business' || s === 'liquid' || s === 'craft' ? s : localStorage.getItem('li-site-style'); t = localStorage.getItem('li-biz-theme'); } catch {}
-    document.documentElement.dataset.siteStyle = s === 'business' || s === 'liquid' ? s : 'craft';
-    document.documentElement.dataset.bizTheme = t === 'dark' ? 'dark' : 'light';
+    // Open the liquid desktop on every visit, while keeping direct links to other views.
+    const requestedStyle = params.get('style');
+    const craftAnchor = /^#(home$|about-us$|scene-|category-)/.test(location.hash);
+    document.documentElement.dataset.siteStyle = ['business', 'craft', 'liquid'].includes(requestedStyle)
+      ? requestedStyle : craftAnchor ? 'craft' : 'liquid';
+    let bizTheme;
+    try { bizTheme = localStorage.getItem('li-biz-theme'); } catch {}
+    document.documentElement.dataset.bizTheme = bizTheme === 'dark' ? 'dark' : 'light';
     // Choose before first paint. Each tab starts randomly, then alternates on homepage loads.
     const headerKey = 'li-home-header';
     const previous = readChoice(headerKey);

@@ -54,7 +54,7 @@ try {
       return result;
     };
   });
-  await page.goto(base);
+  await page.goto(new URL('?style=craft', base).href);
   await page.waitForSelector('.search-environment[data-effect-ready]');
   assert.equal(files.size, 0, 'No audio fetched before interaction');
   const bounds = () => page.locator('.site-search').boundingBox();

@@ -19,7 +19,7 @@ const pixels = page => page.locator('.scene-pointer-canvas').evaluate(canvas => 
 });
 async function ready(page) {
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto(base, { waitUntil: 'networkidle' });
+  await page.goto(new URL('?style=craft', base).href, { waitUntil: 'networkidle' });
   if (await page.evaluate(() => matchMedia('(hover:hover) and (pointer:fine)').matches)) {
     await page.waitForSelector('.scene-pointer-canvas', { state: 'attached' });
   }
@@ -128,7 +128,7 @@ try {
 
   // Browser screenshots omit the OS cursor, so inspect the four actual SVGs too.
   const icons = await browser.newPage({ viewport: { width: 760, height: 260 } });
-  await icons.goto(base);
+  await icons.goto(new URL('?style=craft', base).href);
   await icons.setContent('<body style="margin:0;display:flex;gap:28px;padding:28px;background:#13271f;color:#ead7ac;font:14px system-ui">' +
     ['quill', 'quill-link', 'hourglass', 'hourglass-link'].map(name =>
       '<figure style="margin:0"><img style="width:144px;height:144px;image-rendering:pixelated" src="' +

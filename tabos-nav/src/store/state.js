@@ -60,6 +60,7 @@ export const state = reactive({
   /* Settings & Visual Parameters */
   settings: {
     theme: 'auto',                // 'auto' | 'dark' | 'light'
+    classicHome: true,            // Full desktop with apps and widgets
     desktopMode: 'desktop',       // 'desktop' | 'tabs' | 'minimal'
     subpageLayout: 'glass',        // 'glass' | 'wide'
     windowStyle: 'mac27',         // 'mac26' | 'mac27'
@@ -581,9 +582,10 @@ export async function resetDesktopPages() {
   state.currentPageId = 'home';
   // Optional arrays override the built-in shortcuts, widgets and Dock pins.
   // Removing them restores future defaults, unlike persisting an empty array.
-  for (const key of ['homeShortcuts', 'homeWidgets', 'dockBookmarks', 'classicHome', 'previousDesktopMode']) {
+  for (const key of ['homeShortcuts', 'homeWidgets', 'dockBookmarks', 'previousDesktopMode']) {
     delete state.settings[key];
   }
+  state.settings.classicHome = true;
   state.settings.desktopMode = 'desktop';
   state.editJiggleMode = false;
   syncDirectory(state.pages, directory, new Set(), true);
@@ -701,6 +703,9 @@ export async function initTabOSStore() {
       savedSettings.glassTint = savedSettings.glassStyle === 'tinted' ? 100 : 25;
     }
     delete savedSettings.glassStyle;
+    // Start on the full desktop even after a previous visit in favorites, list or minimal mode.
+    delete savedSettings.classicHome;
+    delete savedSettings.desktopMode;
     Object.assign(state.settings, savedSettings);
     syncSettingsToDOM();
   }
