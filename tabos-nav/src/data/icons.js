@@ -304,14 +304,15 @@ export const APP_ICONS = {
   </svg>`,
 
   countdown: `<svg class="countdown-icon" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-    <rect width="80" height="80" rx="18" fill="var(--surface-window-solid)"/>
+    <rect width="80" height="80" rx="18" fill="var(--cd-bg, #2a363b)"/>
+    <rect width="78.5" height="78.5" x=".75" y=".75" rx="17.25" fill="none" stroke="#fecea8" stroke-opacity=".2"/>
     <g fill="none" stroke-width="7.5" transform="rotate(-90 40 40)" stroke-linecap="round">
-      <circle cx="40" cy="40" r="28" stroke="var(--cd-week)" stroke-opacity=".22"/>
-      <circle cx="40" cy="40" r="28" stroke="var(--cd-week)" stroke-dasharray="125 176"/>
-      <circle cx="40" cy="40" r="18.5" stroke="var(--cd-month)" stroke-opacity=".22"/>
-      <circle cx="40" cy="40" r="18.5" stroke="var(--cd-month)" stroke-dasharray="85 117"/>
-      <circle cx="40" cy="40" r="9" stroke="var(--cd-year)" stroke-opacity=".22"/>
-      <circle cx="40" cy="40" r="9" stroke="var(--cd-year)" stroke-dasharray="30 57"/>
+      <circle cx="40" cy="40" r="28" stroke="#fecea8" stroke-opacity=".2"/>
+      <circle cx="40" cy="40" r="28" stroke="var(--cd-week, #fecea8)" stroke-dasharray="125 176"/>
+      <circle cx="40" cy="40" r="18.5" stroke="#ff9d96" stroke-opacity=".22"/>
+      <circle cx="40" cy="40" r="18.5" stroke="var(--cd-month, #ff847c)" stroke-dasharray="85 117"/>
+      <circle cx="40" cy="40" r="9" stroke="#f07c8b" stroke-opacity=".24"/>
+      <circle cx="40" cy="40" r="9" stroke="var(--cd-year, #e84a5f)" stroke-dasharray="30 57"/>
     </g>
   </svg>`,
 

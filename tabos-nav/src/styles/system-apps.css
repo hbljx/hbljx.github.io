@@ -380,13 +380,15 @@
 
 /* Countdown app. Period colors are shared with the widget in apps.css. */
 .countdown-app {
-  --cd-card: rgba(48, 49, 54, .86);
+  --cd-card: linear-gradient(155deg, rgba(49, 63, 69, .9) 0%, rgba(42, 54, 59, .93) 58%, rgba(34, 44, 49, .96) 100%);
   --cd-gap: clamp(12px, 2cqi, 16px);
   padding: 18px clamp(16px, 3cqi, 32px);
   font-variant-numeric: tabular-nums;
   line-height: 1.45;
 }
-html[data-theme="light"] .countdown-app { --cd-card: rgba(255,255,255,.88); }
+html[data-theme="light"] .countdown-app {
+  --cd-card: linear-gradient(155deg, rgba(49, 63, 69, .95) 0%, rgba(42, 54, 59, .97) 60%, rgba(34, 44, 49, .98) 100%);
+}
 
 .cd-content {
   max-width: 980px;
@@ -428,9 +430,17 @@ html[data-theme="light"] .countdown-app { --cd-card: rgba(255,255,255,.88); }
   gap: var(--cd-gap);
 }
 .cd-period-card, .cd-scales-panel {
+  --text-primary: rgba(255, 255, 255, 0.95);
+  --text-secondary: rgba(255, 255, 255, 0.74);
+  --surface-input: rgba(0, 0, 0, 0.24);
+  --surface-card-hover: rgba(255, 255, 255, 0.1);
+  color: var(--text-primary);
   background: var(--cd-card);
   border-radius: 20px;
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.06), 0 2px 8px #0000000d;
+  box-shadow:
+    inset 0 1px 1px rgba(254, 206, 168, 0.2),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 6px 18px rgba(20, 29, 33, 0.16);
 }
 .cd-period-card {
   display: grid;
@@ -449,6 +459,10 @@ html[data-theme="light"] .countdown-app { --cd-card: rgba(255,255,255,.88); }
   aspect-ratio: 1;
   color: var(--cd-accent);
   container-type: inline-size;
+}
+.cd-ring-wrap circle:not([stroke-dasharray]) {
+  stroke: color-mix(in srgb, var(--cd-accent) 62%, rgba(255, 255, 255, 0.92));
+  stroke-opacity: 0.2;
 }
 .cd-ring-wrap svg, .cd-days-line { grid-area: 1 / 1; }
 .cd-ring-wrap svg { width: 100%; }
@@ -471,7 +485,7 @@ html[data-theme="light"] .countdown-app { --cd-card: rgba(255,255,255,.88); }
 }
 .cd-percent {
   color: var(--cd-accent);
-  color: color-mix(in srgb, var(--cd-accent) 80%, var(--text-primary));
+  color: color-mix(in srgb, var(--cd-accent) 78%, var(--text-primary));
   font-weight: 600;
   font-size: clamp(12px, 1.8cqi, 15px);
 }
@@ -481,6 +495,11 @@ html[data-theme="light"] .countdown-app { --cd-card: rgba(255,255,255,.88); }
 }
 .cd-exact-clock { margin-left: 4px; color: var(--text-primary); font-weight: 500; }
 .cd-scale-head .pill-tabs button { padding: 6px 18px; font-size: 14px; }
+.cd-scale-head .pill-tabs button.active {
+  background: var(--cd-accent);
+  color: var(--cd-on-accent, #2a363b);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
+}
 .cd-scale {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -510,10 +529,9 @@ html[data-theme="light"] .countdown-app { --cd-card: rgba(255,255,255,.88); }
 .cd-scale-cell.is-past { color: var(--text-secondary); }
 .cd-scale-cell.is-current .cd-scale-value {
   background: var(--cd-accent);
-  color: #161619;
+  color: var(--cd-on-accent, #2a363b);
   font-weight: 650;
 }
-html[data-theme="light"] .cd-scale-cell.is-current .cd-scale-value { color: white; }
 .cd-note {
   padding-inline: 4px;
   color: var(--text-secondary);
