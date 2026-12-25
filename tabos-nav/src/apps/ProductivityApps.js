@@ -277,7 +277,7 @@ export const OfficeApp = {
     ]);
     const slideIdx = ref(0);
     const slides = [
-      { title: 'macOS 27.3 · iOS 27.2 液态玻璃架构', sub: 'Apple Liquid Glass × Vue 3 双端自适应导航系统' },
+      { title: '液态玻璃双端导航架构', sub: 'Apple Liquid Glass × Vue 3 双端自适应导航系统' },
       { title: '核心体验亮点', sub: '响应式小组件布局 · 三态灵动岛 · IndexedDB 离线优先' },
       { title: '高度可定制光学材质', sub: '折射强度 · 玻璃饱和度 · 窗口毛玻璃模糊半径实时可调' }
     ];

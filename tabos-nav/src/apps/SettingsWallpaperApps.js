@@ -5,8 +5,6 @@
 import { ref, computed, onMounted, watch } from '../../vendor/vue.esm-browser.prod.js';
 import {
   state,
-  IOS_VERSION,
-  MACOS_VERSION,
   notify,
   resetDesktopPages,
   isAutoApiWallpaper,
@@ -143,8 +141,6 @@ export const SettingsApp = {
     const sections = computed(() => buildSections(state.isMobile));
     return {
       state,
-      IOS_VERSION,
-      MACOS_VERSION,
       tab,
       sidebar,
       displaySubTab,
@@ -172,7 +168,7 @@ export const SettingsApp = {
       <aside class="app-sidebar" ref="sidebar">
         <button class="settings-profile" @click="tab = 'about'">
           <span class="system-avatar" aria-hidden="true">{{ state.user.username[0] }}</span>
-          <span><strong>{{ state.user.username }}</strong><small>{{ state.isMobile ? 'iPhone · iOS ' + IOS_VERSION : 'Mac · macOS ' + MACOS_VERSION }}</small></span>
+          <span><strong>{{ state.user.username }}</strong><small>{{ state.isMobile ? '移动主屏' : '本地桌面' }}</small></span>
         </button>
         <template v-for="group in sections" :key="group.label + '-' + (state.isMobile ? 'm' : tab)">
           <div class="sidebar-group-title">{{ group.label }}</div>

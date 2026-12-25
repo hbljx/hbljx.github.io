@@ -15,9 +15,6 @@ import {
   DEFAULT_EMAILS
 } from '../data/defaults.js';
 
-export const MACOS_VERSION = '27.3';
-export const IOS_VERSION = '27.2';
-
 export const APP_META = {
   settings: { title: '设置', width: 780, height: 650, iconKey: 'settings' },
   music: { title: '音乐', width: 1020, height: 660, iconKey: 'music' },
@@ -308,11 +305,10 @@ export function syncSettingsToDOM() {
   const opaque = s.glassDisabled || appearance.reducedTransparency;
   const highContrast = s.highContrast || appearance.increasedContrast;
   const refractive = !opaque && s.liquidGlass === 'refractive';
-  const osLabel = state.isMobile ? `iOS ${IOS_VERSION}` : `macOS ${MACOS_VERSION}`;
   html.setAttribute('data-theme', appearance.dark ? 'dark' : 'light');
   html.classList.toggle('dark', appearance.dark);
   html.setAttribute('data-device', state.isMobile ? 'ios' : 'mac');
-  html.setAttribute('data-os-version', osLabel);
+  html.removeAttribute('data-os-version');
   html.setAttribute('data-window-style', s.windowStyle);
   html.setAttribute('data-liquid-glass', refractive ? 'refractive' : 'standard');
   html.setAttribute('data-glass-disabled', String(opaque));
@@ -320,13 +316,7 @@ export function syncSettingsToDOM() {
   html.setAttribute('data-color-mode', s.colorMode);
   html.setAttribute('data-cursor', s.cursorStyle);
   html.setAttribute('data-reduce-motion', String(s.reduceMotion || appearance.reducedMotion));
-  document.title = `${osLabel} · 液态玻璃导航`;
-  try {
-    if (window.parent && window.parent !== window &&
-        window.parent.document.documentElement.dataset.siteStyle === 'liquid') {
-      window.parent.document.title = document.title;
-    }
-  } catch {}
+  document.title = 'Li+ · 液态玻璃导航';
 
   const fontMap = {
     system: 'var(--font-family-system)',
@@ -767,10 +757,19 @@ export async function initTabOSStore() {
   state.files = await storeGetAll('files');
   const manual = state.files.find(f => f.id === 'fl-1' && f.name === 'TabOS 系统架构说明.md');
   if (manual) manual.name = 'Mac OS 系统架构说明.md';
+  for (const f of state.files) {
+    if (f.id === 'fl-1' && /27\.[23]/.test(f.content || '')) {
+      f.content = 'Vue 3 + IndexedDB + Apple Liquid Glass 液态玻璃导航系统。';
+      await storePut('files', f);
+    } else if (f.id === 'fl-2' && /27\.[23]/.test(f.content || '')) {
+      f.content = '{"version":"1.0"}';
+      await storePut('files', f);
+    }
+  }
   if (!state.files.length) {
     const seedFiles = [
-      { id: 'fl-1', name: 'Mac OS 系统架构说明.md', size: '4.2 KB', type: '文档', folder: 'disk', updatedAt: '2026-12-25 09:00', content: 'Vue 3 + IndexedDB + Apple Liquid Glass 双端导航系统（电脑端 macOS 27.3 / 手机端 iOS 27.2）。' },
-      { id: 'fl-2', name: '个人常用书签备份.json', size: '12.8 KB', type: '数据', folder: 'favorites', updatedAt: '2026-12-25 09:00', content: '{"macos":"27.3","ios":"27.2"}' },
+      { id: 'fl-1', name: 'Mac OS 系统架构说明.md', size: '4.2 KB', type: '文档', folder: 'disk', updatedAt: '2026-12-25 09:00', content: 'Vue 3 + IndexedDB + Apple Liquid Glass 液态玻璃导航系统。' },
+      { id: 'fl-2', name: '个人常用书签备份.json', size: '12.8 KB', type: '数据', folder: 'favorites', updatedAt: '2026-12-25 09:00', content: '{"version":"1.0"}' },
       { id: 'fl-3', name: '厦门环岛路风景.svg', size: '28.5 KB', type: '图片', folder: 'disk', updatedAt: '2026-12-20 16:15', content: '' }
     ];
     state.files = seedFiles;

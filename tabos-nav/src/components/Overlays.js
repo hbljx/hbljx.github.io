@@ -1,8 +1,6 @@
 import { ref, computed, watch } from '../../vendor/vue.esm-browser.prod.js';
 import {
   state,
-  IOS_VERSION,
-  MACOS_VERSION,
   openApp,
   switchSiteStyle,
   currentTrack,
@@ -144,7 +142,7 @@ export const SystemOverlays = {
     }
 
     return {
-      state, IOS_VERSION, MACOS_VERSION, bookmark, canSubmit, dismissGuide, controlCenter, closeControls, dismissToast,
+      state, bookmark, canSubmit, dismissGuide, controlCenter, closeControls, dismissToast,
       modifier, toggleEditing, destinationName,
       resolveIconSvg,
       lockDialog,
@@ -169,7 +167,7 @@ export const SystemOverlays = {
     <section v-if="state.showControlCenter" id="control-center" ref="controlCenter"
       class="menu-dropdown-glass control-center" aria-label="控制中心" @click.stop @keydown.esc.stop.prevent="closeControls">
       <div class="cc-header">
-        <span>{{ state.isMobile ? 'iOS ' + IOS_VERSION + ' 控制中心' : 'macOS ' + MACOS_VERSION + ' 控制中心' }}</span>
+        <span>控制中心</span>
         <small>{{ state.networkOnline ? 'Wi-Fi 已连接' : '离线模式' }}</small>
       </div>
       <button class="cc-toggle" :aria-pressed="state.appearance.dark" @click="state.settings.theme = state.appearance.dark ? 'light' : 'dark'">
@@ -282,7 +280,7 @@ export const SystemOverlays = {
         <li>拖动图标可调整顺序。用鼠标右键或在手机上长按图标，可打开操作菜单。手机上先点「整理图标」，再拖动排序。</li>
         <li>在「设置 → 显示与亮度」中调整液态玻璃效果。</li>
       </ol>
-      <p v-else class="dialog-message">Li+ 导航采用 Apple Liquid Glass 液态玻璃设计语言：电脑端呈现 macOS {{ MACOS_VERSION }} 桌面体验，手机端呈现 iOS {{ IOS_VERSION }} 灵动岛与液态胶囊体验。所有布局、个性化设置和备忘录均保存在当前浏览器中。</p>
+      <p v-else class="dialog-message">Li+ 导航采用液态玻璃设计语言，提供桌面端与移动端自适应导航体验。所有布局、个性化设置和备忘录均保存在当前浏览器中。</p>
       <div class="dialog-actions"><button class="apple-btn" autofocus @click="dismissGuide">我知道了</button></div>
     </MacDialog>
 
@@ -290,7 +288,6 @@ export const SystemOverlays = {
       @cancel.prevent @keydown.stop @contextmenu.stop.prevent @click.stop>
       <div class="lock-backdrop" aria-hidden="true"></div>
       <div class="lock-clock">
-        <div class="lock-os-pill">{{ state.isMobile ? 'iOS ' + IOS_VERSION : 'macOS ' + MACOS_VERSION }}</div>
         <div class="lock-date">{{ lockDate }}</div>
         <time class="lock-time" :datetime="lockTime.join(':')" :aria-label="lockTime.join(':')">
           <span v-for="(value, index) in lockTime" :key="index" class="flip-card" aria-hidden="true"

@@ -146,19 +146,6 @@ dialog.lock-screen[open] {
   letter-spacing: -.045em;
   color: white;
 }
-.lock-os-pill {
-  display: inline-block;
-  margin-bottom: 8px;
-  padding: 3px 11px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: .02em;
-  background: rgb(255 255 255 / .16);
-  border: .5px solid rgb(255 255 255 / .36);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
 .lock-bottom-bar {
   align-self: end;
   width: min(100%, 360px);

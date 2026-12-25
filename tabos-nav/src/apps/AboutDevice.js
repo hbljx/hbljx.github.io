@@ -1,7 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, shallowReactive, version } from '../../vendor/vue.esm-browser.prod.js';
 import { MacSymbol } from '../components/MacSymbol.js';
 import { getStorageQuotaInfo } from '../store/db.js';
-import { IOS_VERSION, MACOS_VERSION, state } from '../store/state.js';
+import { state } from '../store/state.js';
 import { readClientHints, readDeviceSystem } from './deviceSystem.js';
 import { readMediaDevices, watchDevicePermissions } from './devicePermissions.js';
 import {
@@ -258,7 +258,7 @@ export const AboutDevice = {
       else expanded.value.add(id);
     }
     const open = id => !!query.value || expanded.value.has(id);
-    return { state, IOS_VERSION, MACOS_VERSION, info, name, subtitle, reload, refreshed, search, query, visible, open, allOpen, toggleAll, toggle, version };
+    return { state, info, name, subtitle, reload, refreshed, search, query, visible, open, allOpen, toggleAll, toggle, version };
   },
   template: `
     <section class="about-device" aria-labelledby="about-heading">
@@ -278,7 +278,6 @@ export const AboutDevice = {
         </div>
         <h3 class="selectable-text">{{ name }}</h3>
         <p class="selectable-text">{{ subtitle }}</p>
-        <span class="about-os-badge">{{ state.isMobile ? 'iOS ' + IOS_VERSION + ' · Liquid Glass' : 'macOS ' + MACOS_VERSION + ' · Liquid Glass' }}</span>
       </header>
       <p v-if="!visible.length" role="status" class="system-empty">未找到匹配的本机信息</p>
       <section v-for="(section, index) in visible" :key="section.title" class="about-section">
@@ -316,14 +315,14 @@ export const AboutDevice = {
         <p class="about-note"><MacSymbol name="lock" :size="13" />本机信息仅在此页面显示，不会上传。</p>
         <div class="about-list">
           <div v-if="state.isMobile" class="about-brand">
-            <strong>iOS</strong> {{ IOS_VERSION }} 液态玻璃导航系统
-            <span>版本 {{ IOS_VERSION }}</span>
+            <strong>Li+</strong> 液态玻璃导航系统
+            <span>Liquid Glass</span>
           </div>
           <div v-else class="about-brand">
-            <strong>Mac OS</strong> {{ MACOS_VERSION }} 液态玻璃导航桌面
-            <span>版本 {{ MACOS_VERSION }}</span>
+            <strong>Mac OS</strong> 液态玻璃导航桌面
+            <span>Liquid Glass</span>
           </div>
-          <div class="about-build about-note">{{ state.isMobile ? '构建版本 27C65 (iOS ' + IOS_VERSION + ')' : '构建版本 27D52 (macOS ' + MACOS_VERSION + ')' }} · Apple Liquid Glass · Vue {{ version }}</div>
+          <div class="about-build about-note">Apple Liquid Glass · Vue {{ version }}</div>
         </div>
         <div class="about-actions">
           <span class="about-note" role="status">{{ info.updated }} 更新</span>

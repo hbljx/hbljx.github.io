@@ -183,7 +183,7 @@ export const DynamicIsland = {
         <!-- Mode 2: 6-Module Expanded Overview (580px) -->
         <div v-else-if="state.islandMode === 'overview'" class="di-overview">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;font-size:12px;">
-            <span style="font-weight:650;">{{ state.isMobile ? 'iOS 27.2 灵动岛总览' : '桌面总览' }}</span>
+            <span style="font-weight:650;">{{ state.isMobile ? '灵动岛总览' : '桌面总览' }}</span>
             <button class="icon-btn" title="收起" @click="state.islandMode='collapsed'"><MacSymbol name="up" /></button>
           </div>
           <div v-if="timerStarted && state.timer.remainSec > 0" class="di-activity-row">
