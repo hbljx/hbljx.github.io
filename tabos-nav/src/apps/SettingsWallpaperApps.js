@@ -97,7 +97,10 @@ export const SettingsApp = {
     const displaySubTab = ref('general');
     const sidebar = ref(null);
     function revealTab() {
-      sidebar.value?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      const el = sidebar.value;
+      if (!el) return;
+      const current = el.querySelector('[aria-current="page"]');
+      current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
     onMounted(revealTab);
     watch(tab, revealTab, { flush: 'post' });
@@ -171,7 +174,7 @@ export const SettingsApp = {
           <span class="system-avatar" aria-hidden="true">{{ state.user.username[0] }}</span>
           <span><strong>{{ state.user.username }}</strong><small>{{ state.isMobile ? 'iPhone · iOS ' + IOS_VERSION : 'Mac · macOS ' + MACOS_VERSION }}</small></span>
         </button>
-        <template v-for="group in sections" :key="group.label">
+        <template v-for="group in sections" :key="group.label + '-' + (state.isMobile ? 'm' : tab)">
           <div class="sidebar-group-title">{{ group.label }}</div>
           <button v-for="[id, label, icon, tint] in group.items" :key="id"
             class="sidebar-nav-btn" :class="{ active: tab === id }" :aria-current="tab === id ? 'page' : null"
