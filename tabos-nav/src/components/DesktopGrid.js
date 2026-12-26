@@ -10,6 +10,7 @@ import {
   notify
 } from '../store/state.js';
 import { prepareWorkspaceIcons, resolveIconSvg } from '../data/icons.js';
+import { resolveBookmarkIconForItem } from '../data/bookmark-icons.js';
 import { useNavigation } from './useNavigation.js';
 import { HeroClockSearch, setDesktopMode } from './HeroClockSearch.js';
 import {
@@ -293,20 +294,23 @@ export const DesktopGrid = {
       const url = bookmarkUrl(folderNewUrl.value);
       if (!folder || !title || !url) return;
       folder.children = folder.children || [];
-      folder.children.push({
+      const newChild = {
         id: 'fc-' + Date.now(),
         title,
         kind: 'link',
         url,
         color1: '#0a84ff',
         color2: '#2563eb',
-        glyph: Array.from(title)[0]
-      });
+        iconPending: true
+      };
+      folder.children.push(newChild);
+      const addedRef = folder.children[folder.children.length - 1];
       folderNewTitle.value = '';
       folderNewUrl.value = 'https://';
       showFolderAdd.value = false;
       await savePages();
       notify('已添加到文件夹', title);
+      resolveBookmarkIconForItem(addedRef, savePages);
     }
 
     function onFolderChildClick(child) {

@@ -2,7 +2,7 @@
  * Mac OS Central Reactive Store, Window Manager, Web Audio Engine & Settings Sync
  */
 import { reactive, watch, computed } from '../../vendor/vue.esm-browser.prod.js';
-import { kvGet, kvSet, storeGetAll, storePut, storeDelete } from './db.js';
+import { kvGet, kvSet, storeGetAll, storePut, storeDelete, readBootSnapshot } from './db.js';
 import { loadMusicPlaylist, loadLyrics } from '../data/music.js';
 import { loadWallpaper } from '../data/wallpapers.js';
 import { includeHolidayNote } from '../data/holidays.js';
@@ -176,7 +176,7 @@ export const state = reactive({
       .map(([name, sample]) => [name, { ...sample, isExample: true }]))
   },
 
-  /* Persistent App Collections */
+  /* Persistent App Collections (lazy-populated on app open) */
   notes: [],
   todos: [],
   recordings: [],
@@ -184,9 +184,9 @@ export const state = reactive({
   files: [],
   trash: [],
   contacts: [],
-  messages: JSON.parse(JSON.stringify(DEFAULT_MESSAGES)),
+  messages: [],
   aiSessionKeys: new Map(), // Never include credentials in persisted settings.
-  emails: JSON.parse(JSON.stringify(DEFAULT_EMAILS)),
+  emails: [],
   mailFolders: [],
   alarms: [
     { id: 'al-1', time: '08:00', label: '晨间早起', enabled: true },
@@ -401,6 +401,11 @@ export function openApp(appId, options = {}) {
   if (appId === 'files') state.filesInitialSection = options.filesSection || 'disk';
   if (appId === 'weather') refreshLiveWeather();
   if (options.url) state.browserInitialUrl = options.url;
+  ensureAppStoreLoaded(appId);
+  if (appId === 'clock' || appId === 'countdown') {
+    state.now = new Date();
+    syncClockScheduler();
+  }
 
   const existing = state.windows.find((w) => w.appId === appId);
   if (existing) {
@@ -443,6 +448,10 @@ export function focusWindow(winId) {
   win.minimized = false;
   win.minimizing = false;
   if (activeWindow.value !== win) win.zIndex = ++state.nextZIndex;
+  if (win.appId === 'clock' || win.appId === 'countdown') {
+    state.now = new Date();
+    syncClockScheduler();
+  }
 }
 
 export function closeWindow(winId) {
@@ -450,6 +459,7 @@ export function closeWindow(winId) {
   if (idx !== -1) {
     clearTimeout(state.windows[idx].minimizeTimer);
     state.windows.splice(idx, 1);
+    syncClockScheduler();
   }
 }
 
@@ -460,6 +470,7 @@ export function minimizeWindow(winId) {
   win.minimizeTimer = setTimeout(() => {
     win.minimized = true;
     win.minimizing = false;
+    syncClockScheduler();
   }, (state.settings.reduceMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
     ? 10 : state.settings.genieDuration);
 }
@@ -613,10 +624,10 @@ export async function resetDesktopPages() {
   await Promise.all([savePages(), saveTrash(), kvSet('settings_v2', state.settings)]);
 }
 
-async function loadDesktopPages() {
-  const savedV4 = await kvGet('pages_v4');
-  const saved = savedV4 || await kvGet('pages_v3');
-  const trash = await kvGet('trash', []);
+async function loadDesktopPages(bootKv, directoryPromise) {
+  const savedV4 = bootKv ? bootKv.pages_v4 : await kvGet('pages_v4');
+  const saved = savedV4 || (bootKv ? bootKv.pages_v3 : await kvGet('pages_v3'));
+  const trash = (bootKv && bootKv.trash !== undefined) ? (bootKv.trash || []) : await kvGet('trash', []);
   const needsSectionOrder = !savedV4;
   let upgradedPages = false;
   if (saved?.pages?.length) {
@@ -641,15 +652,17 @@ async function loadDesktopPages() {
     addPixelShortcut(state.pages, state.trash);
     upgradedPages = true;
   }
-  if (upgradedPages && savedV4) await savePages();
-  await loadDirectory(sites => {
-    directory = sites;
-    syncDirectory(state.pages, sites, knownSiteIds, needsSectionOrder);
-    knownSiteIds = new Set(sites.keys());
-    for (const item of state.trash) {
-      if (sites.has(item.id)) Object.assign(item, sites.get(item.id));
-    }
-    if (needsSectionOrder) savePages().catch(() => {});
+  if (upgradedPages && savedV4) savePages().catch(() => {});
+  await directoryPromise.then(applySites => {
+    applySites(sites => {
+      directory = sites;
+      syncDirectory(state.pages, sites, knownSiteIds, needsSectionOrder);
+      knownSiteIds = new Set(sites.keys());
+      for (const item of state.trash) {
+        if (sites.has(item.id)) Object.assign(item, sites.get(item.id));
+      }
+      if (needsSectionOrder) savePages().catch(() => {});
+    });
   }).catch(() => notify('网址库加载失败', '请刷新页面重试', 'warn'));
 }
 
@@ -699,20 +712,178 @@ export async function restoreFromTrash(trashItem) {
   notify('已还原项目', `「${item.title}」已放回 ${targetPage.name}`);
 }
 
+const loadedAppStores = new Set();
+
+export async function ensureAppStoreLoaded(appId) {
+  if (appId === 'messages' && !loadedAppStores.has('messages')) {
+    loadedAppStores.add('messages');
+    if (!state.messages.length) {
+      state.messages = DEFAULT_MESSAGES.map(conv => ({
+        ...conv,
+        messages: conv.messages.map(m => ({ ...m }))
+      }));
+    }
+  } else if (appId === 'contacts' && !loadedAppStores.has('contacts')) {
+    loadedAppStores.add('contacts');
+    const contacts = await storeGetAll('contacts');
+    const isDemo = c => c.id === 'ct-1' || c.id === 'ct-2';
+    state.contacts = contacts.filter(c => !isDemo(c));
+    const demos = contacts.filter(isDemo);
+    if (demos.length) Promise.all(demos.map(c => storeDelete('contacts', c.id))).catch(() => {});
+  } else if (appId === 'files' && !loadedAppStores.has('files')) {
+    loadedAppStores.add('files');
+    const files = await storeGetAll('files');
+    const manual = files.find(f => f.id === 'fl-1' && f.name === 'TabOS 系统架构说明.md');
+    if (manual) manual.name = 'Mac OS 系统架构说明.md';
+    for (const f of files) {
+      if (f.id === 'fl-1' && /27\.[23]/.test(f.content || '')) {
+        f.content = 'Vue 3 + IndexedDB + Apple Liquid Glass 液态玻璃导航系统。';
+        storePut('files', f).catch(() => {});
+      } else if (f.id === 'fl-2' && /27\.[23]/.test(f.content || '')) {
+        f.content = '{"version":"1.0"}';
+        storePut('files', f).catch(() => {});
+      }
+    }
+    if (!files.length) {
+      const seedFiles = [
+        { id: 'fl-1', name: 'Mac OS 系统架构说明.md', size: '4.2 KB', type: '文档', folder: 'disk', updatedAt: '2026-12-25 09:00', content: 'Vue 3 + IndexedDB + Apple Liquid Glass 液态玻璃导航系统。' },
+        { id: 'fl-2', name: '个人常用书签备份.json', size: '12.8 KB', type: '数据', folder: 'favorites', updatedAt: '2026-12-25 09:00', content: '{"version":"1.0"}' },
+        { id: 'fl-3', name: '厦门环岛路风景.svg', size: '28.5 KB', type: '图片', folder: 'disk', updatedAt: '2026-12-20 16:15', content: '' }
+      ];
+      state.files = seedFiles;
+      for (const f of seedFiles) storePut('files', f).catch(() => {});
+    } else {
+      state.files = files;
+    }
+  } else if ((appId === 'photos' || appId === 'camera') && !loadedAppStores.has('photos')) {
+    loadedAppStores.add('photos');
+    const photos = await storeGetAll('photos');
+    if (!photos.length) {
+      state.photos = PRESET_WALLPAPERS.slice(0, 6).map((wp, idx) => ({
+        id: 'ph-seed-' + idx,
+        title: wp.title,
+        url: wp.url,
+        fallbackUrl: wp.fallbackUrl,
+        album: idx < 3 ? '收藏' : '相机胶卷',
+        date: '2026-12-23'
+      }));
+    } else {
+      state.photos = photos;
+    }
+  } else if (appId === 'recorder' && !loadedAppStores.has('recordings')) {
+    loadedAppStores.add('recordings');
+    state.recordings = await storeGetAll('recordings');
+  }
+}
+
+let clockInterval = null;
+let desktopSuspended = false;
+
+export function syncClockHandsToDOM(d = new Date()) {
+  const root = document.querySelector('.tabos-root');
+  if (!root) return;
+  const minutes = d.getMinutes() + d.getSeconds() / 60;
+  root.style.setProperty('--clock-hour', ((d.getHours() % 12 + minutes / 60) * 30).toFixed(2) + 'deg');
+  root.style.setProperty('--clock-minute', (minutes * 6).toFixed(2) + 'deg');
+  root.style.setProperty('--clock-second', (d.getSeconds() * 6) + 'deg');
+}
+
+function needsSecondReactivity() {
+  if (state.isScreenLocked) return true;
+  return state.windows.some(w => !w.minimized && (w.appId === 'clock' || w.appId === 'countdown'));
+}
+
+function onClockTick() {
+  const now = new Date();
+  const visible = !desktopSuspended && !document.hidden;
+  if (visible && document.querySelector('.wc-second')) {
+    syncClockHandsToDOM(now);
+  }
+  if (visible && (
+    needsSecondReactivity() ||
+    now.getMinutes() !== state.now.getMinutes() ||
+    now.getDate() !== state.now.getDate()
+  )) {
+    state.now = now;
+  }
+  if (state.stopwatch.running) {
+    state.stopwatch.elapsedMs = Date.now() - state.stopwatch.startedAt;
+  }
+  if (state.timer.running && state.timer.remainSec > 0) {
+    state.timer.remainSec--;
+    if (state.timer.remainSec === 0) {
+      state.timer.running = false;
+      playDtmfTone(880);
+      setTimeout(() => playDtmfTone(1046), 200);
+      notify('计时器结束', '设定的倒计时已到时！', 'success');
+      syncClockScheduler();
+    }
+  }
+}
+
+export function syncClockScheduler() {
+  const shouldRun = (!desktopSuspended && !document.hidden) || state.timer.running || state.stopwatch.running;
+  if (shouldRun && !clockInterval) {
+    clockInterval = setInterval(onClockTick, 1000);
+  } else if (!shouldRun && clockInterval) {
+    clearInterval(clockInterval);
+    clockInterval = null;
+  }
+}
+
+export function setDesktopSuspended(suspended) {
+  desktopSuspended = !!suspended;
+  if (!desktopSuspended && !document.hidden) {
+    const now = new Date();
+    state.now = now;
+    syncClockHandsToDOM(now);
+  }
+  syncClockScheduler();
+}
+
 export async function initTabOSStore() {
+  // Start network fetches and batched IndexedDB read concurrently at t=0.
+  const directoryPromise = new Promise((resolve, reject) => {
+    let latestSites = null;
+    let listener = null;
+    loadDirectory(sites => {
+      latestSites = sites;
+      if (listener) listener(sites);
+    }).then(() => {
+      resolve(cb => {
+        listener = cb;
+        if (latestSites) cb(latestSites);
+      });
+    }, reject);
+  });
+
+  const snapshotPromise = readBootSnapshot();
+  loadMusicPlaylist()
+    .then(tracks => state.music.tracks.push(...tracks))
+    .catch(() => notify('唱片机歌单加载失败', '仍可导入本地歌曲', 'warn'));
+
   watchSystemPreferences();
   // A browser may expose SVG filters while disallowing canvas readback.
   // Native blur and CSS edge lighting still work without a displacement map.
   try { installGlassMaps(); } catch {}
-  watch(currentTrack, loadLyrics);
+  watch(
+    [currentTrack, () => state.music.playing, () => state.music.showDesktopLyrics],
+    ([track, playing, showLyrics]) => {
+      if (track && (playing || showLyrics)) loadLyrics(track);
+    }
+  );
   watch(() => state.settings.soundVolume, volume => {
     if (htmlAudio) htmlAudio.volume = volume / 100;
   });
-  const playlist = loadMusicPlaylist()
-    .then(tracks => state.music.tracks.push(...tracks))
-    .catch(() => notify('唱片机歌单加载失败', '仍可导入本地歌曲', 'warn'));
+  watch(() => state.isScreenLocked, locked => {
+    if (locked) state.now = new Date();
+    syncClockScheduler();
+  });
 
-  const savedSettings = await kvGet('settings_v2', null);
+  const snap = await snapshotPromise;
+  const bootKv = snap?.kv || null;
+
+  const savedSettings = bootKv ? bootKv.settings_v2 : await kvGet('settings_v2', null);
   if (savedSettings) {
     if (!savedSettings.wallpaperDefaultMigrated && !savedSettings.customWallpaperUrl && savedSettings.wallpaperId === 'vintage-poster') {
       savedSettings.wallpaperId = 'auto-scenery';
@@ -744,17 +915,20 @@ export async function initTabOSStore() {
       delete savedSettings.aiApiKey;
       delete savedSettings.aiBaseUrl;
       delete savedSettings.aiModel;
-      await kvSet('settings_v2', savedSettings);
+      kvSet('settings_v2', savedSettings).catch(() => {});
     }
     Object.assign(state.settings, savedSettings);
     syncSettingsToDOM();
   }
 
-  const desktop = loadDesktopPages();
-  const mailbox = await kvGet('mailbox_v1');
+  const desktop = loadDesktopPages(bootKv, directoryPromise);
+
+  const mailbox = bootKv ? bootKv.mailbox_v1 : await kvGet('mailbox_v1');
   if (Array.isArray(mailbox?.folders) && Array.isArray(mailbox.messages)) {
     state.mailFolders = mailbox.folders;
     state.emails = mailbox.messages;
+  } else {
+    state.emails = DEFAULT_EMAILS.map(m => ({ ...m }));
   }
   watch(() => [state.mailFolders, state.emails], async ([folders, messages]) => {
     if (!await kvSet('mailbox_v1', { folders, messages })) {
@@ -762,7 +936,7 @@ export async function initTabOSStore() {
     }
   }, { deep: true });
 
-  const savedUser = await kvGet('user', null);
+  const savedUser = bootKv ? bootKv.user : await kvGet('user', null);
   if (savedUser) {
     if (Number.isFinite(savedUser.balance)) state.user.balance = savedUser.balance;
     if (Number.isFinite(savedUser.points)) state.user.points = savedUser.points;
@@ -771,77 +945,43 @@ export async function initTabOSStore() {
     }
   }
 
-  const notes = (await storeGetAll('notes')).filter((n) => n.id !== 'note-welcome');
-  state.notes = await includeHolidayNote(notes);
+  const rawNotes = snap ? snap.notes : await storeGetAll('notes');
+  const notes = rawNotes.filter((n) => n.id !== 'note-welcome');
+  state.notes = await includeHolidayNote(notes, bootKv?.holidayNoteCreated);
+  state.todos = snap ? snap.todos : await storeGetAll('todos');
 
-  state.todos = await storeGetAll('todos');
-  // Old demo records had fixed IDs. User-created contacts use timestamp IDs.
-  const contacts = await storeGetAll('contacts');
-  const isDemo = c => c.id === 'ct-1' || c.id === 'ct-2';
-  state.contacts = contacts.filter(c => !isDemo(c));
-  await Promise.all(contacts.filter(isDemo).map(c => storeDelete('contacts', c.id)));
-
-  state.files = await storeGetAll('files');
-  const manual = state.files.find(f => f.id === 'fl-1' && f.name === 'TabOS 系统架构说明.md');
-  if (manual) manual.name = 'Mac OS 系统架构说明.md';
-  for (const f of state.files) {
-    if (f.id === 'fl-1' && /27\.[23]/.test(f.content || '')) {
-      f.content = 'Vue 3 + IndexedDB + Apple Liquid Glass 液态玻璃导航系统。';
-      await storePut('files', f);
-    } else if (f.id === 'fl-2' && /27\.[23]/.test(f.content || '')) {
-      f.content = '{"version":"1.0"}';
-      await storePut('files', f);
-    }
-  }
-  if (!state.files.length) {
-    const seedFiles = [
-      { id: 'fl-1', name: 'Mac OS 系统架构说明.md', size: '4.2 KB', type: '文档', folder: 'disk', updatedAt: '2026-12-25 09:00', content: 'Vue 3 + IndexedDB + Apple Liquid Glass 液态玻璃导航系统。' },
-      { id: 'fl-2', name: '个人常用书签备份.json', size: '12.8 KB', type: '数据', folder: 'favorites', updatedAt: '2026-12-25 09:00', content: '{"version":"1.0"}' },
-      { id: 'fl-3', name: '厦门环岛路风景.svg', size: '28.5 KB', type: '图片', folder: 'disk', updatedAt: '2026-12-20 16:15', content: '' }
-    ];
-    state.files = seedFiles;
-    for (const f of seedFiles) await storePut('files', f);
-  }
-
-  state.photos = await storeGetAll('photos');
-  if (!state.photos.length) {
-    state.photos = PRESET_WALLPAPERS.slice(0, 6).map((wp, idx) => ({
-      id: 'ph-seed-' + idx,
-      title: wp.title,
-      url: wp.url,
-      fallbackUrl: wp.fallbackUrl,
-      album: idx < 3 ? '收藏' : '相机胶卷',
-      date: '2026-12-23'
-    }));
-  }
-
-  state.recordings = await storeGetAll('recordings');
-
-  await Promise.all([desktop, playlist]);
+  await desktop;
   syncSettingsToDOM();
   state.ready = true;
+  syncClockHandsToDOM(state.now);
 
-  /* Live Clock, Stopwatch & Countdown Timer Tick */
-  setInterval(() => {
-    state.now = new Date();
-    if (state.stopwatch.running) {
-      state.stopwatch.elapsedMs = Date.now() - state.stopwatch.startedAt;
+  /* Smart Clock, Stopwatch & Countdown Timer Scheduler */
+  watch([() => state.timer.running, () => state.stopwatch.running], syncClockScheduler);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !desktopSuspended) {
+      const now = new Date();
+      state.now = now;
+      syncClockHandsToDOM(now);
     }
-    if (state.timer.running && state.timer.remainSec > 0) {
-      state.timer.remainSec--;
-      if (state.timer.remainSec === 0) {
-        state.timer.running = false;
-        playDtmfTone(880);
-        setTimeout(() => playDtmfTone(1046), 200);
-        notify('计时器结束', '设定的倒计时已到时！', 'success');
-      }
-    }
-  }, 1000);
+    syncClockScheduler();
+  });
+  syncClockScheduler();
 
-  /* Auto-persist settings & user changes */
-  watch(() => state.settings, (val) => {
+  /* Auto-persist settings (debounced to avoid IDB spam during slider drags) & user changes */
+  let settingsSaveTimer = null;
+  let settingsDirty = false;
+  const flushSettings = () => {
+    if (!settingsDirty) return;
+    settingsDirty = false;
+    clearTimeout(settingsSaveTimer);
+    kvSet('settings_v2', state.settings);
+  };
+  window.addEventListener('pagehide', flushSettings);
+  watch(() => state.settings, () => {
     syncSettingsToDOM();
-    kvSet('settings_v2', val);
+    settingsDirty = true;
+    clearTimeout(settingsSaveTimer);
+    settingsSaveTimer = setTimeout(flushSettings, 160);
   }, { deep: true });
 
   watch(() => state.user, (val) => {
@@ -930,7 +1070,16 @@ function setupAutoWallpaperRotation() {
       wallpaperRequest?.abort();
       clearTimeout(wallpaperTimer);
       state.wallpaperRuntime.lastUpdatedAt = '';
-      if (isAutoApiWallpaper()) refreshAutoWallpaper();
+      const activeAuto = isAutoApiWallpaper();
+      // Release inactive wallpaper blobs immediately to reclaim RAM.
+      for (const feed of Object.keys(state.wallpaperRuntime.blobUrls)) {
+        if (activeAuto?.feedKey !== feed && state.wallpaperRuntime.blobUrls[feed]) {
+          const oldUrl = state.wallpaperRuntime.blobUrls[feed];
+          state.wallpaperRuntime.blobUrls[feed] = '';
+          if (oldUrl.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(oldUrl), 300);
+        }
+      }
+      if (activeAuto) refreshAutoWallpaper();
     },
     { immediate: true }
   );

@@ -1,12 +1,13 @@
 import { kvGet, kvSet, storePut } from '../store/db.js';
 
 // Add a year only after the State Council publishes its notice. Keep newest first.
-// Rows contain festival, day, first day off, last day off and any make-up workdays.
-const schedules = [
+// Rows contain: [festivalName, festivalDate, firstDayOff, lastDayOff, ...makeUpWorkdays]
+export const HOLIDAY_SCHEDULES = [
   {
     year: 2027,
     notice: '国办发明电〔2026〕10号',
     source: 'https://gaj.wuhan.gov.cn/jmzx/gwyxx/202611/t20261106_2875651.html',
+    eves: { '02-05': '除夕' },
     holidays: [
       ['元旦', '01-01', '01-01', '01-03'],
       ['春节', '02-06', '02-05', '02-13', '01-31', '02-14'],
@@ -21,6 +22,7 @@ const schedules = [
     year: 2026,
     notice: '国办发明电〔2025〕7号',
     source: 'https://www.beijing.gov.cn/zhengce/zhengcefagui/202511/t20251104_4258873.html',
+    eves: { '02-16': '除夕' },
     holidays: [
       ['元旦', '01-01', '01-01', '01-03', '01-04'],
       ['春节', '02-17', '02-15', '02-23', '02-14', '02-28'],
@@ -33,15 +35,116 @@ const schedules = [
   }
 ];
 
+const pad2 = (n) => String(n).padStart(2, '0');
+const fmtMd = (md) => `${Number(md.slice(0, 2))}月${Number(md.slice(3))}日`;
+const parseUtc = (year, md) => new Date(`${year}-${md}T00:00:00Z`);
+const fmtWeekday = (year, md) => `${fmtMd(md)}（周${'日一二三四五六'[parseUtc(year, md).getUTCDay()]}）`;
+
+let holidayDayMap = null;
+let yearHolidayListMap = null;
+
+function ensureMaps() {
+  if (holidayDayMap) return;
+  holidayDayMap = new Map();
+  yearHolidayListMap = new Map();
+
+  for (const entry of HOLIDAY_SCHEDULES) {
+    const { year, eves = {}, holidays } = entry;
+    const list = [];
+
+    for (const [name, festival, start, end, ...workdays] of holidays) {
+      const sDate = parseUtc(year, start);
+      const eDate = parseUtc(year, end);
+      const daysCount = Math.round((eDate - sDate) / 86400000) + 1;
+      const actionText = workdays.length ? '放假调休' : '放假';
+      const rangeText = daysCount === 1
+        ? `${fmtWeekday(year, start)}${actionText}，共1天`
+        : `${fmtWeekday(year, start)}至${fmtWeekday(year, end)}${actionText}，共${daysCount}天`;
+      const workText = workdays.length
+        ? `${workdays.map((w) => fmtWeekday(year, w)).join('、')}上班`
+        : '';
+      const fullSummary = workText ? `${name}：${rangeText}。${workText}。` : `${name}：${rangeText}。`;
+
+      for (let t = sDate.getTime(); t <= eDate.getTime(); t += 86400000) {
+        const dt = new Date(t);
+        const mm = pad2(dt.getUTCMonth() + 1);
+        const dd = pad2(dt.getUTCDate());
+        const md = `${mm}-${dd}`;
+        const key = `${year}-${md}`;
+        const festivalLabel = md === festival ? name : (eves[md] || '');
+        holidayDayMap.set(key, {
+          kind: 'off',
+          badge: '休',
+          name,
+          festivalLabel,
+          daysCount,
+          rangeText,
+          workText,
+          summary: fullSummary
+        });
+      }
+
+      for (const wMd of workdays) {
+        const key = `${year}-${wMd}`;
+        holidayDayMap.set(key, {
+          kind: 'work',
+          badge: '班',
+          name,
+          festivalLabel: eves[wMd] || '',
+          daysCount,
+          rangeText: `${fmtWeekday(year, wMd)}调休上班`,
+          workText,
+          summary: `${name}调休：${fmtWeekday(year, wMd)}上班（${fmtMd(start)}至${fmtMd(end)}放假，共${daysCount}天）。`
+        });
+      }
+
+      const [startMonth, startDay] = start.split('-').map(Number);
+      const [festMonth, festDay] = festival.split('-').map(Number);
+      list.push({
+        id: `${year}-${name}`,
+        year,
+        name,
+        startMd: start,
+        endMd: end,
+        festivalMd: festival,
+        monthIndex: startMonth - 1,
+        day: startDay,
+        festivalMonthIndex: festMonth - 1,
+        festivalDay: festDay,
+        daysCount,
+        shortRange: start === end
+          ? `${startMonth}月${startDay}日`
+          : `${startMonth}月${startDay}日–${Number(end.slice(0, 2)) === startMonth ? '' : Number(end.slice(0, 2)) + '月'}${Number(end.slice(3))}日`,
+        workdays: workdays.map(fmtMd),
+        summary: fullSummary
+      });
+    }
+
+    yearHolidayListMap.set(year, list);
+  }
+}
+
+export function getHolidayInfo(year, monthIndex, day) {
+  ensureMaps();
+  const key = `${year}-${pad2(monthIndex + 1)}-${pad2(day)}`;
+  return holidayDayMap.get(key) || null;
+}
+
+export function getAvailableHolidayYears() {
+  return HOLIDAY_SCHEDULES.map((s) => s.year).sort((a, b) => a - b);
+}
+
+export function getYearHolidays(year) {
+  ensureMaps();
+  return yearHolidayListMap.get(year) || yearHolidayListMap.get(2027) || [];
+}
+
 function scheduleText({ year, notice, source, holidays }) {
-  const date = md => new Date(year + '-' + md + 'T00:00:00Z');
-  const day = md => (Number(md.slice(0, 2)) + '月' + Number(md.slice(3)) + '日');
-  const weekday = md => day(md) + '（周' + '日一二三四五六'[date(md).getUTCDay()] + '）';
   const rows = holidays.map(([name, festival, start, end, ...work]) => {
-    const count = (date(end) - date(start)) / 86400000 + 1;
-    const range = count === 1 ? '当天' : day(start) + '至' + day(end);
-    const heading = '**' + name + '**　' + weekday(festival) + (name === '春节' ? ' · 正月初一' : '');
-    const makeup = work.length ? '  \n' + work.map(weekday).join('、') + '补班。' : '';
+    const count = (parseUtc(year, end) - parseUtc(year, start)) / 86400000 + 1;
+    const range = count === 1 ? '当天' : fmtMd(start) + '至' + fmtMd(end);
+    const heading = '**' + name + '**　' + fmtWeekday(year, festival) + (name === '春节' ? ' · 正月初一' : '');
+    const makeup = work.length ? '  \n' + work.map((w) => fmtWeekday(year, w)).join('、') + '上班。' : '';
     const action = work.length ? '放假调休' : '放假';
     return heading + '  \n' + range + action + '，共' + count + '天。' + makeup;
   });
@@ -52,12 +155,13 @@ function scheduleText({ year, notice, source, holidays }) {
 }
 
 // Keep the user's title and previous text. The separate marker survives deletion.
-export async function includeHolidayNote(notes) {
+export async function includeHolidayNote(notes, holidayNoteCreated) {
   const id = 'note-cn-holidays';
   const existing = notes.find(note => note.id === id);
-  if (!existing && await kvGet('holidayNoteCreated')) return notes;
+  const alreadyCreated = holidayNoteCreated !== undefined ? holidayNoteCreated : await kvGet('holidayNoteCreated');
+  if (!existing && alreadyCreated) return notes;
   const note = existing || { id, title: '全国节假日安排', content: '', pinned: false, holidayThrough: 0 };
-  const additions = schedules.filter(schedule => schedule.year > note.holidayThrough);
+  const additions = HOLIDAY_SCHEDULES.filter(schedule => schedule.year > note.holidayThrough);
   if (!additions.length) return notes;
   note.content = [...additions.map(scheduleText), note.content].filter(Boolean).join('\n\n');
   note.holidayThrough = additions[0].year;

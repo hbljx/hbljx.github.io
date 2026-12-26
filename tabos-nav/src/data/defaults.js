@@ -10,8 +10,11 @@ function toSvgDataUri(svg) {
   );
 }
 
-/* Rich Offline SVG Wallpaper Data URIs + Curated HD Themes */
-const VINTAGE_POSTER_SVG = toSvgDataUri(`
+function lazySvgWallpaper(svg) {
+  let cached = '';
+  return () => cached || (cached = toSvgDataUri(svg));
+}
+const VINTAGE_POSTER_SVG = lazySvgWallpaper(`
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
   <defs>
     <radialGradient id="vp-bg" cx="50%" cy="42%" r="72%">
@@ -49,7 +52,7 @@ const VINTAGE_POSTER_SVG = toSvgDataUri(`
   <polygon points="1630,905 1639,930 1666,930 1645,945 1653,970 1630,955 1607,970 1615,945 1594,930 1621,930" fill="#eab308" opacity="0.88"/>
 </svg>`);
 
-const SEQUOIA_SUNRISE_SVG = toSvgDataUri(`
+const SEQUOIA_SUNRISE_SVG = lazySvgWallpaper(`
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
   <defs>
     <linearGradient id="sq-sky" x1="0" y1="0" x2="1" y2="1">
@@ -65,7 +68,7 @@ const SEQUOIA_SUNRISE_SVG = toSvgDataUri(`
   <path d="M0,810 Q540,680 1120,790 T1920,730 L1920,1080 L0,1080 Z" fill="#0f172a" opacity="0.88"/>
 </svg>`);
 
-const SONOMA_HORIZON_SVG = toSvgDataUri(`
+const SONOMA_HORIZON_SVG = lazySvgWallpaper(`
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
   <defs>
     <linearGradient id="sn-sky" x1="0" y1="0" x2="0" y2="1">
@@ -81,7 +84,7 @@ const SONOMA_HORIZON_SVG = toSvgDataUri(`
   <path d="M0,850 C480,780 1080,920 1920,810 L1920,1080 L0,1080 Z" fill="#042f2e"/>
 </svg>`);
 
-const IOS26_LIQUID_SVG = toSvgDataUri(`
+const IOS26_LIQUID_SVG = lazySvgWallpaper(`
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
   <defs>
     <radialGradient id="lq-1" cx="25%" cy="30%" r="60%">
@@ -100,7 +103,7 @@ const IOS26_LIQUID_SVG = toSvgDataUri(`
   <ellipse cx="960" cy="520" rx="640" ry="290" transform="rotate(-14 960 520)" fill="rgba(255,255,255,0.1)"/>
 </svg>`);
 
-const SHANSHUI_INK_SVG = toSvgDataUri(`
+const SHANSHUI_INK_SVG = lazySvgWallpaper(`
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
   <defs>
     <linearGradient id="ss-bg" x1="0" y1="0" x2="0" y2="1">
@@ -115,7 +118,7 @@ const SHANSHUI_INK_SVG = toSvgDataUri(`
   <path d="M0,890 Q520,780 1040,870 T1920,830 L1920,1080 L0,1080 Z" fill="#1e293b"/>
 </svg>`);
 
-const TITANIUM_DARK_SVG = toSvgDataUri(`
+const TITANIUM_DARK_SVG = lazySvgWallpaper(`
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
   <defs>
     <radialGradient id="td-1" cx="50%" cy="20%" r="80%">
@@ -129,7 +132,7 @@ const TITANIUM_DARK_SVG = toSvgDataUri(`
   <circle cx="1520" cy="260" r="380" fill="#8b5cf6" opacity="0.15"/>
 </svg>`);
 
-const ROSE_AURORA_SVG = toSvgDataUri(`
+const ROSE_AURORA_SVG = lazySvgWallpaper(`
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
   <defs>
     <radialGradient id="ra-1" cx="28%" cy="28%" r="65%">
@@ -156,8 +159,8 @@ export const PRESET_WALLPAPERS = [
     category: '风景',
     type: 'auto-api',
     feedKey: 'scenery',
-    url: SONOMA_HORIZON_SVG,
-    fallbackUrl: SONOMA_HORIZON_SVG
+    get url() { return SONOMA_HORIZON_SVG(); },
+    get fallbackUrl() { return SONOMA_HORIZON_SVG(); }
   },
   {
     id: 'auto-beauty',
@@ -165,8 +168,8 @@ export const PRESET_WALLPAPERS = [
     category: '美女',
     type: 'auto-api',
     feedKey: 'beauty',
-    url: ROSE_AURORA_SVG,
-    fallbackUrl: ROSE_AURORA_SVG
+    get url() { return ROSE_AURORA_SVG(); },
+    get fallbackUrl() { return ROSE_AURORA_SVG(); }
   },
   {
     id: 'vintage-poster',
@@ -174,15 +177,15 @@ export const PRESET_WALLPAPERS = [
     category: '风景',
     type: 'static',
     url: 'https://ios.25pan.com/wallpaper/MacOSBright%20Mode%20-%20Mint%20Green.png',
-    fallbackUrl: VINTAGE_POSTER_SVG
+    get fallbackUrl() { return VINTAGE_POSTER_SVG(); }
   },
-  { id: 'macos-sequoia', title: '红杉晨曦', category: '风景', type: 'static', url: SEQUOIA_SUNRISE_SVG },
-  { id: 'macos-sonoma', title: '索诺玛海岸', category: '风景', type: 'static', url: SONOMA_HORIZON_SVG },
-  { id: 'ios26-liquid', title: '液态流光', category: '分区', type: 'static', url: IOS26_LIQUID_SVG },
-  { id: 'ink-shanshui', title: '东方水墨丹青', category: '风景', type: 'static', url: SHANSHUI_INK_SVG },
-  { id: 'titanium-dark', title: '暗夜钛金深空', category: '分区', type: 'static', url: TITANIUM_DARK_SVG },
-  { id: 'dyn-aurora', title: '极光流体 (动态)', category: '双屏', type: 'dynamic', dynamicMode: 'aurora', url: IOS26_LIQUID_SVG },
-  { id: 'dyn-starfield', title: '星际银河 (动态)', category: '游戏', type: 'dynamic', dynamicMode: 'stars', url: TITANIUM_DARK_SVG },
+  { id: 'macos-sequoia', title: '红杉晨曦', category: '风景', type: 'static', get url() { return SEQUOIA_SUNRISE_SVG(); } },
+  { id: 'macos-sonoma', title: '索诺玛海岸', category: '风景', type: 'static', get url() { return SONOMA_HORIZON_SVG(); } },
+  { id: 'ios26-liquid', title: '液态流光', category: '分区', type: 'static', get url() { return IOS26_LIQUID_SVG(); } },
+  { id: 'ink-shanshui', title: '东方水墨丹青', category: '风景', type: 'static', get url() { return SHANSHUI_INK_SVG(); } },
+  { id: 'titanium-dark', title: '暗夜钛金深空', category: '分区', type: 'static', get url() { return TITANIUM_DARK_SVG(); } },
+  { id: 'dyn-aurora', title: '极光流体 (动态)', category: '双屏', type: 'dynamic', dynamicMode: 'aurora', get url() { return IOS26_LIQUID_SVG(); } },
+  { id: 'dyn-starfield', title: '星际银河 (动态)', category: '游戏', type: 'dynamic', dynamicMode: 'stars', get url() { return TITANIUM_DARK_SVG(); } },
   { id: 'unsplash-mountain', title: '阿尔卑斯雪峰', category: '风景', type: 'static', url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1920&q=80' },
   { id: 'unsplash-sakura', title: '春日樱花街景', category: '动漫', type: 'static', url: 'https://images.unsplash.com/photo-1522383225653-ed111181a951?auto=format&fit=crop&w=1920&q=80' },
   { id: 'unsplash-cat', title: '暖阳橘猫萌宠', category: '萌宠', type: 'static', url: 'https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=1920&q=80' },

@@ -7,14 +7,8 @@ let frame = null;
 let readyPromise = null;
 let isLoaded = false;
 
-function ensureShell() {
-  if (shell) return shell;
-  shell = document.createElement('div');
-  shell.id = 'liquid-shell';
-  frame = document.createElement('iframe');
-  frame.className = 'liquid-frame';
-  frame.title = 'Mac OS · 液态玻璃导航';
-  frame.setAttribute('allow', 'autoplay; clipboard-read; clipboard-write; fullscreen');
+function bindFrameReady() {
+  if (readyPromise) return readyPromise;
   readyPromise = new Promise(resolve => {
     let settled = false;
     const done = () => {
@@ -23,13 +17,21 @@ function ensureShell() {
       isLoaded = true;
       resolve();
     };
+    const handleReady = () => {
+      finishLiquidBoot();
+      requestAnimationFrame(done);
+    };
+    if (window.__liTabosBootReady) {
+      handleReady();
+      return;
+    }
+    window.__liOnTabosReady = handleReady;
     const onMessage = event => {
       if (event.origin !== location.origin || event.source !== frame.contentWindow) return;
       if (event.data?.type === 'li-tabos-ready') {
         window.removeEventListener('message', onMessage);
-        // The timeouts below only bound style switching, not desktop initialization.
-        finishLiquidBoot();
-        requestAnimationFrame(done);
+        window.__liTabosBootReady = true;
+        handleReady();
       }
     };
     window.addEventListener('message', onMessage);
@@ -39,6 +41,27 @@ function ensureShell() {
     frame.addEventListener('error', done, { once: true });
     setTimeout(done, 900);
   });
+  return readyPromise;
+}
+
+function ensureShell() {
+  if (shell) return shell;
+  const existing = document.getElementById('liquid-shell');
+  if (existing) {
+    shell = existing;
+    frame = existing.querySelector('iframe.liquid-frame');
+    if (frame) {
+      bindFrameReady();
+      return shell;
+    }
+  }
+  shell = document.createElement('div');
+  shell.id = 'liquid-shell';
+  frame = document.createElement('iframe');
+  frame.className = 'liquid-frame';
+  frame.title = 'Mac OS · 液态玻璃导航';
+  frame.setAttribute('allow', 'autoplay; clipboard-read; clipboard-write; fullscreen');
+  bindFrameReady();
   frame.src = TABOS_ENTRY;
   shell.append(frame);
   const anchor = document.querySelector('#business-shell') || document.querySelector('#flat-home');
@@ -54,6 +77,9 @@ export async function prepareLiquidPortal() {
   if (!isLoaded) {
     await readyPromise;
   } else {
+    try {
+      frame?.contentWindow?.postMessage({ type: 'li-tabos-resume' }, location.origin);
+    } catch {}
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   }
 }
@@ -67,6 +93,9 @@ export function mountLiquidPortal() {
     const active = getSiteStyle() === 'liquid';
     if (active) {
       ensureShell();
+      try {
+        frame?.contentWindow?.postMessage({ type: 'li-tabos-resume' }, location.origin);
+      } catch {}
     } else if (frame?.contentWindow) {
       try {
         frame.contentWindow.postMessage({ type: 'li-tabos-suspend' }, location.origin);

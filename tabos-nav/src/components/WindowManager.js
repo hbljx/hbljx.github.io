@@ -1,4 +1,4 @@
-import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from '../../vendor/vue.esm-browser.prod.js';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from '../../vendor/vue.esm-browser.prod.js';
 import {
   state,
   activeWindow,
@@ -8,47 +8,63 @@ import {
   toggleMaximizeWindow
 } from '../store/state.js';
 
-import { MusicApp, NotesApp } from '../apps/MusicNotesApps.js';
-import { CalendarApp, ClockApp, WeatherApp } from '../apps/CalendarClockWeatherApps.js';
-import { CalculatorApp, RecorderApp, CameraApp, PhotosApp } from '../apps/MediaGameApps.js';
-import { BrowserApp, FilesApp, OfficeApp, MailApp } from '../apps/ProductivityApps.js';
-import {
-  StoreApp,
-  CountdownApp,
-  MessagesApp,
-  PhoneApp,
-  ContactsApp,
-  MapsApp,
-  TaskManagerApp
-} from '../apps/SocialSystemApps.js';
-import { SettingsApp, WallpaperApp } from '../apps/SettingsWallpaperApps.js';
+const loadSettingsWallpaper = () => import('../apps/SettingsWallpaperApps.js');
+const loadMusicNotes = () => import('../apps/MusicNotesApps.js');
+const loadCalendarClockWeather = () => import('../apps/CalendarClockWeatherApps.js');
+const loadMediaGame = () => import('../apps/MediaGameApps.js');
+const loadProductivity = () => import('../apps/ProductivityApps.js');
+const loadSocialSystem = () => import('../apps/SocialSystemApps.js');
 
-const APP_COMPONENTS = {
-  settings: SettingsApp,
-  wallpaper: WallpaperApp,
-  music: MusicApp,
-  notes: NotesApp,
-  calendar: CalendarApp,
-  clock: ClockApp,
-  weather: WeatherApp,
-  calculator: CalculatorApp,
-  recorder: RecorderApp,
-  camera: CameraApp,
-  photos: PhotosApp,
-  browser: BrowserApp,
-  files: FilesApp,
-  office: OfficeApp,
-  mail: MailApp,
-  store: StoreApp,
-  countdown: CountdownApp,
-  wallet: CountdownApp,
-  ai: defineAsyncComponent(() => import('../apps/studio/Studio.js')),
-  messages: MessagesApp,
-  phone: PhoneApp,
-  contacts: ContactsApp,
-  maps: MapsApp,
-  taskmgr: TaskManagerApp
+const APP_LOADERS = {
+  settings: [loadSettingsWallpaper, 'SettingsApp'],
+  wallpaper: [loadSettingsWallpaper, 'WallpaperApp'],
+  music: [loadMusicNotes, 'MusicApp'],
+  notes: [loadMusicNotes, 'NotesApp'],
+  calendar: [loadCalendarClockWeather, 'CalendarApp'],
+  clock: [loadCalendarClockWeather, 'ClockApp'],
+  weather: [loadCalendarClockWeather, 'WeatherApp'],
+  calculator: [loadMediaGame, 'CalculatorApp'],
+  recorder: [loadMediaGame, 'RecorderApp'],
+  camera: [loadMediaGame, 'CameraApp'],
+  photos: [loadMediaGame, 'PhotosApp'],
+  browser: [loadProductivity, 'BrowserApp'],
+  files: [loadProductivity, 'FilesApp'],
+  office: [loadProductivity, 'OfficeApp'],
+  mail: [loadProductivity, 'MailApp'],
+  store: [loadSocialSystem, 'StoreApp'],
+  countdown: [loadSocialSystem, 'CountdownApp'],
+  wallet: [loadSocialSystem, 'CountdownApp'],
+  ai: [() => import('../apps/studio/Studio.js'), 'default'],
+  messages: [loadSocialSystem, 'MessagesApp'],
+  phone: [loadSocialSystem, 'PhoneApp'],
+  contacts: [loadSocialSystem, 'ContactsApp'],
+  maps: [loadSocialSystem, 'MapsApp'],
+  taskmgr: [loadSocialSystem, 'TaskManagerApp']
 };
+
+const resolvedApps = shallowReactive({});
+const loadingApps = new Map();
+
+function appLoaderKey(appId) {
+  return APP_LOADERS[appId] ? appId : 'browser';
+}
+
+function ensureWindowApp(appId) {
+  const key = appLoaderKey(appId);
+  if (resolvedApps[key]) return Promise.resolve(resolvedApps[key]);
+  if (loadingApps.has(key)) return loadingApps.get(key);
+  const [loader, exportName] = APP_LOADERS[key];
+  const p = loader().then(mod => {
+    const comp = mod[exportName] || mod.default || mod;
+    resolvedApps[key] = comp;
+    return comp;
+  }).catch(err => {
+    loadingApps.delete(key);
+    throw err;
+  });
+  loadingApps.set(key, p);
+  return p;
+}
 
 const resizeEdges = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
 const zoomChoices = [
@@ -139,10 +155,17 @@ export const WindowManager = {
     });
     function clearInvoker() { pointerInvoker = null; }
     watch(() => state.settings.reduceMotion, cancelMotion);
+    watch(() => state.windows.map(w => w.appId), appIds => {
+      for (const id of appIds) ensureWindowApp(id);
+    }, { immediate: true });
+
+    const readyWindows = computed(() =>
+      state.windows.filter(w => !!resolvedApps[appLoaderKey(w.appId)])
+    );
 
     // Track changes before v-show hides a panel. A restore can interrupt a
     // minimization, so reverse the in-flight animation when possible.
-    watch(() => state.windows.map(w => ({
+    watch(() => readyWindows.value.map(w => ({
       id: w.id, appId: w.appId, hidden: w.minimized, shrinking: w.minimizing
     })), (current, previous) => {
       const before = new Map(previous.map(w => [w.id, w]));
@@ -188,7 +211,7 @@ export const WindowManager = {
       }
     });
 
-    watch(activeWindow, (win, last) => {
+    watch([activeWindow, () => readyWindows.value.length], ([win], [last]) => {
       if (zoomId.value !== win?.id) dismissZoom();
       const opener = openers.get(last?.id);
       const panel = win && document.getElementById(win.id);
@@ -302,7 +325,7 @@ export const WindowManager = {
     }
 
     return {
-      state, activeWindow, resolveAppComp: appId => APP_COMPONENTS[appId] || BrowserApp,
+      state, readyWindows, activeWindow, resolveAppComp: appId => resolvedApps[appLoaderKey(appId)],
       focusWindow, closeWindow, minimizeWindow, startGesture, resizeEdges,
       zoomChoices, zoomId, hoverZoom, leaveZoom, showZoom, dismissZoom,
       zoomKeys, arrange, toggleFill, mobile
@@ -311,7 +334,7 @@ export const WindowManager = {
   template: `
     <div class="window-layer" :class="{ 'has-dock': state.settings.showDock }">
       <section
-        v-for="win in state.windows" :key="win.id" :id="win.id"
+        v-for="win in readyWindows" :key="win.id" :id="win.id"
         v-show="!win.minimized"
         class="app-window liquid-glass" tabindex="-1"
         role="region" :aria-label="win.title" :data-app="win.appId"

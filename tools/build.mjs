@@ -71,6 +71,12 @@ for (const file of readdirSync('assets/bookmark-icons')) {
   emit(path, await sharp(path).resize({ width: 80, withoutEnlargement: true })
     .webp({ quality: 86, effort: 5 }).toBuffer());
 }
+for (const file of readdirSync('assets/wallpapers')) {
+  if (!file.endsWith('.webp')) continue;
+  const path = 'assets/wallpapers/' + file;
+  emit(path, await sharp(path).resize({ width: 1920, withoutEnlargement: true })
+    .webp({ quality: 76, effort: 5 }).toBuffer());
+}
 const favicon = emit('assets/favicon.png', await sharp('assets/li.png')
   .resize(32, 32, { fit: 'contain', background: '#0000' }).png({ palette: true, colours: 128 }).toBuffer());
 
@@ -97,25 +103,43 @@ for (const name of ['data', 'business-sources', 'portal-worlds', 'music-playlist
   const leafletFile = `vendor/leaflet-${hash8(leafletSrc)}.js`;
   emit('tabos-nav/' + leafletFile, leafletSrc);
 
+  const { code: minLeafletCss } = await transform(read('tabos-nav/vendor/leaflet.css'), { loader: 'css', minify: true, charset: 'utf8', target });
+  const leafletCssUrl = './' + emit('tabos-nav/vendor/leaflet.css', minLeafletCss).slice('tabos-nav/'.length);
+
   const tabosJs = await build({
     entryPoints: ['tabos-nav/src/main.js'],
     outdir: 'dist/tabos-nav',
     entryNames: '[name]-[hash]',
+    chunkNames: 'chunks/[name]-[hash]',
     bundle: true,
+    splitting: true,
     format: 'esm',
     minify: true,
     charset: 'utf8',
     target,
     metafile: true,
   });
-  const tabosMain = Object.keys(tabosJs.metafile.outputs)
-    .find(path => path.endsWith('.js'))
-    .slice('dist/tabos-nav/'.length);
+  const tabosEntryOut = Object.keys(tabosJs.metafile.outputs)
+    .find(path => tabosJs.metafile.outputs[path].entryPoint === 'tabos-nav/src/main.js');
+  const tabosMain = tabosEntryOut.slice('dist/tabos-nav/'.length);
+  const tabosPreloadSet = new Set();
+  (function collectTabosStatic(outPath) {
+    for (const imp of tabosJs.metafile.outputs[outPath]?.imports || []) {
+      if (imp.kind === 'import-statement' && !tabosPreloadSet.has(imp.path)) {
+        tabosPreloadSet.add(imp.path);
+        collectTabosStatic(imp.path);
+      }
+    }
+  })(tabosEntryOut);
+  const tabosPreloadTags = [...tabosPreloadSet]
+    .map(p => `<link rel="modulepreload" href="./${p.slice('dist/tabos-nav/'.length)}" />`)
+    .join('\n  ');
 
   const tabosHtml = desktopHtml
-    .replace(/(?:\s*<link rel="stylesheet" href="\.\/[^"]+" \/>)+/, `\n  <link rel="stylesheet" href="${tabosCssUrl}" />`)
+    .replace(/(?:\s*<link rel="stylesheet" href="\.\/[^"]+" \/>)+/, `\n  <link rel="stylesheet" href="${tabosCssUrl}" />${tabosPreloadTags ? '\n  ' + tabosPreloadTags : ''}`)
     .replace('./vendor/lunar.js', './' + lunarFile)
     .replace('./vendor/leaflet.js', './' + leafletFile)
+    .replace('./vendor/leaflet.css', leafletCssUrl)
     .replace('./src/main.js', './' + tabosMain);
   data.set('tabos-nav/index.html', emit('tabos-nav/index.html', tabosHtml));
 }
@@ -143,7 +167,7 @@ const runtimeUrls = {
       // marked shader literals, keeping newlines for compiler diagnostics.
       contents = contents.replace(/\/\* glsl \*\/\s*`[^`]*`/g,
         shader => shader.replace(/^[ \t]*\/\/.*$/gm, ''));
-      if (source === 'navigation/home.js') {
+      if (source === 'navigation/flat-home.js') {
         contents = `document.getElementById('back-to-top').insertAdjacentHTML('beforebegin', ${JSON.stringify(profile)});\n` + contents;
       }
       if (contents.includes('import.meta.url')) {
@@ -217,6 +241,7 @@ function page(path, html) {
   writeFileSync('dist/' + path, result);
 }
 index = index.replace(map, '')
+  .replaceAll('tabos-nav/index.html', data.get('tabos-nav/index.html'))
   .replace('navigation/world-entry.js', url(world))
   .replace(/navigation\/home\.bundle\.js\?v=\w+/, url(home))
   .replace(/const worldPreloads = \[[\s\S]*?\];/, 'const worldPreloads = ' + JSON.stringify(preloads.map(url)) + ';')

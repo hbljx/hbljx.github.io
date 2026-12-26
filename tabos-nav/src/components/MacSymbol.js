@@ -65,6 +65,8 @@ const symbols = {
   display: 'M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM12 18v3M8 21h8',
   folder: 'M2 7V6q0-2 2-2h5l2 2h9q2 0 2 2v10q0 2-2 2H4q-2 0-2-2zM2 9h20',
   bookmark: 'M6 21V5q0-2 2-2h8q2 0 2 2v16l-6-4z',
+  flag: 'M5 21V4m0 1q3.5-2 7 0t7 0v9q-3.5 2-7 0t-7 0',
+  briefcase: 'M8 7V5q0-1.5 1.5-1.5h5Q16 3.5 16 5v2M4 7h16q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V9q0-2 2-2ZM2 12.5h20',
   info: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM12 11v6m0-10v.2'
 };
 

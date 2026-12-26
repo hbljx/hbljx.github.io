@@ -7,6 +7,9 @@
   data-dock-style="glass"
   data-liquid-glass="refractive"
   data-app-font="system"
+  data-lunar-src="./vendor/lunar.js"
+  data-leaflet-src="./vendor/leaflet.js"
+  data-leaflet-css="./vendor/leaflet.css"
 >
 <head>
   <meta charset="UTF-8" />
@@ -95,7 +98,6 @@
     // The host page already covers the iframe, including its initial network request.
     if (window.frameElement?.matches('.liquid-frame')) document.getElementById('liquid-boot').remove();
   </script>
-  <link rel="stylesheet" href="./vendor/leaflet.css" />
   <link rel="stylesheet" href="./src/styles/variables.css" />
   <link rel="stylesheet" href="./src/styles/liquid-glass.css" />
   <link rel="stylesheet" href="./src/styles/desktop.css" />
@@ -129,8 +131,6 @@
 
   <div id="app"></div>
 
-  <script src="./vendor/lunar.js"></script>
-  <script src="./vendor/leaflet.js"></script>
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>

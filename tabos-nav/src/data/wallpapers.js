@@ -22,8 +22,8 @@ function nextSlot(feed) {
   return slots.pop();
 }
 
-async function loadImage(url, signal) {
-  const response = await fetch(url, { cache: 'no-cache', signal });
+async function loadImage(url, signal, cacheMode = 'default') {
+  const response = await fetch(url, { cache: cacheMode, signal });
   if (!response.ok) throw new Error('Wallpaper unavailable');
   const blob = await response.blob();
   // Some static servers label WebP as binary. Require successful decoding in either case.
@@ -55,7 +55,7 @@ export async function loadWallpaper(feed, signal) {
     signal.addEventListener('abort', abort, { once: true });
     const timeout = setTimeout(abort, 12000);
     try {
-      const image = await loadImage(url, controller.signal);
+      const image = await loadImage(url, controller.signal, slot ? 'default' : 'no-cache');
       if (slot) {
         current.set(feed, slot);
         try { sessionStorage.setItem('wallpaper-last-' + feed, String(slot)); } catch {}

@@ -1,4 +1,4 @@
-import { ref, computed, watch } from '../../vendor/vue.esm-browser.prod.js';
+import { ref, computed, watch, defineAsyncComponent } from '../../vendor/vue.esm-browser.prod.js';
 import {
   state,
   openApp,
@@ -12,6 +12,7 @@ import {
   notify
 } from '../store/state.js';
 import { makeBrandIcon, resolveIconSvg } from '../data/icons.js';
+import { resolveSmartBookmarkIcon, resolveBookmarkIconForItem } from '../data/bookmark-icons.js';
 
 import { ConfirmationDialog, MacDialog, bookmarkUrl } from './Dialogs.js';
 import { restoreDesktopMode } from './HeroClockSearch.js';
@@ -19,8 +20,12 @@ import { DesktopLayoutOptions } from './DesktopLayoutOptions.js';
 import { FolderSize } from './FolderSize.js';
 import { MacSymbol } from './MacSymbol.js';
 
+const GuidedTour = defineAsyncComponent(() =>
+  import('./GuidedTour.js').then(mod => mod.GuidedTour)
+);
+
 export const SystemOverlays = {
-  components: { MacDialog, ConfirmationDialog, MacSymbol, DesktopLayoutOptions, FolderSize },
+  components: { MacDialog, ConfirmationDialog, MacSymbol, DesktopLayoutOptions, FolderSize, GuidedTour },
   setup() {
     const lockDialog = ref(null);
     const controlCenter = ref(null);
@@ -78,11 +83,99 @@ export const SystemOverlays = {
 
     const bookmark = state.addBookmarkModal;
     const size = ref('2x2');
+    const iconPreview = ref({
+      status: 'idle', // 'idle' | 'probing-site' | 'searching-web' | 'done'
+      source: 'text', // 'site' | 'search' | 'text'
+      iconUrl: '',
+      candidates: [],
+      forceText: false,
+      resolvedForKey: ''
+    });
+    let iconProbeController = null;
+    let iconDebounceTimer = 0;
+
+    function resetIconPreview() {
+      clearTimeout(iconDebounceTimer);
+      iconProbeController?.abort();
+      iconProbeController = null;
+      iconPreview.value = {
+        status: 'idle',
+        source: 'text',
+        iconUrl: '',
+        candidates: [],
+        forceText: false,
+        resolvedForKey: ''
+      };
+    }
+
+    function scheduleIconProbe() {
+      clearTimeout(iconDebounceTimer);
+      iconProbeController?.abort();
+      if (!bookmark.visible || bookmark.mode !== 'bookmark' || bookmark.glyph.trim()) {
+        iconPreview.value.status = 'idle';
+        return;
+      }
+      const parsedUrl = bookmarkUrl(bookmark.url);
+      const title = bookmark.title.trim();
+      if (!parsedUrl && !title) {
+        resetIconPreview();
+        return;
+      }
+      const probeKey = `${parsedUrl}|${title}`;
+      iconDebounceTimer = setTimeout(async () => {
+        const ctrl = new AbortController();
+        iconProbeController = ctrl;
+        const result = await resolveSmartBookmarkIcon({
+          url: parsedUrl,
+          title,
+          signal: ctrl.signal,
+          onStage: (stage) => {
+            if (!ctrl.signal.aborted) iconPreview.value.status = stage;
+          }
+        });
+        if (ctrl.signal.aborted || !result) return;
+        iconPreview.value = {
+          status: 'done',
+          source: result.source,
+          iconUrl: result.url || '',
+          candidates: result.candidates || [],
+          forceText: false,
+          resolvedForKey: probeKey
+        };
+      }, 280);
+    }
+
+    function selectCandidateIcon(url) {
+      iconPreview.value.iconUrl = url;
+      iconPreview.value.forceText = false;
+    }
+
+    function useTextFallbackIcon() {
+      iconPreview.value.forceText = true;
+    }
+
+    const iconTierBadge = computed(() => {
+      if (bookmark.glyph.trim() || iconPreview.value.forceText) return '当前使用：文字图标';
+      const st = iconPreview.value.status;
+      if (st === 'probing-site') return '正在检测网站自带图标…';
+      if (st === 'searching-web') return '未检测到自带图标，正在网上搜索相关图标…';
+      if (st === 'done') {
+        if (iconPreview.value.iconUrl && iconPreview.value.source === 'site') return '已优先匹配：网站自带图标';
+        if (iconPreview.value.iconUrl && iconPreview.value.source === 'search') return '已联网匹配：相关高清图标';
+        return '未匹配到网络图标，已使用文字图标';
+      }
+      return '输入网址与名称后自动获取图标';
+    });
+
     const destination = computed(() => state.pages.find(p => p.id === state.currentPageId) || state.pages[0]);
     const destinationName = computed(() => destination.value.id === 'home' ? '首页' : destination.value.name);
     watch(() => bookmark.visible, visible => {
+      resetIconPreview();
       if (visible) size.value = '2x2';
       if (visible && bookmark.url === 'https://') bookmark.url = '';
+    });
+    watch(() => [bookmark.url, bookmark.title, bookmark.glyph, bookmark.mode], () => {
+      if (bookmark.visible && bookmark.mode === 'bookmark') scheduleIconProbe();
     });
     const canSubmit = computed(() => bookmark.title.trim() &&
       (bookmark.mode === 'folder' || bookmarkUrl(bookmark.url)));
@@ -97,6 +190,7 @@ export const SystemOverlays = {
       const title = m.title.trim();
       if (!canSubmit.value) return;
       const curPage = destination.value;
+      let pendingIconItem = null;
 
       if (m.mode === 'folder') {
         const [w, h] = size.value.split('x').map(Number);
@@ -109,7 +203,11 @@ export const SystemOverlays = {
         });
       } else {
         const url = bookmarkUrl(m.url);
-        curPage.items.push({
+        const customGlyph = m.glyph.trim();
+        const currentKey = `${url}|${title}`;
+        const prev = iconPreview.value;
+        const hasReadyIcon = !customGlyph && !prev.forceText && prev.resolvedForKey === currentKey;
+        const newItem = {
           id: 'bm-' + Date.now(),
           title,
           kind: 'link',
@@ -118,13 +216,33 @@ export const SystemOverlays = {
           h: 1,
           color1: m.color1,
           color2: m.color2,
-          glyph: m.glyph.trim()
-        });
+          glyph: customGlyph
+        };
+        if (customGlyph || prev.forceText) {
+          newItem.iconFallback = 'text';
+          newItem.iconSource = 'text';
+        } else if (hasReadyIcon && prev.iconUrl) {
+          newItem.iconUrl = prev.iconUrl;
+          newItem.iconSource = prev.source;
+        } else if (hasReadyIcon && prev.status === 'done' && !prev.iconUrl) {
+          newItem.iconFallback = 'text';
+          newItem.iconSource = 'text';
+        } else {
+          newItem.iconPending = true;
+        }
+        curPage.items.push(newItem);
+        if (!newItem.iconUrl && !newItem.iconFallback) {
+          pendingIconItem = curPage.items[curPage.items.length - 1];
+        }
       }
+      resetIconPreview();
       restoreDesktopMode();
       m.visible = false;
       await savePages();
       notify('已添加到' + (curPage.id === 'home' ? '首页' : curPage.name), title);
+      if (pendingIconItem) {
+        resolveBookmarkIconForItem(pendingIconItem, savePages);
+      }
     }
 
     function enter3DWorld() {
@@ -155,6 +273,10 @@ export const SystemOverlays = {
       lockTime,
       lockDate,
       previewCustomSvg,
+      iconPreview,
+      iconTierBadge,
+      selectCandidateIcon,
+      useTextFallbackIcon,
       currentTrack,
       currentLyricLine,
       togglePlayMusic,
@@ -231,7 +353,10 @@ export const SystemOverlays = {
 
     <MacDialog v-if="bookmark.visible" :title="bookmark.mode === 'folder' ? '新建文件夹' : '添加书签'" @dismiss="bookmark.visible = false">
       <template #icon>
-        <div v-if="bookmark.mode === 'bookmark'" class="dialog-emblem" v-html="previewCustomSvg"></div>
+        <div v-if="bookmark.mode === 'bookmark' && !bookmark.glyph.trim() && !iconPreview.forceText && iconPreview.iconUrl" class="dialog-emblem dialog-emblem-img">
+          <img :src="iconPreview.iconUrl" alt="" />
+        </div>
+        <div v-else-if="bookmark.mode === 'bookmark'" class="dialog-emblem" v-html="previewCustomSvg"></div>
         <span v-else class="dialog-emblem"><MacSymbol name="folder" :size="28" /></span>
       </template>
       <form class="bookmark-form" @submit.prevent="submitAddBookmark">
@@ -239,6 +364,27 @@ export const SystemOverlays = {
         <FolderSize v-if="bookmark.mode === 'folder'" v-model="size" />
         <template v-else>
           <label>网址<input v-model="bookmark.url" class="apple-input" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://example.com" required /></label>
+          <div class="bookmark-icon-status" role="status">
+            <span class="icon-tier-text" :class="{ 'is-loading': iconPreview.status === 'probing-site' || iconPreview.status === 'searching-web' }">{{ iconTierBadge }}</span>
+            <div v-if="!bookmark.glyph.trim() && iconPreview.candidates.length" class="bookmark-icon-candidates" role="group" aria-label="可选图标">
+              <button
+                v-for="cand in iconPreview.candidates"
+                :key="cand"
+                type="button"
+                class="icon-candidate-btn"
+                :class="{ active: !iconPreview.forceText && iconPreview.iconUrl === cand }"
+                title="使用此图标"
+                @click="selectCandidateIcon(cand)"
+              ><img :src="cand" alt="" /></button>
+              <button
+                type="button"
+                class="icon-candidate-btn is-text-choice"
+                :class="{ active: iconPreview.forceText }"
+                title="使用文字图标"
+                @click="useTextFallbackIcon"
+              >文</button>
+            </div>
+          </div>
           <details class="bookmark-customize">
             <summary><MacSymbol name="forward" :size="14" />自定图标</summary>
             <label>图标文字<input v-model="bookmark.glyph" maxlength="3" class="apple-input" placeholder="最多 3 个字" /></label>
@@ -271,19 +417,12 @@ export const SystemOverlays = {
       <div class="dialog-actions"><button class="apple-btn" autofocus @click="state.displayGridModal = false">完成</button></div>
     </MacDialog>
 
-    <MacDialog v-if="state.showAnnouncement || state.showOobeGuide"
-      :title="state.showOobeGuide ? '桌面使用指南' : '关于 Li+ 导航'" @dismiss="dismissGuide">
+    <GuidedTour v-if="state.showOobeGuide" />
+
+    <MacDialog v-if="state.showAnnouncement"
+      title="关于 Li+ 导航" @dismiss="dismissGuide">
       <template #icon><span class="dialog-emblem"><MacSymbol name="info" :size="28" /></span></template>
-      <ol v-if="state.showOobeGuide" class="dialog-message">
-        <li>从电脑侧栏或手机底栏选择工作区，也可以左右轻扫切换。</li>
-        <li>在「显示与网格」中选择首页内容。选择「完整桌面」可以查看全部小组件和应用。</li>
-        <li>「子页面布局」控制自用、开发、设计和影音。选择「与首页同宽」可将网址铺在壁纸上，选择「玻璃面板」可将网址集中在面板内。</li>
-        <li>按 {{ modifier }} + K 搜索应用和网址，用方向键选择，按回车打开。按 {{ modifier }} + 回车直接搜索网页。</li>
-        <li>点「编辑」选择常用网站，点「自定」选择首页小组件。移除常用网站会保留原网址。</li>
-        <li>拖动图标可调整顺序。用鼠标右键或在手机上长按图标，可打开操作菜单。手机上先点「整理图标」，再拖动排序。</li>
-        <li>在「设置 → 显示与亮度」中调整液态玻璃效果。</li>
-      </ol>
-      <p v-else class="dialog-message">Li+ 导航采用液态玻璃设计语言，提供桌面端与移动端自适应导航体验。所有布局、个性化设置和备忘录均保存在当前浏览器中。</p>
+      <p class="dialog-message">Li+ 导航采用液态玻璃设计语言，提供桌面端与移动端自适应导航体验。所有布局、个性化设置和备忘录均保存在当前浏览器中。</p>
       <div class="dialog-actions"><button class="apple-btn" autofocus @click="dismissGuide">我知道了</button></div>
     </MacDialog>
 

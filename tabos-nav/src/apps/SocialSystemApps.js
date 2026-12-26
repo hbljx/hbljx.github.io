@@ -15,6 +15,7 @@ import {
 import { storePut, storeDelete } from '../store/db.js';
 import { STORE_CATALOG } from '../data/defaults.js';
 import { buildCountdownMetrics } from '../data/countdown.js';
+import { formatLiteLunar } from '../data/lunar-lite.js';
 import { PublicPhones } from '../components/PublicPhones.js';
 import { resolveIconSvg } from '../data/icons.js';
 import { MacSymbol } from '../components/MacSymbol.js';
@@ -121,13 +122,8 @@ export const CountdownApp = {
       const weeks = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
       const pad = (n) => String(n).padStart(2, '0');
       const timeText = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-      let lunarText = '';
-      try {
-        if (window.Lunar) {
-          const l = window.Lunar.fromDate(d);
-          lunarText = ` · 农历${l.getMonthInChinese()}月${l.getDayInChinese()}`;
-        }
-      } catch {}
+      const info = formatLiteLunar(d);
+      const lunarText = info.monthDay ? ` · 农历${info.monthDay}` : '';
       return {
         dateText: `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`,
         subtitle: weeks[d.getDay()] + lunarText,
@@ -379,6 +375,33 @@ export const ContactsApp = {
   `
 };
 
+let leafletLoadPromise = null;
+function ensureLeaflet() {
+  if (window.L) return Promise.resolve(window.L);
+  if (leafletLoadPromise) return leafletLoadPromise;
+  const cssHref = document.documentElement.dataset.leafletCss || './vendor/leaflet.css';
+  const jsSrc = document.documentElement.dataset.leafletSrc || './vendor/leaflet.js';
+  if (!document.querySelector('link[data-tabos-leaflet]')) {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = cssHref;
+    link.dataset.tabosLeaflet = '1';
+    document.head.append(link);
+  }
+  leafletLoadPromise = new Promise((resolve) => {
+    const script = document.createElement('script');
+    script.src = jsSrc;
+    script.async = true;
+    script.onload = () => resolve(window.L || null);
+    script.onerror = () => {
+      leafletLoadPromise = null;
+      resolve(null);
+    };
+    document.head.append(script);
+  });
+  return leafletLoadPromise;
+}
+
 export const MapsApp = {
   components: { MacSymbol },
   setup() {
@@ -461,10 +484,16 @@ export const MapsApp = {
       tiles?.redraw();
     }
 
-    onMounted(() => {
-      if (window.L && mapEl.value) {
-        map = window.L.map(mapEl.value).setView([24.4798, 118.0894], 12);
-        tiles = window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    const canRetry = ref(!!window.L);
+    let unmounted = false;
+
+    onMounted(async () => {
+      const L = await ensureLeaflet();
+      if (unmounted) return;
+      canRetry.value = !!L;
+      if (L && mapEl.value) {
+        map = L.map(mapEl.value).setView([24.4798, 118.0894], 12);
+        tiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
           // OSM requires the site's origin. Keep the desktop's no-referrer default elsewhere.
           referrerPolicy: 'strict-origin',
           maxZoom: 19,
@@ -498,6 +527,7 @@ export const MapsApp = {
     });
 
     onBeforeUnmount(() => {
+      unmounted = true;
       clearTimeout(tileTimer);
       searchController?.abort();
       if (resizeObs) resizeObs.disconnect();
@@ -506,7 +536,7 @@ export const MapsApp = {
       marker = null;
     });
 
-    return { mapEl, searchQuery, presets, flyTo, searchPlace, amapUrl, mapError, retryMap, canRetry: !!window.L };
+    return { mapEl, searchQuery, presets, flyTo, searchPlace, amapUrl, mapError, retryMap, canRetry };
   },
   template: `
     <div class="maps-app">

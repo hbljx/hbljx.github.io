@@ -3,7 +3,7 @@
  */
 import { createApp, computed, nextTick, onMounted, onBeforeUnmount, ref } from '../vendor/vue.esm-browser.prod.js';
 import { finishLiquidBoot } from './boot.js';
-import { state, initTabOSStore, togglePlayMusic, activeWindow } from './store/state.js';
+import { state, initTabOSStore, togglePlayMusic, activeWindow, setDesktopSuspended, syncClockHandsToDOM } from './store/state.js';
 import { PRESET_WALLPAPERS } from './data/defaults.js';
 import { TopMenuBar } from './components/TopMenuBar.js';
 import { DynamicIsland } from './components/DynamicIsland.js';
@@ -22,17 +22,6 @@ const App = {
     SystemOverlays
   },
   setup() {
-    // One clock tick drives every visible dial, including Dock and Spotlight icons.
-    const clockHands = computed(() => {
-      const d = state.now;
-      const minutes = d.getMinutes() + d.getSeconds() / 60;
-      return {
-        '--clock-hour': (d.getHours() % 12 + minutes / 60) * 30 + 'deg',
-        '--clock-minute': minutes * 6 + 'deg',
-        '--clock-second': d.getSeconds() * 6 + 'deg'
-      };
-    });
-
     const activeWallpaper = computed(() => {
       if (state.settings.customWallpaperUrl) {
         return { url: state.settings.customWallpaperUrl, dynamicMode: null };
@@ -46,7 +35,10 @@ const App = {
     const wallpaperStyle = computed(() => {
       const wp = activeWallpaper.value;
       const liveBlob = wp.type === 'auto-api' ? state.wallpaperRuntime.blobUrls[wp.feedKey] : '';
-      const primaryUrl = liveBlob || wp.url;
+      if (liveBlob) {
+        return { backgroundImage: `url("${liveBlob}")` };
+      }
+      const primaryUrl = wp.url;
       const bg = wp.fallbackUrl && primaryUrl !== wp.fallbackUrl
         ? `url("${primaryUrl}"), url("${wp.fallbackUrl}")`
         : `url("${primaryUrl}")`;
@@ -154,11 +146,15 @@ const App = {
       if (e.origin !== window.location.origin) return;
       if (e.data?.type === 'li-tabos-suspend') {
         if (state.music.playing) togglePlayMusic(false);
+        setDesktopSuspended(true);
         onGlobalClick();
+      } else if (e.data?.type === 'li-tabos-resume') {
+        setDesktopSuspended(false);
       }
     }
 
     onMounted(async () => {
+      syncClockHandsToDOM(state.now);
       window.addEventListener('keydown', onGlobalKeydown);
       window.addEventListener('message', onParentMessage);
       small.addEventListener('change', resize);
@@ -190,14 +186,13 @@ const App = {
     }
 
     return {
-      state, clockHands, activeWallpaper, wallpaperStyle, onGlobalClick, onRootContextMenu,
+      state, activeWallpaper, wallpaperStyle, onGlobalClick, onRootContextMenu,
       grid, mobile, covered, startSwipe, moveSwipe, endSwipe, onWorkspaceClick, onWorkspaceWheel
     };
   },
   template: `
     <div
       class="tabos-root"
-      :style="clockHands"
       @click="onGlobalClick"
       @contextmenu="onRootContextMenu"
       @pointerdown="startSwipe"

@@ -449,12 +449,18 @@ html[data-glass-disabled="true"] .widget-countdown {
 
 /* 6. Calendar and reminders */
 .widget-calendar {
-  --calendar-red: #ff655d;
+  --calendar-red: #ff453a;
+  --calendar-work-fg: rgba(235, 235, 245, 0.9);
+  --calendar-work-bg: rgba(142, 142, 147, 0.28);
   display: grid;
   grid-template-columns: 35% 1fr;
   grid-template-rows: minmax(0, 1fr);
 }
-html[data-theme="light"] .widget-calendar { --calendar-red: #d92d28; }
+html[data-theme="light"] .widget-calendar {
+  --calendar-red: #ff3b30;
+  --calendar-work-fg: #3a3a3c;
+  --calendar-work-bg: rgba(118, 118, 128, 0.18);
+}
 .wcal-left, .wcal-right, .wcal-month {
   min-width: 0;
   min-height: 0;
@@ -473,7 +479,28 @@ html[data-theme="light"] .widget-calendar { --calendar-red: #d92d28; }
   font-weight: 600;
   line-height: 1.3;
 }
+.wcal-weekday {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
 .wcal-weekday, .wcal-toggle { color: var(--calendar-red); }
+.wcal-today-tag {
+  font-style: normal;
+  font-size: 0.72em;
+  font-weight: 700;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 5px;
+}
+.wcal-today-tag.is-off {
+  color: var(--calendar-red);
+  background: color-mix(in srgb, var(--calendar-red) 16%, transparent);
+}
+.wcal-today-tag.is-work {
+  color: var(--calendar-work-fg);
+  background: var(--calendar-work-bg);
+}
 .wcal-day {
   font-size: min(30cqh, 20cqw);
   line-height: 1.04;
@@ -520,12 +547,46 @@ html[data-theme="light"] .widget-calendar { --calendar-red: #d92d28; }
 }
 /* Seven labels and five weeks fill 42 cells. Leave room for a sixth week. */
 .wcal-grid:has(> :nth-child(43)) { font-size: clamp(10.5px, min(3.8cqw, 7.5cqh), 16px); }
-.wcal-grid :is(.wcal-label, :nth-child(7n+1), :nth-child(7n)) { color: var(--text-secondary); }
-.wcal-label { font-size: .83em; font-weight: 600; }
-.wcal-grid span[aria-current] {
+.wcal-grid > span {
+  position: relative;
   display: grid;
   place-items: center;
-  position: relative;
+  width: 100%;
+  height: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.wcal-grid :is(.wcal-label, :nth-child(7n+1), :nth-child(7n)) { color: var(--text-secondary); }
+.wcal-grid > span[data-holiday="off"]:not([aria-current]) {
+  color: var(--calendar-red);
+  font-weight: 600;
+}
+.wcal-grid > span[data-holiday="work"]:not([aria-current]) {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.wcal-grid > span[data-badge]::after {
+  content: attr(data-badge);
+  position: absolute;
+  top: -1px;
+  right: 0;
+  font-size: clamp(7px, 1.95cqw, 8.5px);
+  font-weight: 700;
+  line-height: 1;
+  padding: 1px 1.5px;
+  border-radius: 3px;
+  letter-spacing: 0;
+  pointer-events: none;
+}
+.wcal-grid > span[data-holiday="off"]::after {
+  color: var(--calendar-red);
+  background: color-mix(in srgb, var(--calendar-red) 15%, transparent);
+}
+.wcal-grid > span[data-holiday="work"]::after {
+  color: var(--calendar-work-fg);
+  background: var(--calendar-work-bg);
+}
+.wcal-label { font-size: .83em; font-weight: 600; }
+.wcal-grid span[aria-current] {
   color: white;
   font-weight: 700;
 }

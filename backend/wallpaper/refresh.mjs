@@ -52,8 +52,8 @@ async function refresh(feed, url) {
         throw new Error();
       }
       if (filter && !(await filter(image))) continue;
-      const bytes = await image.resize({ width: 2560, withoutEnlargement: true })
-        .webp({ quality: 86 }).toBuffer();
+      const bytes = await image.resize({ width: 1920, withoutEnlargement: true })
+        .webp({ quality: 78 }).toBuffer();
       const hash = createHash('sha256').update(bytes).digest('hex');
       if (seen.has(hash)) continue;
       await writeFile(new URL(`${feed}-${seen.size + 1}.webp`, output), bytes);

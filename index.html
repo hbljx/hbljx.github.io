@@ -35,6 +35,8 @@
   }
   #liquid-shell{position:fixed;inset:0;z-index:30;width:100vw;height:100vh;height:100dvh;background:#000}
   #liquid-shell .liquid-frame{display:block;width:100%;height:100%;border:0;background:transparent}
+  html:not([data-site-style="liquid"]):not(.liquid-warming) #liquid-shell,html.world-mode #liquid-shell{display:none!important}
+  html.liquid-warming:not([data-site-style="liquid"]) #liquid-shell{z-index:-1;visibility:hidden;pointer-events:none}
   html.world-mode{background:#7fb2e8}
   .world-mode :is(.site-header,#flat-home){display:none}
   :where(.world-mode) a{text-decoration:none}
@@ -57,7 +59,7 @@
   }
   // Start downloads before CSS or the body can block discovery. Execute after parsing.
   const isWorld = document.documentElement.classList.contains('world-mode');
-  const homeEntry = isWorld ? './navigation/world-entry.js' : './navigation/home.bundle.js?v=df818be1bb09';
+  const homeEntry = isWorld ? './navigation/world-entry.js' : './navigation/home.bundle.js?v=4caac08201d2';
   let worldStyles, heroImage;
   if (location.protocol !== 'file:') {
     const modules = [homeEntry];
@@ -199,11 +201,11 @@
     }
     window.addEventListener('li-style-change', syncBackground);
     syncBackground();
-    // With scripting enabled, the stylesheet markup in <noscript> is inert text.
-    const styles = document.querySelector('#flat-styles').textContent;
-    // Let the inline startup screen paint while other themes download.
-    document.head.insertAdjacentHTML('beforeend', document.documentElement.dataset.siteStyle === 'liquid'
-      ? styles.replaceAll(' blocking="render"', '') : styles);
+    // Only fetch Craft/Business stylesheets when opening those themes directly.
+    if (document.documentElement.dataset.siteStyle !== 'liquid') {
+      document.head.insertAdjacentHTML('beforeend', document.querySelector('#flat-styles').textContent);
+      document.documentElement.dataset.flatStylesReady = '1';
+    }
   }
 </script>
 </head>
@@ -281,6 +283,26 @@
     <a href="">重新加载</a>
   </div>
   <!-- liquid-boot:end -->
+  <script>
+    if (!isWorld && document.documentElement.dataset.siteStyle === 'liquid') {
+      const shell = document.createElement('div');
+      shell.id = 'liquid-shell';
+      const frame = document.createElement('iframe');
+      frame.className = 'liquid-frame';
+      frame.title = 'Mac OS · 液态玻璃导航';
+      frame.allow = 'autoplay; clipboard-read; clipboard-write; fullscreen';
+      window.addEventListener('message', function onReady(e) {
+        if (e.origin === location.origin && e.source === frame.contentWindow && e.data?.type === 'li-tabos-ready') {
+          window.removeEventListener('message', onReady);
+          window.__liTabosBootReady = true;
+          window.__liOnTabosReady?.();
+        }
+      });
+      frame.src = 'tabos-nav/index.html';
+      shell.append(frame);
+      document.body.append(shell);
+    }
+  </script>
 <header class="site-header">
   <a class="brand craft-brand" href="./" aria-label="Li+ 像素导航首页"><span class="brand-item"><img loading="lazy" src="assets/scenes/brand.webp" width="38" height="38" alt=""></span><b><span class="brand-letters" data-letters="Li">Li</span><span class="brand-plus">+</span></b></a>
   <div class="craft-track">

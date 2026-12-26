@@ -1,5 +1,10 @@
 import { prepareLiquidPortal, clearLiquidWarming } from './liquid-portal.js';
 
+let flatPreparer = null;
+export function registerFlatPreparer(fn) {
+  flatPreparer = fn;
+}
+
 const STYLE_KEY = 'li-site-style';
 const BIZ_THEME_KEY = 'li-biz-theme';
 const EFFECT_KEY = 'li-style-effects';
@@ -179,6 +184,8 @@ export function switchSiteStyle(targetStyle, triggerEvent = null) {
 
   if (next === 'liquid') {
     prepareLiquidPortal().then(runTransition, runTransition);
+  } else if (flatPreparer) {
+    flatPreparer().then(runTransition, runTransition);
   } else {
     runTransition();
   }

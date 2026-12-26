@@ -82,6 +82,7 @@ export const TopMenuBar = {
           { label: '添加书签…', compact: true, action: () => openAddModal('bookmark') },
           { label: '新建文件夹…', compact: true, action: () => openAddModal('folder') },
           { label: '显示与网格…', compact: true, action: () => { state.displayGridModal = true; } },
+          { label: '桌面交互引导', compact: true, action: () => { state.showOobeGuide = true; } },
           { label: state.editJiggleMode ? '完成图标整理' : (state.isMobile ? '编辑主屏幕' : '整理图标'), action: toggleEditing },
           { label: state.isMobile ? '锁定屏幕' : '锁定网页', action: () => openApp('lockscreen') },
           { divider: true },

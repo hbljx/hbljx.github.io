@@ -103,6 +103,29 @@ export async function storeDelete(storeName, id) {
   }
 }
 
+export async function readBootSnapshot() {
+  try {
+    const db = await openTabOSDB();
+    return await new Promise((resolve) => {
+      const tx = db.transaction(['kv', 'notes', 'todos'], 'readonly');
+      const kv = tx.objectStore('kv');
+      const out = { kv: {}, notes: [], todos: [] };
+      for (const key of ['settings_v2', 'pages_v4', 'pages_v3', 'trash', 'holidayNoteCreated', 'mailbox_v1', 'user']) {
+        const req = kv.get(key);
+        req.onsuccess = () => { out.kv[key] = req.result; };
+      }
+      const notesReq = tx.objectStore('notes').getAll();
+      notesReq.onsuccess = () => { out.notes = notesReq.result || []; };
+      const todosReq = tx.objectStore('todos').getAll();
+      todosReq.onsuccess = () => { out.todos = todosReq.result || []; };
+      tx.oncomplete = () => resolve(out);
+      tx.onerror = () => resolve(null);
+    });
+  } catch {
+    return null;
+  }
+}
+
 export async function getStorageQuotaInfo() {
   // Estimates belong to this origin. Either field can be missing or zero.
   const [estimate, persisted] = await Promise.allSettled([

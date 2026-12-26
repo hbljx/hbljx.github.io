@@ -1,10 +1,12 @@
 /**
  * Built-in Apps: CalendarApp (农历日历与待办), ClockApp (闹钟/世界时钟/秒表/计时器), WeatherApp (天气中心)
  */
-import { ref, computed } from '../../vendor/vue.esm-browser.prod.js';
+import { ref, computed, onMounted } from '../../vendor/vue.esm-browser.prod.js';
 import { MacSymbol } from '../components/MacSymbol.js';
 import { WeatherSymbol } from '../components/Widgets.js';
 import { confirmAction } from '../components/Dialogs.js';
+import { formatLiteLunar, ensureFullLunar, fullLunarReady } from '../data/lunar-lite.js';
+import { getHolidayInfo, getYearHolidays, getAvailableHolidayYears } from '../data/holidays.js';
 import {
   state,
   persistTodo,
@@ -20,75 +22,179 @@ export const CalendarApp = {
     const viewYear = ref(state.now.getFullYear());
     const viewMonth = ref(state.now.getMonth()); // 0-11
     const selectedDate = ref(new Date(state.now.getFullYear(), state.now.getMonth(), state.now.getDate()));
+    const scheduleYear = ref(2027);
     const newTodoInput = ref('');
     const newTodoRemind = ref(false);
+    const holidayYears = getAvailableHolidayYears();
+    onMounted(() => { ensureFullLunar(); });
+
+    const sidebarHolidays = computed(() => getYearHolidays(scheduleYear.value));
+
+    const todoDateSet = computed(() => new Set(state.todos.filter(t => !t.done && t.date).map(t => t.date)));
+
+    function buildCell(dt, isOutside) {
+      const hasFull = fullLunarReady.value && !!window.Lunar;
+      const y = dt.getFullYear();
+      const m = dt.getMonth();
+      const d = dt.getDate();
+      const weekday = dt.getDay();
+      const holiday = getHolidayInfo(y, m, d);
+      const lite = formatLiteLunar(dt);
+      let sub = '';
+      let isFest = false;
+      let isTerm = false;
+
+      if (holiday?.festivalLabel) {
+        sub = holiday.festivalLabel;
+        isFest = true;
+      } else {
+        try {
+          if (hasFull) {
+            const l = window.Lunar.fromDate(dt);
+            const jq = l.getJieQi();
+            // Use Lunar solar terms; use Intl lunar day so 2027 Lunar New Year stays astronomically exact.
+            if (jq) {
+              sub = jq;
+              isTerm = true;
+            }
+          }
+        } catch {}
+        if (!sub) {
+          sub = lite.dayNum === 1 ? `${lite.monthCn}月` : lite.dayCn;
+        }
+      }
+
+      const isToday =
+        d === state.now.getDate() &&
+        m === state.now.getMonth() &&
+        y === state.now.getFullYear();
+      const isSelected =
+        d === selectedDate.value.getDate() &&
+        m === selectedDate.value.getMonth() &&
+        y === selectedDate.value.getFullYear();
+      const isWeekend = weekday === 0 || weekday === 6;
+      const hasTodo = todoDateSet.value.has(dt.toLocaleDateString('zh-CN'));
+
+      const ariaParts = [
+        dt.toLocaleDateString('zh-CN'),
+        sub,
+        holiday ? (holiday.kind === 'off' ? `${holiday.name}休` : `${holiday.name}调休班`) : ''
+      ].filter(Boolean);
+
+      return {
+        key: `${y}-${m + 1}-${d}`,
+        day: d,
+        monthNum: m + 1,
+        dt,
+        sub,
+        holiday,
+        isFest,
+        isTerm,
+        isToday,
+        isSelected,
+        isOutside,
+        isWeekend,
+        hasTodo,
+        ariaLabel: ariaParts.join(' ')
+      };
+    }
 
     const monthCells = computed(() => {
       const y = viewYear.value;
       const m = viewMonth.value;
-      const firstDay = new Date(y, m, 1).getDay();
+      const firstWeekday = new Date(y, m, 1).getDay();
       const daysInMonth = new Date(y, m + 1, 0).getDate();
       const cells = [];
-      for (let i = 0; i < firstDay; i++) cells.push(null);
+
+      // Leading days from previous month (completes week row, e.g. 2027-01-31 班 above Feb 2027)
+      for (let i = firstWeekday - 1; i >= 0; i--) {
+        cells.push(buildCell(new Date(y, m, -i), true));
+      }
       for (let d = 1; d <= daysInMonth; d++) {
-        const dt = new Date(y, m, d);
-        let sub = '';
-        let isFest = false;
-        try {
-          if (window.Lunar) {
-            const l = window.Lunar.fromDate(dt);
-            const jq = l.getJieQi();
-            const fests = l.getFestivals();
-            if (fests && fests.length) { sub = fests[0]; isFest = true; }
-            else if (jq) { sub = jq; isFest = true; }
-            else if (l.getDay() === 1) sub = l.getMonthInChinese() + '月';
-            else sub = l.getDayInChinese();
-          }
-        } catch {}
-        const isToday =
-          d === state.now.getDate() &&
-          m === state.now.getMonth() &&
-          y === state.now.getFullYear();
-        const isSelected =
-          d === selectedDate.value.getDate() &&
-          m === selectedDate.value.getMonth() &&
-          y === selectedDate.value.getFullYear();
-        cells.push({ day: d, dt, sub, isFest, isToday, isSelected });
+        cells.push(buildCell(new Date(y, m, d), false));
+      }
+      const trailing = (7 - (cells.length % 7)) % 7;
+      for (let d = 1; d <= trailing; d++) {
+        cells.push(buildCell(new Date(y, m + 1, d), true));
       }
       return cells;
     });
 
+    const monthHolidayStats = computed(() => {
+      let offDays = 0;
+      let workDays = 0;
+      for (const cell of monthCells.value) {
+        if (cell.isOutside || !cell.holiday) continue;
+        if (cell.holiday.kind === 'off') offDays++;
+        else if (cell.holiday.kind === 'work') workDays++;
+      }
+      return { offDays, workDays };
+    });
+
     const selectedLunarDetail = computed(() => {
       const dt = selectedDate.value;
+      const hasFull = fullLunarReady.value && !!window.Lunar;
+      const weekday = '星期' + '日一二三四五六'[dt.getDay()];
+      const holiday = getHolidayInfo(dt.getFullYear(), dt.getMonth(), dt.getDate());
+      const lite = formatLiteLunar(dt);
+      const yearPart = lite.yearGanZhi ? ` · ${lite.yearGanZhi}${lite.shengXiao}年` : '';
+      let yi = '祈福 · 出行 · 纳财 · 会友';
+      let ji = '动土 · 破土';
+      let monthGanZhi = '';
       try {
-        if (window.Lunar) {
+        if (hasFull) {
           const l = window.Lunar.fromDate(dt);
-          return {
-            title: `${dt.getFullYear()}年${dt.getMonth() + 1}月${dt.getDate()}日`,
-            lunar: `农历${l.getMonthInChinese()}月${l.getDayInChinese()} · ${l.getYearInGanZhi()}${l.getYearShengXiao()}年 ${l.getMonthInGanZhi()}月 ${l.getDayInGanZhi()}日`,
-            yi: (l.getDayYi() || []).slice(0, 6).join(' · ') || '诸事皆宜',
-            ji: (l.getDayJi() || []).slice(0, 6).join(' · ') || '百无禁忌'
-          };
+          monthGanZhi = ` ${l.getMonthInGanZhi()}月`;
+          yi = (l.getDayYi() || []).slice(0, 6).join(' · ') || '诸事皆宜';
+          ji = (l.getDayJi() || []).slice(0, 6).join(' · ') || '百无禁忌';
         }
       } catch {}
       return {
-        title: `${dt.getFullYear()}年${dt.getMonth() + 1}月${dt.getDate()}日`,
-        lunar: '冬月十五 辛未日',
-        yi: '祈福 · 出行 · 纳财',
-        ji: '动土 · 破土'
+        title: `${dt.getFullYear()}年${dt.getMonth() + 1}月${dt.getDate()}日 ${weekday}`,
+        lunar: `${lite.monthDay ? '农历' + lite.monthDay : ''}${yearPart}${monthGanZhi} ${lite.dayGanZhi}日`.trim(),
+        holiday,
+        yi,
+        ji
       };
     });
+
+    function selectCell(cell) {
+      selectedDate.value = cell.dt;
+      if (cell.isOutside) {
+        viewYear.value = cell.dt.getFullYear();
+        viewMonth.value = cell.dt.getMonth();
+        if (holidayYears.includes(viewYear.value)) scheduleYear.value = viewYear.value;
+      }
+    }
 
     function shiftMonth(delta) {
       const d = new Date(viewYear.value, viewMonth.value + delta, 1);
       viewYear.value = d.getFullYear();
       viewMonth.value = d.getMonth();
+      if (holidayYears.includes(viewYear.value)) scheduleYear.value = viewYear.value;
     }
 
     function jumpToday() {
+      navTab.value = 'month';
       viewYear.value = state.now.getFullYear();
       viewMonth.value = state.now.getMonth();
       selectedDate.value = new Date(state.now.getFullYear(), state.now.getMonth(), state.now.getDate());
+    }
+
+    function jumpToHoliday(h) {
+      navTab.value = 'month';
+      scheduleYear.value = h.year;
+      viewYear.value = h.year;
+      viewMonth.value = h.festivalMonthIndex;
+      selectedDate.value = new Date(h.year, h.festivalMonthIndex, h.festivalDay);
+    }
+
+    function isHolidayActive(h) {
+      return navTab.value === 'month' &&
+        viewYear.value === h.year &&
+        viewMonth.value === h.festivalMonthIndex &&
+        selectedDate.value.getFullYear() === h.year &&
+        getHolidayInfo(selectedDate.value.getFullYear(), selectedDate.value.getMonth(), selectedDate.value.getDate())?.name === h.name;
     }
 
     async function createTodo() {
@@ -130,12 +236,19 @@ export const CalendarApp = {
       viewYear,
       viewMonth,
       selectedDate,
+      scheduleYear,
+      holidayYears,
+      sidebarHolidays,
+      monthHolidayStats,
       newTodoInput,
       newTodoRemind,
       monthCells,
       selectedLunarDetail,
+      selectCell,
       shiftMonth,
       jumpToday,
+      jumpToHoliday,
+      isHolidayActive,
       createTodo,
       toggleDone,
       delTodo
@@ -147,44 +260,115 @@ export const CalendarApp = {
         <div class="sidebar-group-title">日历视图</div>
         <button class="sidebar-nav-btn" :class="{ active: navTab === 'month' }"
           :aria-current="navTab === 'month'" @click="navTab = 'month'">
-          <MacSymbol name="calendar" /> 月历与黄历
+          <span class="cal-nav-tile is-red"><MacSymbol name="calendar" :size="14" /></span>
+          <span>月历与黄历</span>
         </button>
         <button class="sidebar-nav-btn" :class="{ active: navTab === 'todos' }"
           :aria-current="navTab === 'todos'" @click="navTab = 'todos'">
-          <MacSymbol name="list" /> 待办事项 ({{ state.todos.length }})
+          <span class="cal-nav-tile is-blue"><MacSymbol name="list" :size="14" /></span>
+          <span>待办事项</span>
+          <small class="cal-nav-count">{{ state.todos.length }}</small>
+        </button>
+
+        <div class="cal-sidebar-head">
+          <span class="sidebar-group-title">法定节假日</span>
+          <div class="cal-year-switch" role="group" aria-label="节假日年份">
+            <button
+              v-for="yr in holidayYears"
+              :key="yr"
+              type="button"
+              :class="{ active: scheduleYear === yr }"
+              :aria-pressed="scheduleYear === yr"
+              @click="scheduleYear = yr"
+            >{{ yr }}</button>
+          </div>
+        </div>
+        <button
+          v-for="h in sidebarHolidays"
+          :key="h.id"
+          type="button"
+          class="sidebar-nav-btn cal-holiday-nav"
+          :class="{ active: isHolidayActive(h) }"
+          :title="h.summary"
+          @click="jumpToHoliday(h)"
+        >
+          <span class="cal-nav-tile is-holiday"><MacSymbol name="flag" :size="13" /></span>
+          <span class="cal-holiday-meta">
+            <strong>{{ h.name }}</strong>
+            <small>{{ h.shortRange }}<template v-if="h.workdays.length"> · 补班{{ h.workdays.length }}天</template></small>
+          </span>
+          <span class="cal-days-pill">休 {{ h.daysCount }}天</span>
         </button>
       </aside>
 
       <main class="app-main-pane">
         <template v-if="navTab === 'month'">
           <div class="calendar-toolbar">
-            <strong>{{ viewYear }} 年 {{ viewMonth + 1 }} 月</strong>
+            <div class="cal-heading-group">
+              <strong class="cal-ym-heading">{{ viewYear }}年<span>{{ viewMonth + 1 }}月</span></strong>
+              <div class="cal-legend" aria-label="节假日图例">
+                <span class="cal-legend-item">
+                  <i class="cal-badge-chip is-off">休</i>法定休假<template v-if="monthHolidayStats.offDays"> {{ monthHolidayStats.offDays }}天</template>
+                </span>
+                <span class="cal-legend-item">
+                  <i class="cal-badge-chip is-work">班</i>周末上班<template v-if="monthHolidayStats.workDays"> {{ monthHolidayStats.workDays }}天</template>
+                </span>
+              </div>
+            </div>
             <div class="calendar-stepper">
-              <button class="icon-btn" aria-label="上月" title="上月" @click="shiftMonth(-1)"><MacSymbol name="back" /></button>
-              <button class="apple-btn secondary" @click="jumpToday">今天</button>
-              <button class="icon-btn" aria-label="下月" title="下月" @click="shiftMonth(1)"><MacSymbol name="forward" /></button>
+              <button class="icon-btn cal-step-btn" aria-label="上月" title="上月" @click="shiftMonth(-1)"><MacSymbol name="back" :size="15" /></button>
+              <button class="apple-btn secondary cal-today-btn" @click="jumpToday">今天</button>
+              <button class="icon-btn cal-step-btn" aria-label="下月" title="下月" @click="shiftMonth(1)"><MacSymbol name="forward" :size="15" /></button>
             </div>
           </div>
+
           <div class="calendar-grid">
-            <span v-for="w in ['日','一','二','三','四','五','六']" :key="w">{{ w }}</span>
-            <template v-for="(cell, idx) in monthCells" :key="idx">
-              <button v-if="cell" class="calendar-date"
-                :aria-current="cell.isToday ? 'date' : null" :aria-pressed="cell.isSelected"
-                :aria-label="cell.dt.toLocaleDateString('zh-CN') + ' ' + cell.sub"
-                @click="selectedDate = cell.dt">
-                <span>{{ cell.day }}</span>
-                <small :class="{ festival: cell.isFest }" :title="cell.sub">{{ cell.sub }}</small>
-              </button>
-              <span v-else aria-hidden="true"></span>
-            </template>
+            <span v-for="(w, wi) in ['日','一','二','三','四','五','六']" :key="w" class="cal-weekday-head" :class="{ 'is-weekend': wi === 0 || wi === 6 }">{{ w }}</span>
+            <button
+              v-for="cell in monthCells"
+              :key="cell.key"
+              type="button"
+              class="calendar-date"
+              :class="{
+                'is-outside': cell.isOutside,
+                'is-weekend': cell.isWeekend,
+                'is-holiday-off': cell.holiday?.kind === 'off',
+                'is-holiday-work': cell.holiday?.kind === 'work'
+              }"
+              :aria-current="!cell.isOutside && cell.isToday ? 'date' : null"
+              :aria-pressed="cell.isSelected"
+              :aria-label="cell.ariaLabel"
+              :title="cell.holiday?.summary || cell.ariaLabel"
+              @click="selectCell(cell)"
+            >
+              <i v-if="cell.holiday" class="cal-corner-badge" :class="'is-' + cell.holiday.kind" aria-hidden="true">{{ cell.holiday.badge }}</i>
+              <span class="cal-day-num">{{ cell.isOutside && cell.day === 1 ? cell.monthNum + '/1' : cell.day }}</span>
+              <small :class="{ festival: cell.isFest, 'solar-term': cell.isTerm }" :title="cell.sub">{{ cell.sub }}</small>
+              <i v-if="cell.hasTodo" class="cal-todo-dot" aria-hidden="true"></i>
+            </button>
           </div>
         </template>
 
         <div class="glass-panel-card calendar-detail">
-          <strong>{{ selectedLunarDetail.title }}</strong>
-          <span>{{ selectedLunarDetail.lunar }}</span>
-          <div><b>宜</b> {{ selectedLunarDetail.yi }}</div>
-          <div><b>忌</b> {{ selectedLunarDetail.ji }}</div>
+          <div class="cal-detail-top">
+            <span class="cal-detail-icon" :class="selectedLunarDetail.holiday ? ('is-' + selectedLunarDetail.holiday.kind) : 'is-normal'">
+              <MacSymbol :name="selectedLunarDetail.holiday?.kind === 'work' ? 'briefcase' : selectedLunarDetail.holiday?.kind === 'off' ? 'flag' : 'calendar'" :size="17" />
+            </span>
+            <div class="cal-detail-titles">
+              <strong>{{ selectedLunarDetail.title }}</strong>
+              <span>{{ selectedLunarDetail.lunar }}</span>
+            </div>
+            <span v-if="selectedLunarDetail.holiday" class="cal-detail-status" :class="'is-' + selectedLunarDetail.holiday.kind">
+              <i>{{ selectedLunarDetail.holiday.badge }}</i>
+              {{ selectedLunarDetail.holiday.kind === 'off' ? (selectedLunarDetail.holiday.name + '假期') : (selectedLunarDetail.holiday.name + '调休补班') }}
+            </span>
+          </div>
+          <div v-if="selectedLunarDetail.holiday" class="cal-holiday-banner" :class="'is-' + selectedLunarDetail.holiday.kind">
+            <MacSymbol :name="selectedLunarDetail.holiday.kind === 'work' ? 'briefcase' : 'info'" :size="14" />
+            <span>{{ selectedLunarDetail.holiday.summary }}</span>
+          </div>
+          <div class="cal-almanac-row"><b class="almanac-tag is-yi">宜</b> <span>{{ selectedLunarDetail.yi }}</span></div>
+          <div class="cal-almanac-row"><b class="almanac-tag is-ji">忌</b> <span>{{ selectedLunarDetail.ji }}</span></div>
         </div>
 
         <div class="glass-panel-card">

@@ -4,6 +4,7 @@ import { state, handleDesktopItemClick } from '../store/state.js';
 import { STORE_CATALOG } from '../data/defaults.js';
 
 import { resolveIconSvg } from '../data/icons.js';
+import { formatLiteLunar } from '../data/lunar-lite.js';
 import { MacSymbol } from './MacSymbol.js';
 
 const engines = [
@@ -70,15 +71,8 @@ export const HeroClockSearch = {
       const d = state.now;
       const weeks = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
       const base = `${d.getMonth() + 1}月${d.getDate()}日 ${weeks[d.getDay()]}`;
-      try {
-        if (window.Lunar) {
-          const lunar = window.Lunar.fromDate(d);
-          const lunarMonthDay = `${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}`;
-          const ganZhi = lunar.getDayInGanZhi();
-          return `${base} ${lunarMonthDay} ${ganZhi}`;
-        }
-      } catch {}
-      return base;
+      const info = formatLiteLunar(d);
+      return info.monthDay ? `${base} ${info.monthDay} ${info.dayGanZhi}` : base;
     });
 
     const results = computed(() => {

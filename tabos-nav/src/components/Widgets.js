@@ -15,6 +15,8 @@ import {
 } from '../store/state.js';
 import { resolveIconSvg } from '../data/icons.js';
 import { buildCountdownMetrics } from '../data/countdown.js';
+import { formatLiteLunar } from '../data/lunar-lite.js';
+import { getHolidayInfo } from '../data/holidays.js';
 
 function formatSec(sec) {
   const s = Math.max(0, Math.floor(sec || 0));
@@ -203,7 +205,7 @@ export const ClockWidget = {
   setup() {
     const dial = resolveIconSvg({ iconKey: 'clock' });
     const description = computed(() => state.now.toLocaleString('zh-CN', {
-      month: 'long', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit'
+      month: 'long', day: 'numeric', weekday: 'short', hour: '2-digit', minute: '2-digit'
     }));
     return { description, dial, openApp };
   },
@@ -305,12 +307,19 @@ export const CalendarWidget = {
       const dayCount = new Date(year, month + 1, 0).getDate();
       const dayOfYear = (Date.UTC(year, month, d.getDate()) - Date.UTC(year, 0, 0)) / 86400000;
       const weekOfYear = Math.ceil((dayOfYear + new Date(year, 0, 1).getDay()) / 7);
-      const lunar = window.Lunar?.fromDate(d);
+      const lunarInfo = formatLiteLunar(d);
+      const holidays = {};
+      for (let dayNum = 1; dayNum <= dayCount; dayNum++) {
+        const h = getHolidayInfo(year, month, dayNum);
+        if (h) holidays[dayNum] = h;
+      }
       return {
         yearMonth: `${year}年${month + 1}月`,
         day: d.getDate(),
         weekday: '星期' + '日一二三四五六'[d.getDay()],
-        lunar: lunar ? `${lunar.getMonthInChinese()}月${lunar.getDayInChinese()}` : '',
+        lunar: lunarInfo.monthDay,
+        todayHoliday: holidays[d.getDate()] || null,
+        holidays,
         dayWeekCount: `第${dayOfYear}天 · 第${weekOfYear}周`,
         firstWeekday,
         dayCount
@@ -371,9 +380,12 @@ export const CalendarWidget = {
   template: `
     <div class="widget-card widget-calendar" @click="openApp('calendar')">
       <div class="wcal-left">
-        <div class="wcal-weekday">{{ calMeta.weekday }}</div>
+        <div class="wcal-weekday">
+          <span>{{ calMeta.weekday }}</span>
+          <i v-if="calMeta.todayHoliday" class="wcal-today-tag" :class="'is-' + calMeta.todayHoliday.kind">{{ calMeta.todayHoliday.badge }}</i>
+        </div>
         <div class="wcal-day">{{ calMeta.day }}</div>
-        <div class="wcal-lunar">{{ calMeta.lunar }}</div>
+        <div class="wcal-lunar">{{ calMeta.todayHoliday?.festivalLabel || calMeta.lunar }}</div>
         <div class="wcal-weeknum">{{ calMeta.dayWeekCount }}</div>
         <button class="wcal-toggle" :aria-expanded="showTodos" @click.stop="showTodos = !showTodos">
           <MacSymbol :name="showTodos ? 'calendar' : 'list'" :size="15" />
@@ -391,7 +403,14 @@ export const CalendarWidget = {
         <div class="wcal-grid">
           <span v-for="label in '日一二三四五六'" :key="label" class="wcal-label">{{ label }}</span>
           <span v-for="n in calMeta.firstWeekday" :key="'blank' + n"></span>
-          <span v-for="day in calMeta.dayCount" :key="day" :aria-current="day === calMeta.day ? 'date' : null">{{ day }}</span>
+          <span
+            v-for="day in calMeta.dayCount"
+            :key="day"
+            :aria-current="day === calMeta.day ? 'date' : null"
+            :data-holiday="calMeta.holidays[day]?.kind || null"
+            :data-badge="calMeta.holidays[day]?.badge || null"
+            :title="calMeta.holidays[day]?.summary || null"
+          >{{ day }}</span>
         </div>
       </div>
 

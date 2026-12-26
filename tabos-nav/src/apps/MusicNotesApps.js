@@ -1,11 +1,25 @@
 /**
  * Built-in Apps: MusicApp (音乐) & NotesApp (备忘录 with Markdown live preview)
  */
-import { ref, computed } from '../../vendor/vue.esm-browser.prod.js';
+import { ref, computed, onMounted, watch } from '../../vendor/vue.esm-browser.prod.js';
 import { MacSymbol } from '../components/MacSymbol.js';
 import { MusicCatalog } from './MusicCatalog.js';
 import { confirmAction } from '../components/Dialogs.js';
-import { marked } from '../../vendor/marked.esm.js';
+import { loadLyrics } from '../data/music.js';
+
+let markedParser = null;
+let markedPromise = null;
+function ensureMarked(onReady) {
+  if (markedParser) return markedParser;
+  if (!markedPromise) {
+    markedPromise = import('../../vendor/marked.esm.js').then(mod => {
+      markedParser = mod.marked;
+      return markedParser;
+    }).catch(() => null);
+  }
+  markedPromise.then(p => { if (p && onReady) onReady(p); });
+  return null;
+}
 import {
   state,
   currentTrack,
@@ -30,6 +44,7 @@ export const MusicApp = {
   setup() {
     const activeTab = ref('all');
     const tr = computed(() => currentTrack());
+    watch(tr, (track) => { if (track) loadLyrics(track); }, { immediate: true });
 
     const filteredTracks = computed(() => {
       if (activeTab.value === 'liked') {
@@ -230,12 +245,20 @@ export const NotesApp = {
       window.open(link.href, '_blank', 'noopener,noreferrer');
     }
 
+    const markedReady = ref(!!markedParser);
+    onMounted(() => { ensureMarked(() => { markedReady.value = true; }); });
+
     const renderedHtml = computed(() => {
       if (!currentNote.value) return '';
+      const raw = currentNote.value.content || '';
+      if (!markedReady.value || !markedParser) {
+        ensureMarked(() => { markedReady.value = true; });
+        return raw.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+      }
       try {
-        return marked.parse(currentNote.value.content || '');
+        return markedParser.parse(raw);
       } catch {
-        return currentNote.value.content;
+        return raw;
       }
     });
 

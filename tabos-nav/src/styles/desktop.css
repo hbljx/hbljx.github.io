@@ -900,9 +900,10 @@ html[data-theme="light"] .directory-sections { --directory-accent: #0068cf; }
   object-fit: contain;
   padding: 14%;
 }
-.site-icon.is-remote img {
+.site-icon.is-remote img,
+.site-icon.is-resolved img {
   object-fit: contain;
-  padding: 12%;
+  padding: 11%;
 }
 .site-icon img[hidden] { display: none; }
 
