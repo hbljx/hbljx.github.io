@@ -2,6 +2,7 @@
  * Mac OS desktop entry
  */
 import { createApp, computed, nextTick, onMounted, onBeforeUnmount, ref } from '../vendor/vue.esm-browser.prod.js';
+import { handleSiteIconError } from './data/icons.js';
 import { finishLiquidBoot } from './boot.js';
 import { state, initTabOSStore, togglePlayMusic, activeWindow, setDesktopSuspended, syncClockHandsToDOM } from './store/state.js';
 import { PRESET_WALLPAPERS } from './data/defaults.js';
@@ -186,13 +187,14 @@ const App = {
     }
 
     return {
-      state, activeWallpaper, wallpaperStyle, onGlobalClick, onRootContextMenu,
+      state, activeWallpaper, wallpaperStyle, handleSiteIconError, onGlobalClick, onRootContextMenu,
       grid, mobile, covered, startSwipe, moveSwipe, endSwipe, onWorkspaceClick, onWorkspaceWheel
     };
   },
   template: `
     <div
       class="tabos-root"
+      @error.capture="handleSiteIconError"
       @click="onGlobalClick"
       @contextmenu="onRootContextMenu"
       @pointerdown="startSwipe"

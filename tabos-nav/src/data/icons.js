@@ -2,8 +2,7 @@
 
 import { computed } from '../../vendor/vue.esm-browser.prod.js';
 import { state } from '../store/state.js';
-import { localSiteIcon } from '../../../navigation/category-icons.js';
-import { STORE_CATALOG } from './defaults.js';
+import { bookmarkIconSources, findLocalKnownIcon } from './bookmark-icons.js';
 
 // Share the desktop clock so cached Dock and search icons turn over at midnight.
 const calendarDay = computed(() => state.now.toDateString());
@@ -230,12 +229,6 @@ export const APP_ICONS = {
     </g>
   </svg>`,
 
-  youtube: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-    <rect width="80" height="80" rx="18" fill="#fff"/>
-    <path fill="#ff0033" d="M40 20c-7 0-18 0-22 1.3-3 .8-5.4 3.3-6.2 6.3C11 31 11 37 11 40s0 9 .8 12.4a9 9 0 0 0 6.2 6.3C22 60 33 60 40 60s18 0 22-1.3a9 9 0 0 0 6.2-6.3C69 49 69 43 69 40s0-9-.8-12.4a9 9 0 0 0-6.2-6.3C58 20 47 20 40 20Z"/>
-    <path fill="#fff" d="M34 31v18l16-9Z"/>
-  </svg>`,
-
   // House assembled from Kenney's Tiny Town PNG tiles (CC0) https://opengameart.org/content/tiny-town
   pixelNav: '<img class="pixel-nav-icon" src="../navigation/icons/pixel-nav.png" alt="" draggable="false" />',
 
@@ -341,117 +334,54 @@ export const APP_ICONS = {
   </svg>`
 };
 
-/* Icons used in both the software folder preview and its expanded view. */
-export const FOLDER_MINI_ICONS = {
-  miscLinuxDo: `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-    <rect width="64" height="64" rx="14" fill="#ffffff"/>
-    <circle cx="32" cy="32" r="19" fill="#1c1c1e"/>
-    <path d="M15,28 A17,17 0 0,1 49,28 Z" fill="#f59e0b"/>
-    <path d="M16,36 A17,17 0 0,0 48,36 Z" fill="#f8fafc"/>
-  </svg>`,
-  misc448: '<img src="../navigation/icons/site-1aq5ki3.png" alt="" draggable="false" />',
-  miscV2ex: '<img src="../navigation/icons/site-98pgyg.png" alt="" draggable="false" />',
-  miscTopHub: '<img src="../navigation/icons/site-1kbacf0.png" alt="" draggable="false" />'
-};
-
-export function makeBrandIcon(label, bg1, bg2, glyph = '') {
-  const text = glyph || Array.from(label)[0] || 'A';
-  const id = 'bg-' + Math.abs(hashCode(label + bg1));
-  return `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-      <linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="${bg1}"/>
-        <stop offset="100%" stop-color="${bg2}"/>
-      </linearGradient>
-    </defs>
-    <rect width="80" height="80" rx="18" fill="url(#${id})"/>
-    <text x="40" y="51" text-anchor="middle" fill="#ffffff" font-family="-apple-system,BlinkMacSystemFont,'PingFang SC',sans-serif" font-size="${text.length > 2 ? 20 : 32}" font-weight="700">${escapeXml(text)}</text>
-  </svg>`;
-}
-
-function hashCode(s) {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = ((h << 5) - h + s.charCodeAt(i)) | 0;
-  return h;
-}
-
-function escapeXml(str) {
-  return String(str).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' }[c]));
-}
-
-// Resolve by URL so previously installed store links also replace their old glyphs.
-const STORE_ICONS = new Map(STORE_CATALOG.map(({ url, iconFile }) => [url, iconFile]));
-
 // Warm only the first rows of a workspace the pointer or keyboard is heading towards.
 export function prepareWorkspaceIcons(page) {
   if (page.id === 'home' || page.id === state.currentPageId) return;
   for (const item of page.items.slice(0, 18)) {
-    const path = localSiteIcon(item.siteIcon);
+    const path = findLocalKnownIcon(item.url);
     if (!path) continue;
     const icon = new Image();
-    icon.src = '../' + path;
+    icon.src = path;
     icon.decode().catch(() => {});
   }
 }
 
 const iconRenderCache = new WeakMap();
+const globe = '<svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="16" cy="16" r="10"/><ellipse cx="16" cy="16" rx="4.5" ry="10"/><path d="M6 16h20M8 10h16M8 22h16"/></svg>';
 
-export function resolveIconSvg(item) {
-  if (!item || typeof item !== 'object') {
-    return makeBrandIcon('App', '#3b82f6', '#1d4ed8', '');
-  }
-  const calStamp = item.iconKey === 'calendar' ? calendarDay.value : '';
-  const sig = `${item.customSvg || ''}|${item.iconKey || ''}|${item.siteIcon ?? ''}|${item.iconUrl || ''}|${item.iconPending ? 1 : 0}|${item.forceTextIcon ? 1 : 0}|${item.iconFallback || ''}|${item.url || ''}|${item.title || ''}|${item.glyph || ''}|${item.color1 || ''}|${item.color2 || ''}|${calStamp}`;
-  const cached = iconRenderCache.get(item);
-  if (cached && cached.sig === sig) return cached.html;
-
-  const html = computeIconSvg(item);
-  iconRenderCache.set(item, { sig, html });
-  return html;
+function escapeAttribute(value) {
+  return value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;');
 }
 
-function computeIconSvg(item) {
-  if (item.customSvg) return item.customSvg;
-  const storeIcon = !item.siteIcon && !item.glyph && !item.forceTextIcon && STORE_ICONS.get(item.url);
-  if (storeIcon) {
-    return `<img class="store-site-icon" src="../navigation/icons/${storeIcon}" alt="" decoding="async" draggable="false" />`;
-  }
-  const hue = Math.abs(hashCode(item.id || item.title || 'App')) % 360;
-  const fallback = makeBrandIcon(
-    item.title || 'App',
-    item.color1 || `hsl(${hue} 72% 58%)`,
-    item.color2 || `hsl(${hue + 22} 77% 36%)`,
-    item.glyph || ''
-  );
+function renderSiteIcon(item) {
+  const [src, fallback] = bookmarkIconSources(item);
+  if (!src) return `<span class="site-icon">${globe}</span>`;
+  const next = fallback ? ` data-fallback="${escapeAttribute(fallback)}"` : '';
+  const inset = src.startsWith('../navigation/icons/site-') ? '' : ' is-inset';
+  return `<span class="site-icon${inset}"><img src="${escapeAttribute(src)}"${next} referrerpolicy="no-referrer" alt="" decoding="async" draggable="false">${globe}</span>`;
+}
 
-  if (!item.glyph && !item.forceTextIcon && item.iconUrl) {
-    const isSvg = /\.svg(\?|$)/i.test(item.iconUrl);
-    const cls = isSvg ? 'site-icon is-svg' : 'site-icon is-resolved';
-    return `<span class="${cls}">${fallback}<img src="${escapeXml(item.iconUrl)}" alt="" decoding="async" draggable="false" hidden onload="this.hidden=false" onerror="this.remove()" /></span>`;
-  }
+// The same generated HTML is used by the grid, Dock, folders, store and search results.
+export function handleSiteIconError({ target }) {
+  if (!target.matches?.('.site-icon > img')) return;
+  const next = target.dataset.fallback;
+  if (!next) return target.remove();
+  delete target.dataset.fallback;
+  target.parentElement.classList.add('is-inset');
+  target.src = next;
+}
 
-  if (item.siteIcon !== undefined || (item.kind === 'link' && item.url && !item.iconKey && !item.glyph)) {
-    const path = localSiteIcon(item.siteIcon);
-    if (path) {
-      const cls = path.endsWith('.svg') ? 'site-icon is-svg' : 'site-icon';
-      return `<span class="${cls}"><img src="../${escapeXml(path)}" alt="" decoding="async" draggable="false" /></span>`;
-    }
-    if (item.iconPending || item.forceTextIcon) {
-      return fallback;
-    }
-    if (item.url) {
-      try {
-        const host = new URL(item.url).hostname;
-        if (host && host !== 'localhost' && !/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
-          const onlineSrc = `https://favicon.im/${encodeURIComponent(host)}?larger=true`;
-          return `<span class="site-icon is-remote">${fallback}<img src="${escapeXml(onlineSrc)}" alt="" decoding="async" draggable="false" hidden onload="this.hidden=false" onerror="this.remove()" /></span>`;
-        }
-      } catch {}
-    }
-    return fallback;
+export function resolveIconSvg(item) {
+  if (!item || typeof item !== 'object') return globe;
+  // Resolve bookmarks by their destination even if a previous version stored a glyph.
+  if (item.url) {
+    const cached = iconRenderCache.get(item);
+    const { url, iconUrl, siteIcon, iconSource } = item;
+    if (cached && cached.url === url && cached.iconUrl === iconUrl &&
+        cached.siteIcon === siteIcon && cached.iconSource === iconSource) return cached.html;
+    const html = renderSiteIcon(item);
+    iconRenderCache.set(item, { url, iconUrl, siteIcon, iconSource, html });
+    return html;
   }
-  const key = item.iconKey;
-  if (key && APP_ICONS[key]) return APP_ICONS[key];
-  if (key && FOLDER_MINI_ICONS[key]) return FOLDER_MINI_ICONS[key];
-  return makeBrandIcon(item.title || 'App', item.color1 || '#3b82f6', item.color2 || '#1d4ed8', item.glyph || '');
+  return item.customSvg || APP_ICONS[item.iconKey] || globe;
 }

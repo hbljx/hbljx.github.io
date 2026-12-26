@@ -38,22 +38,6 @@
 .menubar-left .menubar-app-name { font-weight: 650; }
 .menubar-dropdown .menu-item { gap: 18px; }
 .menubar-dropdown .menu-shortcut { white-space: nowrap; }
-.bookmark-customize { border-top: 1px solid var(--border-subtle); }
-.bookmark-customize summary {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 32px;
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 550;
-  cursor: pointer;
-  list-style: none;
-}
-.bookmark-customize summary::-webkit-details-marker { display: none; }
-.bookmark-customize[open] summary svg { transform: rotate(90deg); }
-.bookmark-customize .bookmark-colors { margin-top: 10px; }
-.bookmark-form:has(.bookmark-customize) .dialog-actions { margin-top: 0; }
 .mac-dialog .layout-options { max-width: 100%; }
 .mac-dialog .layout-options button { padding-inline: clamp(5px, 1.8vw, 10px); white-space: nowrap; }
 .toast.has-action { grid-template-columns: auto minmax(0,1fr) auto auto; }
@@ -81,7 +65,7 @@
   }
 }
 @media (pointer: coarse) {
-  .bookmark-form .apple-input, .bookmark-customize summary, .mac-dialog .dialog-actions button,
+  .bookmark-form .apple-input, .mac-dialog .dialog-actions button,
   .mac-dialog .setting-row .pill-tabs button { min-height: 44px; }
   .menubar-dropdown .menu-item, .di-activity-row button, .di-assistant .di-chip,
   .toast-action, .di-wrapper .icon-btn, .control-center .icon-btn,

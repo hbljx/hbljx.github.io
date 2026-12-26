@@ -2,7 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { baseURL, channel, newProfile } from '../tabos-nav/src/apps/studio/channel.js';
-import { alignDimension, computeMediaSize, inferMediaRatio, inferMediaScale, resolveImageRequestParams } from '../tabos-nav/src/apps/studio/imageSettings.js';
+import {
+  alignDimension, computeMediaSize, inferMediaRatio, inferMediaScale, resolveImageRequestParams
+} from '../tabos-nav/src/apps/studio/imageSettings.js';
 
 const base = 'https://studio.example/api/v1';
 const cdn = 'https://media.example/';
@@ -191,6 +193,24 @@ test('aborting during the poll delay stops all further requests', async t => {
   assert.equal(calls.length, 1);
 });
 
+test('every image ratio round-trips through all three resolution presets and automatic sizing', () => {
+  for (const ratio of ['1:1', '2:3', '3:2', '4:3', '3:4', '16:9', '9:16', '21:9', '9:21']) {
+    for (const scale of ['1k', '2k', '4k']) {
+      const size = computeMediaSize(scale, ratio);
+      const [w, h] = size.split('x').map(Number);
+      assert(w > 0 && h > 0 && w % 16 === 0 && h % 16 === 0);
+      assert.equal(inferMediaScale(size), scale);
+      assert.equal(inferMediaRatio(size), ratio);
+      assert.equal(resolveImageRequestParams(size, scale).resolvedSize, size);
+      assert.equal(resolveImageRequestParams('auto', scale).resolvedSize, scale.toUpperCase());
+    }
+    assert.equal(resolveImageRequestParams(ratio, 'auto').resolvedSize, ratio);
+  }
+  assert.equal(inferMediaRatio('1010x900'), '101:90');
+  assert.equal(inferMediaRatio('2100x900'), '21:9');
+  assert.equal(resolveImageRequestParams('1010x900', 'auto').resolvedSize, '1010x900');
+});
+
 test('image settings presets, 16-multiple alignment, quality, transparent background and multi-image generation', async t => {
   assert.equal(computeMediaSize('2k', '16:9'), '2048x1152');
   assert.equal(computeMediaSize('4k', '9:21'), '1648x3840');
@@ -220,4 +240,52 @@ test('image settings presets, 16-multiple alignment, quality, transparent backgr
   assert.deepEqual(calls[0], {
     model: profile.image, prompt, n: 3, size: '2048x1152', quality: 'xhigh', background: 'transparent'
   });
+});
+
+test('image edits send all six requested variations once and preserve a partial response', async t => {
+  const { api, calls, profile } = fixture(t, 'grok2api', [
+    ['/images/edits', { images: [{ url: cdn + 'first.png' }, { url: cdn + 'second.png' }] }],
+    [cdn + 'first.png', asset('image/png')], [cdn + 'second.png', asset('image/png')]
+  ]);
+  const batch = await api.images(prompt, {
+    reference, count: '6', size: '9:21', imageScale: '4k', quality: 'max', background: 'transparent'
+  });
+  assert.equal(batch.length, 2);
+  const form = calls[0];
+  assert.equal(form.get('n'), '6');
+  assert.equal(form.get('model'), profile.edit);
+  assert.equal(form.get('size'), '1648x3840');
+  assert.equal(form.get('quality'), 'max');
+  assert.equal(form.get('background'), 'transparent');
+  assert.equal(await form.get('image').text(), 'ref');
+});
+
+test('chat image requests keep custom pixels and accept structured images alongside text', async t => {
+  const { api, calls, profile } = fixture(t, 'flow2api', [
+    ['/chat/completions', { choices: [{ message: {
+      content: '生成完成', images: [{ image_url: { url: cdn + 'result.png' } }]
+    } }] }],
+    [cdn + 'result.png', asset('image/png')]
+  ]);
+  const [file] = await api.images(prompt, {
+    reference, size: '1200x800', imageScale: 'auto', quality: 'high', background: 'transparent'
+  });
+  assert.equal(file.type, 'image/png');
+  assert.equal(calls[0].model, profile.image);
+  const [specs, input] = calls[0].messages[0].content;
+  assert.match(specs.text, /画幅 3:2.*尺寸 1200x800.*质量 高.*透明背景/);
+  assert.equal(input.image_url.url, refURL);
+});
+
+test('automatic settings leave optional fields out and counts stay between one and six', async t => {
+  const { api, calls, profile } = fixture(t, 'newapi', [
+    ['/images/generations', { url: cdn + 'single.png' }], [cdn + 'single.png', asset('image/png')],
+    ['/images/generations', { data: Array(7).fill({ b64_json: 'cmVm' }) }],
+    ...Array.from({ length: 6 }, () => [refURL, new Response(reference)])
+  ]);
+  const options = { imageScale: 'auto', size: 'auto', quality: 'auto' };
+  assert.equal((await api.images(prompt, { ...options, count: 0 })).length, 1);
+  assert.deepEqual(calls[0], { model: profile.image, prompt, n: 1, size: 'auto' });
+  assert.equal((await api.images(prompt, { ...options, count: 7 })).length, 6);
+  assert.equal(calls[2].n, 6);
 });

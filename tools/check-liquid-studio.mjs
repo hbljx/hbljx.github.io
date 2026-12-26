@@ -79,7 +79,7 @@ try {
         }
         case '/v1/images/generations':
           imageRequest = req.postDataJSON();
-          return json({ data: [{ b64_json: png.toString('base64') }] });
+          return json({ data: Array(imageRequest.n).fill({ b64_json: png.toString('base64') }) });
         case '/v1/images/edits':
           editRequest = req.postDataBuffer();
           return json({ data: [{ b64_json: png.toString('base64') }] });
@@ -109,11 +109,11 @@ try {
       await page.locator('.classic-grid .app-icon-box[aria-label="AI 助手"]').click();
       await app.waitFor();
     };
-    const mediaReady = () => page.waitForFunction(() => {
+    const mediaReady = expected => page.waitForFunction(count => {
       const video = document.querySelector('.studio-node video');
       const images = [...document.querySelectorAll('.studio-node img')];
-      return video?.videoWidth === 32 && images.length === 2 && images.every(img => img.naturalWidth);
-    });
+      return video?.videoWidth === 32 && images.length === count && images.every(img => img.naturalWidth);
+    }, expected);
 
     await page.goto(site + '/tabos-nav/index.html');
     await open();
@@ -133,9 +133,14 @@ try {
     assert.equal(chat[0].model, models[0]);
     await app.locator('.chat-message:not(.outgoing)').getByText('添加到画布').click();
     await mode('图片');
-    await app.getByRole('button', { name: '图像设置' }).click();
+    const imageTrigger = button(app, '图像设置');
+    assert.match(await imageTrigger.innerText(), /图像设置/);
+    await imageTrigger.click();
     const imgPanel = app.getByRole('dialog', { name: '图像设置' });
     await imgPanel.waitFor();
+    const option = (group, label) => button(imgPanel.getByRole('group', { name: group }), label);
+    const w = imgPanel.getByLabel('宽度 W'), h = imgPanel.getByLabel('高度 H');
+    const align = imgPanel.getByRole('switch', { name: '16 倍数对齐' });
     assert.deepEqual(await imgPanel.getByRole('group', { name: '质量' }).locator('button').allTextContents(),
       ['自动', '低', '中', '高', '极高', '最高']);
     assert.deepEqual(await imgPanel.getByRole('group', { name: '分辨率' }).locator('button').allTextContents(),
@@ -144,16 +149,39 @@ try {
       btns.map(b => b.textContent.trim())), ['1:1', '2:3', '3:2', '4:3', '3:4', '16:9', '9:16', '21:9', '9:21', '自动']);
     assert.deepEqual(await imgPanel.getByRole('group', { name: '生成张数' }).locator('button').allTextContents(),
       ['1 张', '2 张', '3 张', '4 张', '5 张', '6 张']);
-    await button(imgPanel.getByRole('group', { name: '质量' }), '高').click();
-    await button(imgPanel.getByRole('group', { name: '分辨率' }), '2K').click();
-    await button(imgPanel.getByRole('group', { name: '宽高比' }), '16:9').click();
-    assert.equal(await imgPanel.getByLabel('宽度 W').inputValue(), '2048');
-    assert.equal(await imgPanel.getByLabel('高度 H').inputValue(), '1152');
-    await imgPanel.getByLabel('宽度 W').fill('1530');
-    await imgPanel.getByLabel('宽度 W').blur();
-    assert.equal(await imgPanel.getByLabel('宽度 W').inputValue(), '1536');
-    await button(imgPanel.getByRole('group', { name: '分辨率' }), '1K').click();
-    await button(imgPanel.getByRole('group', { name: '宽高比' }), '3:2').click();
+    await option('分辨率', '2K').click();
+    await option('宽高比', '16:9').click();
+    assert.equal(await w.inputValue(), '2048');
+    assert.equal(await h.inputValue(), '1152');
+    await button(imgPanel, '交换宽高').click();
+    assert.equal(await option('宽高比', '9:16').getAttribute('aria-pressed'), 'true');
+    assert.equal(await w.inputValue(), '1152');
+    assert.equal(await h.inputValue(), '2048');
+    await option('分辨率', '自动').click();
+    assert.equal(await w.inputValue(), '');
+    assert.equal(await h.inputValue(), '');
+    await button(imgPanel, '交换宽高').click();
+    await w.fill('1530');
+    await w.press('Enter');
+    assert.equal(await w.inputValue(), '1536');
+    assert.equal(await h.inputValue(), '864');
+    await align.press('ArrowLeft');
+    await w.fill('1001');
+    await w.blur();
+    assert.equal(await w.inputValue(), '1001');
+    assert.equal(await imgPanel.locator('.img-ratio-tile.active').count(), 0);
+    await align.press('ArrowRight');
+    assert.equal(await w.inputValue(), '1008');
+    await option('宽高比', '自动').click();
+    assert.equal(await w.inputValue(), '');
+    await h.fill('1025');
+    await h.blur();
+    assert.equal(await h.inputValue(), '1040');
+    await button(imgPanel, '恢复默认').click();
+    assert.equal(await w.inputValue(), '1024');
+    assert.equal(await h.inputValue(), '1024');
+    await option('质量', '高').click();
+    await option('宽高比', '3:2').click();
     await imgPanel.getByRole('switch', { name: '透明背景' }).click();
     await imgPanel.getByRole('button', { name: '关闭图像设置' }).click();
     await submit('柔和光线');
@@ -162,15 +190,24 @@ try {
       model: models[1], prompt: '以金色星星为主体\n\n柔和光线', n: 1,
       size: '1536x1024', quality: 'high', background: 'transparent'
     });
+    await imageTrigger.click();
+    await option('生成张数', '2 张').click();
+    await page.keyboard.press('Escape');
+    await imgPanel.waitFor({ state: 'hidden' });
     await submit('调整背景');
     await app.locator('.studio-node[aria-label="参考图编辑"] img').waitFor();
     assert(editRequest.includes(png));
     assert(editRequest.includes('name="image"'));
     assert(editRequest.includes(models[2]));
+    assert(editRequest.includes('name="n"\r\n\r\n2'));
+    assert(editRequest.includes('name="background"\r\n\r\ntransparent'));
+    await app.getByRole('alert').filter({ hasText: '只返回了 1 张' }).waitFor();
+    assert.equal(requests.filter(path => path === '/v1/images/edits').length, 1);
+    await button(app.getByRole('alert'), '关闭').click();
     await mode('视频');
     await app.getByLabel('视频时长').selectOption('8');
     await submit('镜头慢慢拉远');
-    await mediaReady();
+    await mediaReady(2);
     assert(videoRequest.includes('name="input_reference"'));
     assert(videoRequest.includes(png));
     assert(videoRequest.includes(models[3]));
@@ -204,15 +241,36 @@ try {
       throw new Error('The new prompt was never persisted');
     });
     assert(!saved.includes(token));
+    await app.locator('.app-sidebar').getByText('无限画布').click();
+    await mode('图片');
+    if (await app.getByTitle('取消引用').isVisible()) await app.getByTitle('取消引用').click();
+    await imageTrigger.click();
+    await option('质量', '最高').click();
+    await option('分辨率', '4K').click();
+    await option('宽高比', '21:9').click();
+    await option('生成张数', '6 张').click();
+    await button(imgPanel, '关闭图像设置').click();
+    await submit('全景海岸');
+    await app.locator('.studio-node[aria-label="生成图片 6"] img').waitFor();
+    assert.deepEqual(imageRequest, {
+      model: models[1], prompt: '全景海岸', n: 6, size: '3840x1648', quality: 'max', background: 'transparent'
+    });
+    const layout = await app.locator('.studio-node[aria-label^="生成图片 "]').evaluateAll(cards =>
+      cards.map(card => card.getBoundingClientRect()).map(({ x, y }) => [Math.round(x), Math.round(y)]));
+    assert.equal(layout.length, 6);
+    assert.equal(new Set(layout.map(([x]) => x)).size, mobile ? 2 : 3);
+    assert.equal(new Set(layout.map(([, y]) => y)).size, mobile ? 3 : 2);
     const count = requests.length;
     await page.reload();
     await open();
     await app.locator('.chat-bubble').filter({ hasText: '以金色星星为主体' }).waitFor();
     await app.locator('.app-sidebar').getByText('无限画布').click();
-    await mediaReady();
+    await mediaReady(8);
     assert.equal(await app.locator('.studio-edges path').count(), 7);
+    await mode('图片');
+    assert.match(await imageTrigger.getAttribute('title'), /4K.*21:9.*最高.*透明.*6 张/);
     await app.locator('.app-sidebar').getByText('素材库').click();
-    assert.equal(await app.locator('.studio-asset-card').count(), 3);
+    assert.equal(await app.locator('.studio-asset-card').count(), 9);
     await app.locator('.app-sidebar').getByText('提示词库').click();
     await app.locator('.studio-asset-card').filter({ hasText: '收藏的提示词' }).getByText('使用提示词').click();
     assert.equal(await input.inputValue(), '留白，暖光');

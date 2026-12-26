@@ -165,6 +165,10 @@ export function useBoard(busy) {
     v.x = -(node.x + W / 2) * v.zoom;
     v.y = -(node.y + H / 2) * v.zoom;
   }
+  function overlaps(node, { x, y }, width = W, height = H) {
+    return node.x + W + 16 > x && node.x < x + width + 16 &&
+      node.y + H + 16 > y && node.y < y + height + 16;
+  }
   function add(fields, parents = [], autoCenter = true) {
     const v = view.value, parent = byId.value.get(parents[0]);
     const node = {
@@ -172,7 +176,7 @@ export function useBoard(busy) {
       y: parent ? parent.y : -v.y / v.zoom - H / 2,
       parents, ...fields
     };
-    while (nodes.value.some(n => Math.abs(n.x - node.x) < W + 16 && Math.abs(n.y - node.y) < H + 16)) {
+    while (nodes.value.some(n => overlaps(n, node))) {
       if (!parent && autoCenter && stage.value?.clientWidth > 560) node.x += W + 68;
       else node.y += H + 36;
     }
@@ -181,6 +185,27 @@ export function useBoard(busy) {
     if (autoCenter && stage.value && nodes.value.length > 1 && nodes.value.length <= 4) fit();
     else if (autoCenter) center(node);
     return selected.value;
+  }
+  function addBatch(cards, parents) {
+    const v = view.value, parent = byId.value.get(parents[0]);
+    const wide = stage.value?.clientWidth > stage.value?.clientHeight;
+    const columns = wide && (cards.length === 3 || cards.length > 4) ? 3 : 2;
+    const rows = Math.ceil(cards.length / columns);
+    const dx = W + 36, dy = H + 36;
+    const width = (columns - 1) * dx + W, height = (rows - 1) * dy + H;
+    const origin = {
+      x: parent ? parent.x + W + 68 : -v.x / v.zoom - width / 2,
+      y: (parent ? parent.y + H / 2 : -v.y / v.zoom) - height / 2
+    };
+    // Move the whole grid past occupied cards to preserve its rows and columns.
+    let obstacle;
+    while ((obstacle = nodes.value.find(n => overlaps(n, origin, width, height)))) {
+      origin.y = obstacle.y + dy;
+    }
+    const batch = cards.map((card, i) => add({
+      ...card, x: origin.x + (i % columns) * dx, y: origin.y + Math.floor(i / columns) * dy
+    }, [...parents], false));
+    return parent ? [parent, ...batch] : batch;
   }
   function remove(node) {
     if (busy.value || !node) return;
@@ -224,11 +249,14 @@ export function useBoard(busy) {
       path: `M${x} ${y} C${x+bend} ${y} ${n.x-bend} ${end} ${n.x} ${end}` };
   })));
   function fit() {
+    frame(nodes.value);
+  }
+  function frame(cards) {
     if (!stage.value) return;
-    if (!nodes.value.length) return Object.assign(view.value, { x: 0, y: 0, zoom: 1 });
-    const x = Math.min(...nodes.value.map(n => n.x)), y = Math.min(...nodes.value.map(n => n.y));
-    const width = Math.max(...nodes.value.map(n => n.x)) + W - x;
-    const height = Math.max(...nodes.value.map(n => n.y)) + H - y;
+    if (!cards.length) return Object.assign(view.value, { x: 0, y: 0, zoom: 1 });
+    const x = Math.min(...cards.map(n => n.x)), y = Math.min(...cards.map(n => n.y));
+    const width = Math.max(...cards.map(n => n.x)) + W - x;
+    const height = Math.max(...cards.map(n => n.y)) + H - y;
     const zoom = Math.max(.12, Math.min(1, (stage.value.clientWidth - 38) / width, (stage.value.clientHeight - 72) / height));
     Object.assign(view.value, { zoom, x: -(x + width / 2) * zoom, y: -(y + height / 2) * zoom - 18 });
   }
@@ -286,6 +314,6 @@ export function useBoard(busy) {
     drag = null;
   }
   return { data, project, switchProject, addProject, removeProject, addAsset, removeAsset, files, sources,
-    loaded, nodes, selected, selection, linking, byId, stage, view, lines, add, remove, choose, center, fit,
+    loaded, nodes, selected, selection, linking, byId, stage, view, lines, add, addBatch, remove, choose, center, fit, frame,
     undo, redo, remember, travel, scale, start, move, end };
 }

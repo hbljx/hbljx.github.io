@@ -116,20 +116,12 @@ ol.dialog-message { padding-left: 18px; }
   height: 100%;
   object-fit: contain;
 }
-.icon-candidate-btn.is-text-choice {
-  background: linear-gradient(135deg, #3b82f6, #1d4ed8);
-  color: #fff;
-  font-weight: 700;
-  font-size: 13px;
-}
 .icon-candidate-btn.active {
   border-color: var(--action-blue);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent-blue) 40%, transparent);
 }
 .icon-candidate-btn:hover { transform: scale(1.06); }
-.bookmark-form label, .bookmark-colors { display: flex; align-items: center; gap: 8px; }
-.bookmark-form label { display: grid; grid-template-columns: 60px minmax(0,1fr); }
-.bookmark-colors input:first-child { margin-left: 8px; }
+.bookmark-form label { display: grid; align-items: center; gap: 8px; grid-template-columns: 60px minmax(0,1fr); }
 .bookmark-form .dialog-actions { margin-top: 8px; }
 .folder-sizes { border: 0; min-width: 0; }
 .folder-sizes legend { padding: 4px 0 8px; }

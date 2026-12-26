@@ -306,7 +306,7 @@ export const CalendarApp = {
           <div class="calendar-toolbar">
             <div class="cal-heading-group">
               <strong class="cal-ym-heading">{{ viewYear }}年<span>{{ viewMonth + 1 }}月</span></strong>
-              <div class="cal-legend" aria-label="节假日图例">
+              <div v-if="holidayYears.includes(viewYear)" class="cal-legend" aria-label="节假日图例">
                 <span class="cal-legend-item">
                   <i class="cal-badge-chip is-off">休</i>法定休假<template v-if="monthHolidayStats.offDays"> {{ monthHolidayStats.offDays }}天</template>
                 </span>

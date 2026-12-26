@@ -34,6 +34,10 @@ export const IMAGE_COUNT_OPTIONS = ['1', '2', '3', '4', '5', '6'].map(value => (
   label: `${value} 张`
 }));
 
+export function normalizeImageCount(value) {
+  return Math.max(1, Math.min(IMAGE_COUNT_OPTIONS.length, Math.floor(Number(value) || 1)));
+}
+
 export const IMAGE_SIZE_PRESETS = {
   '1k': {
     '1:1': '1024x1024', '2:1': '1536x768', '2:3': '1024x1536', '3:2': '1536x1024',
@@ -68,7 +72,7 @@ export function parsePixelSize(value) {
   if (!match) return null;
   const width = Number(match[1]);
   const height = Number(match[2]);
-  if (!width || !height) return null;
+  if (!width || !height || !Number.isSafeInteger(width) || !Number.isSafeInteger(height)) return null;
   return { width, height };
 }
 
@@ -122,15 +126,10 @@ export function inferMediaRatio(size, fallback = '1:1') {
   if (preset) return preset;
   const pixels = parsePixelSize(size);
   if (!pixels) return fallback;
-  const target = pixels.width / pixels.height;
-  return IMAGE_RATIO_OPTIONS
-    .filter(item => item.value !== 'auto')
-    .reduce((best, item) => {
-      const current = item.width / item.height;
-      const bestOption = IMAGE_RATIO_OPTIONS.find(option => option.value === best);
-      const bestRatio = (bestOption?.width || 1) / Math.max(1, bestOption?.height || 1);
-      return Math.abs(current - target) < Math.abs(bestRatio - target) ? item.value : best;
-    }, fallback);
+  // Arbitrary dimensions must not light up a different, nearby preset.
+  const match = IMAGE_RATIO_OPTIONS.find(item => item.width && item.width * pixels.height === item.height * pixels.width);
+  const d = gcd(pixels.width, pixels.height);
+  return match?.value ?? `${pixels.width / d}:${pixels.height / d}`;
 }
 
 export function alignDimension(value, enabled = true) {
@@ -154,14 +153,6 @@ export function computeMediaSize(scale, ratio) {
   return `${round16(width)}x${round16(height)}`;
 }
 
-export function readMediaDimensions(size, scale, ratio) {
-  const pixels = parsePixelSize(size);
-  if (pixels) return pixels;
-  if (ratio === 'auto' || !ratio) return { width: 0, height: 0 };
-  const computedSize = computeMediaSize(scale === 'auto' ? '1k' : scale, ratio);
-  return parsePixelSize(computedSize) || { width: 0, height: 0 };
-}
-
 function gcd(a, b) {
   let x = Math.abs(Math.round(a)), y = Math.abs(Math.round(b));
   while (y) { const t = y; y = x % y; x = t; }
@@ -178,8 +169,7 @@ export function resolveImageRequestParams(size, imageScale) {
   const pixels = parsePixelSize(raw);
   if (pixels) {
     const normalized = `${pixels.width}x${pixels.height}`;
-    const d = gcd(pixels.width, pixels.height);
-    const ratio = findPresetRatio(normalized) ?? `${pixels.width / d}:${pixels.height / d}`;
+    const ratio = inferMediaRatio(normalized);
     return { size: normalized, ratio, resolution, resolvedSize: normalized };
   }
   const ratioObj = parseAspectRatio(raw);
@@ -216,8 +206,9 @@ export function imageSizeLabel(size, storedScale) {
 export function imageSettingsSummary(settings = {}) {
   const quality = imageQualityLabel(settings.quality || 'auto');
   const size = imageSizeLabel(settings.size || 'auto', settings.imageScale);
-  const count = Math.max(1, Math.min(6, Math.floor(Math.abs(Number(settings.count)) || 1)));
-  const parts = [quality, size];
+  const count = normalizeImageCount(settings.count);
+  const parts = [size];
+  if (quality !== '自动') parts.push(quality + '质量');
   if (settings.background === 'transparent') parts.push('透明');
   parts.push(`${count} 张`);
   return parts.join(' · ');

@@ -11,8 +11,8 @@ import {
   savePages,
   notify
 } from '../store/state.js';
-import { makeBrandIcon, resolveIconSvg } from '../data/icons.js';
-import { resolveSmartBookmarkIcon, resolveBookmarkIconForItem } from '../data/bookmark-icons.js';
+import { resolveIconSvg } from '../data/icons.js';
+import { resolveBookmarkIcons, resolveBookmarkIconForItem } from '../data/bookmark-icons.js';
 
 import { ConfirmationDialog, MacDialog, bookmarkUrl } from './Dialogs.js';
 import { restoreDesktopMode } from './HeroClockSearch.js';
@@ -72,113 +72,49 @@ export const SystemOverlays = {
       return `${d.getMonth() + 1}月${d.getDate()}日 ${weeks[d.getDay()]}`;
     });
 
-    const previewCustomSvg = computed(() =>
-      makeBrandIcon(
-        state.addBookmarkModal.title || '新',
-        state.addBookmarkModal.color1,
-        state.addBookmarkModal.color2,
-        state.addBookmarkModal.glyph
-      )
-    );
-
     const bookmark = state.addBookmarkModal;
     const size = ref('2x2');
-    const iconPreview = ref({
-      status: 'idle', // 'idle' | 'probing-site' | 'searching-web' | 'done'
-      source: 'text', // 'site' | 'search' | 'text'
-      iconUrl: '',
-      candidates: [],
-      forceText: false,
-      resolvedForKey: ''
-    });
-    let iconProbeController = null;
-    let iconDebounceTimer = 0;
+    const bookmarkAddress = computed(() =>
+      bookmark.visible && bookmark.mode === 'bookmark' ? bookmarkUrl(bookmark.url) : '');
+    const candidates = ref([]);
+    const selectedIcon = ref('');
+    const probingIcon = ref(false);
 
-    function resetIconPreview() {
-      clearTimeout(iconDebounceTimer);
-      iconProbeController?.abort();
-      iconProbeController = null;
-      iconPreview.value = {
-        status: 'idle',
-        source: 'text',
-        iconUrl: '',
-        candidates: [],
-        forceText: false,
-        resolvedForKey: ''
-      };
-    }
+    watch(bookmarkAddress, (url, _, onCleanup) => {
+      selectedIcon.value = '';
+      candidates.value = [];
+      probingIcon.value = !!url;
+      if (!url) return;
 
-    function scheduleIconProbe() {
-      clearTimeout(iconDebounceTimer);
-      iconProbeController?.abort();
-      if (!bookmark.visible || bookmark.mode !== 'bookmark' || bookmark.glyph.trim()) {
-        iconPreview.value.status = 'idle';
-        return;
-      }
-      const parsedUrl = bookmarkUrl(bookmark.url);
-      const title = bookmark.title.trim();
-      if (!parsedUrl && !title) {
-        resetIconPreview();
-        return;
-      }
-      const probeKey = `${parsedUrl}|${title}`;
-      iconDebounceTimer = setTimeout(async () => {
-        const ctrl = new AbortController();
-        iconProbeController = ctrl;
-        const result = await resolveSmartBookmarkIcon({
-          url: parsedUrl,
-          title,
-          signal: ctrl.signal,
-          onStage: (stage) => {
-            if (!ctrl.signal.aborted) iconPreview.value.status = stage;
-          }
-        });
-        if (ctrl.signal.aborted || !result) return;
-        iconPreview.value = {
-          status: 'done',
-          source: result.source,
-          iconUrl: result.url || '',
-          candidates: result.candidates || [],
-          forceText: false,
-          resolvedForKey: probeKey
-        };
+      const controller = new AbortController();
+      const timer = setTimeout(async () => {
+        const icons = await resolveBookmarkIcons(url, controller.signal);
+        if (controller.signal.aborted) return;
+        candidates.value = icons;
+        selectedIcon.value = icons[0] || '';
+        probingIcon.value = false;
       }, 280);
-    }
+      onCleanup(() => {
+        clearTimeout(timer);
+        controller.abort();
+      });
+    });
 
-    function selectCandidateIcon(url) {
-      iconPreview.value.iconUrl = url;
-      iconPreview.value.forceText = false;
-    }
-
-    function useTextFallbackIcon() {
-      iconPreview.value.forceText = true;
-    }
-
-    const iconTierBadge = computed(() => {
-      if (bookmark.glyph.trim() || iconPreview.value.forceText) return '当前使用：文字图标';
-      const st = iconPreview.value.status;
-      if (st === 'probing-site') return '正在检测网站自带图标…';
-      if (st === 'searching-web') return '未检测到自带图标，正在网上搜索相关图标…';
-      if (st === 'done') {
-        if (iconPreview.value.iconUrl && iconPreview.value.source === 'site') return '已优先匹配：网站自带图标';
-        if (iconPreview.value.iconUrl && iconPreview.value.source === 'search') return '已联网匹配：相关高清图标';
-        return '未匹配到网络图标，已使用文字图标';
-      }
-      return '输入网址与名称后自动获取图标';
+    const iconStatus = computed(() => {
+      if (!bookmarkAddress.value) return '输入网址后自动获取网站图标';
+      if (probingIcon.value) return '正在获取网站图标…';
+      if (selectedIcon.value) return '已获取网站图标';
+      return '暂时无法获取网站图标，将显示地球图标';
     });
 
     const destination = computed(() => state.pages.find(p => p.id === state.currentPageId) || state.pages[0]);
     const destinationName = computed(() => destination.value.id === 'home' ? '首页' : destination.value.name);
     watch(() => bookmark.visible, visible => {
-      resetIconPreview();
       if (visible) size.value = '2x2';
       if (visible && bookmark.url === 'https://') bookmark.url = '';
     });
-    watch(() => [bookmark.url, bookmark.title, bookmark.glyph, bookmark.mode], () => {
-      if (bookmark.visible && bookmark.mode === 'bookmark') scheduleIconProbe();
-    });
     const canSubmit = computed(() => bookmark.title.trim() &&
-      (bookmark.mode === 'folder' || bookmarkUrl(bookmark.url)));
+      (bookmark.mode === 'folder' || bookmarkAddress.value));
 
     function dismissGuide() {
       state.showAnnouncement = false;
@@ -202,41 +138,21 @@ export const SystemOverlays = {
           children: []
         });
       } else {
-        const url = bookmarkUrl(m.url);
-        const customGlyph = m.glyph.trim();
-        const currentKey = `${url}|${title}`;
-        const prev = iconPreview.value;
-        const hasReadyIcon = !customGlyph && !prev.forceText && prev.resolvedForKey === currentKey;
         const newItem = {
           id: 'bm-' + Date.now(),
           title,
           kind: 'link',
-          url,
+          url: bookmarkAddress.value,
           w: 1,
-          h: 1,
-          color1: m.color1,
-          color2: m.color2,
-          glyph: customGlyph
+          h: 1
         };
-        if (customGlyph || prev.forceText) {
-          newItem.forceTextIcon = true;
-          newItem.iconFallback = 'text';
-          newItem.iconSource = 'text';
-        } else if (hasReadyIcon && prev.iconUrl) {
-          newItem.iconUrl = prev.iconUrl;
-          newItem.iconSource = prev.source;
-        } else if (hasReadyIcon && prev.status === 'done' && !prev.iconUrl) {
-          newItem.iconFallback = 'text';
-          newItem.iconSource = 'text';
-        } else {
-          newItem.iconPending = true;
+        if (selectedIcon.value) {
+          newItem.iconUrl = selectedIcon.value;
+          newItem.iconSource = 'site';
         }
         curPage.items.push(newItem);
-        if (!newItem.iconUrl && !newItem.iconFallback) {
-          pendingIconItem = curPage.items[curPage.items.length - 1];
-        }
+        if (probingIcon.value) pendingIconItem = curPage.items.at(-1);
       }
-      resetIconPreview();
       restoreDesktopMode();
       m.visible = false;
       await savePages();
@@ -273,11 +189,7 @@ export const SystemOverlays = {
       switchSiteStyle,
       lockTime,
       lockDate,
-      previewCustomSvg,
-      iconPreview,
-      iconTierBadge,
-      selectCandidateIcon,
-      useTextFallbackIcon,
+      candidates, selectedIcon, probingIcon, iconStatus,
       currentTrack,
       currentLyricLine,
       togglePlayMusic,
@@ -354,11 +266,10 @@ export const SystemOverlays = {
 
     <MacDialog v-if="bookmark.visible" :title="bookmark.mode === 'folder' ? '新建文件夹' : '添加书签'" @dismiss="bookmark.visible = false">
       <template #icon>
-        <div v-if="bookmark.mode === 'bookmark' && !bookmark.glyph.trim() && !iconPreview.forceText && iconPreview.iconUrl" class="dialog-emblem dialog-emblem-img">
-          <img :src="iconPreview.iconUrl" alt="" />
+        <div v-if="bookmark.mode === 'bookmark' && selectedIcon" class="dialog-emblem dialog-emblem-img">
+          <img :src="selectedIcon" alt="" referrerpolicy="no-referrer" @error="selectedIcon = ''" />
         </div>
-        <div v-else-if="bookmark.mode === 'bookmark'" class="dialog-emblem" v-html="previewCustomSvg"></div>
-        <span v-else class="dialog-emblem"><MacSymbol name="folder" :size="28" /></span>
+        <span v-else class="dialog-emblem"><MacSymbol :name="bookmark.mode === 'folder' ? 'folder' : 'globe'" :size="28" /></span>
       </template>
       <form class="bookmark-form" @submit.prevent="submitAddBookmark">
         <label>名称<input v-model="bookmark.title" class="apple-input" autofocus :placeholder="bookmark.mode === 'folder' ? '文件夹名称' : '网站名称'" required /></label>
@@ -366,34 +277,16 @@ export const SystemOverlays = {
         <template v-else>
           <label>网址<input v-model="bookmark.url" class="apple-input" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://example.com" required /></label>
           <div class="bookmark-icon-status" role="status">
-            <span class="icon-tier-text" :class="{ 'is-loading': iconPreview.status === 'probing-site' || iconPreview.status === 'searching-web' }">{{ iconTierBadge }}</span>
-            <div v-if="!bookmark.glyph.trim() && iconPreview.candidates.length" class="bookmark-icon-candidates" role="group" aria-label="可选图标">
-              <button
-                v-for="cand in iconPreview.candidates"
-                :key="cand"
-                type="button"
-                class="icon-candidate-btn"
-                :class="{ active: !iconPreview.forceText && iconPreview.iconUrl === cand }"
-                title="使用此图标"
-                @click="selectCandidateIcon(cand)"
-              ><img :src="cand" alt="" /></button>
-              <button
-                type="button"
-                class="icon-candidate-btn is-text-choice"
-                :class="{ active: iconPreview.forceText }"
-                title="使用文字图标"
-                @click="useTextFallbackIcon"
-              >文</button>
+            <span class="icon-tier-text" :class="{ 'is-loading': probingIcon }">{{ iconStatus }}</span>
+            <div v-if="candidates.length > 1" class="bookmark-icon-candidates" role="group" aria-label="可选网站图标">
+              <button v-for="(cand, index) in candidates" :key="cand" type="button"
+                class="icon-candidate-btn" :class="{ active: selectedIcon === cand }"
+                :aria-pressed="selectedIcon === cand" :aria-label="'网站图标 ' + (index + 1)"
+                @click="selectedIcon = cand">
+                <img :src="cand" alt="" referrerpolicy="no-referrer" />
+              </button>
             </div>
           </div>
-          <details class="bookmark-customize">
-            <summary><MacSymbol name="forward" :size="14" />自定图标</summary>
-            <label>图标文字<input v-model="bookmark.glyph" maxlength="3" class="apple-input" placeholder="最多 3 个字" /></label>
-            <div class="bookmark-colors">渐变颜色
-              <input aria-label="渐变起始颜色" type="color" v-model="bookmark.color1" />
-              <input aria-label="渐变结束颜色" type="color" v-model="bookmark.color2" />
-            </div>
-          </details>
         </template>
         <div class="dialog-actions">
           <button type="button" class="apple-btn secondary" @click="bookmark.visible = false">取消</button>

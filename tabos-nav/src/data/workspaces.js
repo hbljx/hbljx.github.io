@@ -1,6 +1,7 @@
 import { NavigationStore } from '../../../navigation/navigation-store.js';
 import { directoryGroups } from '../../../navigation/zones.js';
 import { buildCategories } from '../../../navigation/business-categories.js';
+import { indexDirectoryIcons } from './bookmark-icons.js';
 import { DEFAULT_PAGES } from './defaults.js';
 
 // Unified category definitions for the four directory workspaces.
@@ -105,6 +106,7 @@ export async function loadDirectory(onChange) {
   const response = await fetch('../navigation/data.json');
   if (!response.ok) throw new Error('无法加载网址库');
   const base = await response.json();
+  indexDirectoryIcons(directoryGroups(base));
   const refresh = () => onChange(readDirectory(base));
   refresh();
   window.addEventListener('storage', (event) => {

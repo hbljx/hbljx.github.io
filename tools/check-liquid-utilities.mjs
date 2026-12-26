@@ -195,21 +195,27 @@ try {
       return note.content;
     }, sizes);
     assert.doesNotMatch(original, /^## 2026 年/m);
-    await page.clock.setFixedTime(new Date(2026, 1, 17, 12));
+    await page.clock.install({ time: new Date(2026, 1, 17, 12) });
     await page.reload();
     await page.locator('#liquid-boot').waitFor({ state: 'detached' });
     await click('.widget-calendar .wcal-day');
     await page.locator('.calendar-app .cal-ym-heading').filter({ hasText: '2026年2月' }).waitFor();
-    assert.equal(await page.locator('.widget-calendar [data-holiday], .calendar-date .cal-corner-badge').count(), 0);
+    assert.equal(await page.locator('.widget-calendar [data-holiday], .cal-corner-badge, .cal-legend, .cal-holiday-banner').count(), 0);
     assert.deepEqual(await page.locator('.cal-year-switch button').allTextContents(), ['2027']);
+    await shot('calendar');
     await page.locator('.cal-holiday-nav').filter({ hasText: '春节' }).click();
     await page.locator('.cal-holiday-banner').filter({ hasText: '春节' }).waitFor();
+    await page.locator('.cal-legend').waitFor();
     await close('calendar');
     await click('.widget-notes');
     await page.locator('.holiday-preview h2').filter({ hasText: '2027 年' }).waitFor();
     assert.deepEqual(await page.locator('.holiday-years button').allTextContents(), ['2027 年']);
     assert.equal(await page.getByLabel('笔记标题').inputValue(), '我的假期');
-    const saved = await page.evaluate(async () => (await (await import('./src/store/db.js')).storeGetAll('notes'))[0]);
+    const saved = await page.evaluate(async () => {
+      const { storeGetAll } = await import('./src/store/db.js');
+      const [note] = await storeGetAll('notes');
+      return note;
+    });
     assert.equal(saved.content, original + '\n\n我的计划');
     await close('notes');
 

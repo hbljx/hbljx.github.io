@@ -298,10 +298,7 @@ export const DesktopGrid = {
         id: 'fc-' + Date.now(),
         title,
         kind: 'link',
-        url,
-        color1: '#0a84ff',
-        color2: '#2563eb',
-        iconPending: true
+        url
       };
       folder.children.push(newChild);
       const addedRef = folder.children[folder.children.length - 1];

@@ -141,19 +141,25 @@ function scheduleText({ year, notice, source, holidays }) {
 
 // Older installations saved the schedule as editable Markdown. Keep personal
 // lines, even when inserted between the holiday entries.
-function remove2026Schedule(content) {
+function remove2026Schedule(content = '') {
   const heading = '## 2026 年\n\n';
-  const start = content.indexOf(heading);
-  if (start < 0) return content;
-  const footer = '[国务院办公厅 · 国办发明电〔2025〕7号](https://www.beijing.gov.cn/zhengce/zhengcefagui/202511/t20251104_4258873.html)　[公历与农历对照表](https://www.hko.gov.hk/tc/gts/time/calendar/pdf/files/2026.pdf)';
-  const end = content.indexOf(footer, start);
+  const footer = '[国务院办公厅 · 国办发明电〔2025〕7号](https://www.beijing.gov.cn/zhengce/zhengcefagui/202511/t20251104_4258873.html)'
+    + '　[公历与农历对照表](https://www.hko.gov.hk/tc/gts/time/calendar/pdf/files/2026.pdf)';
+  const end = content.indexOf(footer);
   if (end < 0) return content;
-  const personal = content.slice(start + heading.length, end)
+  const start = content.lastIndexOf(heading, end);
+  if (start < 0 || (start && content[start - 1] !== '\n')) return content;
+  const section = content.slice(start + heading.length, end);
+  if (/^## \d{4} 年$/m.test(section)) return content;
+  const personal = section
     .replace(/^\*\*(元旦|春节|清明节|劳动节|端午节|中秋节|国庆节)\*\*　\d+月\d+日（周.）( · 正月初一)? *\n/gm, '')
     .replace(/^\d+月\d+日至\d+月\d+日放假(调休)?，共\d+天。 *\n+/gm, '')
     .replace(/^\d+月\d+日（周.）(、\d+月\d+日（周.）)?[上补]班。\n+/gm, '');
-  return [content.slice(0, start).replace(/\n\n$/, ''), personal.replace(/\n+$/, ''),
-    content.slice(end + footer.length).replace(/^\n\n/, '')].filter(Boolean).join('\n\n');
+  return [
+    content.slice(0, start).replace(/\n\n$/, ''),
+    personal.replace(/\n+$/, ''),
+    content.slice(end + footer.length).replace(/^\n\n/, '')
+  ].filter(Boolean).join('\n\n');
 }
 
 // Keep the user's title and previous text. The separate marker survives deletion.

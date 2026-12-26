@@ -3,7 +3,7 @@ import { state, openApp } from '../../store/state.js';
 import { confirmAction } from '../../components/Dialogs.js';
 import { channel } from './channel.js';
 import { profileFor } from './ChannelSettings.js';
-import { defaultImageSettings } from './imageSettings.js';
+import { normalizeImageCount } from './imageSettings.js';
 
 export const modes = { chat: '对话', image: '图片', video: '视频', team: '协作' };
 export const agents = {
@@ -37,14 +37,7 @@ function localReply(text) {
 export function useCreation(board, busy, showSettings, showCanvas) {
   const mode = ref('chat');
   const prompt = ref('');
-  const imageSettings = computed(() => {
-    if (!board.data.value.imageSettings) board.data.value.imageSettings = defaultImageSettings();
-    return board.data.value.imageSettings;
-  });
-  const imageSize = computed({
-    get: () => imageSettings.value.size,
-    set: value => { imageSettings.value.size = value; }
-  });
+  const imageSettings = computed(() => board.data.value.imageSettings);
   const videoSize = ref('1280x720');
   const seconds = ref('4');
   const error = ref('');
@@ -185,6 +178,7 @@ export function useCreation(board, busy, showSettings, showCanvas) {
     const parent = selected.value;
     const history = project.value.history;
     const parents = parent ? [parent.id] : [];
+    let batch;
     error.value = '';
     if (kind === 'chat' && !profile.value) {
       history.push({ role: 'user', content: text, local: true }, { role: 'assistant', content: localReply(text), local: true });
@@ -212,43 +206,30 @@ export function useCreation(board, busy, showSettings, showCanvas) {
         // Starting a new team uses existing results without re-billing upstream work.
         await execute(api, signal, target, board.nodes.value.slice(start).filter(n => n.kind === 'agent'));
       } else if (kind === 'image') {
-        const cfg = imageSettings.value;
-        const count = Math.max(1, Math.min(6, Math.floor(Math.abs(Number(cfg.count)) || 1)));
+        const { size, imageScale, quality, background } = imageSettings.value;
+        const options = { size, imageScale, quality, background };
+        const count = normalizeImageCount(imageSettings.value.count);
         progress.value = count > 1 ? `正在生成 ${count} 张图片…` : '正在生成图片…';
         const instruction = [context, text].filter(Boolean).join('\n\n');
-        const results = await api.images(instruction, {
-          reference,
-          size: cfg.size,
-          imageScale: cfg.imageScale,
-          quality: cfg.quality,
-          background: cfg.background,
-          count
-        });
+        const results = await api.images(instruction, { ...options, reference, count });
         signal.throwIfAborted();
         const baseTitle = reference ? '参考图编辑' : '生成图片';
-        const createdAssets = [];
+        const cards = [];
         for (let i = 0; i < results.length; i++) {
           const assetTitle = results.length > 1 ? `${text.slice(0, 32)} (${i + 1})` : text.slice(0, 36);
-          createdAssets.push(await addAsset('image', assetTitle, results[i]));
+          const asset = await addAsset('image', assetTitle, results[i]);
+          cards.push({
+            kind: 'image', title: results.length > 1 ? `${baseTitle} ${i + 1}` : baseTitle,
+            prompt: text, ...options, asset: asset.id
+          });
         }
-        remember();
-        createdAssets.forEach((asset, i) => {
-          add({
-            kind: 'image',
-            title: createdAssets.length > 1 ? `${baseTitle} ${i + 1}` : baseTitle,
-            parents: [...parents],
-            prompt: text,
-            size: cfg.size,
-            imageScale: cfg.imageScale,
-            quality: cfg.quality,
-            background: cfg.background,
-            asset: asset.id
-          }, [...parents], i === createdAssets.length - 1);
-        });
         showCanvas();
-        if (createdAssets.length > 1) {
-          await nextTick();
-          fit();
+        await nextTick();
+        remember();
+        if (cards.length === 1) add(cards[0], parents);
+        else batch = board.addBatch(cards, parents);
+        if (cards.length < count) {
+          error.value = `请求了 ${count} 张图片，服务只返回了 ${cards.length} 张。已保存收到的图片，未自动重试。`;
         }
       } else {
         progress.value = '正在生成视频…';
@@ -261,6 +242,11 @@ export function useCreation(board, busy, showSettings, showCanvas) {
       }
       prompt.value = '';
     });
+    if (batch) {
+      // Measure after the composer replaces the progress row, especially on phones.
+      await nextTick();
+      board.frame(batch);
+    }
   }
-  return { mode, prompt, imageSettings, imageSize, videoSize, seconds, error, progress, current, profile, needsKey, submit, stop, runFlow, plan, team };
+  return { mode, prompt, imageSettings, videoSize, seconds, error, progress, current, profile, needsKey, submit, stop, runFlow, plan, team };
 }

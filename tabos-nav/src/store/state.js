@@ -147,10 +147,7 @@ export const state = reactive({
     visible: false,
     mode: 'bookmark',             // 'bookmark' | 'folder'
     title: '',
-    url: 'https://',
-    color1: '#3b82f6',
-    color2: '#1d4ed8',
-    glyph: ''
+    url: 'https://'
   },
   displayGridModal: false,
 
@@ -366,7 +363,7 @@ export const activeWindow = computed(() => state.windows.reduce((top, win) =>
 
 export function openAddModal(mode) {
   state.contextMenu.visible = false;
-  Object.assign(state.addBookmarkModal, { mode, title: '', url: 'https://', glyph: '', visible: true });
+  Object.assign(state.addBookmarkModal, { mode, title: '', url: 'https://', visible: true });
 }
 
 export function switchSiteStyle(targetStyle) {

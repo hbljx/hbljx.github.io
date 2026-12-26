@@ -883,29 +883,19 @@ html[data-theme="light"] .directory-sections { --directory-accent: #0068cf; }
 }
 .site-icon {
   overflow: hidden;
-  background: #ffffff;
-  box-shadow:
-    inset 0 0 0 0.5px rgba(255, 255, 255, 0.36),
-    inset 0 -1px 2px rgba(0, 0, 0, 0.08);
+  background: #fff;
+  color: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, .12);
 }
-.site-icon img {
-  position: absolute;
-  inset: 0;
-  background: #ffffff;
-  object-fit: cover;
-  padding: 0;
+.site-icon > img {
+  object-fit: contain;
   image-rendering: -webkit-optimize-contrast;
 }
-.site-icon.is-svg img {
-  object-fit: contain;
-  padding: 14%;
-}
-.site-icon.is-remote img,
-.site-icon.is-resolved img {
-  object-fit: contain;
-  padding: 11%;
-}
-.site-icon img[hidden] { display: none; }
+.site-icon.is-inset > img { padding: 10%; }
+.site-icon > svg { background: linear-gradient(#61c8ff, #0571ed); }
+.site-icon > img + svg { display: none; }
+.folder-mini-icon > .site-icon { border-radius: 23%; }
+.folder-mini-icon > .site-icon > :is(img, svg) { width: 100%; height: 100%; box-shadow: none; }
 
 .tile-caption {
   margin-top: 4px;

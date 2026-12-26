@@ -1,6 +1,6 @@
 // Only the explicitly configured API receives a bearer token. Media links in a
 // model response may point to another origin and are fetched without credentials.
-import { IMAGE_QUALITY_OPTIONS, resolveImageRequestParams } from './imageSettings.js';
+import { IMAGE_QUALITY_OPTIONS, normalizeImageCount, resolveImageRequestParams } from './imageSettings.js';
 
 export const presets = {
   OpenAI: { base: 'https://api.openai.com/v1', chat: 'gpt-4o-mini', image: 'gpt-image-1', video: 'sora-2' },
@@ -65,7 +65,7 @@ export function channel(profile, key, signal) {
     return data;
   }
 
-  async function chat(messages, model = profile.chat, reference) {
+  async function chatMessage(messages, model, reference) {
     if (!model) throw new Error('请先设置对话模型。');
     if (reference) {
       const content = [{ type: 'text', text: messages.at(-1).content },
@@ -73,12 +73,20 @@ export function channel(profile, key, signal) {
       messages = [...messages.slice(0, -1), { role: 'user', content }];
     }
     const data = await request('/chat/completions', { model, messages, stream: false });
-    const content = data.choices?.[0]?.message?.content;
+    return data.choices?.[0]?.message;
+  }
+
+  function chatText(content) {
     const text = Array.isArray(content)
       ? content.map(part => part.text || part.image_url?.url || part.video_url?.url).filter(Boolean).join('\n')
       : content;
     if (typeof text !== 'string' || !text.trim()) throw new Error('模型没有返回内容。');
     return text.trim();
+  }
+
+  async function chat(messages, model = profile.chat, reference) {
+    const message = await chatMessage(messages, model, reference);
+    return chatText(message?.content);
   }
 
   function extractChatMediaLink(content) {
@@ -89,32 +97,30 @@ export function channel(profile, key, signal) {
   async function images(prompt, { size = '1024x1024', imageScale, quality, background, count = 1, reference } = {}) {
     const model = reference && profile.edit || profile.image;
     if (!model) throw new Error('请先设置图片模型。');
-    const n = Math.max(1, Math.min(6, Math.floor(Math.abs(Number(count)) || 1)));
-    const validQuality = ['low', 'medium', 'high', 'xhigh', 'max'].includes(quality) ? quality : undefined;
+    const n = normalizeImageCount(count);
+    const validQuality = IMAGE_QUALITY_OPTIONS.find(item => item.value === quality && item.value !== 'auto');
     const transparent = background === 'transparent';
     const { size: pixelSize, ratio, resolution, resolvedSize } = resolveImageRequestParams(size, imageScale);
 
     if (profile.imageMode === 'chat') {
       const specs = [];
       if (ratio) specs.push('画幅 ' + ratio);
-      else if (pixelSize) specs.push('尺寸 ' + pixelSize);
+      if (pixelSize) specs.push('尺寸 ' + pixelSize);
       if (imageScale && resolution) specs.push('分辨率 ' + resolution);
-      if (validQuality) {
-        const qLabel = IMAGE_QUALITY_OPTIONS.find(o => o.value === validQuality)?.label || validQuality;
-        specs.push('质量 ' + qLabel);
-      }
+      if (validQuality) specs.push('质量 ' + validQuality.label);
       if (transparent) specs.push('透明背景');
       const description = specs.length ? `${prompt}\n${specs.join('，')}` : prompt;
       return Promise.all(Array.from({ length: n }, async () => {
-        const content = await chat([{ role: 'user', content: description }], model, reference);
-        return resolveMedia(extractChatMediaLink(content), 'image');
+        const message = await chatMessage([{ role: 'user', content: description }], model, reference);
+        const url = message?.images?.[0]?.image_url?.url || extractChatMediaLink(chatText(message?.content));
+        return resolveMedia(url, 'image');
       }));
     }
 
     let data;
     if (!reference) {
       const payload = { model, prompt, n, size: resolvedSize };
-      if (validQuality) payload.quality = validQuality;
+      if (validQuality) payload.quality = validQuality.value;
       if (transparent) payload.background = 'transparent';
       data = await request('/images/generations', payload);
     } else {
@@ -123,7 +129,7 @@ export function channel(profile, key, signal) {
       form.append('prompt', prompt);
       form.append('size', resolvedSize);
       if (n > 1) form.append('n', String(n));
-      if (validQuality) form.append('quality', validQuality);
+      if (validQuality) form.append('quality', validQuality.value);
       if (transparent) form.append('background', 'transparent');
       form.append('image', reference, 'reference.' + (reference.type.split('/')[1] || 'png'));
       data = await request('/images/edits', form);

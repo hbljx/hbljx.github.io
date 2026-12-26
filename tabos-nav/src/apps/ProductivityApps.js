@@ -36,14 +36,14 @@ export const BrowserApp = {
   components: { ToolIcon },
   setup() {
     const favorites = [
-      { title: '必应搜索', url: 'https://www.bing.com', icon: 'assets/ui/business/bing.svg' },
-      { title: '维基百科', url: 'https://zh.wikipedia.org', glyph: 'W' },
-      { title: '哔哩哔哩', url: 'https://www.bilibili.com', glyph: 'bili', tint: '#df4d7c' },
-      { title: '百度一下', url: 'https://www.baidu.com', icon: 'assets/ui/business/baidu.svg' },
-      { title: 'LINUX DO', url: 'https://linux.do', icon: 'navigation/icons/linux.webp' },
-      { title: 'GitHub', url: 'https://github.com', icon: 'assets/ui/business/github.svg' },
-      { title: 'Google', url: 'https://www.google.com', icon: 'assets/ui/business/google.svg' },
-      { title: 'DuckDuckGo', url: 'https://duckduckgo.com', glyph: 'D', tint: '#dd522e' }
+      { title: '必应搜索', url: 'https://www.bing.com' },
+      { title: '维基百科', url: 'https://zh.wikipedia.org' },
+      { title: '哔哩哔哩', url: 'https://www.bilibili.com' },
+      { title: '百度一下', url: 'https://www.baidu.com' },
+      { title: 'LINUX DO', url: 'https://linux.do' },
+      { title: 'GitHub', url: 'https://github.com' },
+      { title: 'Google', url: 'https://www.google.com' },
+      { title: 'DuckDuckGo', url: 'https://duckduckgo.com' }
     ];
     const addressInput = ref(state.browserInitialUrl || '');
     const activeUrl = ref(state.browserInitialUrl || '');
@@ -63,7 +63,7 @@ export const BrowserApp = {
       if (url) window.open(url, '_blank', 'noopener');
     }
 
-    return { favorites, addressInput, activeUrl, goUrl, openExternal };
+    return { favorites, resolveIconSvg, addressInput, activeUrl, goUrl, openExternal };
   },
   template: `
     <div class="safari-app">
@@ -89,10 +89,7 @@ export const BrowserApp = {
           <h2>个人收藏</h2>
           <div class="safari-favorites">
             <button v-for="fav in favorites" :key="fav.url" @click="goUrl(fav.url)" :title="fav.url">
-              <span class="safari-tile" :class="{ tinted: fav.tint }" :style="{backgroundColor: fav.tint}" aria-hidden="true">
-                <img v-if="fav.icon" :src="'../' + fav.icon" alt="" />
-                <span v-else>{{ fav.glyph }}</span>
-              </span>
+              <span class="safari-tile" aria-hidden="true" v-html="resolveIconSvg(fav)"></span>
               {{ fav.title }}
             </button>
           </div>
