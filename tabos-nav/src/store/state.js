@@ -4,7 +4,7 @@
 import { reactive, watch, computed } from '../../vendor/vue.esm-browser.prod.js';
 import { kvGet, kvSet, storeGetAll, storePut, storeDelete, readBootSnapshot } from './db.js';
 import { loadMusicPlaylist, loadLyrics } from '../data/music.js';
-import { loadWallpaper } from '../data/wallpapers.js';
+import { loadWallpaper, releaseRetainedWallpaper } from '../data/wallpapers.js';
 import { includeHolidayNote } from '../data/holidays.js';
 import { indexAt } from '../../../navigation/music-lyrics.js';
 import homeConfig from '../../../home.config.js';
@@ -207,6 +207,7 @@ export const state = reactive({
   /* Dynamic Auto-Updating Wallpaper Runtime */
   wallpaperRuntime: {
     blobUrls: { scenery: '', beauty: '' },
+    source: '',
     loading: false,
     lastUpdatedAt: ''
   }
@@ -999,14 +1000,20 @@ export function isAutoApiWallpaper(wallpaperId = state.settings.wallpaperId) {
 }
 
 let wallpaperRequest;
+let pendingExplicitRefresh = false;
 
 export async function refreshAutoWallpaper(feedKey, { silent = true } = {}) {
   const key = feedKey || isAutoApiWallpaper()?.feedKey;
   if (!key) {
     // The desktop shortcut also works when a static or custom picture is selected.
+    pendingExplicitRefresh = !silent;
     state.settings.customWallpaperUrl = '';
     state.settings.wallpaperId = 'auto-scenery';
     return;
+  }
+  if (pendingExplicitRefresh) {
+    silent = false;
+    pendingExplicitRefresh = false;
   }
   wallpaperRequest?.abort();
   const request = new AbortController();
@@ -1014,13 +1021,16 @@ export async function refreshAutoWallpaper(feedKey, { silent = true } = {}) {
   clearTimeout(wallpaperTimer);
   state.wallpaperRuntime.loading = true;
   try {
-    const nextUrl = await loadWallpaper(key, request.signal);
+    const result = await loadWallpaper(key, request.signal);
+    const nextUrl = typeof result === 'string' ? result : result.url;
+    const source = typeof result === 'string' ? 'local' : result.source;
     if (request.signal.aborted) {
-      URL.revokeObjectURL(nextUrl);
+      if (nextUrl?.startsWith('blob:')) URL.revokeObjectURL(nextUrl);
       return false;
     }
     const prevUrl = state.wallpaperRuntime.blobUrls[key];
     state.wallpaperRuntime.blobUrls[key] = nextUrl;
+    state.wallpaperRuntime.source = source;
     state.wallpaperRuntime.lastUpdatedAt = new Date().toLocaleTimeString('zh-CN', {
       hour: '2-digit',
       minute: '2-digit',
@@ -1030,7 +1040,11 @@ export async function refreshAutoWallpaper(feedKey, { silent = true } = {}) {
       setTimeout(() => URL.revokeObjectURL(prevUrl), 800);
     }
     if (!silent) {
-      notify('壁纸已更新', key === 'beauty' ? '已切换新一张美女壁纸' : '已切换新一张风景壁纸');
+      const label = key === 'beauty' ? '美女壁纸' : '风景壁纸';
+      notify(
+        '壁纸已更新',
+        source === 'fallback' ? `在线接口受限，已切换本地${label}` : `已切换新一张${label}`
+      );
     }
     return true;
   } catch {
@@ -1073,6 +1087,7 @@ function setupAutoWallpaperRotation() {
         if (activeAuto?.feedKey !== feed && state.wallpaperRuntime.blobUrls[feed]) {
           const oldUrl = state.wallpaperRuntime.blobUrls[feed];
           state.wallpaperRuntime.blobUrls[feed] = '';
+          releaseRetainedWallpaper(feed);
           if (oldUrl.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(oldUrl), 300);
         }
       }

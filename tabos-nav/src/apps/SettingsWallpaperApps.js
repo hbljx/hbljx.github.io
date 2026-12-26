@@ -16,6 +16,15 @@ import { MacSymbol } from '../components/MacSymbol.js';
 import { DesktopLayoutOptions } from '../components/DesktopLayoutOptions.js';
 import { confirmAction } from '../components/Dialogs.js';
 
+function switchAutoFeed(targetId, feedKey) {
+  const alreadyActive = !state.settings.customWallpaperUrl && state.settings.wallpaperId === targetId;
+  state.settings.customWallpaperUrl = '';
+  state.settings.wallpaperId = targetId;
+  if (alreadyActive) {
+    refreshAutoWallpaper(feedKey, { silent: false });
+  }
+}
+
 const buildSections = mobile => [
   { label: '个性化', items: [
     ['display', '显示与亮度', 'sun', '#e48719'],
@@ -36,8 +45,9 @@ const WallpaperGallery = {
   props: { images: Array, compact: Boolean },
   setup() {
     function previewSrc(wp) {
-      if (wp.type === 'auto-api' && state.wallpaperRuntime.blobUrls[wp.feedKey]) {
-        return state.wallpaperRuntime.blobUrls[wp.feedKey];
+      const liveUrl = wp.type === 'auto-api' ? state.wallpaperRuntime.blobUrls[wp.feedKey] : '';
+      if (liveUrl && liveUrl.startsWith('blob:')) {
+        return liveUrl;
       }
       return wp.url;
     }
@@ -152,13 +162,15 @@ export const SettingsApp = {
       preview: computed(() => {
         if (state.settings.customWallpaperUrl) return state.settings.customWallpaperUrl;
         const wp = PRESET_WALLPAPERS.find((w) => w.id === state.settings.wallpaperId);
-        if (wp?.type === 'auto-api' && state.wallpaperRuntime.blobUrls[wp.feedKey]) {
-          return state.wallpaperRuntime.blobUrls[wp.feedKey];
+        const liveUrl = wp?.type === 'auto-api' ? state.wallpaperRuntime.blobUrls[wp.feedKey] : '';
+        if (liveUrl && liveUrl.startsWith('blob:')) {
+          return liveUrl;
         }
         return wp?.url;
       }),
       isAutoApiWallpaper,
       refreshAutoWallpaper,
+      switchAutoFeed,
       resetGlassDefaults,
       resetDefaultDesktop
     };
@@ -359,21 +371,36 @@ export const SettingsApp = {
               <span>背景亮度 ({{ state.settings.wallpaperBrightness }}%)</span>
               <input type="range" v-slider aria-label="背景亮度" min="45" max="125" v-model.number="state.settings.wallpaperBrightness" />
             </div>
-            <div v-if="isAutoApiWallpaper()" class="setting-row">
-              <span>自动壁纸更新频率</span>
+            <div class="setting-row">
+              <span>在线随机壁纸</span>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                <div class="pill-tabs">
+                <div class="pill-tabs" role="group" aria-label="随机壁纸分类">
                   <button
-                    v-for="opt in [[0,'仅打开时'],[5,'5分钟'],[10,'10分钟'],[30,'30分钟']]"
-                    :key="opt[0]"
-                    :class="{ active: state.settings.wallpaperAutoMinutes === opt[0] }"
-                    :aria-pressed="state.settings.wallpaperAutoMinutes === opt[0]"
-                    @click="state.settings.wallpaperAutoMinutes = opt[0]"
-                  >{{ opt[1] }}</button>
+                    :class="{ active: !state.settings.customWallpaperUrl && state.settings.wallpaperId === 'auto-scenery' }"
+                    :aria-pressed="!state.settings.customWallpaperUrl && state.settings.wallpaperId === 'auto-scenery'"
+                    @click="switchAutoFeed('auto-scenery', 'scenery')"
+                  >自然风景</button>
+                  <button
+                    :class="{ active: !state.settings.customWallpaperUrl && state.settings.wallpaperId === 'auto-beauty' }"
+                    :aria-pressed="!state.settings.customWallpaperUrl && state.settings.wallpaperId === 'auto-beauty'"
+                    @click="switchAutoFeed('auto-beauty', 'beauty')"
+                  >美女壁纸</button>
                 </div>
                 <button class="apple-btn secondary" :disabled="state.wallpaperRuntime.loading" @click="refreshAutoWallpaper(null, { silent: false })">
                   <MacSymbol name="refresh" :size="14" />{{ state.wallpaperRuntime.loading ? '换图中…' : '换一张' }}
                 </button>
+              </div>
+            </div>
+            <div v-if="isAutoApiWallpaper()" class="setting-row">
+              <span>自动壁纸更新频率</span>
+              <div class="pill-tabs">
+                <button
+                  v-for="opt in [[0,'仅打开时'],[5,'5分钟'],[10,'10分钟'],[30,'30分钟']]"
+                  :key="opt[0]"
+                  :class="{ active: state.settings.wallpaperAutoMinutes === opt[0] }"
+                  :aria-pressed="state.settings.wallpaperAutoMinutes === opt[0]"
+                  @click="state.settings.wallpaperAutoMinutes = opt[0]"
+                >{{ opt[1] }}</button>
               </div>
             </div>
           </div>
@@ -459,6 +486,7 @@ export const WallpaperApp = {
       fileInput,
       isAutoApiWallpaper,
       refreshAutoWallpaper,
+      switchAutoFeed,
       applyUrl,
       onLocalWallpaper
     };
@@ -477,15 +505,35 @@ export const WallpaperApp = {
         <input ref="fileInput" type="file" accept="image/*" hidden @change="onLocalWallpaper" />
       </aside>
       <main class="app-main-pane">
-        <div v-if="isAutoApiWallpaper()" class="glass-panel-card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+        <div class="glass-panel-card" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
           <div>
-            <div style="font-weight:650;font-size:13.5px;">{{ isAutoApiWallpaper().title }}</div>
+            <div style="font-weight:650;font-size:13.5px;">{{ isAutoApiWallpaper() ? isAutoApiWallpaper().title : '在线随机壁纸 API' }}</div>
             <div style="font-size:11.5px;color:var(--text-secondary);">
-              {{ state.wallpaperRuntime.loading ? '正在加载壁纸…' : state.wallpaperRuntime.lastUpdatedAt ? ('上次更新 ' + state.wallpaperRuntime.lastUpdatedAt) : '打开桌面时随机切换' }}
+              {{
+                state.wallpaperRuntime.loading
+                  ? '正在从在线接口加载新壁纸…'
+                  : !isAutoApiWallpaper()
+                    ? '选择自然风景或美女壁纸即可启用在线随机切换'
+                    : state.wallpaperRuntime.lastUpdatedAt
+                      ? ('上次更新 ' + state.wallpaperRuntime.lastUpdatedAt + (state.wallpaperRuntime.source === 'live' ? ' · 在线接口实时图源' : state.wallpaperRuntime.source === 'fallback' ? ' · 接口受限，已回退本地图库' : ''))
+                      : '打开桌面时随机切换'
+              }}
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-            <div class="pill-tabs">
+            <div class="pill-tabs" role="group" aria-label="随机壁纸分类">
+              <button
+                :class="{ active: !state.settings.customWallpaperUrl && state.settings.wallpaperId === 'auto-scenery' }"
+                :aria-pressed="!state.settings.customWallpaperUrl && state.settings.wallpaperId === 'auto-scenery'"
+                @click="switchAutoFeed('auto-scenery', 'scenery')"
+              >自然风景</button>
+              <button
+                :class="{ active: !state.settings.customWallpaperUrl && state.settings.wallpaperId === 'auto-beauty' }"
+                :aria-pressed="!state.settings.customWallpaperUrl && state.settings.wallpaperId === 'auto-beauty'"
+                @click="switchAutoFeed('auto-beauty', 'beauty')"
+              >美女壁纸</button>
+            </div>
+            <div v-if="isAutoApiWallpaper()" class="pill-tabs" role="group" aria-label="更新频率">
               <button
                 v-for="opt in [[0,'仅打开时'],[5,'5分钟'],[10,'10分钟'],[30,'30分钟']]"
                 :key="opt[0]"

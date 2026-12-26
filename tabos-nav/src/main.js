@@ -1,11 +1,12 @@
 /**
  * Mac OS desktop entry
  */
-import { createApp, computed, nextTick, onMounted, onBeforeUnmount, ref } from '../vendor/vue.esm-browser.prod.js';
+import { createApp, computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from '../vendor/vue.esm-browser.prod.js';
 import { handleSiteIconError } from './data/icons.js';
 import { finishLiquidBoot } from './boot.js';
 import { state, initTabOSStore, togglePlayMusic, activeWindow, setDesktopSuspended, syncClockHandsToDOM } from './store/state.js';
 import { PRESET_WALLPAPERS } from './data/defaults.js';
+import { getRetainedWallpaperImage } from './data/wallpapers.js';
 import { TopMenuBar } from './components/TopMenuBar.js';
 import { DynamicIsland } from './components/DynamicIsland.js';
 import { DesktopGrid } from './components/DesktopGrid.js';
@@ -33,11 +34,18 @@ const App = {
       );
     });
 
+    const wallpaperLayerEl = ref(null);
+
     const wallpaperStyle = computed(() => {
       const wp = activeWallpaper.value;
-      const liveBlob = wp.type === 'auto-api' ? state.wallpaperRuntime.blobUrls[wp.feedKey] : '';
-      if (liveBlob) {
-        return { backgroundImage: `url("${liveBlob}")` };
+      const liveUrl = wp.type === 'auto-api' ? state.wallpaperRuntime.blobUrls[wp.feedKey] : '';
+      if (liveUrl) {
+        // Direct cross-origin random endpoints often send Cache-Control: no-store.
+        // Mount the already-decoded HTMLImageElement instead of CSS url() so the browser never fetches twice.
+        if (!liveUrl.startsWith('blob:') && getRetainedWallpaperImage(wp.feedKey)) {
+          return { '--wallpaper-live-src': `"${liveUrl}"` };
+        }
+        return { backgroundImage: `url("${liveUrl}")` };
       }
       const primaryUrl = wp.url;
       const bg = wp.fallbackUrl && primaryUrl !== wp.fallbackUrl
@@ -45,6 +53,32 @@ const App = {
         : `url("${primaryUrl}")`;
       return { backgroundImage: bg };
     });
+
+    function syncLiveWallpaperElement() {
+      const layer = wallpaperLayerEl.value;
+      if (!layer) return;
+      const wp = activeWallpaper.value;
+      const liveUrl = wp.type === 'auto-api' ? state.wallpaperRuntime.blobUrls[wp.feedKey] : '';
+      const img = (!liveUrl || liveUrl.startsWith('blob:')) ? null : getRetainedWallpaperImage(wp.feedKey);
+      const existing = layer.querySelector('img.wallpaper-live-img');
+      if (img) {
+        img.className = 'wallpaper-live-img';
+        img.alt = '';
+        img.decoding = 'async';
+        if (existing !== img) {
+          existing?.remove();
+          layer.prepend(img);
+        }
+      } else if (existing) {
+        existing.remove();
+      }
+    }
+
+    watch(
+      [activeWallpaper, () => state.wallpaperRuntime.blobUrls.scenery, () => state.wallpaperRuntime.blobUrls.beauty],
+      syncLiveWallpaperElement,
+      { flush: 'post' }
+    );
 
     function onGlobalClick() {
       state.activeTopMenu = null;
@@ -161,6 +195,7 @@ const App = {
       small.addEventListener('change', resize);
       await initTabOSStore();
       await nextTick();
+      syncLiveWallpaperElement();
       finishLiquidBoot();
       if (window.parent && window.parent !== window) {
         try {
@@ -187,7 +222,7 @@ const App = {
     }
 
     return {
-      state, activeWallpaper, wallpaperStyle, handleSiteIconError, onGlobalClick, onRootContextMenu,
+      state, wallpaperLayerEl, activeWallpaper, wallpaperStyle, handleSiteIconError, onGlobalClick, onRootContextMenu,
       grid, mobile, covered, startSwipe, moveSwipe, endSwipe, onWorkspaceClick, onWorkspaceWheel
     };
   },
@@ -206,6 +241,7 @@ const App = {
     >
       <!-- Wallpaper Background Layer -->
       <div
+        ref="wallpaperLayerEl"
         class="wallpaper-layer"
         :style="wallpaperStyle"
       >

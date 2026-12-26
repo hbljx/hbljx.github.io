@@ -36,6 +36,17 @@
   z-index: 0;
 }
 
+.wallpaper-live-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+  user-select: none;
+}
+
 .wallpaper-dynamic-aurora {
   position: absolute;
   inset: 0;
