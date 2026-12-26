@@ -32,6 +32,11 @@ function update(path, content) {
 }
 
 let html = read('index.html');
+// Both entry points must paint the same screen before any external asset arrives.
+const bootBlock = /<!-- liquid-boot:start -->[\s\S]*?<!-- liquid-boot:end -->/;
+const boot = read('tabos-nav/index.html').match(bootBlock)?.[0];
+if (!boot || !bootBlock.test(html)) throw new Error('Missing liquid startup screen markers');
+html = html.replace(bootBlock, () => boot);
 const linkedStyles = [...html.matchAll(/href="navigation\/(home\.[\w-]+\.bundle\.css)\?v=/g)]
   .map(match => match[1]);
 if (linkedStyles.join() !== css.map(([file]) => file).join()) {

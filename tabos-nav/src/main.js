@@ -1,7 +1,8 @@
 /**
  * Mac OS desktop entry
  */
-import { createApp, computed, onMounted, onBeforeUnmount, ref } from '../vendor/vue.esm-browser.prod.js';
+import { createApp, computed, nextTick, onMounted, onBeforeUnmount, ref } from '../vendor/vue.esm-browser.prod.js';
+import { finishLiquidBoot } from './boot.js';
 import { state, initTabOSStore, togglePlayMusic, activeWindow } from './store/state.js';
 import { PRESET_WALLPAPERS } from './data/defaults.js';
 import { TopMenuBar } from './components/TopMenuBar.js';
@@ -162,6 +163,8 @@ const App = {
       window.addEventListener('message', onParentMessage);
       small.addEventListener('change', resize);
       await initTabOSStore();
+      await nextTick();
+      finishLiquidBoot();
       if (window.parent && window.parent !== window) {
         try {
           window.parent.postMessage({ type: 'li-tabos-ready' }, window.location.origin);

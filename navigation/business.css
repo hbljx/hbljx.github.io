@@ -1,41 +1,17 @@
 /* ==========================================================================
    1. Tri-Style Visibility, Liquid Shell, Toast & Craft Header Switcher
    ========================================================================== */
-html:not(.world-mode):not([data-site-style="craft"]) :is(.site-header, #flat-home, .scene-pointer-canvas),
+html[data-site-style="business"] :is(.site-header, #flat-home, .scene-pointer-canvas),
 html.world-mode :is(#business-shell, #liquid-shell),
 html:not([data-site-style="business"]) #business-shell,
 html:not([data-site-style="liquid"]):not(.liquid-warming) #liquid-shell {
   display: none !important;
 }
 
-html:not(.world-mode)[data-site-style="liquid"],
-html:not(.world-mode)[data-site-style="liquid"] body {
-  height: 100%;
-  min-height: 100vh;
-  min-height: 100dvh;
-  overflow: hidden;
-  background: #0f172a;
-}
-#liquid-shell {
-  position: fixed;
-  inset: 0;
-  z-index: 30;
-  width: 100vw;
-  height: 100vh;
-  height: 100dvh;
-  background: #0f172a;
-}
 html.liquid-warming:not([data-site-style="liquid"]) #liquid-shell {
   z-index: -1;
   visibility: hidden;
   pointer-events: none;
-}
-#liquid-shell .liquid-frame {
-  display: block;
-  width: 100%;
-  height: 100%;
-  border: 0;
-  background: transparent;
 }
 
 .li-style-toast {

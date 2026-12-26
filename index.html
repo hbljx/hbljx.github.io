@@ -25,9 +25,16 @@
   <link rel="stylesheet" blocking="render" href="navigation/home.base.bundle.css?v=baf1b424f5d3">
   <link rel="stylesheet" blocking="render" href="navigation/home.scenes.bundle.css?v=e4fdacf56d02">
   <link rel="stylesheet" blocking="render" href="navigation/home.effects.bundle.css?v=e2f649bd5c37">
-  <link rel="stylesheet" blocking="render" href="navigation/home.theme.bundle.css?v=b1c04cd4d058">
+  <link rel="stylesheet" blocking="render" href="navigation/home.theme.bundle.css?v=e6c4159410aa">
 </noscript>
 <style>
+  /* Keep the liquid desktop full-screen even while the other themes are downloading. */
+  html[data-site-style="liquid"] :is(.site-header,#flat-home,.scene-pointer-canvas){display:none!important}
+  html[data-site-style="liquid"],html[data-site-style="liquid"] body{
+    height:100%;min-height:100vh;min-height:100dvh;overflow:hidden;background:#000
+  }
+  #liquid-shell{position:fixed;inset:0;z-index:30;width:100vw;height:100vh;height:100dvh;background:#000}
+  #liquid-shell .liquid-frame{display:block;width:100%;height:100%;border:0;background:transparent}
   html.world-mode{background:#7fb2e8}
   .world-mode :is(.site-header,#flat-home){display:none}
   :where(.world-mode) a{text-decoration:none}
@@ -50,7 +57,7 @@
   }
   // Start downloads before CSS or the body can block discovery. Execute after parsing.
   const isWorld = document.documentElement.classList.contains('world-mode');
-  const homeEntry = isWorld ? './navigation/world-entry.js' : './navigation/home.bundle.js?v=2c5b432fa4e9';
+  const homeEntry = isWorld ? './navigation/world-entry.js' : './navigation/home.bundle.js?v=df818be1bb09';
   let worldStyles, heroImage;
   if (location.protocol !== 'file:') {
     const modules = [homeEntry];
@@ -193,11 +200,87 @@
     window.addEventListener('li-style-change', syncBackground);
     syncBackground();
     // With scripting enabled, the stylesheet markup in <noscript> is inert text.
-    document.head.insertAdjacentHTML('beforeend', document.querySelector('#flat-styles').textContent);
+    const styles = document.querySelector('#flat-styles').textContent;
+    // Let the inline startup screen paint while other themes download.
+    document.head.insertAdjacentHTML('beforeend', document.documentElement.dataset.siteStyle === 'liquid'
+      ? styles.replaceAll(' blocking="render"', '') : styles);
   }
 </script>
 </head>
 <body>
+  <!-- liquid-boot:start -->
+  <style>
+    #liquid-boot {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 2147483647;
+      background: #000;
+      color: #fff;
+      user-select: none;
+      touch-action: none;
+    }
+    :is(html[data-site-style="liquid"], html.tabos-direct-entry) #liquid-boot { display: block }
+    #liquid-boot svg, #liquid-boot .boot-track, #liquid-boot a {
+      position: absolute;
+      left: 50%;
+      transform: translate(-50%, -50%);
+    }
+    #liquid-boot svg { top: 50%; height: min(94px, 22vh); width: auto }
+    #liquid-boot .boot-track {
+      top: 89.9%;
+      width: min(234px, 64vw);
+      height: 6px;
+      overflow: hidden;
+      border-radius: 6px;
+      background: #262626;
+      box-shadow: inset 0 0 0 1px #3d3d3d;
+      color: #d3d3d3;
+    }
+    #liquid-boot .boot-fill { height: 100%; background: currentColor; transform: translateX(-100%) }
+    #liquid-boot a {
+      top: 72%;
+      padding: 10px;
+      color: #ddd;
+      font: 14px system-ui, sans-serif;
+      visibility: hidden;
+      animation: boot-retry 0s 15s forwards;
+    }
+    @keyframes boot-retry { to { visibility: visible } }
+    @media (max-width: 760px) {
+      #liquid-boot svg { top: 47.2%; height: min(21vw, 84px, 22vh) }
+      #liquid-boot .boot-track {
+        top: calc(47.2% + min(20vw, 80px, 22vh) - 1.5px);
+        transform: translateX(-50%);
+        width: min(61vw, 244px);
+        height: 3px;
+        background: #5d5c5e;
+        box-shadow: none;
+        color: #fff;
+      }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      #liquid-boot .boot-track { animation: boot-track 100ms 160ms both }
+      #liquid-boot .boot-fill { animation: boot-progress 8s 220ms linear both }
+    }
+    @keyframes boot-track { from { opacity: 0 } to { opacity: 1 } }
+    @keyframes boot-progress {
+      0% { transform: translateX(-100%) }
+      4% { transform: translateX(-74%) }
+      9% { transform: translateX(-51%) }
+      17% { transform: translateX(-35%) }
+      40% { transform: translateX(-18%) }
+      100% { transform: translateX(-5%) }
+    }
+  </style>
+  <div id="liquid-boot" role="status" aria-label="正在载入液态玻璃导航">
+    <svg viewBox="0 -1 78 94" aria-hidden="true" fill="currentColor">
+      <path d="M56.2 0c.8 5.2-1.7 10.9-5 14.8-3.4 4-8.7 7-13.7 6.6-.9-5.3 1.9-11 4.9-14.5C45.7 3.1 51.5.2 56.2 0ZM73 31.6c-1 .6-10 5.8-9.9 17.6.1 14.2 12.3 18.9 12.4 19-.1.4-1.9 6.8-6.4 13.3-3.9 5.7-7.9 11.2-14.1 11.3-6.2.1-8.2-3.8-15.3-3.8-7 0-9.2 3.7-15.1 3.9-6.1.2-10.7-6.1-14.6-11.7C2.1 69.7-4.2 48.6 3.9 34.3c4-7.1 11.3-11.5 19.2-11.6 5.9-.1 11.5 4 15.2 4 3.6 0 10.5-5 17.7-4.3 3 .1 11.5 1.2 17 9.2Z"/>
+    </svg>
+    <div class="boot-track" aria-hidden="true"><div class="boot-fill"></div></div>
+    <a href="">重新加载</a>
+  </div>
+  <!-- liquid-boot:end -->
 <header class="site-header">
   <a class="brand craft-brand" href="./" aria-label="Li+ 像素导航首页"><span class="brand-item"><img loading="lazy" src="assets/scenes/brand.webp" width="38" height="38" alt=""></span><b><span class="brand-letters" data-letters="Li">Li</span><span class="brand-plus">+</span></b></a>
   <div class="craft-track">

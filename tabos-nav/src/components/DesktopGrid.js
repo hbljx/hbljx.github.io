@@ -24,6 +24,7 @@ import {
 } from './Widgets.js';
 
 import { MacDialog, bookmarkUrl } from './Dialogs.js';
+import { folderSizes } from './FolderSize.js';
 import { MacSymbol } from './MacSymbol.js';
 
 const workspaceSymbols = {
@@ -256,7 +257,7 @@ export const DesktopGrid = {
       item.w = w;
       item.h = h;
       if (item.kind === 'folder') {
-        item.folderStyle = w >= 2 && h === 1 ? '2x1' : '2x2';
+        item.folderStyle = w + 'x' + h;
       }
       state.contextMenu.visible = false;
       await savePages();
@@ -327,7 +328,7 @@ export const DesktopGrid = {
       handleDesktopItemClick,
       moveItemToTrash,
       bookmarkUrl, folderTitle, contextPanel,
-      resizeItem,
+      resizeItem, folderSizes,
       moveItemToPage,
       openAddModal,
       toggleFullscreen,
@@ -430,7 +431,8 @@ export const DesktopGrid = {
                     <button v-if="group.id === 'favorites'" class="text-action" @click="editHome('sites')">编辑</button>
                   </h2>
                   <div :class="showCards ? 'tabs-mode-grid' : 'desk-grid is-directory'">
-                    <div v-for="item in group.items" :key="item.id" class="desk-tile" v-bind="tileProps(item)">
+                    <div v-for="item in group.items" :key="item.id" class="desk-tile" v-bind="tileProps(item)"
+                      :style="!showCards && item.kind === 'folder' ? tileGridStyle(item) : null">
                       <button v-if="state.editJiggleMode && item.appId !== 'settings'" class="tile-delete-btn"
                         @click.stop="group.id === 'favorites' ? toggleShortcut(item) : moveItemToTrash(item)"
                         :aria-label="(group.id === 'favorites' ? '取消常用 ' : '移入废纸篓 ') + item.title">−</button>
@@ -557,10 +559,11 @@ export const DesktopGrid = {
           </button>
         </template>
         <template v-if="!shortcutMenu">
-          <template v-if="state.contextMenu.targetItem.kind === 'widget' && classic && !showCards">
+          <template v-if="!showCards && (state.contextMenu.targetItem.kind === 'folder' || state.contextMenu.targetItem.kind === 'widget' && classic)">
             <div class="menu-divider"></div>
             <div class="widget-size-picker">
-              <button v-for="sz in [[1,1],[2,1],[2,2],[3,2],[4,2],[1,2]]" :key="sz.join('x')" class="size-chip-btn"
+              <button v-for="sz in folderSizes" :key="sz.join('x')" class="size-chip-btn"
+                :aria-pressed="(state.contextMenu.targetItem.w||1)===sz[0] && (state.contextMenu.targetItem.h||1)===sz[1]"
                 :class="{ active: (state.contextMenu.targetItem.w||1)===sz[0] && (state.contextMenu.targetItem.h||1)===sz[1] }"
                 @click="resizeItem(sz[0],sz[1])">{{ sz[0] }}×{{ sz[1] }}</button>
             </div>

@@ -1,0 +1,211 @@
+// Run with node tools/check-liquid-utilities.mjs. No external requests or real mail.
+import assert from 'node:assert/strict';
+import { statSync } from 'node:fs';
+import { resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+
+const root = fileURLToPath(new URL('../', import.meta.url));
+const site = 'https://site.example';
+const sizes = ['1x1', '3x2', '2x1', '4x2', '2x2', '1x2'];
+const browser = await chromium.launch({ channel: 'chrome' })
+  .catch(() => chromium.launch({ channel: 'msedge' })).catch(() => chromium.launch());
+
+function forecast(temp) {
+  const days = Array.from({ length: 6 }, (_, i) => '2026-12-' + (26 + i));
+  const hours = days.map((_, i) => days[0] + 'T' + (10 + i) + ':00');
+  const temps = days.map((_, i) => temp + i);
+  const weather_code = [0, 2, 3, 51, 77, 96];
+  return {
+    current: { time: hours[0], temperature_2m: temp, apparent_temperature: temp + 3,
+      is_day: 1, weather_code: 0, wind_speed_10m: 15 },
+    hourly: { time: hours, temperature_2m: temps, weather_code },
+    daily: { time: days, temperature_2m_min: temps, temperature_2m_max: temps.map(t => t + 6), weather_code }
+  };
+}
+
+try {
+  for (const width of [1366, 390]) {
+    const mobile = width < 760;
+    const page = await browser.newPage({
+      viewport: { width, height: mobile ? 844 : 930 }, isMobile: mobile, hasTouch: mobile,
+      reducedMotion: 'reduce', colorScheme: mobile ? 'light' : 'dark'
+    });
+    page.setDefaultTimeout(10000);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    let calls = 0;
+    let response;
+    await page.route('**/*', async route => {
+      const url = new URL(route.request().url());
+      if (url.hostname === 'api.open-meteo.com') {
+        calls++;
+        return response ? response(route) : route.fulfill({ json: forecast(12 + calls) });
+      }
+      if (url.origin !== site) return route.abort();
+      const file = resolve(root, decodeURIComponent(url.pathname.slice(1)));
+      if (!file.startsWith(resolve(root) + sep) || !statSync(file, { throwIfNoEntry: false })?.isFile()) return route.abort();
+      return route.fulfill({ path: file });
+    });
+    const click = selector => mobile ? page.locator(selector).tap() : page.locator(selector).click();
+    const close = app => click('[data-app="' + app + '"] ' + (mobile ? '.win-back' : '.tl-close'));
+    const shot = name => page.screenshot({ path: root + 'tools/.check/liquid-' + name + '-' + width + '.png', animations: 'disabled' });
+    const button = (scope, name) => page.locator(scope).getByRole('button', { name, exact: true });
+    const hold = () => new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('No weather request')), 10000);
+      response = route => { clearTimeout(timer); resolve(route); };
+    });
+    const reading = temp => page.locator('.weather-temp').getByText(temp + '°', { exact: true }).waitFor();
+
+    await page.goto(site + '/tabos-nav/index.html');
+    await page.locator('.ww-temp').filter({ hasText: '13°' }).waitFor();
+    await page.locator('#liquid-boot').waitFor({ state: 'detached' });
+    assert.equal(calls, 1);
+    // Leave the request pending. A single tap must already show the window.
+    const first = hold();
+    await click('.ww-temp');
+    await page.locator('.weather-app button:disabled').filter({ hasText: '刷新' }).waitFor();
+    await reading(13);
+    const cities = page.locator('.weather-app .sidebar-nav-btn');
+    await cities.first().click();
+    assert.equal(calls, 2, 'same-city refreshes must coalesce');
+    const second = hold();
+    await cities.nth(1).click();
+    await (await second).fulfill({ json: forecast(28) });
+    await (await first).fulfill({ json: forecast(35) });
+    await cities.first().filter({ hasText: '35°' }).waitFor();
+    await reading(28);
+    await shot('weather');
+    response = route => route.fulfill({ json: { current: {} } });
+    await click('.weather-summary button');
+    await page.locator('.weather-summary button').filter({ hasText: '重试' }).waitFor();
+    await reading(28);
+    response = null;
+    await click('.weather-summary button');
+    await reading(17);
+    await button('.weather-app', '多日').click();
+    await close('weather');
+    await click('.ww-forecast-grid.is-daily');
+    await reading(18);
+    if (!mobile) {
+      await click('[data-app="weather"] .tl-min');
+      await page.locator('.weather-app').waitFor({ state: 'hidden' });
+      await click('[data-dock-app="weather"]');
+      await reading(19);
+    }
+    await close('weather');
+    await click('.ww-city');
+    await close('weather');
+
+    const calculate = async (keys, expected) => {
+      for (const key of keys) await page.keyboard.press(key);
+      await page.locator('.calculator-readout output').filter({ hasText: expected }).waitFor();
+      assert.equal(await page.locator('.calculator-readout output').textContent(), expected);
+    };
+    await click('.widget-calculator');
+    await page.locator('.calculator-app').waitFor();
+    await calculate('123', '123');
+    await calculate(['Backspace', '+', '3', 'Enter'], '15');
+    await calculate(['Numpad1', 'Numpad2', 'NumpadDecimal', 'Numpad5', 'NumpadMultiply', 'Numpad4', 'NumpadEnter'], '50');
+    await calculate(['Escape', ...'0.1+0.2='], '0.3');
+    await calculate(['Delete', ...'8/0', 'Enter'], '错误');
+    await calculate('4+5+6=', '15');
+    await button('.calculator-keys', '7').click();
+    await calculate(['-', '1', 'Enter'], '6');
+    await calculate('8%', '0.08');
+    await calculate('123456789012345', '123456789012345');
+    await page.waitForFunction(() => {
+      const el = document.querySelector('.calculator-readout output');
+      return el.scrollWidth <= el.clientWidth + 1;
+    });
+    await calculate(['Escape', ...'42*9', 'Enter'], '378');
+    await shot('calculator');
+    if (!mobile) {
+      await page.locator('#tabos-hero-search-input').focus();
+      await calculate('47', '378');
+      await page.keyboard.press('Escape');
+      await click('[data-app="calculator"] .tl-min');
+      await page.locator('.calculator-app').waitFor({ state: 'hidden' });
+      await page.keyboard.press('5');
+      await click('[data-dock-app="calculator"]');
+      await calculate('8', '8');
+    }
+    await close('calculator');
+
+    const dialog = page.locator('dialog[open]');
+    const save = async (name, size) => {
+      await dialog.getByPlaceholder('文件夹名称').fill(name);
+      const options = dialog.locator('.folder-sizes input');
+      assert.deepEqual(await options.evaluateAll(nodes => nodes.map(input => input.value)), sizes);
+      await click('dialog[open] input[value="' + size + '"]');
+      const cells = size.split('x').map(Number).reduce((a, b) => a * b);
+      assert.equal(await dialog.locator('.folder-sizes label:has(:checked) rect').count(), cells);
+      if (size === '3x2') await shot(name.startsWith('桌面') ? 'new-folder' : 'mail-folder');
+      await dialog.locator('.dialog-actions .apple-btn:not(.secondary)').click();
+      await dialog.waitFor({ state: 'detached' });
+    };
+    const checkSpan = async (cell, size) => {
+      await cell.waitFor();
+      const [w, h] = size.split('x');
+      assert.deepEqual(await cell.evaluate(el => [el.style.gridColumn, el.style.gridRow]), ['span ' + w, 'span ' + h]);
+    };
+    const folder = size => page.locator('.widget-folder[aria-label="桌面' + size + '"]');
+    for (const size of sizes) {
+      if (mobile) await click('.menubar-apple-btn');
+      else await button('.menubar-left', '文件').click();
+      await page.getByRole('menuitem', { name: /新建文件夹/ }).click();
+      await save('桌面' + size, size);
+      await checkSpan(folder(size).locator('xpath=ancestor::*[contains(@class,"desk-tile")]'), size);
+      await folder(size).locator('.folder-outline').waitFor();
+      await click('[title="关闭通知"]');
+    }
+    await folder('1x2').click();
+    await click('.folder-add-btn');
+    await dialog.getByLabel('网站名称').fill('示例');
+    await dialog.getByLabel('网址', { exact: true }).fill('https://example.com');
+    await button('.folder-add-form', '添加').click();
+    await dialog.locator('.folder-child-item').waitFor();
+    await click('[title="关闭文件夹"]');
+    await folder('1x2').locator('.folder-mini-icon').waitFor();
+    await click('[title="关闭通知"]');
+    await shot('desktop-folders');
+
+    const mail = name => button('.mail-app .app-sidebar', name).click();
+    const box = size => button('.mail-folder-grid', '归档' + size);
+    await click('.classic-grid .app-icon-box[aria-label="邮箱"]');
+    for (const size of sizes) {
+      await mail('新建文件夹');
+      await save('归档' + size, size);
+      await checkSpan(box(size), size);
+    }
+    await shot('mail-folders');
+    await mail('收件箱');
+    const subject = await page.locator('.mail-reader h3').innerText();
+    await page.getByLabel('移动邮件', { exact: true }).selectOption({ label: '归档4x2' });
+    await mail('所有文件夹');
+    await box('4x2').filter({ hasText: '1 封' }).click();
+    assert.equal(await page.locator('.mail-reader h3').innerText(), subject);
+    await shot('mail-reader');
+    await page.reload();
+    await page.locator('#liquid-boot').waitFor({ state: 'detached' });
+    await folder('1x2').locator('.folder-mini-icon').waitFor();
+    await click('.classic-grid .app-icon-box[aria-label="邮箱"]');
+    await mail('所有文件夹');
+    for (const size of sizes) await checkSpan(box(size), size);
+    await box('4x2').click();
+    assert.equal(await page.locator('.mail-reader h3').innerText(), subject);
+    await button('.mail-folder-bar', '编辑文件夹').click();
+    await save('归档4x2', '1x1');
+    await checkSpan(box('4x2'), '1x1');
+    await box('4x2').click();
+    await button('.mail-folder-bar', '删除文件夹').click();
+    await button('.confirm-dialog', '删除').click();
+    await mail('收件箱');
+    assert.equal(await page.locator('.mail-reader h3').innerText(), subject);
+    assert.deepEqual(errors, []);
+    await page.close();
+    console.log('Liquid weather, calculator and folders OK, width ' + width);
+  }
+} finally {
+  await browser.close();
+}

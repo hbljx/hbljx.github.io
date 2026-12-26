@@ -211,10 +211,6 @@
 @container weather (max-height: 115px) or (max-width: 120px) {
   .ww-forecast-grid, .ww-range { display: none; }
   .ww-body { justify-content: center; }
-  /* Compact tiles open the weather app where the forecast would normally be. */
-  .widget-weather .ww-details:active { filter: none; opacity: .85; }
-  .ww-details::after { content: ""; position: absolute; inset: 0; }
-  .ww-city { position: relative; z-index: 1; }
 }
 @container weather (max-height: 115px) {
   .ww-temp { font-size: 38cqh; }
@@ -633,7 +629,7 @@ html[data-theme="light"] .widget-calendar { --calendar-red: #d92d28; }
   .wcalc-value { display: none; }
 }
 
-/* 8. Crystal Low-Blur Refractive Folder Widgets (2x2 & 2x1, blur 3px) */
+/* Folder previews keep the same glass and grid across workspaces. */
 .widget-folder {
   background: rgba(255, 255, 255, 0.22);
   backdrop-filter: blur(calc(var(--blur-folders-radius) * var(--blur-folders-enabled) * var(--blur-enabled))) saturate(var(--liquid-saturation)) url(#tabos-liquid-square);
@@ -643,21 +639,16 @@ html[data-theme="light"] .widget-calendar { --calendar-red: #d92d28; }
     inset 0 1px 1px rgba(255, 255, 255, 0.5),
     var(--shadow-widget);
 }
-.folder-2x2 {
-  padding: 10px;
+.widget-folder {
+  padding: 8px;
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  grid-template-rows: repeat(2, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(var(--folder-columns), minmax(0, 1fr));
+  grid-template-rows: repeat(var(--folder-rows), minmax(0, 1fr));
+  gap: 6px;
 }
-.folder-2x1 {
-  padding: 8px 10px;
-  display: grid;
-  grid-template-columns: repeat(var(--folder-columns, 3), minmax(0, 1fr));
-  align-items: center;
-  gap: 7px;
-}
-.folder-2x1 .folder-mini-icon :is(svg, img) { border-radius: 24%; }
+.folder-outline { grid-area: 1 / 1 / -1 / -1; place-self: center; opacity: .82; }
+.folder-1x1, .folder-1x2 { gap: 3px; padding: 6px; }
+.widget-folder .folder-mini-icon :is(svg, img) { border-radius: 23%; }
 .folder-mini-icon {
   width: 100%;
   height: 100%;

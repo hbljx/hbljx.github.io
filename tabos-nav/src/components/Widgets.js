@@ -11,7 +11,6 @@ import {
   seekMusic,
   persistTodo,
   removeTodo,
-  refreshLiveWeather,
   notify
 } from '../store/state.js';
 import { resolveIconSvg } from '../data/icons.js';
@@ -107,7 +106,7 @@ export const MusicWidget = {
 };
 
 // Use the same vector symbols for the city summary and the forecast, including offline.
-const WeatherSymbol = {
+export const WeatherSymbol = {
   props: { condition: String, night: Boolean },
   setup(props) {
     const symbol = computed(() => {
@@ -163,35 +162,23 @@ export const WeatherWidget = {
       return hourly.value ? city.hourly : city.daily;
     });
 
-    function toggleForecastMode() {
-      state.weather.forecastMode = hourly.value ? 'daily' : 'hourly';
-    }
-
-    function cycleCity() {
-      const names = Object.keys(state.weather.cities);
-      const idx = names.indexOf(state.weather.currentCity);
-      state.weather.currentCity = names[(idx + 1) % names.length];
-      refreshLiveWeather().catch(() => {});
-    }
-
-    return { cityData, hourly, night, forecast, toggleForecastMode, cycleCity, openApp };
+    return { cityData, hourly, night, forecast, openApp };
   },
   template: `
     <div class="widget-card widget-weather" :class="{ 'is-night': night }"
-      @click="toggleForecastMode" @dblclick.stop="openApp('weather')"
-      title="点击切换逐小时或多日预报，双击打开天气">
+      @click="openApp('weather')" title="打开并刷新天气">
       <div class="ww-body">
         <div class="ww-current">
           <div>
-            <button class="ww-city" @click.stop="cycleCity" title="切换城市">
+            <span class="ww-city">
               {{ cityData.city }}<small v-if="cityData.isExample" class="weather-example">示例</small>
               <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                 <path d="M14.8 1.2a.8.8 0 0 0-.9-.16L1.4 6.45a.79.79 0 0 0 .2 1.5l5.65.8.8 5.65a.79.79 0 0 0 1.5.2l5.4-12.5a.8.8 0 0 0-.15-.9Z" />
               </svg>
-            </button>
+            </span>
             <div class="ww-temp">{{ cityData.temp }}°<small v-if="cityData.isExample" class="weather-example">示例</small></div>
           </div>
-          <button class="ww-details" @click.stop="openApp('weather')"
+          <button class="ww-details"
             :title="(cityData.isExample ? '示例天气' : cityData.updatedAt + ' 更新') + ' · 体感 ' + cityData.feelsLike + '° · ' + cityData.wind"
             :aria-label="'打开' + cityData.city + (cityData.isExample ? '示例天气，' : '天气，') + cityData.condition + '，最高' + cityData.high + '°，最低' + cityData.low + '°'">
             <WeatherSymbol class="ww-top-icon" :condition="cityData.condition" :night="night" />
@@ -199,15 +186,14 @@ export const WeatherWidget = {
             <span class="ww-range">最高{{ cityData.high }}°&ensp;最低{{ cityData.low }}°</span>
           </button>
         </div>
-        <button class="ww-forecast-grid" :class="{ 'is-daily': !hourly }" @click.stop="toggleForecastMode"
-          :title="hourly ? '切换到多日预报' : '切换到逐小时预报'">
+        <div class="ww-forecast-grid" :class="{ 'is-daily': !hourly }">
           <span v-for="(item, i) in forecast" :key="i" class="ww-fc-col">
             <span class="ww-fc-lbl">{{ item.label }}</span>
             <WeatherSymbol class="ww-fc-img" :condition="item.icon" :night="hourly && !i && night" />
             <span v-if="hourly">{{ item.temp }}°</span>
             <span v-else>{{ item.high }}° <span class="ww-low">{{ item.low }}°</span></span>
           </span>
-        </button>
+        </div>
       </div>
     </div>
   `
@@ -459,21 +445,23 @@ export const CalculatorWidget = {
 };
 
 export const FolderWidget = {
+  components: { MacSymbol },
   props: ['item'],
   setup(props) {
-    const previewChildren = computed(() => {
-      return (props.item.children || []).slice(0, 4);
-    });
-    return { previewChildren, resolveIconSvg };
+    const columns = computed(() => props.item.h === 1 && props.item.w === 2 ? 4 : Math.max(2, props.item.w || 1));
+    const rows = computed(() => props.item.w === 1 ? 2 * props.item.h : props.item.h);
+    const previewChildren = computed(() => (props.item.children || []).slice(0, columns.value * rows.value));
+    return { columns, rows, previewChildren, resolveIconSvg };
   },
   template: `
     <div
       class="widget-card widget-folder"
       role="button" tabindex="0" :aria-label="item.title"
       @keydown.enter.space.prevent="$event.currentTarget.click()"
-      :class="item.folderStyle === '2x1' ? 'folder-2x1' : 'folder-2x2'"
-      :style="{ '--folder-columns': Math.max(3, previewChildren.length) }"
+      :class="'folder-' + item.folderStyle"
+      :style="{ '--folder-columns': columns, '--folder-rows': rows }"
     >
+      <MacSymbol v-if="!previewChildren.length" class="folder-outline" name="folder" :size="30" />
       <div
         v-for="child in previewChildren"
         :key="child.id"

@@ -60,7 +60,7 @@ export const BottomDock = {
         return;
       }
       const win = state.windows.find(w => w.appId === item.appId);
-      if (!win) return openApp(item.appId);
+      if (!win || item.appId === 'weather') return openApp(item.appId);
       focusWindow(win.id);
       nextTick(() => document.getElementById(win.id)?.focus({ preventScroll: true }));
     }

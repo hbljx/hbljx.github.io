@@ -619,6 +619,74 @@ html[data-theme="light"] .countdown-app {
 .system-chat .apple-btn { border-radius: 18px; min-height: 32px; }
 
 /* Contacts and Phone */
+.phone-app { display: flex; flex-direction: column; width: 100%; min-height: 0; }
+.phone-app > .pill-tabs { flex: none; align-self: center; margin: 10px 0 6px; }
+.phone-app > .pill-tabs button { min-width: 92px; }
+.phone-app > .app-main-pane { min-height: 0; padding: 8px 16px 20px; }
+.phone-search {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--surface-input);
+  border-radius: 11px;
+  padding: 0 10px;
+  color: var(--text-secondary);
+}
+.phone-search:focus-within { outline: 3px solid var(--focus-ring); }
+.phone-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  min-height: 34px;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+.public-phones h3 {
+  display: flex;
+  justify-content: space-between;
+  margin: 15px 8px 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.public-phones h3 span { font-weight: 400; }
+.public-phones .glass-panel-card { padding: 0 14px; }
+.phone-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 0; }
+.phone-row + .phone-row { border-top: 1px solid var(--border-subtle); }
+.phone-row strong { font-size: 15px; font-weight: 550; }
+.phone-row small, .public-phones footer {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.phone-row a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+  margin: -5px -6px -5px 0;
+  min-height: 44px;
+  border-radius: 10px;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 550;
+  color: var(--accent-blue);
+  text-decoration: none;
+  transition: background .15s;
+}
+.phone-row a:hover { background: var(--surface-card-hover); }
+.phone-row a:active { background: var(--surface-input); }
+.public-phones footer { margin: 0 8px; }
+.public-phones details { margin-top: 8px; line-height: 2; }
+.public-phones summary { cursor: pointer; }
+.public-phones details a { display: block; color: var(--accent-blue); }
+@media (pointer: coarse) {
+  .phone-app > .pill-tabs button { min-height: 40px; }
+  .phone-search input { min-height: 40px; font-size: 16px; }
+}
 .contact {
   display: flex;
   align-items: center;
@@ -631,6 +699,8 @@ html[data-theme="light"] .countdown-app {
 .contact .icon-btn { color: var(--accent-red); }
 .dialer {
   container-type: size;
+  flex: 1;
+  min-height: 0;
   width: 100%;
   height: 100%;
   display: flex;
@@ -650,7 +720,7 @@ html[data-theme="light"] .countdown-app {
   max-width: 95%;
   flex: none;
 }
-.dialer-display small { display: block; font-size: 13px; color: var(--accent-green); }
+.dialer-display small { display: block; font-size: 13px; color: var(--text-secondary); }
 .dialer-grid {
   display: grid;
   grid-template-columns: repeat(3, clamp(44px, min(21cqi, 14cqh), 70px));
@@ -683,9 +753,8 @@ html[data-theme="light"] .countdown-app {
   color: white;
   background: #28b953;
 }
-.dialer-call:enabled:hover { filter: brightness(1.1); }
-.dialer-call.calling { background: var(--action-red); }
-.dialer-call.calling svg { transform: rotate(135deg); }
+.dialer-call[href]:hover { filter: brightness(1.1); }
+.dialer-call[aria-disabled="true"] { opacity: .5; }
 
 /* Maps */
 .maps-app {

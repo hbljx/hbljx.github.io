@@ -1,9 +1,8 @@
 /**
  * Built-in Social, Store, AI, Map & System Utility Apps:
- * StoreApp, CountdownApp, AiAssistantApp, MessagesApp, PhoneApp, ContactsApp, MapsApp, TaskManagerApp
+ * StoreApp, CountdownApp, MessagesApp, PhoneApp, ContactsApp, MapsApp, TaskManagerApp
  */
-import { ref, reactive, computed, onMounted, onBeforeUnmount, watch } from '../../vendor/vue.esm-browser.prod.js';
-import { marked } from '../../vendor/marked.esm.js';
+import { ref, computed, onMounted, onBeforeUnmount, watch } from '../../vendor/vue.esm-browser.prod.js';
 import {
   state,
   openApp,
@@ -16,6 +15,7 @@ import {
 import { storePut, storeDelete } from '../store/db.js';
 import { STORE_CATALOG } from '../data/defaults.js';
 import { buildCountdownMetrics } from '../data/countdown.js';
+import { PublicPhones } from '../components/PublicPhones.js';
 import { resolveIconSvg } from '../data/icons.js';
 import { MacSymbol } from '../components/MacSymbol.js';
 import { confirmAction } from '../components/Dialogs.js';
@@ -215,119 +215,6 @@ function useChatScroll(source) {
   return thread;
 }
 
-export const AiAssistantApp = {
-  components: { MacSymbol },
-  setup() {
-    const subTab = ref('chat');
-    const input = ref('');
-    const loading = ref(false);
-    const history = reactive([
-      {
-        role: 'assistant',
-        content: '你好！我是 **内置 AI 助手**。\n\n你可以直接让我帮你操控系统（如：`打开设置`、`播放音乐`、`切换浅色主题`），或者在 **API 接入配置** 中填入任何兼容 OpenAI 格式的接口（如 DeepSeek / 通义千问 / OpenAI）开启真实大模型对话！'
-      }
-    ]);
-
-    function renderMd(txt) {
-      try { return marked.parse(txt || ''); } catch { return txt; }
-    }
-
-    async function sendPrompt(presetText) {
-      const text = (presetText ?? input.value).trim();
-      if (!text || loading.value) return;
-      input.value = '';
-      history.push({ role: 'user', content: text });
-
-      if (state.settings.aiApiKey && state.settings.aiBaseUrl) {
-        loading.value = true;
-        try {
-          const endpoint = state.settings.aiBaseUrl.replace(/\/$/, '') + '/chat/completions';
-          const res = await fetch(endpoint, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${state.settings.aiApiKey}`
-            },
-            body: JSON.stringify({
-              model: state.settings.aiModel || 'gpt-4o-mini',
-              messages: history.map((m) => ({ role: m.role, content: m.content }))
-            })
-          });
-          const data = await res.json();
-          const reply = data?.choices?.[0]?.message?.content || '接口未返回内容，请检查模型名称与 Base URL。';
-          history.push({ role: 'assistant', content: reply });
-        } catch (err) {
-          history.push({ role: 'assistant', content: `请求自定义 API 失败：\`${err.message}\`` });
-        } finally {
-          loading.value = false;
-        }
-        return;
-      }
-
-      /* Smart Built-in Local Assistant */
-      let reply = '';
-      if (text.includes('代码') || text.toLowerCase().includes('vue')) {
-        reply = '这是一段 **Vue 3 + Liquid Glass** 毛玻璃卡片示例：\n```css\n.glass-card {\n  background: rgba(255, 255, 255, 0.12);\n  backdrop-filter: blur(24px) saturate(145%);\n  border: 1px solid rgba(255, 255, 255, 0.28);\n  border-radius: 22px;\n}\n```';
-      } else if (text.includes('玩法') || text.includes('功能')) {
-        reply = '### 隐藏高效玩法\n1. **右键或长按任意图标**：可打开快捷菜单，在电脑完整桌面上还能实时调整小组件网格尺寸。\n2. **顶部灵动岛与工作区**：手机端点击灵动岛可展开系统总览与快捷指令，左右轻扫或拖动空白处即可丝滑切换工作区。\n3. **显示与亮度 → 液态玻璃**：可无级微调液态玻璃光学折射强度、色调与饱和度。';
-      } else {
-        reply = `已收到你的指令：**“${text}”**\n\n当前处于本地离线智能模式。如需连接云端大模型，可在「API 接入配置」中填入 DeepSeek / OpenAI 兼容接口密钥。`;
-      }
-      history.push({ role: 'assistant', content: reply });
-    }
-
-    const thread = useChatScroll([subTab, () => history.length]);
-    return { state, subTab, input, loading, history, thread, renderMd, sendPrompt };
-  },
-  template: `
-    <div class="app-split-layout">
-      <aside class="app-sidebar">
-        <div class="sidebar-group-title">工作台</div>
-        <button class="sidebar-nav-btn" :class="{ active: subTab === 'chat' }" :aria-pressed="subTab === 'chat'" @click="subTab = 'chat'">
-          <MacSymbol name="chat" />智能对话
-        </button>
-        <button class="sidebar-nav-btn" :class="{ active: subTab === 'config' }" :aria-pressed="subTab === 'config'" @click="subTab = 'config'">
-          <MacSymbol name="gear" />API 接入配置
-        </button>
-        <div class="sidebar-group-title">快捷提示词</div>
-        <button class="sidebar-nav-btn" :disabled="loading" @click="subTab='chat'; sendPrompt('探索系统隐藏玩法')">
-          <MacSymbol name="sparkles" />探索系统隐藏玩法
-        </button>
-        <button class="sidebar-nav-btn" :disabled="loading" @click="subTab='chat'; sendPrompt('写一段液态毛玻璃 CSS 代码')">
-          <MacSymbol name="display" />生成毛玻璃代码示例
-        </button>
-      </aside>
-      <main v-if="subTab === 'chat'" class="app-main-pane system-chat">
-        <div ref="thread" class="chat-history" role="log" aria-label="智能对话">
-          <article v-for="(m, i) in history" :key="i" class="chat-message selectable-text" :class="{ outgoing: m.role === 'user' }">
-            <small>{{ m.role === 'user' ? '我' : ('AI 助手 · ' + state.settings.aiModel) }}</small>
-            <div class="chat-bubble" v-html="renderMd(m.content)"></div>
-          </article>
-        </div>
-        <form class="system-inline-form" @submit.prevent="sendPrompt()">
-          <input v-model="input" class="apple-input" aria-label="输入问题或系统指令" placeholder="输入问题或系统指令…" />
-          <button type="submit" class="apple-btn" :disabled="loading || !input.trim()">{{ loading ? '思考中…' : '发送' }}</button>
-        </form>
-      </main>
-      <main v-else class="app-main-pane">
-        <h2 class="system-heading">自定义 OpenAI 兼容接口</h2>
-        <div class="glass-panel-card system-fields">
-          <label>API Base URL
-            <input v-model="state.settings.aiBaseUrl" class="apple-input" placeholder="https://api.openai.com/v1" />
-          </label>
-          <label>API Key
-            <input type="password" v-model="state.settings.aiApiKey" autocomplete="off" class="apple-input" placeholder="sk-..." />
-          </label>
-          <small>配置自动保存在此浏览器的 IndexedDB 中。</small>
-          <label>模型名称
-            <input v-model="state.settings.aiModel" class="apple-input" placeholder="deepseek-chat / gpt-4o-mini" />
-          </label>
-        </div>
-      </main>
-    </div>
-  `
-};
-
 export const MessagesApp = {
   setup() {
     const activeConv = ref(state.messages[0]);
@@ -383,10 +270,9 @@ export const MessagesApp = {
 };
 
 export const PhoneApp = {
-  components: { MacSymbol },
+  components: { MacSymbol, PublicPhones },
   setup() {
     const num = ref('');
-    const calling = ref(false);
     const freqs = [697, 770, 852, 941];
 
     function dialKey(k, i) {
@@ -394,19 +280,15 @@ export const PhoneApp = {
       playDtmfTone(freqs[i % freqs.length]);
     }
 
-    function toggleCall() {
-      if (!num.value && !calling.value) return;
-      calling.value = !calling.value;
-      if (calling.value) notify('正在呼叫', num.value);
-    }
-
-    return { num, calling, dialKey, toggleCall, openApp };
+    const dialUrl = computed(() => num.value ? 'tel:' + encodeURIComponent(num.value) : null);
+    return { num, dialUrl, dialKey, openApp };
   },
   template: `
+    <PublicPhones tab="拨号键盘" show-hotlines>
     <div class="dialer">
       <div class="dialer-display" role="status">
         <div>{{ num || '输入号码' }}</div>
-        <small v-if="calling">正在通话演示中…</small>
+        <small>使用系统电话拨打</small>
       </div>
       <div class="dialer-grid">
         <button
@@ -419,20 +301,20 @@ export const PhoneApp = {
       </div>
       <div class="dialer-actions">
         <button class="apple-btn secondary" @click="openApp('contacts')">通讯录</button>
-        <button class="dialer-call" :class="{ calling }" :disabled="!calling && !num"
-          :aria-label="calling ? '挂断' : '呼叫'" @click="toggleCall">
+        <a class="dialer-call" :href="dialUrl" :aria-disabled="!num" aria-label="拨打电话">
           <MacSymbol name="phone" :size="24" />
-        </button>
+        </a>
         <button class="icon-btn" aria-label="删除上一位" :disabled="!num" @click="num = num.slice(0, -1)">
           <MacSymbol name="backspace" :size="21" />
         </button>
       </div>
     </div>
+    </PublicPhones>
   `
 };
 
 export const ContactsApp = {
-  components: { MacSymbol },
+  components: { MacSymbol, PublicPhones },
   setup() {
     const name = ref('');
     const phone = ref('');
@@ -467,6 +349,7 @@ export const ContactsApp = {
     return { state, name, phone, email, addContact, delContact };
   },
   template: `
+    <PublicPhones tab="我的联系人">
     <div class="app-main-pane contacts-app">
       <form @submit.prevent="addContact" class="glass-panel-card system-fields">
         <strong>新建联系人</strong>
@@ -492,6 +375,7 @@ export const ContactsApp = {
       </section>
       <p v-else class="system-empty">暂无联系人</p>
     </div>
+    </PublicPhones>
   `
 };
 

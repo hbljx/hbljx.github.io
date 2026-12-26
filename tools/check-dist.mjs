@@ -30,14 +30,17 @@ try {
     ['home', '/', 1280], ['home', '/project/', 390],
     ['craft', '/?style=craft', 1280], ['business', '/project/?style=business', 1280],
     ['liquid', '/project/?style=liquid', 1280],
+    ['standalone', '/project/tabos-nav/index.html', 390],
     ['profile', '/project/about.html', 390], ['directory', '/project/directory.html?zone=blog', 390],
     ['3D', '/project/?view=3d', 390],
   ]) {
     const base = 'http://127.0.0.1' + (path.startsWith('/project/') ? '/project/' : '/');
-    const phone = mode === 'home' && width === 390;
+    const phone = (mode === 'home' || mode === 'standalone') && width === 390;
     const page = await browser.newPage({ viewport: { width, height: 844 }, javaScriptEnabled: mode !== 'profile',
       isMobile: phone, hasTouch: phone });
-    const liquid = mode === 'home' || mode === 'liquid';
+    const liquid = mode === 'home' || mode === 'liquid' || mode === 'standalone';
+    const boot = page.locator('#liquid-boot');
+    const bootRequest = mode === 'standalone' ? 'tabos-nav/tabos.bundle.css' : 'tabos-nav/index.html';
     // August 2026 needs six rows of dates, with the 31st on the last row.
     if (mode === 'liquid') await page.clock.install({ time: new Date(2026, 7, 31, 12) });
     const errors = [], scripts = [];
@@ -47,6 +50,10 @@ try {
       const url = route.request().url();
       if (liquid && !url.startsWith('http://127.0.0.1')) return route.abort();
       const name = url.startsWith(base) && decodeURIComponent(url.slice(base.length).split('?')[0] || 'index.html');
+      // The document that owns the screen must show it before the desktop can initialize.
+      if (liquid && name === bootRequest) {
+        await boot.locator('svg').waitFor({ timeout: 5000 }).catch(() => errors.push('Missing liquid startup logo'));
+      }
       if (mode === 'business' && name === 'navigation/data.json') errors.push('Unexpected pixel directory request ' + url);
       if (liquid && name === 'navigation/business-sources.json') {
         errors.push('Unexpected business directory request ' + url);
@@ -64,7 +71,11 @@ try {
       return route.fulfill({ path: file });
     });
     await page.goto('http://127.0.0.1' + path);
-    if (mode === '3D') {
+    if (liquid) await boot.waitFor({ state: 'detached', timeout: 15000 });
+    else assert(!await boot.isVisible(), 'Only the liquid desktop has a startup screen');
+    if (mode === 'standalone') {
+      await page.locator('.classic-grid .desk-tile').first().waitFor();
+    } else if (mode === '3D') {
       await page.waitForFunction(() => window.__homeStartupError ||
         (window.__home?.player && !document.documentElement.classList.contains('world-booting')),
         null, { timeout: 90000 });
@@ -78,6 +89,7 @@ try {
       assert.equal(await cards.count(), 6, 'The Pages project subpath must load six business cards');
     } else if (mode === 'home') {
       const frame = page.frameLocator('html[data-site-style="liquid"] iframe.liquid-frame');
+      assert.equal(await frame.locator('#liquid-boot').count(), 0, 'The embedded desktop must not replay startup');
       const desktop = frame.locator('.classic-grid .desk-tile').first();
       await desktop.waitFor();
       await frame.locator(phone ? '.mobile-desktop-toggle' : '[data-dock-app="home"]').click();

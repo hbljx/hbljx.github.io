@@ -16,10 +16,11 @@ import { makeBrandIcon, resolveIconSvg } from '../data/icons.js';
 import { ConfirmationDialog, MacDialog, bookmarkUrl } from './Dialogs.js';
 import { restoreDesktopMode } from './HeroClockSearch.js';
 import { DesktopLayoutOptions } from './DesktopLayoutOptions.js';
+import { FolderSize } from './FolderSize.js';
 import { MacSymbol } from './MacSymbol.js';
 
 export const SystemOverlays = {
-  components: { MacDialog, ConfirmationDialog, MacSymbol, DesktopLayoutOptions },
+  components: { MacDialog, ConfirmationDialog, MacSymbol, DesktopLayoutOptions, FolderSize },
   setup() {
     const lockDialog = ref(null);
     const controlCenter = ref(null);
@@ -76,9 +77,11 @@ export const SystemOverlays = {
     );
 
     const bookmark = state.addBookmarkModal;
+    const size = ref('2x2');
     const destination = computed(() => state.pages.find(p => p.id === state.currentPageId) || state.pages[0]);
     const destinationName = computed(() => destination.value.id === 'home' ? '首页' : destination.value.name);
     watch(() => bookmark.visible, visible => {
+      if (visible) size.value = '2x2';
       if (visible && bookmark.url === 'https://') bookmark.url = '';
     });
     const canSubmit = computed(() => bookmark.title.trim() &&
@@ -96,13 +99,12 @@ export const SystemOverlays = {
       const curPage = destination.value;
 
       if (m.mode === 'folder') {
+        const [w, h] = size.value.split('x').map(Number);
         curPage.items.push({
           id: 'f-custom-' + Date.now(),
           title,
           kind: 'folder',
-          folderStyle: '2x2',
-          w: 2,
-          h: 2,
+          folderStyle: size.value, w, h,
           children: []
         });
       } else {
@@ -142,7 +144,7 @@ export const SystemOverlays = {
     }
 
     return {
-      state, bookmark, canSubmit, dismissGuide, controlCenter, closeControls, dismissToast,
+      state, bookmark, size, canSubmit, dismissGuide, controlCenter, closeControls, dismissToast,
       modifier, toggleEditing, destinationName,
       resolveIconSvg,
       lockDialog,
@@ -234,7 +236,8 @@ export const SystemOverlays = {
       </template>
       <form class="bookmark-form" @submit.prevent="submitAddBookmark">
         <label>名称<input v-model="bookmark.title" class="apple-input" autofocus :placeholder="bookmark.mode === 'folder' ? '文件夹名称' : '网站名称'" required /></label>
-        <template v-if="bookmark.mode === 'bookmark'">
+        <FolderSize v-if="bookmark.mode === 'folder'" v-model="size" />
+        <template v-else>
           <label>网址<input v-model="bookmark.url" class="apple-input" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://example.com" required /></label>
           <details class="bookmark-customize">
             <summary><MacSymbol name="forward" :size="14" />自定图标</summary>

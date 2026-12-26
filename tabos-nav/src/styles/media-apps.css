@@ -158,6 +158,7 @@
 }
 .calculator-readout {
   min-width: 0;
+  container-type: inline-size;
   text-align: right;
   color: var(--text-secondary);
   font-size: 15px;
@@ -169,7 +170,7 @@
 .calculator-readout output {
   display: block;
   color: var(--text-primary);
-  font-size: clamp(32px, 14cqi, 54px);
+  font-size: min(clamp(32px, 16cqi, 54px), calc(154cqi / var(--digits)));
   font-weight: 300;
   line-height: 1.15;
   user-select: text;
@@ -194,7 +195,7 @@
 html[data-theme="dark"] .calculator-keys .operator { color: #302004; }
 .calculator-keys button:hover { background: var(--control-raised); }
 .calculator-keys .operator:hover { background: var(--accent-orange); filter: brightness(1.12); }
-.calculator-keys button:enabled:active { transform: scale(.94); filter: brightness(.88); }
+.calculator-keys button:enabled:is(:active, .is-pressed) { transform: scale(.94); filter: brightness(.88); }
 
 /* Recorder and Camera */
 .recorder-app, .camera-app {
@@ -332,12 +333,32 @@ html[data-theme="dark"] .calculator-keys .operator { color: #302004; }
 .notes-body blockquote { padding-left: 10px; border-left: 3px solid var(--border-subtle); }
 .notes-footer {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 4px;
   font-size: 11.5px;
   color: var(--text-secondary);
 }
+.holiday-years {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent-orange);
+}
+.holiday-years button {
+  font-size: 13px;
+  font-weight: 550;
+  border-radius: 8px;
+  padding: 6px 9px;
+}
+.holiday-years button:hover { background: var(--surface-card-hover); }
+.holiday-preview { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.holiday-preview h2 { font-size: 21px; scroll-margin-block-start: 12px; color: var(--text-primary); }
+.holiday-preview p + p { border-top: 1px solid var(--border-subtle); padding-top: 10px; }
+.holiday-preview strong { color: var(--text-primary); font-size: 16px; }
+.holiday-preview a { display: inline-block; font-size: 13px; text-underline-offset: 3px; }
 
 /* Calendar */
 .calendar-toolbar, .calendar-stepper, .calendar-create, .alarm-create, .clock-controls {
@@ -458,8 +479,14 @@ html[data-theme="dark"] .weather-summary { background: linear-gradient(145deg, #
 .weather-hours > div { padding: 10px 2px; border-radius: 9px; background: var(--surface-input); }
 .weather-hours span, .weather-day span:last-child { color: var(--text-secondary); }
 .weather-hours span { font-size: 12px; }
-.weather-hours div > div { margin: 6px 0; font-size: 21px; }
-.weather-day span:nth-child(2) { font-size: 19px; }
+.weather-hours div > div { margin: 6px 0; }
+.weather-hours svg, .weather-day svg {
+  display: block;
+  margin: auto;
+  width: 26px;
+  color: color-mix(in srgb, var(--text-secondary) 42%, #b4cfec);
+  filter: drop-shadow(0 1px 1px #16365b40);
+}
 
 @container split-window (max-width: 700px) {
   .media-import { margin-top: 0; }

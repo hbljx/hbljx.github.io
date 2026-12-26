@@ -6,8 +6,10 @@ import { ref, reactive, computed, h, watch, nextTick, toRef } from '../../vendor
 import { state, APP_META, restoreFromTrash, saveTrash, notify } from '../store/state.js';
 import { storePut, storeDelete } from '../store/db.js';
 import { resolveIconSvg } from '../data/icons.js';
-import { confirmAction } from '../components/Dialogs.js';
+import { confirmAction, MacDialog } from '../components/Dialogs.js';
+import { FolderSize } from '../components/FolderSize.js';
 import { MacSymbol } from '../components/MacSymbol.js';
+import { MailCompose } from './MailCompose.js';
 
 const symbols = {
   home: 'M2 10 10 3l8 7m-14 0v7h4v-5h4v5h4v-7',
@@ -348,21 +350,59 @@ export const OfficeApp = {
 };
 
 export const MailApp = {
-  components: { ToolIcon },
+  components: { ToolIcon, MailCompose, FolderSize, MacDialog },
   setup() {
     const folder = ref('inbox');
     const selectedId = ref(null);
-    const recipientInput = ref(null);
+    const composer = ref(null);
     const composeButton = ref(null);
     const composing = ref(false);
-    const to = ref('');
-    const subject = ref('');
-    const body = ref('');
+    const draft = ref(null);
+    const folders = computed(() => state.mailFolders);
+    const active = computed(() => folders.value.find(item => item.id === folder.value));
+    const counts = computed(() => {
+      const totals = new Map();
+      for (const m of state.emails) totals.set(m.folder, (totals.get(m.folder) || 0) + 1);
+      return totals;
+    });
+    const duplicate = computed(() => draft.value && folders.value.some(item =>
+      item.id !== draft.value.id && item.title === draft.value.title.trim()));
+
+    function editFolder(item) {
+      draft.value = item ? { ...item } : { title: '', size: '2x2' };
+    }
+    function saveFolder() {
+      const { id, title, size } = draft.value;
+      if (!title.trim() || duplicate.value) return;
+      const [w, h] = size.split('x').map(Number);
+      const fields = { title: title.trim(), size, w, h };
+      if (id) Object.assign(folders.value.find(item => item.id === id), fields);
+      else folders.value.push({ ...fields, id: 'box-' + Date.now() });
+      draft.value = null;
+      selectFolder('folders');
+    }
+    async function deleteFolder(item) {
+      if (!await confirmAction({
+        title: '删除“' + item.title + '”？', message: '其中的邮件会移回原来的邮箱。',
+        confirmLabel: '删除', destructive: true
+      })) return;
+      for (const m of state.emails) if (m.folder === item.id) m.folder = m.original || 'inbox';
+      state.mailFolders = folders.value.filter(f => f.id !== item.id);
+      selectFolder('folders');
+    }
+    function moveMessage(event) {
+      const m = selected.value;
+      const id = event.target.value;
+      if (!m || !id) return;
+      m.original ||= m.folder;
+      m.folder = id;
+      event.target.value = '';
+      notify('邮件已移动', folders.value.find(f => f.id === id)?.title || (id === 'sent' ? '已发送' : '收件箱'));
+    }
 
     const list = computed(() => {
       if (folder.value === 'starred') return state.emails.filter((e) => e.starred);
-      if (folder.value === 'sent') return state.emails.filter((e) => e.folder === 'sent');
-      return state.emails.filter((e) => e.folder === 'inbox');
+      return state.emails.filter((e) => e.folder === folder.value);
     });
 
     const selected = computed(() => list.value.find(m => m.id === selectedId.value) || list.value[0]);
@@ -376,32 +416,32 @@ export const MailApp = {
     async function setComposing(value) {
       composing.value = value;
       await nextTick();
-      (value ? recipientInput : composeButton).value?.focus();
+      (value ? composer : composeButton).value?.focus();
     }
 
-    function sendMail() {
-      if (!to.value.trim() || !subject.value.trim()) return;
+    function recordSent({ from, to, subject, body }) {
       const m = {
         id: 'em-' + Date.now(),
         folder: 'sent',
         starred: false,
         unread: false,
-        from: `我 -> ${to.value}`,
-        subject: subject.value,
-        date: '刚刚',
-        body: body.value
+        from: `${from} → ${to}`,
+        subject,
+        date: new Date().toLocaleString('zh-CN'),
+        body
       };
       state.emails.unshift(m);
-      composing.value = false;
-      folder.value = 'sent';
-      selectedId.value = m.id;
-      to.value = ''; subject.value = ''; body.value = '';
-      notify('已添加到“已发送”', '本地演示，邮件未实际投递。');
+      if (composing.value) {
+        selectFolder('sent');
+        selectedId.value = m.id;
+      }
+      notify('发件服务器已受理', to);
     }
 
     return {
-      folder, selected, selectedId, composing, to, subject, body, list,
-      recipientInput, composeButton, sendMail, selectFolder, setComposing
+      folder, selected, selectedId, composing, list,
+      folders, active, counts, draft, duplicate, editFolder, saveFolder, deleteFolder, moveMessage,
+      composer, composeButton, recordSent, selectFolder, setComposing
     };
   },
   template: `
@@ -410,7 +450,8 @@ export const MailApp = {
         <button ref="composeButton" class="apple-btn" @click="setComposing(true)">
           <ToolIcon name="compose" /> 写邮件
         </button>
-        <div class="sidebar-group-title">我的邮箱</div>
+        <button class="sidebar-nav-btn" @click="editFolder()"><ToolIcon name="plus" />新建文件夹</button>
+        <div class="sidebar-group-title">在我的设备上</div>
         <button class="sidebar-nav-btn" :class="{ active: !composing && folder === 'inbox' }" :aria-pressed="!composing && folder === 'inbox'" @click="selectFolder('inbox')">
           <ToolIcon name="inbox" /> 收件箱
         </button>
@@ -420,28 +461,36 @@ export const MailApp = {
         <button class="sidebar-nav-btn" :class="{ active: !composing && folder === 'sent' }" :aria-pressed="!composing && folder === 'sent'" @click="selectFolder('sent')">
           <ToolIcon name="sent" /> 已发送
         </button>
+        <button class="sidebar-nav-btn" :class="{ active: !composing && folder === 'folders' }" @click="selectFolder('folders')">
+          <ToolIcon name="grid" /> 所有文件夹
+        </button>
+        <button v-for="item in folders" :key="item.id" class="sidebar-nav-btn" :title="item.title"
+          :class="{ active: !composing && folder === item.id }" @click="selectFolder(item.id)">
+          <ToolIcon name="folder" /><span class="mail-folder-name">{{ item.title }}</span>
+        </button>
       </aside>
 
       <main class="app-main-pane">
-        <form v-if="composing" class="mail-compose glass-panel-card" @submit.prevent="sendMail" @keydown.esc.stop="setComposing(false)">
-          <h3>新邮件</h3>
-          <p>本地演示，邮件不会实际投递。</p>
-          <label>收件人
-            <input ref="recipientInput" v-model="to" class="apple-input" placeholder="friend@example.com" inputmode="email" required />
-          </label>
-          <label>主题
-            <input v-model="subject" class="apple-input" required />
-          </label>
-          <textarea v-model="body" rows="7" class="apple-input" aria-label="邮件正文" placeholder="输入邮件正文…"></textarea>
-          <div>
-            <button type="button" class="apple-btn secondary" @click="setComposing(false)">取消</button>
-            <button type="submit" class="apple-btn" :disabled="!to.trim() || !subject.trim()">
-              <ToolIcon name="sent" /> 发送邮件
-            </button>
-          </div>
-        </form>
+        <MailCompose v-show="composing" ref="composer" @sent="recordSent" @cancel="setComposing(false)" />
 
-        <div v-else-if="list.length" class="mail-columns">
+        <div v-if="!composing && (active || folder === 'folders')" class="mail-folder-bar">
+          <button v-if="active" class="icon-btn" aria-label="所有文件夹" @click="selectFolder('folders')"><ToolIcon name="back" /></button>
+          <h3 class="mail-folder-name">{{ active?.title || '所有文件夹' }}</h3>
+          <button class="icon-btn" :aria-label="active ? '编辑文件夹' : '新建文件夹'" @click="editFolder(active)">
+            <ToolIcon :name="active ? 'options' : 'plus'" />
+          </button>
+          <button v-if="active" class="icon-btn" aria-label="删除文件夹" @click="deleteFolder(active)"><ToolIcon name="trash" /></button>
+        </div>
+        <div v-if="!composing && folder === 'folders' && folders.length" class="mail-folder-grid">
+          <button v-for="item in folders" :key="item.id" :aria-label="item.title" :title="item.title + ' · ' + item.size"
+            :style="{ gridColumn: 'span ' + item.w, gridRow: 'span ' + item.h }"
+            @click="selectFolder(item.id)" @contextmenu.prevent="editFolder(item)">
+            <ToolIcon name="folder" />
+            <strong class="mail-folder-name">{{ item.title }}</strong>
+            <small>{{ counts.get(item.id) || 0 }} 封</small>
+          </button>
+        </div>
+        <div v-else-if="!composing && list.length" class="mail-columns">
           <div class="mail-list">
             <button v-for="m in list" :key="m.id" :aria-pressed="selected?.id === m.id"
               :class="{ unread: m.unread }" @click="selectedId = m.id; m.unread = false">
@@ -453,6 +502,17 @@ export const MailApp = {
           <article v-if="selected" class="mail-reader selectable-text">
             <header>
               <h3>{{ selected.subject }}</h3>
+              <label class="icon-btn mail-move" title="移动邮件">
+                <ToolIcon name="folder" />
+                <select aria-label="移动邮件" @change="moveMessage">
+                  <option value="" disabled selected>移动到…</option>
+                  <option v-if="selected.original && selected.folder !== selected.original" :value="selected.original">
+                    {{ selected.original === 'sent' ? '已发送' : '收件箱' }}
+                  </option>
+                  <option v-for="item in folders" :key="item.id" :value="item.id" :disabled="item.id === selected.folder">{{ item.title }}</option>
+                  <option v-if="!folders.length" disabled>请先新建文件夹</option>
+                </select>
+              </label>
               <button class="icon-btn" :aria-pressed="selected.starred" aria-label="星标邮件"
                 :title="selected.starred ? '取消星标' : '添加星标'" @click="selected.starred = !selected.starred">
                 <ToolIcon name="star" />
@@ -462,8 +522,23 @@ export const MailApp = {
             <p>{{ selected.body }}</p>
           </article>
         </div>
-        <div v-else class="mail-empty">没有邮件</div>
+        <div v-else-if="!composing" class="mail-empty">
+          {{ folder === 'folders' ? '还没有文件夹' : active ? '暂无邮件。可从邮件上方的文件夹菜单移入。' : '没有邮件' }}
+        </div>
       </main>
+      <MacDialog v-if="draft" :title="draft.id ? '编辑文件夹' : '新建文件夹'" @dismiss="draft = null">
+        <template #icon><span class="dialog-emblem"><ToolIcon name="folder" /></span></template>
+        <form class="bookmark-form" @submit.prevent="saveFolder">
+          <label>名称<input autofocus v-model="draft.title" maxlength="48" class="apple-input" placeholder="文件夹名称" required /></label>
+          <small v-if="duplicate" role="alert">此名称已被使用。</small>
+          <FolderSize v-model="draft.size" />
+          <small class="dialog-message">文件夹和邮件副本仅保存在此浏览器中。</small>
+          <div class="dialog-actions">
+            <button type="button" class="apple-btn secondary" @click="draft = null">取消</button>
+            <button class="apple-btn" :disabled="!draft.title.trim() || duplicate">{{ draft.id ? '完成' : '创建' }}</button>
+          </div>
+        </form>
+      </MacDialog>
     </div>
   `
 };

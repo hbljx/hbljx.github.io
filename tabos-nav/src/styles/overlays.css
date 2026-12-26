@@ -61,6 +61,20 @@ ol.dialog-message { padding-left: 18px; }
 .bookmark-form label { display: grid; grid-template-columns: 60px minmax(0,1fr); }
 .bookmark-colors input:first-child { margin-left: 8px; }
 .bookmark-form .dialog-actions { margin-top: 8px; }
+.folder-sizes { border: 0; min-width: 0; }
+.folder-sizes legend { padding: 4px 0 8px; }
+.folder-sizes > div { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+.folder-sizes > div label {
+  display: flex; flex-direction: column; gap: 5px; align-items: center;
+  position: relative; padding: 9px 0 7px; cursor: pointer; font-variant-numeric: tabular-nums;
+  border: 1px solid var(--border-subtle); border-radius: 13px; background: var(--surface-card);
+  font-size: 12px; font-weight: 550; transition: background .14s, transform .14s;
+}
+.folder-sizes input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.folder-sizes label:hover { background: var(--surface-card-hover); }
+.folder-sizes label:active { transform: scale(.97); }
+.folder-sizes label:has(:checked) { background: var(--action-blue); color: white; box-shadow: var(--control-shadow); }
+.folder-sizes label:has(:focus-visible) { outline: 3px solid var(--focus-ring); outline-offset: 1px; }
 
 .folder-modal { width: min(610px, 100vw - 28px); }
 .folder-modal .dialog-content { padding: 16px; }

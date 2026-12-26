@@ -1,4 +1,4 @@
-import { nextTick, onBeforeUnmount, onMounted, ref, watch } from '../../vendor/vue.esm-browser.prod.js';
+import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from '../../vendor/vue.esm-browser.prod.js';
 import {
   state,
   activeWindow,
@@ -15,7 +15,6 @@ import { BrowserApp, FilesApp, OfficeApp, MailApp } from '../apps/ProductivityAp
 import {
   StoreApp,
   CountdownApp,
-  AiAssistantApp,
   MessagesApp,
   PhoneApp,
   ContactsApp,
@@ -43,7 +42,7 @@ const APP_COMPONENTS = {
   store: StoreApp,
   countdown: CountdownApp,
   wallet: CountdownApp,
-  ai: AiAssistantApp,
+  ai: defineAsyncComponent(() => import('../apps/studio/Studio.js')),
   messages: MessagesApp,
   phone: PhoneApp,
   contacts: ContactsApp,

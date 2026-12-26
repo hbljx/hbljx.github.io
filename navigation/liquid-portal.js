@@ -1,4 +1,5 @@
 import { getSiteStyle } from './style-switcher.js';
+import { finishLiquidBoot } from '../tabos-nav/src/boot.js';
 
 const TABOS_ENTRY = 'tabos-nav/index.html';
 let shell = null;
@@ -26,6 +27,8 @@ function ensureShell() {
       if (event.origin !== location.origin || event.source !== frame.contentWindow) return;
       if (event.data?.type === 'li-tabos-ready') {
         window.removeEventListener('message', onMessage);
+        // The timeouts below only bound style switching, not desktop initialization.
+        finishLiquidBoot();
         requestAnimationFrame(done);
       }
     };

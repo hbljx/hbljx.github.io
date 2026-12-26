@@ -5,6 +5,7 @@ import { reactive, watch, computed } from '../../vendor/vue.esm-browser.prod.js'
 import { kvGet, kvSet, storeGetAll, storePut, storeDelete } from './db.js';
 import { loadMusicPlaylist, loadLyrics } from '../data/music.js';
 import { loadWallpaper } from '../data/wallpapers.js';
+import { includeHolidayNote } from '../data/holidays.js';
 import { indexAt } from '../../../navigation/music-lyrics.js';
 import homeConfig from '../../../home.config.js';
 import { addPixelShortcut, defaultPages, loadDirectory, migrateLegacyItems, syncDirectory, upgradeDesktopItems } from '../data/workspaces.js';
@@ -108,9 +109,8 @@ export const state = reactive({
     wallpaperDefaultMigrated: true,
 
     /* Optional OpenAI-compatible AI Config */
-    aiBaseUrl: '',
-    aiApiKey: '',
-    aiModel: 'Qwen2.5-7B 极高'
+    aiChannels: {},
+    aiProvider: ''
   },
 
   /* Local wallet */
@@ -185,7 +185,9 @@ export const state = reactive({
   trash: [],
   contacts: [],
   messages: JSON.parse(JSON.stringify(DEFAULT_MESSAGES)),
+  aiSessionKeys: new Map(), // Never include credentials in persisted settings.
   emails: JSON.parse(JSON.stringify(DEFAULT_EMAILS)),
+  mailFolders: [],
   alarms: [
     { id: 'al-1', time: '08:00', label: '晨间早起', enabled: true },
     { id: 'al-2', time: '14:00', label: '午休结束', enabled: false }
@@ -397,6 +399,7 @@ export function openApp(appId, options = {}) {
 
   if (options.settingsTab) state.settingsInitialTab = options.settingsTab;
   if (appId === 'files') state.filesInitialSection = options.filesSection || 'disk';
+  if (appId === 'weather') refreshLiveWeather();
   if (options.url) state.browserInitialUrl = options.url;
 
   const existing = state.windows.find((w) => w.appId === appId);
@@ -435,6 +438,7 @@ export function openApp(appId, options = {}) {
 export function focusWindow(winId) {
   const win = state.windows.find((w) => w.id === winId);
   if (!win) return;
+  if (win.appId === 'weather' && (win.minimized || win.minimizing)) refreshLiveWeather();
   clearTimeout(win.minimizeTimer);
   win.minimized = false;
   win.minimizing = false;
@@ -730,11 +734,33 @@ export async function initTabOSStore() {
     // Start on the full desktop even after a previous visit in favorites, list or minimal mode.
     delete savedSettings.classicHome;
     delete savedSettings.desktopMode;
+    if ('aiApiKey' in savedSettings) {
+      const { aiBaseUrl: base, aiModel: chat, aiApiKey: key } = savedSettings;
+      if (base) {
+        savedSettings.aiProvider = '自定义';
+        savedSettings.aiChannels = { 自定义: { base, chat } };
+        if (key) state.aiSessionKeys.set(base.trim(), key);
+      }
+      delete savedSettings.aiApiKey;
+      delete savedSettings.aiBaseUrl;
+      delete savedSettings.aiModel;
+      await kvSet('settings_v2', savedSettings);
+    }
     Object.assign(state.settings, savedSettings);
     syncSettingsToDOM();
   }
 
   const desktop = loadDesktopPages();
+  const mailbox = await kvGet('mailbox_v1');
+  if (Array.isArray(mailbox?.folders) && Array.isArray(mailbox.messages)) {
+    state.mailFolders = mailbox.folders;
+    state.emails = mailbox.messages;
+  }
+  watch(() => [state.mailFolders, state.emails], async ([folders, messages]) => {
+    if (!await kvSet('mailbox_v1', { folders, messages })) {
+      notify('无法保存本地邮件', '请检查浏览器存储空间。', 'warn');
+    }
+  }, { deep: true });
 
   const savedUser = await kvGet('user', null);
   if (savedUser) {
@@ -745,7 +771,8 @@ export async function initTabOSStore() {
     }
   }
 
-  state.notes = (await storeGetAll('notes')).filter((n) => n.id !== 'note-welcome');
+  const notes = (await storeGetAll('notes')).filter((n) => n.id !== 'note-welcome');
+  state.notes = await includeHolidayNote(notes);
 
   state.todos = await storeGetAll('todos');
   // Old demo records had fixed IDs. User-created contacts use timestamp IDs.
@@ -822,7 +849,7 @@ export async function initTabOSStore() {
   }, { deep: true });
 
   /* Optional live weather refresh for Xiamen / current city via Open-Meteo (non-blocking) */
-  refreshLiveWeather().catch(() => {});
+  refreshLiveWeather();
 
   /* Mount auto-updating dynamic wallpaper scheduler */
   setupAutoWallpaperRotation();
@@ -925,7 +952,20 @@ function sky(code, night = false) {
 
 export async function refreshLiveWeather() {
   const cur = state.weather.cities[state.weather.currentCity];
-  if (!cur) return;
+  // The desktop, window and startup request share a single refresh per city.
+  if (!cur || cur.refreshing) return;
+  cur.refreshing = true;
+  cur.refreshFailed = false;
+  try {
+    await updateForecast(cur);
+  } catch {
+    cur.refreshFailed = true;
+  } finally {
+    cur.refreshing = false;
+  }
+}
+
+async function updateForecast(cur) {
   const query = new URLSearchParams({
     latitude: cur.lat, longitude: cur.lng, timezone: 'auto', forecast_days: 6,
     current: 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day',
@@ -933,6 +973,7 @@ export async function refreshLiveWeather() {
     daily: 'temperature_2m_min,temperature_2m_max,weather_code'
   });
   const res = await fetch('https://api.open-meteo.com/v1/forecast?' + query, {
+    cache: 'no-store',
     signal: AbortSignal.timeout?.(10000)
   });
   if (!res.ok) throw new Error('天气服务暂不可用');

@@ -4,7 +4,7 @@
  */
 import { ref, toRef, computed, onMounted, onBeforeUnmount } from '../../vendor/vue.esm-browser.prod.js';
 import { MacSymbol } from '../components/MacSymbol.js';
-import { state, notify } from '../store/state.js';
+import { activeWindow, state, notify } from '../store/state.js';
 import { storePut } from '../store/db.js';
 
 export const CalculatorApp = {
@@ -12,51 +12,60 @@ export const CalculatorApp = {
   setup() {
     const display = toRef(state, 'calculatorDisplay');
     const expr = ref('');
+    const pressedKey = ref('');
+    const operations = {
+      '+': (a, b) => a + b, '−': (a, b) => a - b,
+      '×': (a, b) => a * b, '÷': (a, b) => a / b
+    };
+    let left = 0;
+    let operator = '';
     let resetNext = true;
 
+    function showResult(value) {
+      display.value = Number.isFinite(value) ? String(Number(value.toPrecision(15))) : '错误';
+      resetNext = true;
+    }
+
     function press(key) {
-      if (key === 'AC') {
+      if (key === 'AC' || display.value === '错误') {
         display.value = '0';
         expr.value = '';
-        resetNext = false;
-        return;
+        operator = '';
+        resetNext = true;
+        if (key === 'AC') return;
       }
       if (key === '⌫') {
+        if (resetNext) return;
         display.value = display.value.length > 1 ? display.value.slice(0, -1) : '0';
         return;
       }
       if (key === '%') {
-        display.value = String(parseFloat(display.value || '0') / 100);
+        if (!operator) expr.value = '';
+        showResult(Number(display.value) / 100);
+        if (operator) resetNext = false;
         return;
       }
-      if (['÷', '×', '−', '+'].includes(key)) {
+      if (key === '=' || Object.hasOwn(operations, key)) {
+        if (operator && (!resetNext || key === '=')) {
+          expr.value += display.value + ' =';
+          showResult(operations[operator](left, Number(display.value)));
+          operator = '';
+        }
+        if (key === '=' || display.value === '错误') return;
+        left = Number(display.value);
+        operator = key;
         expr.value = `${display.value} ${key} `;
         resetNext = true;
         return;
       }
-      if (key === '=') {
-        if (!expr.value) return;
-        const full = (expr.value + display.value)
-          .replace(/×/g, '*')
-          .replace(/÷/g, '/')
-          .replace(/−/g, '-');
-        try {
-          const val = Function(`"use strict"; return (${full})`)();
-          expr.value = expr.value + display.value + ' =';
-          display.value = String(Number(val.toFixed(8)));
-        } catch {
-          display.value = '错误';
-        }
-        resetNext = true;
-        return;
-      }
       if (resetNext) {
-        display.value = key === '.' ? '0.' : key;
+        if (!operator) expr.value = '';
+        display.value = '0';
         resetNext = false;
-      } else {
-        if (key === '.' && display.value.includes('.')) return;
-        display.value = display.value === '0' && key !== '.' ? key : display.value + key;
       }
+      if (key === '.' && display.value.includes('.')) return;
+      const next = (display.value + key).replace(/^0+(?=\d)/, '');
+      if (next.replace('.', '').length <= 15) display.value = next;
     }
 
     const keys = [
@@ -67,18 +76,49 @@ export const CalculatorApp = {
       '00', '0', '.', '='
     ];
 
-    return { display, expr, keys, press };
+    const shortcuts = {
+      '*': '×', '/': '÷', '-': '−', ',': '.', Enter: '=',
+      Backspace: '⌫', Escape: 'AC', Delete: 'AC', Clear: 'AC'
+    };
+    let releaseTimer;
+    function onKeydown(event) {
+      if (activeWindow.value?.appId !== 'calculator' || event.defaultPrevented || event.isComposing || event.keyCode === 229 ||
+          event.altKey || event.metaKey || event.ctrlKey || state.isScreenLocked || state.activeTopMenu ||
+          state.showControlCenter || state.contextMenu.visible || state.islandMode !== 'collapsed' ||
+          document.querySelector('dialog[open]')) return;
+      // The window receives focus on launch. Only its keypad should override native keys.
+      const target = event.target;
+      if (target !== document.body && !target.matches?.('.app-window[data-app="calculator"]') &&
+          !target.closest?.('.calculator-app')) return;
+      if (target.isContentEditable || target.matches?.('input, textarea, select')) return;
+      const key = /^Numpad\d$/.test(event.code) ? event.code.slice(-1)
+        : event.code === 'NumpadDecimal' ? '.' : shortcuts[event.key] || event.key;
+      if (!keys.includes(key)) return;
+      event.preventDefault();
+      press(key);
+      pressedKey.value = key;
+      clearTimeout(releaseTimer);
+      releaseTimer = setTimeout(() => { pressedKey.value = ''; }, 120);
+    }
+    // Handle division before the desktop's window-level "/" search shortcut.
+    onMounted(() => document.addEventListener('keydown', onKeydown));
+    onBeforeUnmount(() => {
+      document.removeEventListener('keydown', onKeydown);
+      clearTimeout(releaseTimer);
+    });
+
+    return { display, expr, keys, press, pressedKey };
   },
   template: `
     <div class="calculator-app">
       <div class="calculator-readout">
         <div :title="expr">{{ expr }}</div>
-        <output :title="display">{{ display }}</output>
+        <output :title="display" :style="{ '--digits': display.length }">{{ display }}</output>
       </div>
       <div class="calculator-keys">
         <button v-for="k in keys" :key="k" @click="press(k)"
           :aria-label="k === 'AC' ? '全部清除' : k === '⌫' ? '退格' : k"
-          :class="{ operator: ['÷','×','−','+','='].includes(k), utility: ['AC','%','⌫'].includes(k) }">
+          :class="{ operator: ['÷','×','−','+','='].includes(k), utility: ['AC','%','⌫'].includes(k), 'is-pressed': pressedKey === k }">
           <MacSymbol v-if="k === '⌫'" name="backspace" :size="24" />
           <template v-else>{{ k }}</template>
         </button>

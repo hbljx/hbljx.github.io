@@ -3,6 +3,7 @@
  */
 import { ref, computed } from '../../vendor/vue.esm-browser.prod.js';
 import { MacSymbol } from '../components/MacSymbol.js';
+import { WeatherSymbol } from '../components/Widgets.js';
 import { confirmAction } from '../components/Dialogs.js';
 import {
   state,
@@ -388,26 +389,17 @@ export const ClockApp = {
 };
 
 export const WeatherApp = {
-  components: { MacSymbol },
+  components: { MacSymbol, WeatherSymbol },
   setup() {
     const cityData = computed(() => state.weather.cities[state.weather.currentCity] || state.weather.cities['厦门']);
+    const night = computed(() => cityData.value.night ?? (state.now.getHours() < 6 || state.now.getHours() >= 18));
 
-    const refreshing = ref('');
-    async function selectCity(name) {
+    function selectCity(name) {
       state.weather.currentCity = name;
-      refreshing.value = name;
-      try {
-        await refreshLiveWeather();
-      } catch {
-        if (state.weather.currentCity === name) {
-          notify('无法刷新气温', '请检查网络连接，稍后重试。', 'warn');
-        }
-      } finally {
-        if (refreshing.value === name) refreshing.value = '';
-      }
+      refreshLiveWeather();
     }
 
-    return { state, cityData, selectCity, refreshing };
+    return { state, cityData, selectCity, night };
   },
   template: `
     <div class="app-split-layout weather-app">
@@ -430,10 +422,11 @@ export const WeatherApp = {
             <div>{{ cityData.condition }} · 最高 {{ cityData.high }}° 最低 {{ cityData.low }}°</div>
           </div>
           <div>
-            <MacSymbol :name="cityData.condition === '晴' ? 'sun' : 'cloud'" :size="40" />
+            <WeatherSymbol width="44" :condition="cityData.condition" :night="night" />
             <div>体感 {{ cityData.feelsLike }}° · {{ cityData.wind }}</div>
-            <button class="apple-btn" :disabled="refreshing === cityData.city" @click="selectCity(cityData.city)">
-              <MacSymbol name="refresh" /> {{ refreshing === cityData.city ? '正在刷新…' : '刷新天气' }}
+            <button class="apple-btn" :disabled="cityData.refreshing" @click="selectCity(cityData.city)" aria-live="polite">
+              <MacSymbol name="refresh" />
+              {{ cityData.refreshing ? '正在刷新…' : cityData.refreshFailed ? '刷新失败，重试' : '刷新天气' }}
             </button>
           </div>
         </div>
@@ -443,18 +436,28 @@ export const WeatherApp = {
           <div class="weather-hours">
             <div v-for="h in cityData.hourly" :key="h.label">
               <span>{{ h.label }}</span>
-              <div>{{ h.icon }}</div>
+              <div role="img" :aria-label="h.icon"><WeatherSymbol :condition="h.icon" /></div>
               <strong>{{ h.temp }}°</strong>
             </div>
           </div>
         </div>
 
         <div class="glass-panel-card">
-          <strong>未来 6 日天气趋势</strong>
+          <strong>6 日天气预报</strong>
           <div v-for="d in cityData.daily" :key="d.label" class="setting-row weather-day">
             <span>{{ d.label }}</span>
-            <span>{{ d.icon }}</span>
+            <span role="img" :aria-label="d.icon"><WeatherSymbol :condition="d.icon" /></span>
             <span>最低 {{ d.low }}° — 最高 {{ d.high }}°</span>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <span>桌面小组件</span>
+          <div class="pill-tabs" role="group" aria-label="桌面小组件预报">
+            <button v-for="(label, mode) in { hourly: '逐小时', daily: '多日' }" :key="mode"
+              :class="{ active: state.weather.forecastMode === mode }"
+              :aria-pressed="state.weather.forecastMode === mode"
+              @click="state.weather.forecastMode = mode">{{ label }}</button>
           </div>
         </div>
       </main>
