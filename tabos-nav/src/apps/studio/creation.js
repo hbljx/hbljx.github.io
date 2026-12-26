@@ -43,6 +43,7 @@ export function useCreation(board, busy, showSettings, showCanvas) {
   const progress = ref('');
   const current = ref([]);
   const profile = computed(() => state.settings.aiProvider ? profileFor(state.settings.aiProvider) : null);
+  const needsKey = computed(() => profile.value?.base && !state.aiSessionKeys.has(profile.value.base));
   const { project, byId, files, selected, add, remember, addAsset, fit } = board;
   let controller;
   function stop() { controller?.abort(); }
@@ -50,7 +51,7 @@ export function useCreation(board, busy, showSettings, showCanvas) {
 
   async function perform(fn) {
     if (busy.value) return;
-    if (!profile.value) { showSettings.value = true; return; }
+    if (!profile.value || needsKey.value) { showSettings.value = true; return; }
     const config = profile.value;
     controller = new AbortController();
     const { signal } = controller;
@@ -74,9 +75,17 @@ export function useCreation(board, busy, showSettings, showCanvas) {
     }
   }
 
-  // Only direct inputs travel to the channel. Never send unrelated board content.
+  // Only connected inputs travel to the channel. Text cards pass through their own inputs.
   function inputs(parents) {
-    const links = parents.map(id => byId.value.get(id));
+    const connected = new Set();
+    function include(id) {
+      const node = byId.value.get(id);
+      if (connected.has(node)) return;
+      if (node.kind === 'text') node.parents.forEach(include);
+      connected.add(node);
+    }
+    parents.forEach(include);
+    const links = [...connected];
     if (links.some(n => n.kind === 'video')) throw new Error('视频可在画布中预览。请选择文字或图片作为输入。');
     const images = links.filter(n => n.kind === 'image');
     if (images.length > 1) throw new Error('一次可使用一张参考图。');
@@ -92,7 +101,7 @@ export function useCreation(board, busy, showSettings, showCanvas) {
     try {
       if (node.kind === 'agent') {
         const result = await api.chat([
-          { role: 'system', content: agents[node.title] || '根据提供的资料和要求完成创作。' },
+          { role: 'system', content: '你的角色是“' + node.title + '”。根据提供的资料和要求完成创作。' },
           { role: 'user', content: instruction }
         ], node.model || undefined, reference);
         signal.throwIfAborted();
@@ -132,8 +141,7 @@ export function useCreation(board, busy, showSettings, showCanvas) {
     visit(target);
     return [...order].filter(node => node.kind !== 'text' && node.prompt);
   }
-  async function execute(api, signal, target) {
-    const steps = plan(target);
+  async function execute(api, signal, target, steps = plan(target)) {
     const completed = new Set();
     while (steps.length > completed.size) {
       const parallel = steps.filter(n => !completed.has(n) && n.parents.every(id => {
@@ -149,7 +157,7 @@ export function useCreation(board, busy, showSettings, showCanvas) {
     }
   }
   async function runFlow(target) {
-    if (!profile.value) { showSettings.value = true; return; }
+    if (!profile.value || needsKey.value) { showSettings.value = true; return; }
     const count = plan(target).length;
     if (!count || !await confirmAction({ title: '运行此流程？',
       message: '将依次更新上游结果和当前卡片，调用 ' + count + ' 次模型。原有图片和视频仍保留在素材库。', confirmLabel: '运行' })) return;
@@ -183,11 +191,13 @@ export function useCreation(board, busy, showSettings, showCanvas) {
         if (reference) throw new Error('协作需要文字创意。可以先通过对话描述图片。');
         if (!profile.value.chat) throw new Error('请先设置对话模型。');
         remember();
+        const start = board.nodes.value.length;
         const target = team(text, parent);
         showCanvas();
         await nextTick();
         fit();
-        await execute(api, signal, target);
+        // Starting a new team uses existing results without re-billing upstream work.
+        await execute(api, signal, target, board.nodes.value.slice(start).filter(n => n.kind === 'agent'));
       } else {
         progress.value = kind === 'image' ? '正在生成图片…' : '正在生成视频…';
         const n = { kind, title: kind === 'image' ? reference ? '参考图编辑' : '生成图片' : '生成视频', parents,
@@ -200,5 +210,5 @@ export function useCreation(board, busy, showSettings, showCanvas) {
       prompt.value = '';
     });
   }
-  return { mode, prompt, imageSize, videoSize, seconds, error, progress, current, profile, submit, stop, runFlow, plan };
+  return { mode, prompt, imageSize, videoSize, seconds, error, progress, current, profile, needsKey, submit, stop, runFlow, plan, team };
 }

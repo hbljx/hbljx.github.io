@@ -19,6 +19,18 @@ export function systemMailUrl({ to, subject, body }) {
   return `mailto:${address}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replace(/\r?\n/g, '\r\n'))}`;
 }
 
+// A compose link prepares a draft. Only the mailbox can confirm delivery.
+export function webmailUrl(method, { to, subject, body }) {
+  const base = {
+    gmailWeb: 'https://mail.google.com/mail/?view=cm&fs=1&',
+    outlook: 'https://outlook.live.com/mail/0/deeplink/compose?'
+  }[method];
+  if (!base) throw new Error('请重新选择发件方式。');
+  const title = method === 'gmailWeb' ? 'su' : 'subject';
+  return base + 'to=' + encodeURIComponent(to) + '&' + title + '=' + encodeURIComponent(subject)
+    + '&body=' + encodeURIComponent(body.replace(/\r?\n/g, '\r\n'));
+}
+
 function base64(text) {
   const bytes = new TextEncoder().encode(text);
   let binary = '';

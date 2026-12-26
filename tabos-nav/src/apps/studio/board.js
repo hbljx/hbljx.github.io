@@ -5,6 +5,7 @@ import { confirmAction } from '../../components/Dialogs.js';
 
 const W = 224, H = 184;
 const key = 'studio_v1';
+const pendingKey = key + ':pending';
 const uid = () => crypto.randomUUID?.() || Date.now() + '-' + Math.random().toString(36).slice(2);
 const blank = title => ({ id: uid(), title, nodes: [], history: [], view: { x: 0, y: 0, zoom: 1 } });
 const copy = value => JSON.parse(JSON.stringify(value));
@@ -36,19 +37,35 @@ export function useBoard(busy) {
   const undo = ref([]), redo = ref([]);
   const files = new Map();
   const sources = shallowReactive({});
-  let timer, closed = false, warned = false;
+  let timer, drag, closed = false, warned = false;
+  let revision = 0, committed = 0;
   function save() {
     clearTimeout(timer);
-    if (loaded.value) kvSet(key, data.value).then(ok => {
+    timer = null;
+    if (!loaded.value) return;
+    const stamp = revision = Math.max(revision + 1, Date.now());
+    kvSet(key, { ...data.value, revision: stamp }).then(ok => {
+      if (ok) committed = Math.max(committed, stamp);
       if (!ok && !warned) {
         warned = true;
         notify('无法保存画布', '请检查浏览器存储空间。', 'warn');
       }
     });
   }
-  watch(data, () => {
+  // Navigation can cancel even an in-flight IndexedDB transaction. Keep just
+  // the pending metadata for this tab until the browser can reopen the board.
+  function suspend() {
+    if (timer) save();
+    if (committed === revision) return;
+    try { sessionStorage.setItem(pendingKey, JSON.stringify({ ...data.value, revision })); } catch {}
+  }
+  // Commit edits immediately. Only coalesce the high-frequency gesture updates.
+  let changingView = false;
+  watch(data, (next, previous) => {
+    if (next !== previous) return; // Initial load from storage.
     clearTimeout(timer);
-    timer = setTimeout(save, 180);
+    if (drag?.moved || changingView) timer = setTimeout(save, 150);
+    else save();
   }, { deep: true });
 
   function cache(asset, file) {
@@ -59,20 +76,27 @@ export function useBoard(busy) {
     } else if (asset.url) sources[asset.id] = asset.url;
   }
   onMounted(async () => {
-    const saved = await kvGet(key);
+    let saved = await kvGet(key);
     if (closed) return;
+    committed = revision = saved?.revision || 0;
+    try {
+      const pending = JSON.parse(sessionStorage.getItem(pendingKey));
+      if (pending?.revision > (saved?.revision || 0)) saved = pending;
+      sessionStorage.removeItem(pendingKey);
+    } catch {}
     if (saved?.projects?.length) data.value = saved;
     loaded.value = true;
-    window.addEventListener('pagehide', save);
-    for (const asset of data.value.assets) {
+    if (saved?.revision > committed) save();
+    window.addEventListener('pagehide', suspend);
+    for (const asset of [...data.value.assets]) {
       if (closed) break;
       cache(asset, asset.url ? null : await kvGet('studio-file:' + asset.id));
     }
   });
   onBeforeUnmount(() => {
     closed = true;
-    window.removeEventListener('pagehide', save);
-    save();
+    window.removeEventListener('pagehide', suspend);
+    suspend();
     for (const id of files.keys()) URL.revokeObjectURL(sources[id]);
   });
 
@@ -145,10 +169,14 @@ export function useBoard(busy) {
       y: parent ? parent.y : -v.y / v.zoom - H / 2,
       parents, ...fields
     };
-    while (nodes.value.some(n => Math.abs(n.x - node.x) < W + 16 && Math.abs(n.y - node.y) < H + 16)) node.y += H + 36;
+    while (nodes.value.some(n => Math.abs(n.x - node.x) < W + 16 && Math.abs(n.y - node.y) < H + 16)) {
+      if (!parent && autoCenter && stage.value?.clientWidth > 560) node.x += W + 68;
+      else node.y += H + 36;
+    }
     nodes.value.push(node);
     selection.value = node.id;
-    if (autoCenter) center(node);
+    if (autoCenter && stage.value && nodes.value.length > 1 && nodes.value.length <= 4) fit();
+    else if (autoCenter) center(node);
     return selected.value;
   }
   function remove(node) {
@@ -180,6 +208,10 @@ export function useBoard(busy) {
       else n.parents.push(from);
     }
     selection.value = n?.id || '';
+    if (!from && n && view.value.zoom < .55) {
+      view.value.zoom = 1;
+      center(n);
+    }
   }
   const lines = computed(() => nodes.value.flatMap(n => n.parents.map(id => {
     const start = byId.value.get(id);
@@ -189,14 +221,16 @@ export function useBoard(busy) {
       path: `M${x} ${y} C${x+bend} ${y} ${n.x-bend} ${end} ${n.x} ${end}` };
   })));
   function fit() {
-    if (!nodes.value.length) return Object.assign(view.value, blank('').view);
+    if (!stage.value) return;
+    if (!nodes.value.length) return Object.assign(view.value, { x: 0, y: 0, zoom: 1 });
     const x = Math.min(...nodes.value.map(n => n.x)), y = Math.min(...nodes.value.map(n => n.y));
     const width = Math.max(...nodes.value.map(n => n.x)) + W - x;
     const height = Math.max(...nodes.value.map(n => n.y)) + H - y;
-    const zoom = Math.max(.12, Math.min(1, (stage.value.clientWidth - 62) / width, (stage.value.clientHeight - 135) / height));
-    Object.assign(view.value, { zoom, x: -(x + width / 2) * zoom, y: -(y + height / 2) * zoom });
+    const zoom = Math.max(.12, Math.min(1, (stage.value.clientWidth - 38) / width, (stage.value.clientHeight - 72) / height));
+    Object.assign(view.value, { zoom, x: -(x + width / 2) * zoom, y: -(y + height / 2) * zoom - 18 });
   }
   function scale(factor, point) {
+    changingView = true;
     const v = view.value;
     const rect = stage.value.getBoundingClientRect();
     const dx = point ? point.clientX - rect.left - rect.width / 2 : 0;
@@ -205,13 +239,13 @@ export function useBoard(busy) {
     v.x = dx - (dx - v.x) * zoom / v.zoom;
     v.y = dy - (dy - v.y) * zoom / v.zoom;
     v.zoom = zoom;
+    queueMicrotask(() => { changingView = false; });
   }
   const touches = new Map();
   const distance = () => {
     const [a, b] = touches.values();
     return Math.max(1, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY));
   };
-  let drag;
   function start(e, node) {
     if (e.button !== 0 || e.target.closest('button, input, video, a')) return;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -245,6 +279,7 @@ export function useBoard(busy) {
   function end(e) {
     if (!touches.delete(e.pointerId)) return;
     if (drag && !drag.moved && e.type === 'pointerup') choose(drag.node);
+    if (drag?.moved) save();
     drag = null;
   }
   return { data, project, switchProject, addProject, removeProject, addAsset, removeAsset, files, sources,

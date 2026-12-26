@@ -1,5 +1,11 @@
 // Monochrome controls inherit the foreground color, including in selected rows.
 const symbols = {
+  connection: 'M9 8l2-2a4.95 4.95 0 0 1 7 7l-2 2M15 16l-2 2a4.95 4.95 0 0 1-7-7l2-2m1 6 6-6',
+  undo: 'M9 5l-6 5 6 5M4 10h10a6 6 0 0 1 6 6v2',
+  redo: 'M15 5l6 5-6 5m5-5H10a6 6 0 0 0-6 6v2',
+  minus: 'M5 12h14',
+  send: 'M12 20V4m-7 7 7-7 7 7',
+  canvas: 'M5 3h7q2 0 2 2v7q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM17 10h2q2 0 2 2v7q0 2-2 2h-7q-2 0-2-2v-2',
   home: 'M2.3 10.8 12 2.5l9.7 8.3M5 8.7v11.6h5v-6h4v6h5V8.7',
   chip: 'M7 5h10q2 0 2 2v10q0 2-2 2H7q-2 0-2-2V7q0-2 2-2ZM9 9h6v6H9ZM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3',
   globe: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2c-5.7 5.4-5.7 14.6 0 20 5.7-5.4 5.7-14.6 0-20Z',

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sendMail, systemMailUrl, validateDraft } from '../../tabos-nav/src/apps/mailDelivery.js';
+import { sendMail, systemMailUrl, webmailUrl, validateDraft } from '../../tabos-nav/src/apps/mailDelivery.js';
 
 const account = { token: 'mock', email: 'sender@example.org' };
 const draft = {
@@ -17,6 +17,16 @@ test('system handoff encodes every field, including query delimiters', () => {
   assert.equal(url.searchParams.get('body'), draft.body.replace('\n', '\r\n'));
   assert.throws(() => validateDraft({ ...draft, to: 'a@example.com,b@example.com' }));
   assert.throws(() => validateDraft({ ...draft, subject: 'hello\r\nBcc: other@example.com' }));
+});
+
+test('webmail handoff preserves the recipient and UTF-8 text', () => {
+  for (const method of ['gmailWeb', 'outlook']) {
+    const url = new URL(webmailUrl(method, draft));
+    assert.equal(url.origin, method === 'outlook' ? 'https://outlook.live.com' : 'https://mail.google.com');
+    assert.equal(url.searchParams.get('to'), draft.to);
+    assert.equal(url.searchParams.get(method === 'outlook' ? 'subject' : 'su'), draft.subject);
+    assert.equal(url.searchParams.get('body'), draft.body.replace('\n', '\r\n'));
+  }
 });
 
 test('Gmail sends UTF-8 MIME directly to the authenticated mailbox', async t => {

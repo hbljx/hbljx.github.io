@@ -80,6 +80,17 @@ export function formatLiteLunar(date) {
     } catch {}
   }
 
+  // GB/T 33661-2017 (Purple Mountain Observatory): 2027 Spring Festival new moon falls at
+  // 2027-02-06 23:56 CST (UTC+8), making 2027-02-06..2027-03-07 正月初一..正月三十 (丁未羊年).
+  const cny2027Start = 20855; // Date.UTC(2027, 1, 6) / 86400000
+  if (utcDays >= cny2027Start && utcDays < cny2027Start + 30) {
+    monthCn = '正';
+    dayNum = utcDays - cny2027Start + 1;
+    dayCn = LUNAR_DAYS[dayNum];
+    yearGanZhi = '丁未';
+    shengXiao = '羊';
+  }
+
   const info = {
     monthCn,
     dayCn,

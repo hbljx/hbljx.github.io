@@ -2,9 +2,13 @@
 
 打开“邮箱”，选择“写邮件”。每次可以给一位收件人发送一封纯文本邮件。只有发件服务器受理后，此浏览器才会在“已发送”中保存副本。收件箱与文件夹保存在本地，不会从邮箱服务商同步。发件服务器受理后仍可能退信，请在自己的邮箱查看结果。
 
-## 系统邮件
+## 直接使用 GitHub Pages
 
-可直接使用已设置的默认邮件 App。填写收件人、主题和正文后，点按“继续”，在邮件 App 中核对并发送。浏览器无法读取外部 App 的发送结果，所以不会在这里添加副本。部分系统会截断较长的邮件，可改用下方两种发件方式。
+填写收件人、主题和正文，点按“打开邮箱”，在默认邮件 App 中核对并发送。已经在浏览器登录 Gmail 或 Outlook 的用户可在“发件方式”中选择相应网页版，网页会在新标签页中打开写信窗口。浏览器会记住上一次使用的快捷方式。
+
+以上三种方式无需安装助手、设置服务器或填写密钥。浏览器无法读取外部邮箱的发送结果，所以不会在这里添加副本。网页版会在网址中传递正文，可能留下浏览历史。敏感内容请在邮箱内填写。部分客户端可能截断长文或在登录时丢失内容，原稿仍留在打开的写信窗口内，可点按“复制正文”等按钮。
+
+以下两种方式可选，适用于需要在此窗口直接发送的用户。
 
 ## QQ 邮箱和网易 163 邮箱
 
@@ -23,7 +27,7 @@
 1. 在 [Google Cloud](https://console.cloud.google.com/apis/library/gmail.googleapis.com) 选择项目并启用 Gmail API。
 2. [配置 OAuth 应用](https://developers.google.com/identity/oauth2/web/guides/get-google-api-clientid?hl=zh-cn)，设置应用名称、受众和数据访问权限。若应用处于测试阶段，将登录邮箱加入测试用户。面向公众发布时请按 Google 的要求完成验证。
 3. 在[客户端设置](https://console.cloud.google.com/auth/clients)中创建“Web 应用”。将写信窗口“如何设置 Gmail？”中显示的来源加入“已获授权的 JavaScript 来源”，包括协议、域名和端口，不含路径。
-4. 在“写邮件”中选择“Gmail”，输入以 `.apps.googleusercontent.com` 结尾的客户端 ID，点按“登录 Gmail”。请勿输入客户端密钥或 Google 密码。在 Google 的登录窗口中选择帐户，允许查看邮箱地址和发送邮件。
+4. 站点维护者可将公开的 Web 客户端 ID 填入 `home.config.js` 的 `gmailClientId` 并重新构建。访客在“发件方式”中选“登录 Gmail”即可授权。留空时也可在页面填写自己的客户端 ID。请勿输入客户端密钥或 Google 密码。在 Google 的登录窗口中选择帐户，允许查看邮箱地址和发送邮件。
 5. 核对发件地址后点按“发送”。本机仅保留公开的客户端 ID，访问令牌只在邮箱窗口中使用。令牌过期请重新登录。关闭窗口会清除本站的登录状态，若要撤销对应用的授权，可前往 [Google 帐户](https://myaccount.google.com/connections)。
 
 网页按需加载 [Google Identity Services](https://developers.google.com/identity/oauth2/web/guides/use-token-model?hl=zh-cn)，使用 `userinfo.email` 和 `gmail.send`，通过 [Gmail API](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/send?hl=zh-cn) 发送。需要能访问 Google 服务，并允许登录弹窗。

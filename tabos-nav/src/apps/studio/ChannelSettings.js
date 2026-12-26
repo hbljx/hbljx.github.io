@@ -44,6 +44,8 @@ export const ChannelSettings = {
       const profile = config.value;
       try { profile.base = baseURL(profile.base); }
       catch (e) { message.value = e.message; return; }
+      const previous = state.settings.aiChannels[profile.provider]?.base;
+      if (previous && previous !== profile.base) state.aiSessionKeys.delete(previous);
       state.settings.aiChannels[profile.provider] = profile;
       state.settings.aiProvider = profile.provider;
       state.aiSessionKeys.set(profile.base, key.value.trim());

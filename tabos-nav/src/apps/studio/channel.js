@@ -118,12 +118,13 @@ export function channel(profile, key, signal) {
     for (;;) {
       if (['failed', 'cancelled', 'canceled', 'expired', 'error'].includes(task.status) ||
           task.video?.respect_moderation === false || task.error) throw new Error('视频生成未完成，请在服务商处查看任务。');
-      if (mode === 'grok' && task.status === 'done' && task.video?.respect_moderation !== true) {
+      const waiting = (mode === 'grok' && !task.status) || ['queued', 'in_progress', 'pending', 'running'].includes(task.status);
+      if (mode === 'grok' && !waiting && (task.status !== 'done' || task.video?.respect_moderation !== true)) {
         throw new Error('渠道未确认视频可用。');
       }
       const url = task.video?.url || task.video_url || task.url || task.content_url || task.output?.url ||
         task.result_url || task.content?.video_url || task.content?.url;
-      if (url) {
+      if (url && !waiting) {
         if (id && new URL(url, base).href === base + path + '/content') return request(path + '/content', null, true);
         return resolveMedia(url, kind);
       }

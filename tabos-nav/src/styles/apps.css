@@ -585,6 +585,14 @@ html[data-theme="light"] .widget-calendar {
   color: var(--calendar-work-fg);
   background: var(--calendar-work-bg);
 }
+.wcal-grid > span[aria-current][data-badge]::after {
+  top: -2px;
+  right: -1px;
+  z-index: 1;
+  color: var(--action-red);
+  background: #ffffff;
+  box-shadow: 0 1px 2.5px rgba(0, 0, 0, 0.25);
+}
 .wcal-label { font-size: .83em; font-weight: 600; }
 .wcal-grid span[aria-current] {
   color: white;

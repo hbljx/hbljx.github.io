@@ -170,7 +170,7 @@
 
 /* Mail */
 .mail-compose { margin: 0; gap: 8px; }
-.mail-compose-header, .mail-provider, .mail-account, .mail-login {
+.mail-compose-header, .mail-account, .mail-login {
   display: grid;
   align-items: center;
   gap: 8px;
@@ -190,27 +190,9 @@
 }
 .mail-text-btn { min-height: 32px; }
 .mail-text-btn:active { opacity: .55; }
-.mail-provider {
-  width: min(100%, 360px);
-  justify-self: center;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  background: var(--surface-input);
-  border-radius: 999px;
-  padding: 3px;
-  gap: 2px;
-}
-.mail-provider button {
-  border-radius: 999px;
-  font-size: 13px;
-  min-height: 29px;
-  transition: background .16s, box-shadow .16s;
-}
-.mail-provider button[aria-pressed=true] {
-  background: var(--control-raised);
-  box-shadow: var(--control-shadow);
-  font-weight: 600;
-}
-.mail-provider button[aria-pressed=false]:hover { background: var(--surface-card-hover); }
+.mail-copy { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.mail-compose select.apple-input { color: var(--accent-blue); cursor: pointer; }
+.mail-compose select option { color: var(--text-primary); background: var(--surface-window-solid); }
 .mail-login { margin-top: 5px; }
 .mail-login details { grid-column: 1 / -1; }
 .mail-login p { margin-top: 5px; }
@@ -304,7 +286,7 @@
   font-size: 14px;
 }
 @container split-window (max-width: 560px) {
-  .mail-provider button, .mail-compose-header .apple-btn, .mail-text-btn { min-height: 36px; }
+  .mail-compose-header .apple-btn, .mail-text-btn { min-height: 36px; }
   .mail-compose-header .apple-btn { padding-inline: 9px; }
   .mail-compose label .apple-input, .mail-compose textarea.apple-input, .mail-login .apple-input { font-size: 16px; }
   .mail-compose textarea.apple-input { height: 148px; }
