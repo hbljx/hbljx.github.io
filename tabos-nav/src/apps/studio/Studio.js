@@ -7,6 +7,7 @@ import { useCreation, modes, examples } from './creation.js';
 import { ChannelSettings } from './ChannelSettings.js';
 import { StudioEditor, useStudioEditor } from './StudioEditor.js';
 import { StudioCanvas } from './StudioCanvas.js';
+import { ImageSettingsPopover } from './ImageSettingsPopover.js';
 
 const tabs = { chat: ['chat','对话'], canvas: ['canvas','无限画布'], prompts: ['book','提示词库'], assets: ['photos','素材库'] };
 const builtin = examples.map(([title, mode, prompt]) => ({ title, mode, prompt, builtin: true }));
@@ -14,7 +15,7 @@ const modeIcons = { chat: 'chat', image: 'photos', video: 'play', team: 'sparkle
 
 export default {
   name: 'StudioApp',
-  components: { MacSymbol, MacDialog, ChannelSettings, StudioCanvas, StudioEditor },
+  components: { MacSymbol, MacDialog, ChannelSettings, StudioCanvas, StudioEditor, ImageSettingsPopover },
   setup() {
     const busy = ref(false), showSettings = ref(false), tab = ref('chat');
     const fileInput = ref(null), thread = ref(null), query = ref(''), preview = ref(null);
@@ -208,9 +209,7 @@ export default {
                 <button class="studio-truncate" title="查看卡片" @click="preview=selected">{{ selected.title }}</button>
                 <button title="取消引用" @click="choose(null)"><MacSymbol name="close" :size="14"/></button>
               </div>
-              <select v-if="mode==='image'" class="apple-input" v-model="imageSize" aria-label="图片尺寸">
-                <option value="1024x1024">正方形</option><option value="1536x1024">横向 3:2</option><option value="1024x1536">纵向 2:3</option>
-              </select>
+              <ImageSettingsPopover v-if="mode==='image'" :settings="imageSettings" :disabled="busy" />
               <template v-if="mode==='video'">
                 <select class="apple-input" v-model="videoSize" aria-label="视频画幅"><option value="1280x720">横屏</option><option value="720x1280">竖屏</option></select>
                 <select class="apple-input" v-model="seconds" aria-label="视频时长"><option value="4">4 秒</option><option value="8">8 秒</option><option value="12">12 秒</option></select>

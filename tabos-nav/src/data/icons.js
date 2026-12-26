@@ -401,7 +401,7 @@ export function resolveIconSvg(item) {
     return makeBrandIcon('App', '#3b82f6', '#1d4ed8', '');
   }
   const calStamp = item.iconKey === 'calendar' ? calendarDay.value : '';
-  const sig = `${item.customSvg || ''}|${item.iconKey || ''}|${item.siteIcon ?? ''}|${item.iconUrl || ''}|${item.iconPending ? 1 : 0}|${item.iconFallback || ''}|${item.url || ''}|${item.title || ''}|${item.glyph || ''}|${item.color1 || ''}|${item.color2 || ''}|${calStamp}`;
+  const sig = `${item.customSvg || ''}|${item.iconKey || ''}|${item.siteIcon ?? ''}|${item.iconUrl || ''}|${item.iconPending ? 1 : 0}|${item.forceTextIcon ? 1 : 0}|${item.iconFallback || ''}|${item.url || ''}|${item.title || ''}|${item.glyph || ''}|${item.color1 || ''}|${item.color2 || ''}|${calStamp}`;
   const cached = iconRenderCache.get(item);
   if (cached && cached.sig === sig) return cached.html;
 
@@ -412,7 +412,7 @@ export function resolveIconSvg(item) {
 
 function computeIconSvg(item) {
   if (item.customSvg) return item.customSvg;
-  const storeIcon = !item.siteIcon && !item.glyph && STORE_ICONS.get(item.url);
+  const storeIcon = !item.siteIcon && !item.glyph && !item.forceTextIcon && STORE_ICONS.get(item.url);
   if (storeIcon) {
     return `<img class="store-site-icon" src="../navigation/icons/${storeIcon}" alt="" decoding="async" draggable="false" />`;
   }
@@ -424,20 +424,19 @@ function computeIconSvg(item) {
     item.glyph || ''
   );
 
-  if (!item.glyph && item.iconUrl) {
+  if (!item.glyph && !item.forceTextIcon && item.iconUrl) {
     const isSvg = /\.svg(\?|$)/i.test(item.iconUrl);
     const cls = isSvg ? 'site-icon is-svg' : 'site-icon is-resolved';
-    return `<span class="${cls}">${fallback}<img src="${escapeXml(item.iconUrl)}" alt="" decoding="async" loading="lazy" draggable="false" hidden onload="this.hidden=false" onerror="this.remove()" /></span>`;
+    return `<span class="${cls}">${fallback}<img src="${escapeXml(item.iconUrl)}" alt="" decoding="async" draggable="false" hidden onload="this.hidden=false" onerror="this.remove()" /></span>`;
   }
 
   if (item.siteIcon !== undefined || (item.kind === 'link' && item.url && !item.iconKey && !item.glyph)) {
     const path = localSiteIcon(item.siteIcon);
     if (path) {
       const cls = path.endsWith('.svg') ? 'site-icon is-svg' : 'site-icon';
-      // Keep the fallback visible until the white-backed image has loaded.
-      return `<span class="${cls}">${fallback}<img src="../${escapeXml(path)}" alt="" decoding="async" loading="lazy" draggable="false" hidden onload="this.hidden=false" /></span>`;
+      return `<span class="${cls}"><img src="../${escapeXml(path)}" alt="" decoding="async" draggable="false" /></span>`;
     }
-    if (item.iconPending || item.iconFallback === 'text') {
+    if (item.iconPending || item.forceTextIcon) {
       return fallback;
     }
     if (item.url) {
@@ -445,7 +444,7 @@ function computeIconSvg(item) {
         const host = new URL(item.url).hostname;
         if (host && host !== 'localhost' && !/^\d{1,3}(\.\d{1,3}){3}$/.test(host)) {
           const onlineSrc = `https://favicon.im/${encodeURIComponent(host)}?larger=true`;
-          return `<span class="site-icon is-remote">${fallback}<img src="${escapeXml(onlineSrc)}" alt="" decoding="async" loading="lazy" draggable="false" hidden onload="this.hidden=false" onerror="this.remove()" /></span>`;
+          return `<span class="site-icon is-remote">${fallback}<img src="${escapeXml(onlineSrc)}" alt="" decoding="async" draggable="false" hidden onload="this.hidden=false" onerror="this.remove()" /></span>`;
         }
       } catch {}
     }

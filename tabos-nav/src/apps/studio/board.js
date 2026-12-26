@@ -2,6 +2,7 @@ import { ref, computed, onBeforeUnmount, onMounted, watch, shallowReactive } fro
 import { openTabOSDB, kvGet, kvSet } from '../../store/db.js';
 import { notify } from '../../store/state.js';
 import { confirmAction } from '../../components/Dialogs.js';
+import { defaultImageSettings } from './imageSettings.js';
 
 const W = 224, H = 184;
 const key = 'studio_v1';
@@ -24,7 +25,7 @@ async function storeFile(id, file) {
 }
 
 export function useBoard(busy) {
-  const data = ref({ projects: [blank('我的画布')], active: '', assets: [], prompts: [] });
+  const data = ref({ projects: [blank('我的画布')], active: '', assets: [], prompts: [], imageSettings: defaultImageSettings() });
   const loaded = ref(false);
   const project = computed(() => data.value.projects.find(p => p.id === data.value.active) || data.value.projects[0]);
   const view = computed(() => project.value.view);
@@ -84,7 +85,9 @@ export function useBoard(busy) {
       if (pending?.revision > (saved?.revision || 0)) saved = pending;
       sessionStorage.removeItem(pendingKey);
     } catch {}
-    if (saved?.projects?.length) data.value = saved;
+    if (saved?.projects?.length) {
+      data.value = { ...saved, imageSettings: { ...defaultImageSettings(), ...saved.imageSettings } };
+    }
     loaded.value = true;
     if (saved?.revision > committed) save();
     window.addEventListener('pagehide', suspend);

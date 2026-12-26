@@ -1,5 +1,7 @@
 // Only the explicitly configured API receives a bearer token. Media links in a
 // model response may point to another origin and are fetched without credentials.
+import { IMAGE_QUALITY_OPTIONS, resolveImageRequestParams } from './imageSettings.js';
+
 export const presets = {
   OpenAI: { base: 'https://api.openai.com/v1', chat: 'gpt-4o-mini', image: 'gpt-image-1', video: 'sora-2' },
   chatgpt2api: { chat: 'auto', image: 'gpt-image-2' },
@@ -79,32 +81,79 @@ export function channel(profile, key, signal) {
     return text.trim();
   }
 
-  async function media(kind, prompt, { size, seconds, reference, onProgress }) {
-    const video = kind === 'video';
-    const model = video ? profile.video : reference && profile.edit || profile.image;
-    if (!model) throw new Error('请先设置' + (video ? '视频' : '图片') + '模型。');
-    const mode = video ? profile.videoMode : profile.imageMode;
-    if (mode === 'chat') {
-      const [w, h] = size.split('x').map(Number);
-      const ratio = w === h ? '1:1' : w > h ? video ? '16:9' : '3:2' : video ? '9:16' : '2:3';
-      const description = prompt + '\n画幅 ' + ratio + (video ? '，时长 ' + seconds + ' 秒' : '');
-      const content = await chat([{ role: 'user', content: description }], model, reference);
-      const link = content.match(/(?:src=["']|]\()([^"'\s)]+)/i)?.[1] ||
-        content.match(/(?:https?:\/\/|data:(?:image|video)\/)[^"'\s)<>]+/i)?.[0];
-      return resolveMedia(link, kind);
+  function extractChatMediaLink(content) {
+    return content.match(/(?:src=["']|]\()([^"'\s)]+)/i)?.[1] ||
+      content.match(/(?:https?:\/\/|data:(?:image|video)\/)[^"'\s)<>]+/i)?.[0];
+  }
+
+  async function images(prompt, { size = '1024x1024', imageScale, quality, background, count = 1, reference } = {}) {
+    const model = reference && profile.edit || profile.image;
+    if (!model) throw new Error('请先设置图片模型。');
+    const n = Math.max(1, Math.min(6, Math.floor(Math.abs(Number(count)) || 1)));
+    const validQuality = ['low', 'medium', 'high', 'xhigh', 'max'].includes(quality) ? quality : undefined;
+    const transparent = background === 'transparent';
+    const { size: pixelSize, ratio, resolution, resolvedSize } = resolveImageRequestParams(size, imageScale);
+
+    if (profile.imageMode === 'chat') {
+      const specs = [];
+      if (ratio) specs.push('画幅 ' + ratio);
+      else if (pixelSize) specs.push('尺寸 ' + pixelSize);
+      if (imageScale && resolution) specs.push('分辨率 ' + resolution);
+      if (validQuality) {
+        const qLabel = IMAGE_QUALITY_OPTIONS.find(o => o.value === validQuality)?.label || validQuality;
+        specs.push('质量 ' + qLabel);
+      }
+      if (transparent) specs.push('透明背景');
+      const description = specs.length ? `${prompt}\n${specs.join('，')}` : prompt;
+      return Promise.all(Array.from({ length: n }, async () => {
+        const content = await chat([{ role: 'user', content: description }], model, reference);
+        return resolveMedia(extractChatMediaLink(content), 'image');
+      }));
     }
 
-    if (!video && !reference) {
-      const data = await request('/images/generations', { model, prompt, n: 1, size });
-      return resolveMedia(data.data?.[0] || data, kind);
+    let data;
+    if (!reference) {
+      const payload = { model, prompt, n, size: resolvedSize };
+      if (validQuality) payload.quality = validQuality;
+      if (transparent) payload.background = 'transparent';
+      data = await request('/images/generations', payload);
+    } else {
+      const form = new FormData();
+      form.append('model', model);
+      form.append('prompt', prompt);
+      form.append('size', resolvedSize);
+      if (n > 1) form.append('n', String(n));
+      if (validQuality) form.append('quality', validQuality);
+      if (transparent) form.append('background', 'transparent');
+      form.append('image', reference, 'reference.' + (reference.type.split('/')[1] || 'png'));
+      data = await request('/images/edits', form);
     }
+    const entries = Array.isArray(data.data) ? data.data
+      : Array.isArray(data.images) ? data.images
+      : Array.isArray(data.results) ? data.results
+      : [data];
+    if (!entries.length) throw new Error('没有收到可用的图片。');
+    return Promise.all(entries.slice(0, n).map(entry => resolveMedia(entry, 'image')));
+  }
+
+  async function media(kind, prompt, options = {}) {
+    if (kind === 'image') return (await images(prompt, { ...options, count: 1 }))[0];
+    const { size, seconds, reference, onProgress } = options;
+    const video = kind === 'video';
+    const model = profile.video;
+    if (!model) throw new Error('请先设置视频模型。');
+    const mode = profile.videoMode;
+    if (mode === 'chat') {
+      const [w, h] = size.split('x').map(Number);
+      const ratio = w === h ? '1:1' : w > h ? '16:9' : '9:16';
+      const description = prompt + '\n画幅 ' + ratio + '，时长 ' + seconds + ' 秒';
+      const content = await chat([{ role: 'user', content: description }], model, reference);
+      return resolveMedia(extractChatMediaLink(content), kind);
+    }
+
     const form = new FormData();
     for (const [field, value] of Object.entries({ model, prompt, size })) form.append(field, value);
-    if (reference) form.append(video ? 'input_reference' : 'image', reference, 'reference.' + reference.type.split('/')[1]);
-    if (!video) {
-      const data = await request('/images/edits', form);
-      return resolveMedia(data.data?.[0] || data, kind);
-    }
+    if (reference) form.append('input_reference', reference, 'reference.' + reference.type.split('/')[1]);
     form.append('seconds', String(seconds));
     const result = mode === 'grok'
       ? await request('/videos/generations', {
@@ -158,7 +207,7 @@ export function channel(profile, key, signal) {
   }
 
   return {
-    chat, media,
+    chat, media, images,
     async models() {
       const list = (await request('/models')).data;
       if (!Array.isArray(list)) throw new Error('服务未提供模型列表，请手动填写。');

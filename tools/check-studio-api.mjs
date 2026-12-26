@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { baseURL, channel, newProfile } from '../tabos-nav/src/apps/studio/channel.js';
+import { alignDimension, computeMediaSize, inferMediaRatio, inferMediaScale, resolveImageRequestParams } from '../tabos-nav/src/apps/studio/imageSettings.js';
 
 const base = 'https://studio.example/api/v1';
 const cdn = 'https://media.example/';
@@ -188,4 +189,35 @@ test('aborting during the poll delay stops all further requests', async t => {
   const onProgress = () => queueMicrotask(() => controller.abort());
   await assert.rejects(api.media('video', prompt, { ...video, onProgress }), { name: 'AbortError' });
   assert.equal(calls.length, 1);
+});
+
+test('image settings presets, 16-multiple alignment, quality, transparent background and multi-image generation', async t => {
+  assert.equal(computeMediaSize('2k', '16:9'), '2048x1152');
+  assert.equal(computeMediaSize('4k', '9:21'), '1648x3840');
+  assert.equal(computeMediaSize('auto', '21:9'), '21:9');
+  assert.equal(computeMediaSize('1k', 'auto'), 'auto');
+  assert.equal(inferMediaScale('2048x1152'), '2k');
+  assert.equal(inferMediaRatio('1648x3840'), '9:21');
+  assert.equal(alignDimension(1001, true), 1008);
+  assert.equal(alignDimension(1001, false), 1001);
+  assert.deepEqual(resolveImageRequestParams('16:9', 'auto'), {
+    size: undefined, ratio: '16:9', resolution: undefined, resolvedSize: '16:9'
+  });
+  assert.deepEqual(resolveImageRequestParams('auto', '4k'), {
+    size: undefined, ratio: undefined, resolution: '4K', resolvedSize: '4K'
+  });
+
+  const { api, calls, profile } = fixture(t, 'OpenAI', [
+    ['/images/generations', { data: [{ b64_json: 'cmVm' }, { b64_json: 'cmVm' }, { b64_json: 'cmVm' }] }],
+    [refURL, new Response(reference)],
+    [refURL, new Response(reference)],
+    [refURL, new Response(reference)]
+  ]);
+  const batch = await api.images(prompt, {
+    size: '2048x1152', imageScale: '2k', quality: 'xhigh', background: 'transparent', count: 3
+  });
+  assert.equal(batch.length, 3);
+  assert.deepEqual(calls[0], {
+    model: profile.image, prompt, n: 3, size: '2048x1152', quality: 'xhigh', background: 'transparent'
+  });
 });

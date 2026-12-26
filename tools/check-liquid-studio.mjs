@@ -133,10 +133,35 @@ try {
     assert.equal(chat[0].model, models[0]);
     await app.locator('.chat-message:not(.outgoing)').getByText('添加到画布').click();
     await mode('图片');
-    await app.getByLabel('图片尺寸').selectOption('1536x1024');
+    await app.getByRole('button', { name: '图像设置' }).click();
+    const imgPanel = app.getByRole('dialog', { name: '图像设置' });
+    await imgPanel.waitFor();
+    assert.deepEqual(await imgPanel.getByRole('group', { name: '质量' }).locator('button').allTextContents(),
+      ['自动', '低', '中', '高', '极高', '最高']);
+    assert.deepEqual(await imgPanel.getByRole('group', { name: '分辨率' }).locator('button').allTextContents(),
+      ['1K', '2K', '4K', '自动']);
+    assert.deepEqual(await imgPanel.getByRole('group', { name: '宽高比' }).locator('button').evaluateAll(btns =>
+      btns.map(b => b.textContent.trim())), ['1:1', '2:3', '3:2', '4:3', '3:4', '16:9', '9:16', '21:9', '9:21', '自动']);
+    assert.deepEqual(await imgPanel.getByRole('group', { name: '生成张数' }).locator('button').allTextContents(),
+      ['1 张', '2 张', '3 张', '4 张', '5 张', '6 张']);
+    await button(imgPanel.getByRole('group', { name: '质量' }), '高').click();
+    await button(imgPanel.getByRole('group', { name: '分辨率' }), '2K').click();
+    await button(imgPanel.getByRole('group', { name: '宽高比' }), '16:9').click();
+    assert.equal(await imgPanel.getByLabel('宽度 W').inputValue(), '2048');
+    assert.equal(await imgPanel.getByLabel('高度 H').inputValue(), '1152');
+    await imgPanel.getByLabel('宽度 W').fill('1530');
+    await imgPanel.getByLabel('宽度 W').blur();
+    assert.equal(await imgPanel.getByLabel('宽度 W').inputValue(), '1536');
+    await button(imgPanel.getByRole('group', { name: '分辨率' }), '1K').click();
+    await button(imgPanel.getByRole('group', { name: '宽高比' }), '3:2').click();
+    await imgPanel.getByRole('switch', { name: '透明背景' }).click();
+    await imgPanel.getByRole('button', { name: '关闭图像设置' }).click();
     await submit('柔和光线');
     await app.locator('.studio-node.selected img').waitFor();
-    assert.deepEqual(imageRequest, { model: models[1], prompt: '以金色星星为主体\n\n柔和光线', n: 1, size: '1536x1024' });
+    assert.deepEqual(imageRequest, {
+      model: models[1], prompt: '以金色星星为主体\n\n柔和光线', n: 1,
+      size: '1536x1024', quality: 'high', background: 'transparent'
+    });
     await submit('调整背景');
     await app.locator('.studio-node[aria-label="参考图编辑"] img').waitFor();
     assert(editRequest.includes(png));

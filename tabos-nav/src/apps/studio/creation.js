@@ -3,6 +3,7 @@ import { state, openApp } from '../../store/state.js';
 import { confirmAction } from '../../components/Dialogs.js';
 import { channel } from './channel.js';
 import { profileFor } from './ChannelSettings.js';
+import { defaultImageSettings } from './imageSettings.js';
 
 export const modes = { chat: '对话', image: '图片', video: '视频', team: '协作' };
 export const agents = {
@@ -36,7 +37,14 @@ function localReply(text) {
 export function useCreation(board, busy, showSettings, showCanvas) {
   const mode = ref('chat');
   const prompt = ref('');
-  const imageSize = ref('1024x1024');
+  const imageSettings = computed(() => {
+    if (!board.data.value.imageSettings) board.data.value.imageSettings = defaultImageSettings();
+    return board.data.value.imageSettings;
+  });
+  const imageSize = computed({
+    get: () => imageSettings.value.size,
+    set: value => { imageSettings.value.size = value; }
+  });
   const videoSize = ref('1280x720');
   const seconds = ref('4');
   const error = ref('');
@@ -108,7 +116,12 @@ export function useCreation(board, busy, showSettings, showCanvas) {
         node.text = result;
       } else {
         const file = await api.media(node.kind, instruction, {
-          reference, size: node.size, seconds: node.seconds,
+          reference,
+          size: node.size,
+          imageScale: node.imageScale,
+          quality: node.quality,
+          background: node.background,
+          seconds: node.seconds,
           onProgress(value) { progress.value = '正在生成视频' + (Number.isFinite(value) ? ' · ' + value + '%' : '…'); }
         });
         signal.throwIfAborted();
@@ -198,10 +211,49 @@ export function useCreation(board, busy, showSettings, showCanvas) {
         fit();
         // Starting a new team uses existing results without re-billing upstream work.
         await execute(api, signal, target, board.nodes.value.slice(start).filter(n => n.kind === 'agent'));
+      } else if (kind === 'image') {
+        const cfg = imageSettings.value;
+        const count = Math.max(1, Math.min(6, Math.floor(Math.abs(Number(cfg.count)) || 1)));
+        progress.value = count > 1 ? `正在生成 ${count} 张图片…` : '正在生成图片…';
+        const instruction = [context, text].filter(Boolean).join('\n\n');
+        const results = await api.images(instruction, {
+          reference,
+          size: cfg.size,
+          imageScale: cfg.imageScale,
+          quality: cfg.quality,
+          background: cfg.background,
+          count
+        });
+        signal.throwIfAborted();
+        const baseTitle = reference ? '参考图编辑' : '生成图片';
+        const createdAssets = [];
+        for (let i = 0; i < results.length; i++) {
+          const assetTitle = results.length > 1 ? `${text.slice(0, 32)} (${i + 1})` : text.slice(0, 36);
+          createdAssets.push(await addAsset('image', assetTitle, results[i]));
+        }
+        remember();
+        createdAssets.forEach((asset, i) => {
+          add({
+            kind: 'image',
+            title: createdAssets.length > 1 ? `${baseTitle} ${i + 1}` : baseTitle,
+            parents: [...parents],
+            prompt: text,
+            size: cfg.size,
+            imageScale: cfg.imageScale,
+            quality: cfg.quality,
+            background: cfg.background,
+            asset: asset.id
+          }, [...parents], i === createdAssets.length - 1);
+        });
+        showCanvas();
+        if (createdAssets.length > 1) {
+          await nextTick();
+          fit();
+        }
       } else {
-        progress.value = kind === 'image' ? '正在生成图片…' : '正在生成视频…';
-        const n = { kind, title: kind === 'image' ? reference ? '参考图编辑' : '生成图片' : '生成视频', parents,
-          prompt: text, seconds: seconds.value, size: kind === 'image' ? imageSize.value : videoSize.value };
+        progress.value = '正在生成视频…';
+        const n = { kind, title: '生成视频', parents,
+          prompt: text, seconds: seconds.value, size: videoSize.value };
         await runOne(api, signal, n);
         remember();
         add(n, parents);
@@ -210,5 +262,5 @@ export function useCreation(board, busy, showSettings, showCanvas) {
       prompt.value = '';
     });
   }
-  return { mode, prompt, imageSize, videoSize, seconds, error, progress, current, profile, needsKey, submit, stop, runFlow, plan, team };
+  return { mode, prompt, imageSettings, imageSize, videoSize, seconds, error, progress, current, profile, needsKey, submit, stop, runFlow, plan, team };
 }

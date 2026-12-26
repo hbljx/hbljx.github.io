@@ -17,21 +17,6 @@ export const HOLIDAY_SCHEDULES = [
       ['中秋节', '09-15', '09-15', '09-15'],
       ['国庆节', '10-01', '10-01', '10-07', '09-26', '10-09']
     ]
-  },
-  {
-    year: 2026,
-    notice: '国办发明电〔2025〕7号',
-    source: 'https://www.beijing.gov.cn/zhengce/zhengcefagui/202511/t20251104_4258873.html',
-    eves: { '02-16': '除夕' },
-    holidays: [
-      ['元旦', '01-01', '01-01', '01-03', '01-04'],
-      ['春节', '02-17', '02-15', '02-23', '02-14', '02-28'],
-      ['清明节', '04-05', '04-04', '04-06'],
-      ['劳动节', '05-01', '05-01', '05-05', '05-09'],
-      ['端午节', '06-19', '06-19', '06-21'],
-      ['中秋节', '09-25', '09-25', '09-27'],
-      ['国庆节', '10-01', '10-01', '10-07', '09-20', '10-10']
-    ]
   }
 ];
 
@@ -136,7 +121,7 @@ export function getAvailableHolidayYears() {
 
 export function getYearHolidays(year) {
   ensureMaps();
-  return yearHolidayListMap.get(year) || yearHolidayListMap.get(2027) || [];
+  return yearHolidayListMap.get(year) || [];
 }
 
 function scheduleText({ year, notice, source, holidays }) {
@@ -154,6 +139,23 @@ function scheduleText({ year, notice, source, holidays }) {
   ].join('\n\n');
 }
 
+// Older installations saved the schedule as editable Markdown. Keep personal
+// lines, even when inserted between the holiday entries.
+function remove2026Schedule(content) {
+  const heading = '## 2026 年\n\n';
+  const start = content.indexOf(heading);
+  if (start < 0) return content;
+  const footer = '[国务院办公厅 · 国办发明电〔2025〕7号](https://www.beijing.gov.cn/zhengce/zhengcefagui/202511/t20251104_4258873.html)　[公历与农历对照表](https://www.hko.gov.hk/tc/gts/time/calendar/pdf/files/2026.pdf)';
+  const end = content.indexOf(footer, start);
+  if (end < 0) return content;
+  const personal = content.slice(start + heading.length, end)
+    .replace(/^\*\*(元旦|春节|清明节|劳动节|端午节|中秋节|国庆节)\*\*　\d+月\d+日（周.）( · 正月初一)? *\n/gm, '')
+    .replace(/^\d+月\d+日至\d+月\d+日放假(调休)?，共\d+天。 *\n+/gm, '')
+    .replace(/^\d+月\d+日（周.）(、\d+月\d+日（周.）)?[上补]班。\n+/gm, '');
+  return [content.slice(0, start).replace(/\n\n$/, ''), personal.replace(/\n+$/, ''),
+    content.slice(end + footer.length).replace(/^\n\n/, '')].filter(Boolean).join('\n\n');
+}
+
 // Keep the user's title and previous text. The separate marker survives deletion.
 export async function includeHolidayNote(notes, holidayNoteCreated) {
   const id = 'note-cn-holidays';
@@ -162,9 +164,10 @@ export async function includeHolidayNote(notes, holidayNoteCreated) {
   if (!existing && alreadyCreated) return notes;
   const note = existing || { id, title: '全国节假日安排', content: '', pinned: false, holidayThrough: 0 };
   const additions = HOLIDAY_SCHEDULES.filter(schedule => schedule.year > note.holidayThrough);
-  if (!additions.length) return notes;
-  note.content = [...additions.map(scheduleText), note.content].filter(Boolean).join('\n\n');
-  note.holidayThrough = additions[0].year;
+  const content = remove2026Schedule(note.content);
+  if (!additions.length && content === note.content) return notes;
+  note.content = [...additions.map(scheduleText), content].filter(Boolean).join('\n\n');
+  if (additions.length) note.holidayThrough = additions[0].year;
   note.updatedAt = new Date().toLocaleString('zh-CN');
   if (!existing) notes.push(note);
   if (await storePut('notes', note) && !existing) await kvSet('holidayNoteCreated', true);

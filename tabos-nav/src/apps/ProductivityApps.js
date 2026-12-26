@@ -369,15 +369,14 @@ export const MailApp = {
       item.id !== draft.value.id && item.title === draft.value.title.trim()));
 
     function editFolder(item) {
-      draft.value = item ? { ...item } : { title: '', size: '2x2' };
+      draft.value = { ...item };
     }
     function saveFolder() {
       const { id, title, size } = draft.value;
-      if (!title.trim() || duplicate.value) return;
+      const item = folders.value.find(folder => folder.id === id);
+      if (!item || !title.trim() || duplicate.value) return;
       const [w, h] = size.split('x').map(Number);
-      const fields = { title: title.trim(), size, w, h };
-      if (id) Object.assign(folders.value.find(item => item.id === id), fields);
-      else folders.value.push({ ...fields, id: 'box-' + Date.now() });
+      Object.assign(item, { title: title.trim(), size, w, h });
       draft.value = null;
       selectFolder('folders');
     }
@@ -450,7 +449,6 @@ export const MailApp = {
         <button ref="composeButton" class="apple-btn" @click="setComposing(true)">
           <ToolIcon name="compose" /> 写邮件
         </button>
-        <button class="sidebar-nav-btn" @click="editFolder()"><ToolIcon name="plus" />新建文件夹</button>
         <div class="sidebar-group-title">在我的设备上</div>
         <button class="sidebar-nav-btn" :class="{ active: !composing && folder === 'inbox' }" :aria-pressed="!composing && folder === 'inbox'" @click="selectFolder('inbox')">
           <ToolIcon name="inbox" /> 收件箱
@@ -476,8 +474,8 @@ export const MailApp = {
         <div v-if="!composing && (active || folder === 'folders')" class="mail-folder-bar">
           <button v-if="active" class="icon-btn" aria-label="所有文件夹" @click="selectFolder('folders')"><ToolIcon name="back" /></button>
           <h3 class="mail-folder-name">{{ active?.title || '所有文件夹' }}</h3>
-          <button class="icon-btn" :aria-label="active ? '编辑文件夹' : '新建文件夹'" @click="editFolder(active)">
-            <ToolIcon :name="active ? 'options' : 'plus'" />
+          <button v-if="active" class="icon-btn" aria-label="编辑文件夹" @click="editFolder(active)">
+            <ToolIcon name="options" />
           </button>
           <button v-if="active" class="icon-btn" aria-label="删除文件夹" @click="deleteFolder(active)"><ToolIcon name="trash" /></button>
         </div>
@@ -502,7 +500,7 @@ export const MailApp = {
           <article v-if="selected" class="mail-reader selectable-text">
             <header>
               <h3>{{ selected.subject }}</h3>
-              <label class="icon-btn mail-move" title="移动邮件">
+              <label v-if="folders.length" class="icon-btn mail-move" title="移动邮件">
                 <ToolIcon name="folder" />
                 <select aria-label="移动邮件" @change="moveMessage">
                   <option value="" disabled selected>移动到…</option>
@@ -510,7 +508,6 @@ export const MailApp = {
                     {{ selected.original === 'sent' ? '已发送' : '收件箱' }}
                   </option>
                   <option v-for="item in folders" :key="item.id" :value="item.id" :disabled="item.id === selected.folder">{{ item.title }}</option>
-                  <option v-if="!folders.length" disabled>请先新建文件夹</option>
                 </select>
               </label>
               <button class="icon-btn" :aria-pressed="selected.starred" aria-label="星标邮件"
@@ -526,7 +523,7 @@ export const MailApp = {
           {{ folder === 'folders' ? '还没有文件夹' : active ? '暂无邮件。可从邮件上方的文件夹菜单移入。' : '没有邮件' }}
         </div>
       </main>
-      <MacDialog v-if="draft" :title="draft.id ? '编辑文件夹' : '新建文件夹'" @dismiss="draft = null">
+      <MacDialog v-if="draft" title="编辑文件夹" @dismiss="draft = null">
         <template #icon><span class="dialog-emblem"><ToolIcon name="folder" /></span></template>
         <form class="bookmark-form" @submit.prevent="saveFolder">
           <label>名称<input autofocus v-model="draft.title" maxlength="48" class="apple-input" placeholder="文件夹名称" required /></label>
@@ -535,7 +532,7 @@ export const MailApp = {
           <small class="dialog-message">文件夹和邮件副本仅保存在此浏览器中。</small>
           <div class="dialog-actions">
             <button type="button" class="apple-btn secondary" @click="draft = null">取消</button>
-            <button class="apple-btn" :disabled="!draft.title.trim() || duplicate">{{ draft.id ? '完成' : '创建' }}</button>
+            <button class="apple-btn" :disabled="!draft.title.trim() || duplicate">完成</button>
           </div>
         </form>
       </MacDialog>

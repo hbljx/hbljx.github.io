@@ -173,11 +173,50 @@ try {
     const mail = name => button('.mail-app .app-sidebar', name).click();
     const box = size => button('.mail-folder-grid', '归档' + size);
     await click('.classic-grid .app-icon-box[aria-label="邮箱"]');
-    for (const size of sizes) {
-      await mail('新建文件夹');
-      await save('归档' + size, size);
-      await checkSpan(box(size), size);
-    }
+    await page.locator('.mail-reader').waitFor();
+    assert.equal(await page.locator('.mail-move').count(), 0);
+    await shot('mail-inbox');
+    await mail('所有文件夹');
+    assert.equal(await button('.mail-app', '新建文件夹').count(), 0);
+
+    // Simulate an upgrade with existing mail folders and an edited holiday note.
+    const original = await page.evaluate(async sizes => {
+      const { kvSet, storeGetAll, storePut } = await import('./src/store/db.js');
+      const { DEFAULT_EMAILS } = await import('./src/data/defaults.js');
+      const folders = sizes.map(size => {
+        const [w, h] = size.split('x').map(Number);
+        return { id: 'box-' + size, title: '归档' + size, size, w, h };
+      });
+      await kvSet('mailbox_v1', { folders, messages: DEFAULT_EMAILS });
+      const [note] = await storeGetAll('notes');
+      const old = ['## 2026 年', '**元旦**　1月1日（周四）  \n1月1日至1月3日放假调休，共3天。  \n1月4日（周日）上班。',
+        '我的计划', '[国务院办公厅 · 国办发明电〔2025〕7号](https://www.beijing.gov.cn/zhengce/zhengcefagui/202511/t20251104_4258873.html)　[公历与农历对照表](https://www.hko.gov.hk/tc/gts/time/calendar/pdf/files/2026.pdf)'];
+      await storePut('notes', { ...note, title: '我的假期', content: [note.content, ...old].join('\n\n') });
+      return note.content;
+    }, sizes);
+    assert.doesNotMatch(original, /^## 2026 年/m);
+    await page.clock.setFixedTime(new Date(2026, 1, 17, 12));
+    await page.reload();
+    await page.locator('#liquid-boot').waitFor({ state: 'detached' });
+    await click('.widget-calendar .wcal-day');
+    await page.locator('.calendar-app .cal-ym-heading').filter({ hasText: '2026年2月' }).waitFor();
+    assert.equal(await page.locator('.widget-calendar [data-holiday], .calendar-date .cal-corner-badge').count(), 0);
+    assert.deepEqual(await page.locator('.cal-year-switch button').allTextContents(), ['2027']);
+    await page.locator('.cal-holiday-nav').filter({ hasText: '春节' }).click();
+    await page.locator('.cal-holiday-banner').filter({ hasText: '春节' }).waitFor();
+    await close('calendar');
+    await click('.widget-notes');
+    await page.locator('.holiday-preview h2').filter({ hasText: '2027 年' }).waitFor();
+    assert.deepEqual(await page.locator('.holiday-years button').allTextContents(), ['2027 年']);
+    assert.equal(await page.getByLabel('笔记标题').inputValue(), '我的假期');
+    const saved = await page.evaluate(async () => (await (await import('./src/store/db.js')).storeGetAll('notes'))[0]);
+    assert.equal(saved.content, original + '\n\n我的计划');
+    await close('notes');
+
+    await click('.classic-grid .app-icon-box[aria-label="邮箱"]');
+    await mail('所有文件夹');
+    for (const size of sizes) await checkSpan(box(size), size);
+    assert.equal(await button('.mail-app', '新建文件夹').count(), 0);
     await shot('mail-folders');
     await mail('收件箱');
     const subject = await page.locator('.mail-reader h3').innerText();
@@ -204,7 +243,7 @@ try {
     assert.equal(await page.locator('.mail-reader h3').innerText(), subject);
     assert.deepEqual(errors, []);
     await page.close();
-    console.log('Liquid weather, calculator and folders OK, width ' + width);
+    console.log('Liquid weather, calculator, holidays and folders OK, width ' + width);
   }
 } finally {
   await browser.close();

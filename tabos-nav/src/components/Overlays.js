@@ -219,6 +219,7 @@ export const SystemOverlays = {
           glyph: customGlyph
         };
         if (customGlyph || prev.forceText) {
+          newItem.forceTextIcon = true;
           newItem.iconFallback = 'text';
           newItem.iconSource = 'text';
         } else if (hasReadyIcon && prev.iconUrl) {
