@@ -23,6 +23,21 @@ export const DesktopLayoutOptions = {
       </div>
     </div>
     <div class="setting-row">
+      <span>时间格式</span>
+      <div class="pill-tabs" role="group" aria-label="时间格式">
+        <button v-for="hours in [24, 12]" :key="hours" :class="{ active: state.settings.hourCycle === hours }"
+          :aria-pressed="state.settings.hourCycle === hours" @click="state.settings.hourCycle = hours">{{ hours }} 小时制</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <span>时钟样式</span>
+      <div class="pill-tabs layout-options" role="group" aria-label="时钟样式">
+        <button v-for="(label, style) in {system: '系统', rounded: '圆体', serif: '衬线', mono: '等宽'}" :key="style"
+          :class="{ active: state.settings.clockStyle === style }" :aria-pressed="state.settings.clockStyle === style"
+          @click="state.settings.clockStyle = style">{{ label }}</button>
+      </div>
+    </div>
+    <div class="setting-row">
       <span>显示方式</span>
       <div class="pill-tabs layout-options" role="group" aria-label="显示方式">
         <button v-for="(label, mode) in {desktop: '图标视图', tabs: '列表视图', minimal: '简洁模式'}" :key="mode"

@@ -69,6 +69,7 @@ const symbols = {
   music: 'M9 17V6l11-3v11M9 17a3.5 2.8 0 1 1-7 0 3.5 2.8 0 1 1 7 0ZM20 14a3.5 2.8 0 1 1-7 0 3.5 2.8 0 1 1 7 0ZM9 10l11-3',
   check: 'm4.5 12.5 5 5 10-11',
   expand: 'M13 4h7v7M20 4 4 20m7 0H4v-7',
+  contract: 'M20 11h-7V4m0 7 7-7M4 13h7v7m0-7-7 7',
   display: 'M4 4h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V6q0-2 2-2ZM12 18v3M8 21h8',
   folder: 'M2 7V6q0-2 2-2h5l2 2h9q2 0 2 2v10q0 2-2 2H4q-2 0-2-2zM2 9h20',
   bookmark: 'M6 21V5q0-2 2-2h8q2 0 2 2v16l-6-4z',

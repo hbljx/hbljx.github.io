@@ -197,6 +197,8 @@ export const DEFAULT_PAGES = [
     id: 'home',
     name: '首页',
     items: [
+      { id: 'w-holidays', title: '下一个假期', kind: 'widget', widgetType: 'holidays', appId: 'calendar', w: 2, h: 2, iconKey: 'calendar', keywords: ['节假日', '放假'] },
+      { id: 'w-events', title: '倒计时', kind: 'widget', widgetType: 'events', appId: 'events', w: 2, h: 2, iconKey: 'countdown', keywords: ['纪念日', '面审'] },
       { id: 'w-music', title: '音乐', kind: 'widget', widgetType: 'music', appId: 'music', w: 4, h: 2, iconKey: 'music' },
       { id: 'w-weather', title: '天气', kind: 'widget', widgetType: 'weather', appId: 'weather', w: 4, h: 2, iconKey: 'weather' },
       { id: 'w-clock', title: '时钟', kind: 'widget', widgetType: 'clock', appId: 'clock', w: 2, h: 2, iconKey: 'clock' },

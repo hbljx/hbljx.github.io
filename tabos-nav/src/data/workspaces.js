@@ -191,6 +191,16 @@ export function defaultPages() {
   return JSON.parse(JSON.stringify(DEFAULT_PAGES));
 }
 
+// Add only the new cards. Keep the order and sizes of all existing desktop items.
+export function addDateWidgets(pages, trash) {
+  const home = pages.find(page => page.id === 'home');
+  if (!home) return;
+  const ids = new Set([...pages.flatMap(page => page.items), ...trash].map(item => item.id));
+  const cards = DEFAULT_PAGES[0].items.filter(item =>
+    ['w-holidays', 'w-events'].includes(item.id) && !ids.has(item.id));
+  home.items.unshift(...cards.map(item => ({ ...item })));
+}
+
 // Only run when upgrading a saved layout. Subsequent moves and deletions must stick.
 export function addPixelShortcut(pages, trash) {
   const shortcut = DEFAULT_PAGES[0].items.find(item => item.id === 'a-pixel-nav');

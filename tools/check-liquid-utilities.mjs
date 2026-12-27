@@ -8,6 +8,7 @@ import { chromium } from 'playwright';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const site = 'https://site.example';
 const sizes = ['1x1', '3x2', '2x1', '4x2', '2x2', '1x2'];
+const desktopSizes = ['1x1', '1x2', '2x1', '2x2', '3x1', '3x2', '3x3', '4x2'];
 const browser = await chromium.launch({ channel: 'chrome' })
   .catch(() => chromium.launch({ channel: 'msedge' })).catch(() => chromium.launch());
 
@@ -133,9 +134,13 @@ try {
       for (const layer of layers) await page.locator(layer).waitFor();
       assert.equal(await page.locator('.calculator-readout output').textContent(), '378');
 
-      await page.locator('#tabos-hero-search-input').dblclick();
+      // The open calculator can cover the desktop field on a short screen.
+      await page.keyboard.press('Control+k');
+      await page.locator('#spotlight-search').waitFor();
       await calculate('47', '378');
       await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await page.locator('#spotlight-search').waitFor({ state: 'detached' });
       await click('[data-app="calculator"] .tl-min');
       await page.locator('.calculator-app').waitFor({ state: 'hidden' });
       await page.keyboard.press('5');
@@ -148,7 +153,7 @@ try {
     const save = async (name, size) => {
       await dialog.getByPlaceholder('文件夹名称').fill(name);
       const options = dialog.locator('.folder-sizes input');
-      assert.deepEqual(await options.evaluateAll(nodes => nodes.map(input => input.value)), sizes);
+      assert.deepEqual(await options.evaluateAll(nodes => nodes.map(input => input.value)), name.startsWith('桌面') ? desktopSizes : sizes);
       await click('dialog[open] input[value="' + size + '"]');
       const cells = size.split('x').map(Number).reduce((a, b) => a * b);
       assert.equal(await dialog.locator('.folder-sizes label:has(:checked) rect').count(), cells);
@@ -162,15 +167,45 @@ try {
       assert.deepEqual(await cell.evaluate(el => [el.style.gridColumn, el.style.gridRow]), ['span ' + w, 'span ' + h]);
     };
     const folder = size => page.locator('.widget-folder[aria-label="桌面' + size + '"]');
-    for (const size of sizes) {
+    const checkRatio = async (cell, size) => {
+      const [w, h] = size.split('x').map(Number);
+      const { x, width: cardWidth, height } = await cell.boundingBox();
+      assert.ok(cardWidth > 0 && x >= 0 && x + cardWidth <= width, size + ' fits the screen');
+      assert.ok(Math.abs(cardWidth - height * w / h) < .5, size + ' preserves the visible aspect ratio');
+    };
+    const newFolder = async () => {
       if (mobile) await click('.menubar-apple-btn');
       else await button('.menubar-left', '文件').click();
       await page.getByRole('menuitem', { name: /新建文件夹/ }).click();
+    };
+    for (const size of desktopSizes) {
+      await newFolder();
       await save('桌面' + size, size);
       await checkSpan(folder(size).locator('xpath=ancestor::*[contains(@class,"desk-tile")]'), size);
+      await checkRatio(folder(size), size);
       await folder(size).locator('.folder-outline').waitFor();
       await click('[title="关闭通知"]');
     }
+    await newFolder();
+    await dialog.getByPlaceholder('文件夹名称').fill('桌面5x3');
+    const customWidth = dialog.getByLabel('文件夹宽度');
+    const create = dialog.locator('[type="submit"]');
+    for (const invalid of ['0', '1.5', '21', '']) {
+      await customWidth.fill(invalid);
+      assert.ok(await create.isDisabled());
+    }
+    await customWidth.fill('5');
+    await dialog.getByLabel('文件夹高度').fill('3');
+    await create.click();
+    await folder('5x3').waitFor();
+    await checkRatio(folder('5x3'), '5x3');
+    await click('[title="关闭通知"]');
+    await folder('5x3').click({ button: 'right' });
+    await button('.context-menu', '自定义大小…').click();
+    await customWidth.fill('7');
+    await dialog.getByRole('button', { name: '完成' }).click();
+    await click('[title="关闭通知"]');
+    await checkRatio(folder('5x3'), '7x3');
     await folder('1x2').click();
     await click('.folder-add-btn');
     await dialog.getByLabel('网站名称').fill('示例');
@@ -192,7 +227,7 @@ try {
     assert.equal(await button('.mail-app', '新建文件夹').count(), 0);
 
     // Simulate an upgrade with existing mail folders and an edited holiday note.
-    const original = await page.evaluate(async sizes => {
+    const wasEmpty = await page.evaluate(async sizes => {
       const { kvSet, storeGetAll, storePut } = await import('./src/store/db.js');
       const { DEFAULT_EMAILS } = await import('./src/data/defaults.js');
       const folders = sizes.map(size => {
@@ -200,13 +235,16 @@ try {
         return { id: 'box-' + size, title: '归档' + size, size, w, h };
       });
       await kvSet('mailbox_v1', { folders, messages: DEFAULT_EMAILS });
-      const [note] = await storeGetAll('notes');
+      const wasEmpty = !(await storeGetAll('notes')).length;
+      const current = ['## 2027 年', '**中秋节**　9月15日（周三）  \n当天放假，共1天。',
+        '个人备注', '[国务院办公厅 · 国办发明电〔2026〕10号](https://gaj.wuhan.gov.cn/jmzx/gwyxx/202611/t20261106_2875651.html)　[公历与农历对照表](https://www.hko.gov.hk/tc/gts/time/calendar/pdf/files/2027.pdf)'];
       const old = ['## 2026 年', '**元旦**　1月1日（周四）  \n1月1日至1月3日放假调休，共3天。  \n1月4日（周日）上班。',
         '我的计划', '[国务院办公厅 · 国办发明电〔2025〕7号](https://www.beijing.gov.cn/zhengce/zhengcefagui/202511/t20251104_4258873.html)　[公历与农历对照表](https://www.hko.gov.hk/tc/gts/time/calendar/pdf/files/2026.pdf)'];
-      await storePut('notes', { ...note, title: '我的假期', content: [note.content, ...old].join('\n\n') });
-      return note.content;
+      await storePut('notes', { id: 'note-cn-holidays', holidayThrough: 2027, title: '我的假期',
+        content: [...current, ...old].join('\n\n') });
+      return wasEmpty;
     }, sizes);
-    assert.doesNotMatch(original, /^## 2026 年/m);
+    assert.equal(wasEmpty, true);
     await page.clock.install({ time: new Date(2026, 1, 17, 12) });
     await page.reload();
     await page.locator('#liquid-boot').waitFor({ state: 'detached' });
@@ -220,16 +258,32 @@ try {
     await page.locator('.cal-legend').waitFor();
     await close('calendar');
     await click('.widget-notes');
-    await page.locator('.holiday-preview h2').filter({ hasText: '2027 年' }).waitFor();
-    assert.deepEqual(await page.locator('.holiday-years button').allTextContents(), ['2027 年']);
+    await page.locator('.notes-app').waitFor();
+    assert.equal(await page.getByLabel('笔记内容').inputValue(), '个人备注\n\n我的计划');
     assert.equal(await page.getByLabel('笔记标题').inputValue(), '我的假期');
     const saved = await page.evaluate(async () => {
       const { storeGetAll } = await import('./src/store/db.js');
       const [note] = await storeGetAll('notes');
       return note;
     });
-    assert.equal(saved.content, original + '\n\n我的计划');
+    assert.equal(saved.content, '个人备注\n\n我的计划');
+    assert.equal(saved.holidayThrough, undefined);
     await close('notes');
+
+    await page.clock.setSystemTime(new Date(2026, 11, 27, 12));
+    await page.reload();
+    await page.locator('#liquid-boot').waitFor({ state: 'detached' });
+    await page.locator('.widget-holidays').waitFor();
+    assert.deepEqual(await page.locator('.widget-holidays time').allTextContents(), ['01/01', '02/05', '04/03']);
+    assert.deepEqual(await page.locator('.widget-holidays b').allTextContents(), ['5', '40', '97']);
+    assert.deepEqual(await page.locator('.widget-events strong').allTextContents(), ['高级面审通知', '线下高级面审']);
+    assert.deepEqual(await page.locator('.widget-events b').allTextContents(), ['262', '338']);
+    await click('.widget-events');
+    await button('.event-editor', '添加倒计时').click();
+    await dialog.getByLabel('事件名称 3').fill('测试');
+    await dialog.getByLabel('目标日期 3').fill('2026-12-27');
+    await button('.event-editor', '保存').click();
+    await page.locator('.widget-events .date-widget-today').filter({ hasText: '今天' }).waitFor();
 
     await click('.classic-grid .app-icon-box[aria-label="邮箱"]');
     await mail('所有文件夹');
@@ -246,6 +300,8 @@ try {
     await page.reload();
     await page.locator('#liquid-boot').waitFor({ state: 'detached' });
     await folder('1x2').locator('.folder-mini-icon').waitFor();
+    await checkRatio(folder('5x3'), '7x3');
+    await page.locator('.widget-events strong').filter({ hasText: '测试' }).waitFor();
     await click('.classic-grid .app-icon-box[aria-label="邮箱"]');
     await mail('所有文件夹');
     for (const size of sizes) await checkSpan(box(size), size);

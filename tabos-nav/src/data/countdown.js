@@ -1,7 +1,9 @@
 import { getCountdownPeriods } from '../../../navigation/about-countdown.js';
 
 const DAY = 86400000;
-const calendarDay = (date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY;
+export const calendarDay = (date) => Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY;
+// ISO dates from the date picker name a local day, not a moment in time.
+export const isoDay = (date) => Date.parse(date + 'T00:00:00Z') / DAY;
 
 export function formatRemainingPercent(percent) {
   return percent === 100 ? '100' : Math.min(99.9, Math.max(0.1, percent)).toFixed(1);

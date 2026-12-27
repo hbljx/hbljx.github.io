@@ -12,6 +12,8 @@ import {
 import { prepareWorkspaceIcons, resolveIconSvg } from '../data/icons.js';
 import { resolveBookmarkIconForItem } from '../data/bookmark-icons.js';
 import { useNavigation } from './useNavigation.js';
+import { fullscreen, toggleFullscreen } from './fullscreen.js';
+import { HolidayWidget, CountdownWidget as EventWidget, CountdownEditor } from './DateWidgets.js';
 import { HeroClockSearch, setDesktopMode } from './HeroClockSearch.js';
 import {
   MusicWidget,
@@ -25,7 +27,7 @@ import {
 } from './Widgets.js';
 
 import { MacDialog, bookmarkUrl } from './Dialogs.js';
-import { folderSizes } from './FolderSize.js';
+import { FolderSize, folderSizes, standardSizes, folderDimensions, folderGrid, parseFolderSize } from './FolderSize.js';
 import { MacSymbol } from './MacSymbol.js';
 
 const workspaceSymbols = {
@@ -41,8 +43,9 @@ const sectionSymbols = {
 };
 
 export const DesktopGrid = {
+  directives: { folderGrid },
   components: {
-    MacDialog, MacSymbol, HeroClockSearch, FolderWidget
+    MacDialog, MacSymbol, HeroClockSearch, FolderWidget, FolderSize, CountdownEditor
   },
   props: { mobile: Boolean },
   setup(props) {
@@ -53,6 +56,7 @@ export const DesktopGrid = {
     const moveMenu = ref(false);
     const shortcutMenu = ref(false);
     const widgetComponents = {
+      holidays: HolidayWidget, events: EventWidget,
       music: MusicWidget, weather: WeatherWidget, clock: ClockWidget, notes: NotesWidget,
       countdown: CountdownWidget, calendar: CalendarWidget, calculator: CalculatorWidget
     };
@@ -90,6 +94,14 @@ export const DesktopGrid = {
 
     function tileGridStyle(item) {
       if (item.kind === 'link') return {};
+      if (item.kind === 'folder') {
+        const [w, h] = folderDimensions(item);
+        return {
+          '--folder-w': w, '--folder-h': h,
+          gridColumn: w > 4 ? 'span var(--fit-columns)' : `span ${w}`,
+          gridRow: w > 4 ? 'span var(--fit-rows)' : `span ${h}`
+        };
+      }
       const w = item.w || 1;
       const h = item.h || 1;
       return {
@@ -208,6 +220,7 @@ export const DesktopGrid = {
         title: item.title,
         draggable: !state.settings.lockDesktop,
         class: {
+          'folder-tile': item.kind === 'folder',
           'is-jiggling': state.editJiggleMode,
           'is-dragging': draggingId.value === item.id,
           'is-target': dropTarget.value === item.id && draggingId.value !== item.id
@@ -252,8 +265,19 @@ export const DesktopGrid = {
       if (nav.minimal.value) nav.restoreDesktopMode();
       else setDesktopMode('minimal');
     }
-    async function resizeItem(w, h) {
+    const resizeDraft = ref(null);
+    function customizeFolder() {
       const item = state.contextMenu.targetItem;
+      resizeDraft.value = { item, size: folderDimensions(item).join('x') };
+      state.contextMenu.visible = false;
+    }
+    function applyFolderSize() {
+      const dimensions = parseFolderSize(resizeDraft.value.size);
+      if (!dimensions) return;
+      resizeItem(...dimensions, resizeDraft.value.item);
+      resizeDraft.value = null;
+    }
+    async function resizeItem(w, h, item = state.contextMenu.targetItem) {
       if (!item) return;
       item.w = w;
       item.h = h;
@@ -277,15 +301,6 @@ export const DesktopGrid = {
       if (dest) dest.items.push(removed);
       await savePages();
       notify('已移动图标', `「${item.title}」已移至 ${dest?.name}`);
-    }
-
-    function toggleFullscreen() {
-      state.contextMenu.visible = false;
-      if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen?.().catch(() => {});
-      } else {
-        document.exitFullscreen?.().catch(() => {});
-      }
     }
 
     async function addBookmarkToActiveFolder() {
@@ -329,10 +344,10 @@ export const DesktopGrid = {
       handleDesktopItemClick,
       moveItemToTrash,
       bookmarkUrl, folderTitle, contextPanel,
-      resizeItem, folderSizes,
+      resizeItem, folderSizes, standardSizes, resizeDraft, customizeFolder, applyFolderSize, parseFolderSize,
       moveItemToPage,
       openAddModal,
-      toggleFullscreen,
+      fullscreen, toggleFullscreen,
       addBookmarkToActiveFolder,
       onFolderChildClick,
       refreshAutoWallpaper,
@@ -389,7 +404,7 @@ export const DesktopGrid = {
             <div v-for="view in frame.views" :key="layoutKey(view.page.id)" class="workspace-page"
               :class="view.layout + '-page'" :style="slideStyle(view.shift, false)"
               :inert="!!view.shift" :data-layout="layoutKey(view.page.id)" @scroll="rememberScroll" @vue:mounted="restorePosition($event.el)">
-              <div v-if="view.layout === 'classic'" :class="showCards ? 'tabs-mode-grid classic-list' : 'desk-grid classic-grid'">
+              <div v-if="view.layout === 'classic' || view.layout === 'wide'" :class="showCards ? 'tabs-mode-grid classic-list' : 'desk-grid classic-grid'">
                 <div v-for="item in view.page.items" :key="item.id" class="desk-tile" v-bind="tileProps(item)"
                   :style="showCards ? null : tileGridStyle(item)"
                   :tabindex="!showCards && item.kind === 'widget' ? 0 : null"
@@ -415,7 +430,7 @@ export const DesktopGrid = {
                         v-bind="linkProps(item)" :aria-label="item.title" draggable="false"
                         :class="{ 'has-backing': state.settings.iconBgEnabled }"
                         @click="item.kind !== 'link' && handleDesktopItemClick(item)">
-                        <span class="classic-icon" v-html="resolveIconSvg(item)"></span>
+                        <span class="classic-icon" :class="{ 'directory-icon': view.layout === 'wide' && item.kind === 'link' }" v-html="resolveIconSvg(item)"></span>
                       </component>
                     </div>
                     <div class="tile-caption" :class="{ 'site-caption': item.kind === 'link' }">{{ item.title }}</div>
@@ -431,7 +446,7 @@ export const DesktopGrid = {
                     {{ group.title }}
                     <button v-if="group.id === 'favorites'" class="text-action" @click="editHome('sites')">编辑</button>
                   </h2>
-                  <div :class="showCards ? 'tabs-mode-grid' : 'desk-grid is-directory'">
+                  <div v-folder-grid :class="showCards ? 'tabs-mode-grid' : 'desk-grid is-directory'">
                     <div v-for="item in group.items" :key="item.id" class="desk-tile" v-bind="tileProps(item)"
                       :style="!showCards && item.kind === 'folder' ? tileGridStyle(item) : null">
                       <button v-if="state.editJiggleMode && item.appId !== 'settings'" class="tile-delete-btn"
@@ -478,6 +493,7 @@ export const DesktopGrid = {
       </div>
     </div>
 
+    <CountdownEditor v-if="state.editCountdown" />
     <MacDialog v-if="editor" class="nav-editor" :title="editor === 'sites' ? '编辑常用网站' : '自定小组件'" @dismiss="editor=''">
       <input v-if="editor === 'sites'" v-model="filter" class="apple-input" aria-label="查找网站" type="search" placeholder="查找网站或网址" autofocus />
       <div class="nav-options">
@@ -490,6 +506,16 @@ export const DesktopGrid = {
         <p v-if="editor === 'sites' && !editorSites.length">没有匹配的网站</p>
       </div>
       <div class="dialog-actions"><button class="apple-btn" @click="editor=''">完成</button></div>
+    </MacDialog>
+
+    <MacDialog v-if="resizeDraft" title="调整文件夹大小" @dismiss="resizeDraft = null">
+      <form class="bookmark-form" @submit.prevent="applyFolderSize">
+        <FolderSize v-model="resizeDraft.size" custom />
+        <div class="dialog-actions">
+          <button type="button" class="apple-btn secondary" @click="resizeDraft = null">取消</button>
+          <button class="apple-btn" :disabled="!parseFolderSize(resizeDraft.size)">完成</button>
+        </div>
+      </form>
     </MacDialog>
 
     <MacDialog v-if="state.activeFolder" class="folder-modal" :title="state.activeFolder.title || '文件夹'" @dismiss="state.activeFolder = null">
@@ -536,7 +562,7 @@ export const DesktopGrid = {
         <button class="menu-item" @click="state.contextMenu.visible=false; refreshAutoWallpaper(null, { silent: false })"><span>换一张随机壁纸</span></button>
         <button class="menu-item" @click="state.contextMenu.visible=false; openApp('wallpaper')"><span>更换壁纸…</span></button>
         <button class="menu-item" @click="state.contextMenu.visible=false; openApp('taskmgr')"><span>任务管理器</span></button>
-        <button class="menu-item" @click="toggleFullscreen"><span>全屏显示</span></button>
+        <button class="menu-item" @click="toggleFullscreen"><span>{{ fullscreen ? '退出全屏' : '全屏显示' }}</span></button>
         <div class="menu-divider"></div>
         <button class="menu-item" @click="state.contextMenu.visible=false; state.editJiggleMode=!state.editJiggleMode">
           <span>{{ state.editJiggleMode ? '完成图标整理' : '整理图标' }}</span>
@@ -560,14 +586,15 @@ export const DesktopGrid = {
           </button>
         </template>
         <template v-if="!shortcutMenu">
-          <template v-if="!showCards && (state.contextMenu.targetItem.kind === 'folder' || state.contextMenu.targetItem.kind === 'widget' && classic)">
+          <template v-if="!showCards && (state.contextMenu.targetItem.kind === 'folder' || state.contextMenu.targetItem.kind === 'widget' && (classic || currentPage.id !== 'home' && state.settings.subpageLayout === 'wide'))">
             <div class="menu-divider"></div>
-            <div class="widget-size-picker">
-              <button v-for="sz in folderSizes" :key="sz.join('x')" class="size-chip-btn"
+            <div class="widget-size-picker" :class="{ 'desktop-sizes': state.contextMenu.targetItem.kind === 'folder' }">
+              <button v-for="sz in (state.contextMenu.targetItem.kind === 'folder' ? folderSizes : standardSizes)" :key="sz.join('x')" class="size-chip-btn"
                 :aria-pressed="(state.contextMenu.targetItem.w||1)===sz[0] && (state.contextMenu.targetItem.h||1)===sz[1]"
                 :class="{ active: (state.contextMenu.targetItem.w||1)===sz[0] && (state.contextMenu.targetItem.h||1)===sz[1] }"
                 @click="resizeItem(sz[0],sz[1])">{{ sz[0] }}×{{ sz[1] }}</button>
             </div>
+            <button v-if="state.contextMenu.targetItem.kind === 'folder'" class="menu-item" @click="customizeFolder">自定义大小…</button>
           </template>
           <button class="menu-item" :aria-expanded="moveMenu" @click="moveMenu=!moveMenu">移动到…<span>{{ moveMenu ? '−' : '›' }}</span></button>
           <template v-if="moveMenu">

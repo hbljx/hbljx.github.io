@@ -5,7 +5,8 @@ import { computed, nextTick, onMounted, onBeforeUnmount, ref } from '../../vendo
 import { state, activeWindow, openApp, openAddModal, focusWindow, minimizeWindow, closeWindow, switchSiteStyle } from '../store/state.js';
 
 import { MacSymbol } from './MacSymbol.js';
-import { HeroClockSearch, restoreDesktopMode, setDesktopMode, showHome } from './HeroClockSearch.js';
+import { HeroClockSearch, desktopTime, restoreDesktopMode, setDesktopMode, showHome } from './HeroClockSearch.js';
+import { fullscreen, syncFullscreen, toggleFullscreen } from './fullscreen.js';
 import { MacDialog } from './Dialogs.js';
 
 export const TopMenuBar = {
@@ -55,14 +56,12 @@ export const TopMenuBar = {
       const month = d.getMonth() + 1;
       const day = d.getDate();
       const week = weeks[d.getDay()];
-      const h = d.getHours();
-      const m = String(d.getMinutes()).padStart(2, '0');
-      return `${month}月${day}日${week}  ${String(h).padStart(2, '0')}:${m}`;
+      return `${month}月${day}日${week}  ${formattedIosTime.value}`;
     });
 
     const formattedIosTime = computed(() => {
-      const d = state.now;
-      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      const { period, digits } = desktopTime();
+      return period + digits;
     });
 
     const homeAction = computed(() => ({
@@ -125,6 +124,7 @@ export const TopMenuBar = {
         items: [
           homeAction.value,
           { label: '显示与网格…', action: () => { state.displayGridModal = true; } },
+          { label: fullscreen.value ? '退出全屏' : '进入全屏', action: toggleFullscreen },
           { divider: true },
           { label: `${state.settings.desktopMode === 'desktop' ? '✓ ' : ''}图标视图`, action: () => { setDesktopMode('desktop'); } },
           { label: `${state.settings.desktopMode === 'tabs' ? '✓ ' : ''}列表视图`, action: () => { setDesktopMode('tabs'); } },
@@ -214,10 +214,15 @@ export const TopMenuBar = {
       else focusSearch();
     }
     onMounted(() => {
+      syncFullscreen();
+      document.addEventListener('fullscreenchange', syncFullscreen);
+      document.addEventListener('webkitfullscreenchange', syncFullscreen);
       window.addEventListener('keydown', searchShortcut);
       portal?.addEventListener('keydown', searchShortcut);
     });
     onBeforeUnmount(() => {
+      document.removeEventListener('fullscreenchange', syncFullscreen);
+      document.removeEventListener('webkitfullscreenchange', syncFullscreen);
       window.removeEventListener('keydown', searchShortcut);
       portal?.removeEventListener('keydown', searchShortcut);
     });
@@ -256,6 +261,7 @@ export const TopMenuBar = {
     return {
       state,
       activeAppTitle,
+      fullscreen, toggleFullscreen,
       formattedTopDateTime,
       formattedIosTime,
       menuConfigs, menuLeft, dropdown, keyMenu, searchOpen,
@@ -284,6 +290,11 @@ export const TopMenuBar = {
       </div>
 
       <div class="menubar-right">
+        <button class="menubar-btn menubar-fullscreen" @click="toggleFullscreen"
+          :title="fullscreen ? '退出全屏 (Esc)' : '进入全屏'"
+          :aria-label="fullscreen ? '退出全屏' : '进入全屏'" :aria-pressed="fullscreen">
+          <MacSymbol :name="fullscreen ? 'contract' : 'expand'" :size="16" />
+        </button>
         <button class="menubar-btn menubar-status-extra" @click="openApp('settings', { settingsTab: 'wlan' })"
           :title="state.networkOnline ? '无线局域网：在线' : '无线局域网：离线'"
           :class="{ 'is-offline': !state.networkOnline }">

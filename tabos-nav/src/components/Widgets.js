@@ -1,5 +1,6 @@
 import { confirmAction } from './Dialogs.js';
 import { MacSymbol } from './MacSymbol.js';
+import { folderDimensions } from './FolderSize.js';
 import { ref, computed } from '../../vendor/vue.esm-browser.prod.js';
 import {
   state,
@@ -466,8 +467,15 @@ export const FolderWidget = {
   components: { MacSymbol },
   props: ['item'],
   setup(props) {
-    const columns = computed(() => props.item.h === 1 && props.item.w === 2 ? 4 : Math.max(2, props.item.w || 1));
-    const rows = computed(() => props.item.w === 1 ? 2 * props.item.h : props.item.h);
+    const dimensions = computed(() => folderDimensions(props.item));
+    const columns = computed(() => {
+      const [w, h] = dimensions.value;
+      return w === 2 && h === 1 ? 4 : Math.min(6, Math.max(2, w));
+    });
+    const rows = computed(() => {
+      const [w, h] = dimensions.value;
+      return Math.min(6, w === 1 ? h * 2 : h);
+    });
     const previewChildren = computed(() => (props.item.children || []).slice(0, columns.value * rows.value));
     return { columns, rows, previewChildren, resolveIconSvg };
   },

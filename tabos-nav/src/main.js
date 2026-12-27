@@ -8,6 +8,7 @@ import { state, initTabOSStore, togglePlayMusic, activeWindow, setDesktopSuspend
 import { PRESET_WALLPAPERS } from './data/defaults.js';
 import { getRetainedWallpaperImage } from './data/wallpapers.js';
 import { TopMenuBar } from './components/TopMenuBar.js';
+import { fullscreen, toggleFullscreen } from './components/fullscreen.js';
 import { DynamicIsland } from './components/DynamicIsland.js';
 import { DesktopGrid } from './components/DesktopGrid.js';
 import { BottomDock } from './components/BottomDock.js';
@@ -99,6 +100,7 @@ const App = {
     let ignoreClick = false;
     let wheelDistance = 0;
     let wheelTime = 0;
+    let wheelAxis = '';
     const swipeThreshold = 56;
 
     function canSwipe(e) {
@@ -174,17 +176,41 @@ const App = {
     }
 
     function onWorkspaceWheel(e) {
-      if (!canSwipe(e) || e.ctrlKey || e.metaKey) return;
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || swipe || covered.value || state.isScreenLocked ||
+          state.editJiggleMode || state.activeFolder || state.showOobeGuide || state.contextMenu.visible ||
+          state.settings.desktopMode === 'minimal' || !e.target.closest('.desktop-workspace, .wallpaper-layer') ||
+          e.target.closest('.hero-search-container, input, textarea, select, [contenteditable]')) return;
       const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
-      if (!dx || (!e.shiftKey && Math.abs(dx) <= Math.abs(e.deltaY) * 1.5)) return;
-      e.preventDefault();
-      // Accumulate small trackpad deltas but switch only once per gesture.
-      if (e.timeStamp - wheelTime > 180 || dx * wheelDistance < 0) wheelDistance = 0;
+      const vertical = !e.shiftKey && Math.abs(e.deltaY) > Math.abs(dx);
+      const delta = vertical ? e.deltaY : dx;
+      if (!delta) return;
+      const axis = vertical ? 'y' : 'x';
+      const unit = e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? (vertical ? window.innerHeight : window.innerWidth) : 1;
+      const amount = delta * unit;
+      // A trackpad can keep sending wheel events long after the page has changed.
+      if (e.timeStamp - wheelTime > 190 || wheelAxis !== axis || amount * wheelDistance < 0) wheelDistance = 0;
       wheelTime = e.timeStamp;
-      if (Math.abs(wheelDistance) >= swipeThreshold) return;
-      wheelDistance += dx * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerWidth : 1);
+      wheelAxis = axis;
+      if (grid.value?.settling || Math.abs(wheelDistance) >= swipeThreshold) {
+        e.preventDefault();
+        return;
+      }
+      // Let longer grids and scrollable widgets reach their edges first. On a
+      // short display the toolbar and wallpaper always allow direct paging.
+      if (vertical) {
+        const page = e.target.closest('.workspace-page');
+        for (let el = e.target; page && el !== page.parentElement; el = el.parentElement) {
+          if (el.scrollHeight <= el.clientHeight + 1 || !/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
+          if (delta < 0 ? el.scrollTop > 1 : el.scrollTop + el.clientHeight < el.scrollHeight - 1) {
+            wheelDistance = 0;
+            return;
+          }
+        }
+      }
+      e.preventDefault();
+      wheelDistance += amount;
       if (Math.abs(wheelDistance) >= swipeThreshold) {
-        grid.value?.releasePage(Math.sign(wheelDistance));
+        grid.value?.releasePage(Math.sign(wheelDistance), vertical);
         onGlobalClick();
       }
     }
@@ -192,6 +218,9 @@ const App = {
     function onGlobalKeydown(e) {
       if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return;
       if (e.key === 'Escape') {
+        // Some embedded views deliver Escape to the document instead of
+        // handling it at browser level. Native exits also fire fullscreenchange.
+        if (fullscreen.value) toggleFullscreen();
         const hadMenu = state.contextMenu.visible || state.islandMode !== 'collapsed' || state.showControlCenter;
         onGlobalClick();
         if (!hadMenu) state.editJiggleMode = false;

@@ -37,7 +37,7 @@ export const GuidedTour = {
         id: 'workspaces',
         title: '按场景切换分类工作区',
         hint: '点击任一分类（如「自用」或「开发」）',
-        desc: '所有网址按「首页、自用、开发、设计、影音」分门别类收纳。电脑点左侧栏、手机点底部胶囊栏（也可在桌面左右滑动）即可秒切分类。',
+        desc: '在首页向下滚动鼠标滚轮，依次切换到自用、开发、设计和影音。也可以点按工作区名称，或在桌面左右滑动。',
         selector: () => '.workspace-tabs nav',
         radius: state.isMobile ? 36 : 16,
         prepare: () => {
@@ -73,7 +73,7 @@ export const GuidedTour = {
         id: 'search',
         title: '全局秒搜应用、书签与网页',
         hint: '点击顶部搜索框激活搜索',
-        desc: `点击搜索框（快捷键 ${modifier} + K），输入名称或拼音即可快速检索应用与收藏网址，也可直接调用必应、百度、Google 搜索网页。`,
+        desc: `按 ${modifier} + K 搜索应用与收藏网址。点击搜索栏左侧的图标，可切换必应、百度或谷歌，并设置联网联想。`,
         selector: () => '.nav-toolbar .hero-search-pill',
         radius: 26,
         prepare: () => {

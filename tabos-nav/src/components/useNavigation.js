@@ -6,7 +6,7 @@ import { restoreDesktopMode } from './HeroClockSearch.js';
 
 const defaults = ['1rg9kkr', '38puz2', '1iulbtu', '129j19k', '1dx2srv', 'lnv6jj', '1sx4z1e', '1kbacf0']
   .map(id => 'pixel-site-' + id);
-const widgetDefaults = ['calendar', 'notes'];
+const widgetDefaults = ['holidays', 'events', 'calendar', 'notes'];
 
 export function useNavigation(props) {
   const currentPage = computed(() => state.pages.find(p => p.id === state.currentPageId) || state.pages[0]);
@@ -82,6 +82,7 @@ export function useNavigation(props) {
   const offset = ref(0);
   const distance = ref(0);
   const side = ref(0);
+  const vertical = ref(false);
   const settling = ref(false);
   const positions = new Map();
   const reduced = () => state.settings.reduceMotion || state.appearance.reducedMotion;
@@ -142,7 +143,7 @@ export function useNavigation(props) {
       }
       frame.views.push({
         page, layout, shift: shift - frame.shift,
-        sections: page.id === 'home' ? homeSections.value : groupPageItems(page)
+        sections: wide ? [] : page.id === 'home' ? homeSections.value : groupPageItems(page)
       });
     }
     return frames;
@@ -150,7 +151,8 @@ export function useNavigation(props) {
   const slideFrames = computed(() => framesInView.value.length > 1);
   function slideStyle(shift, frame) {
     if (!side.value || frame !== slideFrames.value) return;
-    return { transform: `translate3d(${shift * distance.value + offset.value}px,0,0)` };
+    const position = shift * distance.value + offset.value;
+    return { transform: vertical.value ? `translate3d(0,${position}px,0)` : `translate3d(${position}px,0,0)` };
   }
   function rememberScroll(e) { positions.set(e.currentTarget.dataset.layout, e.currentTarget.scrollTop); }
   function layoutKey(id) {
@@ -161,6 +163,7 @@ export function useNavigation(props) {
   function resetSwipe() {
     swipeId++;
     settling.value = false;
+    vertical.value = false;
     side.value = offset.value = 0;
   }
   function dragPage(dx) {
@@ -173,9 +176,20 @@ export function useNavigation(props) {
     }
     offset.value = Math.min(distance.value, Math.max(-distance.value, dx));
   }
-  async function releasePage(step) {
+  async function releasePage(step, wheelY = false) {
     if (settling.value) return;
     const dest = step ? nextPage(step) : null;
+    if (wheelY && dest && viewport.value && !reduced()) {
+      vertical.value = true;
+      side.value = step;
+      distance.value = slideFrames.value ? window.innerHeight
+        : viewport.value.querySelector('.workspace-viewport').clientHeight;
+      const id = swipeId;
+      await nextTick();
+      if (id !== swipeId || !viewport.value) return;
+      // Commit the incoming page's starting transform before animating it into view.
+      viewport.value.getBoundingClientRect();
+    }
     if (side.value && viewport.value && !reduced()) {
       const id = swipeId;
       const moving = viewport.value.querySelector(slideFrames.value ? '.nav-frame' : '.workspace-page');

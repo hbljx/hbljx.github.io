@@ -1,17 +1,12 @@
 // The desktop search field and menu-bar Spotlight panel share one set of results.
-import { ref, computed, watch } from '../../vendor/vue.esm-browser.prod.js';
+import { ref, computed, watch, nextTick } from '../../vendor/vue.esm-browser.prod.js';
 import { state, handleDesktopItemClick } from '../store/state.js';
 import { STORE_CATALOG } from '../data/defaults.js';
+import { searchEngines, canSuggest, requestSuggestions } from '../data/search-suggestions.js';
 
 import { resolveIconSvg } from '../data/icons.js';
 import { formatLiteLunar } from '../data/lunar-lite.js';
 import { MacSymbol } from './MacSymbol.js';
-
-const engines = [
-  { id: 'bing', name: '必应', url: 'https://www.bing.com/search?q=' },
-  { id: 'baidu', name: '百度', url: 'https://www.baidu.com/s?wd=' },
-  { id: 'google', name: 'Google', url: 'https://www.google.com/search?q=' }
-];
 
 // Keep a saved path intact, including the case of its query string.
 function webAddress(value) {
@@ -44,6 +39,16 @@ export function showHome(classic) {
   state.currentPageId = 'home';
 }
 
+// Both the menu bar and the desktop use the same local clock and hour cycle.
+export function desktopTime() {
+  const date = state.now;
+  const hour = date.getHours();
+  const twelve = state.settings.hourCycle === 12;
+  const hours = twelve ? hour % 12 || 12 : String(hour).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+  return { period: twelve ? (hour < 12 ? '上午' : '下午') : '', digits: `${hours}:${minutes}` };
+}
+
 export const HeroClockSearch = {
   components: { MacSymbol },
   props: { spotlight: Boolean, preview: Boolean },
@@ -53,32 +58,47 @@ export const HeroClockSearch = {
     const focused = ref(false);
     const input = ref(null);
     const list = ref(null);
-    const selected = ref(0);
+    const selection = ref('');
+    const composing = ref(false);
+    const picker = ref(null);
+    const picking = ref(false);
+    const suggestions = ref([]);
+    const engine = computed(() => searchEngines.find(e => e.id === state.settings.searchEngine) || searchEngines[0]);
+    const onlineSuggestions = computed(() => state.settings.searchSuggestions !== false);
     const inputId = computed(() => props.spotlight ? 'spotlight-search'
       : props.preview ? 'tabos-preview-search-input' : 'tabos-hero-search-input');
     const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
     const term = computed(() => query.value.trim());
-    const expanded = computed(() => focused.value && !!term.value);
+    const expanded = computed(() => focused.value && !!term.value && !picking.value && !composing.value);
+    const address = computed(() => webAddress(term.value));
+    const suggestible = computed(() => !address.value && canSuggest(term.value));
 
-    const timeText = computed(() => {
-      const d = state.now;
-      const hh = String(d.getHours()).padStart(2, '0');
-      const mm = String(d.getMinutes()).padStart(2, '0');
-      return `${hh}:${mm}`;
+    watch([() => expanded.value && suggestible.value && onlineSuggestions.value &&
+      state.networkOnline && !props.preview && term.value, engine], ([text, provider], _, onCleanup) => {
+      suggestions.value = [];
+      if (!text) return;
+      let cancel;
+      const timer = setTimeout(() => {
+        cancel = requestSuggestions(provider, text, words => {
+          if (!selection.value.startsWith('suggest-')) suggestions.value = words;
+        });
+      }, 220);
+      onCleanup(() => { clearTimeout(timer); cancel?.(); });
     });
+
+    const timeText = computed(desktopTime);
 
     const dateLunarText = computed(() => {
       const d = state.now;
       const weeks = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
       const base = `${d.getMonth() + 1}月${d.getDate()}日 ${weeks[d.getDay()]}`;
       const info = formatLiteLunar(d);
-      return info.monthDay ? `${base} ${info.monthDay} ${info.dayGanZhi}` : base;
+      return info.monthDay ? `${base} ${info.monthDay}` : base;
     });
 
-    const results = computed(() => {
+    const localResults = computed(() => {
       const q = term.value.toLowerCase();
       if (!q) return [];
-      const address = webAddress(term.value);
       const matches = [];
       const seen = new Set();
       function add(item, source, category = '') {
@@ -89,7 +109,7 @@ export const HeroClockSearch = {
         if (seen.has(key)) return;
         // A short word like “AI” should find AI tools before “Gmail” or “Baidu”.
         let rank;
-        if (url && address?.href === url.href) rank = 0;
+        if (url && address.value?.href === url.href) rank = 0;
         else if (title === q || host === q) rank = 1;
         else if (title.startsWith(q) || host.startsWith(q)) rank = 2;
         else if (item.keywords?.some(k => k.toLowerCase().includes(q))) rank = 3;
@@ -113,22 +133,63 @@ export const HeroClockSearch = {
       for (const site of STORE_CATALOG) {
         add({ ...site, kind: 'link' }, '商店 · ' + site.category, site.category);
       }
-      if (address && !seen.has(address.href)) {
-        matches.push({ id: 'direct', url: address.href, title: address.host + address.pathname + address.search + address.hash,
+      const direct = address.value;
+      if (direct && !seen.has(direct.href)) {
+        matches.push({ id: 'direct', url: direct.href, title: direct.host + direct.pathname + direct.search + direct.hash,
           source: '打开网址', rank: 0 });
       }
-      const local = matches.sort((a, b) => a.rank - b.rank).slice(0, 6);
-      const web = engines.map(engine => ({
-        id: 'web-' + engine.id, engine, title: '搜索“' + term.value + '”', source: engine.name
-      }));
-      // A weak URL substring match shouldn't hijack a normal web search.
-      return local[0]?.rank === 5 ? web.concat(local) : local.concat(web);
+      return matches.sort((a, b) => a.rank - b.rank).slice(0, 6);
     });
 
-    watch([term, expanded], () => {
-      selected.value = 0;
+    const results = computed(() => {
+      if (!term.value) return [];
+      const local = localResults.value;
+      const provider = engine.value;
+      const web = [{ id: 'web', engine: provider, title: '搜索“' + term.value + '”', source: provider.name }];
+      if (suggestible.value) {
+        // Instant, offline suggestions also cover unavailable or slow services.
+        const words = suggestions.value.length ? suggestions.value :
+          [...new Set(local.filter(r => r.rank === 2 && r.item.kind === 'link').map(r => r.title))].slice(0, 3);
+        if (!words.length && term.value.length < 24) {
+          words.push(term.value + ' 百科', term.value + ' 图片', term.value + ' 最新消息');
+        }
+        for (const word of words) {
+          web.push({ id: 'suggest-' + word, engine: provider, suggestion: true, title: word });
+        }
+      }
+      // Keep quick app shortcuts above suggestions without crowding them out.
+      let top = 0;
+      for (const row of local) {
+        const limit = props.spotlight ? 4 : row.item?.appId ? 2 : 1;
+        if (top === 2 || row.rank > limit) break;
+        top++;
+      }
+      return [...local.slice(0, top), ...web, ...local.slice(top)];
+    });
+    // A late response must never move a keyboard selection to another result.
+    const selected = computed(() => Math.max(0, results.value.findIndex(row => row.id === selection.value)));
+
+    watch([term, expanded, engine], () => {
+      selection.value = '';
       if (list.value) list.value.scrollTop = 0;
     });
+
+    function closePicker() {
+      picking.value = false;
+      input.value.focus({ preventScroll: true });
+    }
+
+    async function togglePicker() {
+      if (picking.value) return closePicker();
+      picking.value = true;
+      await nextTick();
+      picker.value?.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+    }
+
+    function onFocusOut(event) {
+      if (event.currentTarget.contains(event.relatedTarget)) return;
+      focused.value = picking.value = false;
+    }
 
     function clearSearch() {
       query.value = '';
@@ -139,7 +200,8 @@ export const HeroClockSearch = {
       if (!result) return;
       state.editJiggleMode = false;
       if (result.engine || result.url) {
-        window.open(result.url || result.engine.url + encodeURIComponent(term.value), '_blank', 'noopener,noreferrer');
+        const words = result.suggestion ? result.title : term.value;
+        window.open(result.url || result.engine.url + encodeURIComponent(words), '_blank', 'noopener,noreferrer');
       } else {
         handleDesktopItemClick(result.item);
       }
@@ -164,11 +226,17 @@ export const HeroClockSearch = {
         choose(results.value.find(result => result.engine));
         return;
       }
+      if (event.key === 'Tab' && !event.shiftKey && results.value[selected.value]?.suggestion) {
+        event.preventDefault();
+        query.value = results.value[selected.value].title;
+        return;
+      }
       if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
       event.preventDefault();
       const count = results.value.length;
-      selected.value = (selected.value + (event.key === 'ArrowDown' ? 1 : -1) + count) % count;
-      list.value.querySelectorAll('[role="option"]')[selected.value]?.scrollIntoView({ block: 'nearest' });
+      const index = (selected.value + (event.key === 'ArrowDown' ? 1 : -1) + count) % count;
+      selection.value = results.value[index].id;
+      list.value.querySelectorAll('[role="option"]')[index]?.scrollIntoView({ block: 'nearest' });
     }
 
     function toggleMinimalMode() {
@@ -177,23 +245,33 @@ export const HeroClockSearch = {
     }
 
     return {
-      state, input, inputId, query, focused, expanded, shortcut, list, results, selected,
+      state, input, inputId, query, focused, composing, expanded, shortcut, list, results, selected, selection,
+      engine, searchEngines, onlineSuggestions, picking, picker, togglePicker, closePicker, onFocusOut,
       choose, clearSearch, onKeydown, resolveIconSvg, timeText, dateLunarText, toggleMinimalMode
     };
   },
   template: `
-    <div v-if="!spotlight" class="hero-clock-wrap">
+    <div v-if="!spotlight" class="hero-clock-wrap" :data-clock-style="state.settings.clockStyle">
       <button type="button" class="hero-clock-time" @click="toggleMinimalMode"
-        :title="state.settings.desktopMode === 'minimal' ? '显示桌面' : '进入简洁模式'">{{ timeText }}</button>
-      <div class="hero-clock-lunar">{{ dateLunarText }}</div>
+        :title="state.settings.desktopMode === 'minimal' ? '显示桌面' : '进入简洁模式'">
+        <span v-if="timeText.period" class="clock-period">{{ timeText.period }}</span>{{ timeText.digits }}
+      </button>
+      <button type="button" class="hero-clock-lunar" title="设置时间格式与时钟样式"
+        @click="state.displayGridModal = true">{{ dateLunarText }}</button>
     </div>
 
-    <div class="hero-search-container" :class="{ 'has-results': expanded }" @contextmenu.stop
-      @focusout="!$event.currentTarget.contains($event.relatedTarget) && (focused = false)">
+    <div class="hero-search-container" :class="{ 'has-results': expanded || picking }" @contextmenu.stop
+      @focusout="onFocusOut">
       <div class="search-surface">
-        <form class="hero-search-pill" role="search" @submit.prevent="choose(results[selected])"
+        <form class="hero-search-pill" role="search" @submit.prevent="!composing && choose(results[selected])"
           @click.self="input.focus()">
-          <label :for="inputId" class="search-lens" aria-hidden="true"><MacSymbol name="search" :size="24" /></label>
+          <button type="button" class="search-engine-toggle" :aria-label="'切换搜索引擎，当前为' + engine.name"
+            :title="'切换搜索引擎 · ' + engine.name" :aria-expanded="picking"
+            :aria-controls="picking ? inputId + '-engines' : null" @mousedown.prevent @click="togglePicker">
+            <img :src="'../assets/ui/business/' + engine.id + '.svg'" alt="" />
+            <span>{{ engine.name }}</span>
+            <MacSymbol name="up" :size="14" />
+          </button>
           <input ref="input" :id="inputId" v-model="query" :autofocus="spotlight"
             class="hero-search-input" type="text" role="combobox"
             placeholder="搜索应用、网站或网址" aria-label="搜索应用、网站或输入网址"
@@ -201,7 +279,8 @@ export const HeroClockSearch = {
             aria-autocomplete="list" :aria-expanded="expanded"
             :aria-controls="expanded ? inputId + '-list' : null"
             :aria-activedescendant="expanded ? inputId + '-' + selected : null"
-            @focus="focused = true" @keydown="onKeydown" />
+            @focus="focused = true; picking = false" @keydown="onKeydown"
+            @compositionstart="composing = true" @compositionend="composing = false" />
           <button v-if="query" type="button" class="search-control search-clear" aria-label="清除搜索"
             @mousedown.prevent @click="clearSearch"><MacSymbol name="close" :size="16" /></button>
           <button v-if="spotlight" type="button" aria-label="关闭搜索" class="search-cancel" @click="$emit('done')">取消</button>
@@ -213,21 +292,38 @@ export const HeroClockSearch = {
           <kbd v-else class="search-shortcut" aria-hidden="true">{{ shortcut }}</kbd>
         </form>
 
-        <div v-if="expanded" ref="list" :id="inputId + '-list'" class="hero-search-results"
+        <div v-if="picking" ref="picker" :id="inputId + '-engines'" class="search-engine-picker"
+          @mousedown.prevent @keydown.esc.stop.prevent="closePicker">
+          <div class="pill-tabs" role="group" aria-label="搜索引擎">
+            <button v-for="choice in searchEngines" :key="choice.id" type="button"
+              :class="{ active: choice.id === engine.id }" :aria-pressed="choice.id === engine.id"
+              @click="state.settings.searchEngine = choice.id; closePicker()">
+              <img :src="'../assets/ui/business/' + choice.id + '.svg'" alt="" />{{ choice.name }}
+            </button>
+          </div>
+          <button type="button" class="search-suggestions-switch" role="switch"
+            :aria-checked="onlineSuggestions" aria-label="联网联想"
+            @click="state.settings.searchSuggestions = !onlineSuggestions">
+            <span>联网联想<small>输入时向{{ engine.name }}获取搜索建议</small></span>
+            <span class="apple-switch" :class="{ on: onlineSuggestions }"></span>
+          </button>
+        </div>
+        <div v-else-if="expanded" ref="list" :id="inputId + '-list'" class="hero-search-results"
           role="listbox" aria-label="搜索结果" @mousedown.prevent>
           <template v-for="(res, index) in results" :key="res.id">
             <div v-if="index === 0 || !!res.engine !== !!results[index - 1].engine" class="search-section" role="presentation">
-              {{ res.engine ? '网页搜索' : '应用与网站' }}
+              {{ res.engine ? '网页搜索与建议' : index === 0 ? '最佳匹配' : '应用与网站' }}
             </div>
             <div class="search-result-row" role="option" :aria-selected="selected === index"
               :id="inputId + '-' + index" @click="choose(res)"
-              @pointermove="$event.pointerType === 'mouse' && (selected = index)">
-              <img v-if="res.engine" class="search-icon search-engine" :src="'../assets/ui/business/' + res.engine.id + '.svg'" alt="" />
+              @pointermove="$event.pointerType === 'mouse' && (selection = res.id)">
+              <span v-if="res.suggestion" class="search-icon search-suggestion"><MacSymbol name="search" :size="18" /></span>
+              <img v-else-if="res.engine" class="search-icon search-engine" :src="'../assets/ui/business/' + res.engine.id + '.svg'" alt="" />
               <span v-else-if="res.url" class="search-icon search-folder"><MacSymbol name="globe" :size="22" /></span>
               <span v-else-if="res.item.kind === 'folder'" class="search-icon search-folder" aria-hidden="true"><MacSymbol name="folder" :size="22" /></span>
               <span v-else class="search-icon" v-html="resolveIconSvg(res.item)" aria-hidden="true"></span>
               <span class="search-title">{{ res.title }}</span>
-              <span class="search-source">{{ res.source }}</span>
+              <span v-if="res.source" class="search-source">{{ res.source }}</span>
               <svg v-if="selected === index" class="search-return" width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M17 4v5q0 3-3 3H3m4-4-4 4 4 4"/>
               </svg>

@@ -110,7 +110,7 @@ export async function readBootSnapshot() {
       const tx = db.transaction(['kv', 'notes', 'todos'], 'readonly');
       const kv = tx.objectStore('kv');
       const out = { kv: {}, notes: [], todos: [] };
-      for (const key of ['settings_v2', 'pages_v4', 'pages_v3', 'trash', 'holidayNoteCreated', 'mailbox_v1', 'user']) {
+      for (const key of ['settings_v2', 'pages_v4', 'pages_v3', 'trash', 'countdownEvents', 'mailbox_v1', 'user']) {
         const req = kv.get(key);
         req.onsuccess = () => { out.kv[key] = req.result; };
       }

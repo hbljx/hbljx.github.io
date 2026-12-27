@@ -1,0 +1,147 @@
+.widget-holidays,
+.widget-events {
+  container: dates / size;
+  font: 400 14px/1.2 var(--font-family-system);
+  font-variant-numeric: tabular-nums;
+  color: white;
+  box-shadow: inset 0 1px 1px #ffffff3b, inset 0 0 0 1px #ffffff12, var(--shadow-widget);
+}
+.widget-holidays {
+  background: rgba(10, 39, 94, .9);
+  -webkit-backdrop-filter: blur(var(--blur-folders-radius)) saturate(var(--liquid-saturation));
+  backdrop-filter: blur(var(--blur-folders-radius)) saturate(var(--liquid-saturation));
+}
+.widget-events { background: #041325; }
+.event-sky {
+  position: absolute;
+  width: 152%;
+  height: 152%;
+  top: 0;
+  left: -10%;
+  object-fit: cover;
+  object-position: 42% top;
+  opacity: .44;
+  filter: saturate(.45);
+  pointer-events: none;
+}
+.date-widget-list {
+  position: relative;
+  display: grid;
+  grid-auto-rows: 1fr;
+  height: 100%;
+  padding: 8cqh 7cqw;
+}
+.date-widget-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+}
+.widget-holidays .date-widget-row + .date-widget-row {
+  border-top: 1px dashed #ffffff52;
+}
+.date-widget-info {
+  display: grid;
+  gap: 1cqh;
+  min-width: 0;
+}
+.date-widget-info strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: clamp(13px, 9cqw, 19px);
+  font-weight: 500;
+}
+.date-widget-info time {
+  color: #ffffffba;
+  font-size: clamp(11px, 7.5cqw, 15px);
+}
+.date-widget-value,
+.date-widget-today {
+  flex: none;
+  font-size: clamp(11px, 8cqw, 16px);
+  color: #ffffffba;
+}
+.date-widget-value b {
+  font-size: clamp(16px, 12cqw, 26px);
+  font-weight: 680;
+  letter-spacing: -.035em;
+  margin-right: .1em;
+  color: white;
+}
+.date-widget-today { color: #c2ecff; }
+.widget-events .date-widget-list { text-shadow: 0 1px 4px #041325; }
+.widget-events .date-widget-info strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: clamp(11px, 7.8cqw, 16px);
+  font-weight: 600;
+}
+.widget-events .date-widget-info time { font-size: clamp(10px, 6.5cqw, 14px); }
+.widget-events .date-widget-value { color: white; }
+.widget-events .date-widget-value small { display: block; text-align: end; font-size: 11px; }
+.date-widget-empty {
+  place-self: center;
+  text-align: center;
+  font-size: clamp(12px, 8cqw, 16px);
+}
+@container dates (max-width: 138px) or (max-height: 145px) {
+  .date-widget-list { padding: 6cqh 6cqw; }
+  .widget-events .date-widget-list:has(.date-widget-row:nth-child(3)) time { display: none; }
+}
+@container dates (max-height: 118px) or (max-width: 115px) {
+  .date-widget-info time { display: none; }
+}
+/* Compact sizes still open the full calendar or event list on tap. */
+@container dates (max-height: 98px) {
+  .date-widget-row + .date-widget-row { display: none; }
+}
+@container dates (max-width: 115px) {
+  .date-widget-row { flex-direction: column; justify-content: center; gap: 1px; }
+  .date-widget-info { max-width: 100%; text-align: center; }
+  .date-widget-info strong { font-size: 11px; }
+  .widget-events .date-widget-info strong { font-size: 11px; -webkit-line-clamp: 1; }
+  .widget-events .date-widget-value small { display: inline; font-size: 9px; }
+  .date-widget-value b { font-size: 14px; }
+}
+html:is([data-glass-disabled="true"], [data-high-contrast="true"]) .widget-holidays {
+  background: #0e2b65;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-high-contrast="true"] .event-sky { opacity: .25; }
+html[data-high-contrast="true"] :is(.date-widget-info time, .date-widget-value) { color: white; }
+
+.mac-dialog.event-editor { width: min(450px, 100vw - 28px); }
+.event-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px 34px;
+  gap: 8px;
+  margin: 10px 0;
+  align-items: center;
+}
+.event-fields .apple-input { width: 100%; min-width: 0; min-height: 36px; }
+.event-fields .icon-btn { color: var(--accent-red); width: 100%; height: 100%; }
+.event-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--text-secondary);
+}
+.event-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  color: var(--accent-blue);
+}
+.event-actions button:hover { text-decoration: underline; }
+@media (max-width: 420px) {
+  .event-fields { grid-template-columns: minmax(0, 1fr) 44px; }
+  .event-fields .icon-btn { grid-area: 1 / 2 / 3 / 3; height: 44px; }
+  .event-fields .apple-input { font-size: 16px; min-height: 44px; }
+  .event-actions button { min-height: 44px; }
+}

@@ -222,8 +222,7 @@ export const NotesApp = {
   setup() {
     const search = ref('');
     const selectedId = ref(state.notes[0]?.id || '');
-    const viewMode = ref(state.notes[0]?.holidayThrough ? 'preview' : 'split');
-    const preview = ref(null);
+    const viewMode = ref('split');
 
     const filteredNotes = computed(() => {
       const q = search.value.trim().toLowerCase();
@@ -235,31 +234,6 @@ export const NotesApp = {
     const currentNote = computed(() =>
       state.notes.find((n) => n.id === selectedId.value) || state.notes[0] || null
     );
-
-    function selectNote(note) {
-      if (note.id === selectedId.value) return;
-      if (note.holidayThrough) viewMode.value = 'preview';
-      else if (currentNote.value?.holidayThrough) viewMode.value = 'split';
-      selectedId.value = note.id;
-    }
-
-    const holidayYears = computed(() => {
-      if (!currentNote.value?.holidayThrough || viewMode.value !== 'preview') return [];
-      return [...currentNote.value.content.matchAll(/^## (\d{4} 年)$/gm)].map(match => match[1]);
-    });
-
-    function jumpToYear(year) {
-      const heading = [...preview.value.querySelectorAll('h2')].find(h => h.textContent === year);
-      heading?.scrollIntoView({ block: 'start' });
-    }
-
-    function openSource(event) {
-      if (!currentNote.value?.holidayThrough) return;
-      const link = event.target.closest('a');
-      if (link?.protocol !== 'https:') return;
-      event.preventDefault();
-      window.open(link.href, '_blank', 'noopener,noreferrer');
-    }
 
     const markedReady = ref(!!markedParser);
     onMounted(() => { ensureMarked(() => { markedReady.value = true; }); });
@@ -337,11 +311,6 @@ export const NotesApp = {
       state,
       search,
       selectedId,
-      selectNote,
-      preview,
-      holidayYears,
-      jumpToYear,
-      openSource,
       viewMode,
       filteredNotes,
       currentNote,
@@ -371,7 +340,7 @@ export const NotesApp = {
           class="sidebar-nav-btn"
           :class="{ active: currentNote?.id === n.id }"
           :aria-current="currentNote?.id === n.id"
-          @click="selectNote(n)"
+          @click="selectedId = n.id"
         >
           <div style="font-weight:600;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ n.title || '无标题笔记' }}</div>
           <div style="font-size:11px;opacity:0.7;">{{ n.updatedAt }}</div>
@@ -394,15 +363,10 @@ export const NotesApp = {
           <div class="notes-body">
             <textarea v-if="viewMode !== 'preview'" v-model="currentNote.content" @input="saveCurrent"
               aria-label="笔记内容" placeholder="支持 Markdown 语法…"></textarea>
-            <div v-if="viewMode !== 'edit'" :key="currentNote.id" ref="preview" class="selectable-text"
-              :class="{ 'holiday-preview': currentNote.holidayThrough }" @click="openSource" v-html="renderedHtml"></div>
+            <div v-if="viewMode !== 'edit'" :key="currentNote.id" class="selectable-text" v-html="renderedHtml"></div>
           </div>
           <div class="notes-footer">
-            <div v-if="holidayYears.length" class="holiday-years" role="group" aria-label="跳转到年份">
-              <MacSymbol name="calendar" />
-              <button v-for="year in holidayYears" :key="year" @click="jumpToYear(year)">{{ year }}</button>
-            </div>
-            <span v-else>{{ wordStats }}</span>
+            <span>{{ wordStats }}</span>
             <span>自动保存至本机</span>
           </div>
         </template>

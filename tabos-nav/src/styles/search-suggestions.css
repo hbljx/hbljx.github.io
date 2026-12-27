@@ -1,0 +1,60 @@
+/* Keep the engine picker inside the existing glass search surface. */
+.hero-search-container { container: search-field / inline-size; }
+.search-engine-toggle,
+.search-engine-picker .pill-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  font: 500 14px/1.3 var(--font-family-system);
+}
+.search-engine-toggle {
+  flex: none;
+  height: calc(var(--search-height) - 8px);
+  margin-left: -7px;
+  padding: 0 8px;
+  border-radius: 99px;
+  color: inherit;
+}
+.search-engine-toggle:is(:hover, [aria-expanded="true"]) { background: var(--surface-card-hover); }
+.search-engine-toggle svg { opacity: .72; }
+.search-engine-toggle[aria-expanded="false"] svg { transform: rotate(180deg); }
+.search-engine-toggle img, .search-engine-picker img {
+  width: 22px;
+  height: 22px;
+  padding: 3px;
+  background: white;
+  border-radius: 6px;
+}
+.search-engine-picker { padding: 12px 14px 8px; border-top: 1px solid var(--border-subtle); }
+.search-engine-picker .pill-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-radius: 14px;
+}
+.search-engine-picker .pill-tabs button { min-height: 38px; padding: 0 3px; border-radius: 11px; }
+.search-suggestions-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: left;
+  width: 100%;
+  padding: 12px 6px 6px;
+  color: var(--text-primary);
+  font-size: 14px;
+}
+.search-suggestions-switch small { display: block; margin-top: 2px; color: var(--text-secondary); }
+.search-icon.search-suggestion { opacity: .76; height: 22px; }
+.search-icon.search-suggestion svg { width: 18px; height: 18px; }
+@container search-field (max-width: 410px) {
+  .search-engine-toggle span, .search-shortcut { display: none; }
+  .search-engine-toggle { gap: 3px; padding-inline: 5px; }
+}
+@container search-field (max-width: 298px) {
+  .search-engine-picker .pill-tabs button { gap: 3px; font-size: 13px; }
+  .search-engine-picker { padding-inline: 8px; }
+}
+@media (pointer: coarse) {
+  .search-engine-toggle, .search-engine-picker .pill-tabs button { min-height: 44px; }
+}

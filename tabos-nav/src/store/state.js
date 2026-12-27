@@ -5,10 +5,10 @@ import { reactive, watch, computed } from '../../vendor/vue.esm-browser.prod.js'
 import { kvGet, kvSet, storeGetAll, storePut, storeDelete, readBootSnapshot } from './db.js';
 import { loadMusicPlaylist, loadLyrics } from '../data/music.js';
 import { loadWallpaper, releaseRetainedWallpaper } from '../data/wallpapers.js';
-import { includeHolidayNote } from '../data/holidays.js';
+import { retireHolidayNote } from '../data/holidays.js';
 import { indexAt } from '../../../navigation/music-lyrics.js';
 import homeConfig from '../../../home.config.js';
-import { addPixelShortcut, defaultPages, loadDirectory, migrateLegacyItems, syncDirectory, upgradeDesktopItems } from '../data/workspaces.js';
+import { addDateWidgets, addPixelShortcut, defaultPages, loadDirectory, migrateLegacyItems, syncDirectory, upgradeDesktopItems } from '../data/workspaces.js';
 import {
   PRESET_WALLPAPERS,
   DEFAULT_WEATHER_CITIES,
@@ -64,7 +64,10 @@ export const state = reactive({
     theme: 'auto',                // 'auto' | 'dark' | 'light'
     classicHome: true,            // Full desktop with apps and widgets
     desktopMode: 'desktop',       // 'desktop' | 'tabs' | 'minimal'
-    subpageLayout: 'glass',        // 'glass' | 'wide'
+    subpageLayout: 'wide',         // 'glass' | 'wide'
+    wideLayoutMigrated: true,
+    hourCycle: 24,
+    clockStyle: 'system',
     windowStyle: 'mac27',         // 'mac26' | 'mac27'
     liquidGlass: 'refractive',    // 'refractive' | 'standard'
     glassTint: 25,                // 0 (clear) to 100 (fully tinted)
@@ -150,6 +153,7 @@ export const state = reactive({
     url: 'https://'
   },
   displayGridModal: false,
+  editCountdown: false,
 
   /* Window Stack */
   windows: [],
@@ -176,6 +180,7 @@ export const state = reactive({
 
   /* Persistent App Collections (lazy-populated on app open) */
   notes: [],
+  countdownEvents: null,
   todos: [],
   recordings: [],
   photos: [],
@@ -391,6 +396,10 @@ export function openApp(appId, options = {}) {
   state.activeFolder = null;
 
   if (appId === 'pixel-nav') return switchSiteStyle('craft');
+  if (appId === 'events') {
+    state.editCountdown = true;
+    return;
+  }
   if (appId === 'lockscreen') {
     state.isScreenLocked = true;
     return;
@@ -638,7 +647,7 @@ let directory = new Map();
 let knownSiteIds = new Set();
 
 export async function savePages() {
-  await kvSet('pages_v4', { pages: state.pages, siteIds: [...knownSiteIds], desktopRevision: 1 });
+  await kvSet('pages_v4', { pages: state.pages, siteIds: [...knownSiteIds], desktopRevision: 2 });
 }
 
 export async function resetDesktopPages() {
@@ -684,6 +693,10 @@ async function loadDesktopPages(bootKv, directoryPromise) {
   }
   if (!saved?.desktopRevision) {
     addPixelShortcut(state.pages, state.trash);
+    upgradedPages = true;
+  }
+  if ((saved?.desktopRevision || 0) < 2) {
+    addDateWidgets(state.pages, state.trash);
     upgradedPages = true;
   }
   if (upgradedPages && savedV4) savePages().catch(() => {});
@@ -936,6 +949,11 @@ export async function initTabOSStore() {
       savedSettings.glassV27Migrated = true;
     }
     delete savedSettings.glassStyle;
+    // Older versions saved 'glass' even when the layout had never been changed.
+    if (!savedSettings.wideLayoutMigrated) {
+      savedSettings.subpageLayout = 'wide';
+      savedSettings.wideLayoutMigrated = true;
+    }
     // Start on the full desktop even after a previous visit in favorites, list or minimal mode.
     delete savedSettings.classicHome;
     delete savedSettings.desktopMode;
@@ -981,7 +999,8 @@ export async function initTabOSStore() {
 
   const rawNotes = snap ? snap.notes : await storeGetAll('notes');
   const notes = rawNotes.filter((n) => n.id !== 'note-welcome');
-  state.notes = await includeHolidayNote(notes, bootKv?.holidayNoteCreated);
+  state.notes = await retireHolidayNote(notes);
+  state.countdownEvents = bootKv ? bootKv.countdownEvents : await kvGet('countdownEvents');
   state.todos = snap ? snap.todos : await storeGetAll('todos');
 
   await desktop;

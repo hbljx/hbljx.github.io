@@ -1,4 +1,4 @@
-import { kvGet, kvSet, storePut } from '../store/db.js';
+import { storeDelete, storePut } from '../store/db.js';
 
 // Add a year only after the State Council publishes its notice. Keep newest first.
 // Rows contain: [festivalName, festivalDate, firstDayOff, lastDayOff, ...makeUpWorkdays]
@@ -124,27 +124,12 @@ export function getYearHolidays(year) {
   return yearHolidayListMap.get(year) || [];
 }
 
-function scheduleText({ year, notice, source, holidays }) {
-  const rows = holidays.map(([name, festival, start, end, ...work]) => {
-    const count = (parseUtc(year, end) - parseUtc(year, start)) / 86400000 + 1;
-    const range = count === 1 ? '当天' : fmtMd(start) + '至' + fmtMd(end);
-    const heading = '**' + name + '**　' + fmtWeekday(year, festival) + (name === '春节' ? ' · 正月初一' : '');
-    const makeup = work.length ? '  \n' + work.map((w) => fmtWeekday(year, w)).join('、') + '上班。' : '';
-    const action = work.length ? '放假调休' : '放假';
-    return heading + '  \n' + range + action + '，共' + count + '天。' + makeup;
-  });
-  const calendar = 'https://www.hko.gov.hk/tc/gts/time/calendar/pdf/files/' + year + '.pdf';
-  return ['## ' + year + ' 年', ...rows,
-    '[国务院办公厅 · ' + notice + '](' + source + ')　[公历与农历对照表](' + calendar + ')'
-  ].join('\n\n');
-}
-
-// Older installations saved the schedule as editable Markdown. Keep personal
-// lines, even when inserted between the holiday entries.
-function remove2026Schedule(content = '') {
-  const heading = '## 2026 年\n\n';
-  const footer = '[国务院办公厅 · 国办发明电〔2025〕7号](https://www.beijing.gov.cn/zhengce/zhengcefagui/202511/t20251104_4258873.html)'
-    + '　[公历与农历对照表](https://www.hko.gov.hk/tc/gts/time/calendar/pdf/files/2026.pdf)';
+// Older installations saved schedules as editable Markdown. Restrict cleanup
+// to the original note and marked sections, preserving any personal additions.
+function removeSchedule(content, { year, notice, source }) {
+  const heading = '## ' + year + ' 年\n\n';
+  const footer = '[国务院办公厅 · ' + notice + '](' + source + ')'
+    + '　[公历与农历对照表](https://www.hko.gov.hk/tc/gts/time/calendar/pdf/files/' + year + '.pdf)';
   const end = content.indexOf(footer);
   if (end < 0) return content;
   const start = content.lastIndexOf(heading, end);
@@ -153,7 +138,7 @@ function remove2026Schedule(content = '') {
   if (/^## \d{4} 年$/m.test(section)) return content;
   const personal = section
     .replace(/^\*\*(元旦|春节|清明节|劳动节|端午节|中秋节|国庆节)\*\*　\d+月\d+日（周.）( · 正月初一)? *\n/gm, '')
-    .replace(/^\d+月\d+日至\d+月\d+日放假(调休)?，共\d+天。 *\n+/gm, '')
+    .replace(/^(当天|\d+月\d+日至\d+月\d+日)放假(调休)?，共\d+天。 *\n+/gm, '')
     .replace(/^\d+月\d+日（周.）(、\d+月\d+日（周.）)?[上补]班。\n+/gm, '');
   return [
     content.slice(0, start).replace(/\n\n$/, ''),
@@ -162,20 +147,20 @@ function remove2026Schedule(content = '') {
   ].filter(Boolean).join('\n\n');
 }
 
-// Keep the user's title and previous text. The separate marker survives deletion.
-export async function includeHolidayNote(notes, holidayNoteCreated) {
-  const id = 'note-cn-holidays';
-  const existing = notes.find(note => note.id === id);
-  const alreadyCreated = holidayNoteCreated !== undefined ? holidayNoteCreated : await kvGet('holidayNoteCreated');
-  if (!existing && alreadyCreated) return notes;
-  const note = existing || { id, title: '全国节假日安排', content: '', pinned: false, holidayThrough: 0 };
-  const additions = HOLIDAY_SCHEDULES.filter(schedule => schedule.year > note.holidayThrough);
-  const content = remove2026Schedule(note.content);
-  if (!additions.length && content === note.content) return notes;
-  note.content = [...additions.map(scheduleText), content].filter(Boolean).join('\n\n');
-  if (additions.length) note.holidayThrough = additions[0].year;
-  note.updatedAt = new Date().toLocaleString('zh-CN');
-  if (!existing) notes.push(note);
-  if (await storePut('notes', note) && !existing) await kvSet('holidayNoteCreated', true);
+export async function retireHolidayNote(notes) {
+  const note = notes.find(n => n.id === 'note-cn-holidays' && n.holidayThrough);
+  if (!note) return notes;
+  let content = removeSchedule(note.content || '', {
+    year: 2026, notice: '国办发明电〔2025〕7号',
+    source: 'https://www.beijing.gov.cn/zhengce/zhengcefagui/202511/t20251104_4258873.html'
+  });
+  for (const schedule of HOLIDAY_SCHEDULES) content = removeSchedule(content, schedule);
+  if (!content.trim() && note.title === '全国节假日安排') {
+    await storeDelete('notes', note.id);
+    return notes.filter(n => n !== note);
+  }
+  note.content = content;
+  delete note.holidayThrough;
+  await storePut('notes', note);
   return notes;
 }

@@ -1,0 +1,74 @@
+.folder-sizes.desktop-sizes > div, .context-menu .widget-size-picker.desktop-sizes {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.folder-sizes.desktop-sizes > div label { padding-block: 8px; }
+.folder-dimensions {
+  display: grid;
+  grid-template-columns: 60px minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 8px;
+  font-variant-numeric: tabular-nums;
+}
+.folder-dimensions input { min-width: 0; width: 100%; text-align: center; }
+.folder-dimensions small { grid-column: 2 / -1; color: var(--text-secondary); }
+.folder-dimensions .is-invalid { color: var(--accent-red); }
+.context-menu .desktop-sizes .size-chip-btn { min-height: 30px; padding-inline: 2px; }
+@media (max-width: 760px), (pointer: coarse) {
+  .folder-dimensions input { font-size: 16px; min-height: 40px; }
+  .context-menu .desktop-sizes .size-chip-btn { min-height: 40px; }
+}
+
+/* A large folder scales down with its grid. Do not let it create extra columns. */
+.desk-grid.is-directory { grid-auto-columns: 0; --folder-limit: 4; }
+.desk-grid .folder-tile {
+  --fit-columns: min(var(--folder-w), var(--folder-limit, var(--grid-cols)));
+  --fit-rows: var(--folder-h);
+  --caption-space: 20px;
+  --folder-inset: 0px;
+  container-type: size;
+  justify-content: center;
+}
+@supports (grid-row: span round(up, 1.5, 1)) {
+  .desk-grid .folder-tile {
+    --fit-rows: round(up, var(--fit-columns) * var(--folder-h) / var(--folder-w), 1);
+  }
+}
+.desk-grid.is-directory .folder-tile {
+  --caption-space: 26px;
+  --folder-inset: 14px;
+}
+
+/* Rows also reserve space for a caption and have a different gap from columns.
+   Derive both lengths from the same unit inside the actual available space. */
+.desk-grid .folder-tile > .tile-body {
+  --folder-unit: min(
+    (100cqw - var(--folder-inset)) / var(--folder-w),
+    (100cqh - var(--caption-space)) / var(--folder-h)
+  );
+  flex: none;
+  width: calc(var(--folder-unit) * var(--folder-w));
+  height: calc(var(--folder-unit) * var(--folder-h));
+}
+.desk-grid .folder-tile .widget-folder {
+  width: 100%;
+  height: 100%;
+  padding: min(8px, var(--folder-unit) * .1);
+  gap: min(6px, var(--folder-unit) * .06);
+  border-radius: min(var(--desk-widget-radius), var(--folder-unit) * .27);
+}
+.desk-grid .folder-tile > .tile-caption {
+  flex: none;
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.wide-page .desk-grid .folder-tile > .tile-caption {
+  color: white;
+  text-shadow: 0 1px 4px #041129da, 0 0 10px #04112999;
+}
+.widget-folder .folder-outline { max-width: 100%; max-height: 100%; }
+.widget-folder .folder-mini-icon { container-type: size; }
+.widget-folder .folder-mini-icon > :is(.site-icon, svg, img) {
+  width: min(100cqw, 100cqh);
+  height: min(100cqw, 100cqh);
+}

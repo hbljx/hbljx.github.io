@@ -17,7 +17,7 @@ import { resolveBookmarkIcons, resolveBookmarkIconForItem } from '../data/bookma
 import { ConfirmationDialog, MacDialog, bookmarkUrl } from './Dialogs.js';
 import { restoreDesktopMode } from './HeroClockSearch.js';
 import { DesktopLayoutOptions } from './DesktopLayoutOptions.js';
-import { FolderSize } from './FolderSize.js';
+import { FolderSize, parseFolderSize } from './FolderSize.js';
 import { MacSymbol } from './MacSymbol.js';
 
 const GuidedTour = defineAsyncComponent(() =>
@@ -113,8 +113,9 @@ export const SystemOverlays = {
       if (visible) size.value = '2x2';
       if (visible && bookmark.url === 'https://') bookmark.url = '';
     });
+    const dimensions = computed(() => parseFolderSize(size.value));
     const canSubmit = computed(() => bookmark.title.trim() &&
-      (bookmark.mode === 'folder' || bookmarkAddress.value));
+      (bookmark.mode === 'folder' ? dimensions.value : bookmarkAddress.value));
 
     function dismissGuide() {
       state.showAnnouncement = false;
@@ -129,7 +130,7 @@ export const SystemOverlays = {
       let pendingIconItem = null;
 
       if (m.mode === 'folder') {
-        const [w, h] = size.value.split('x').map(Number);
+        const [w, h] = dimensions.value;
         curPage.items.push({
           id: 'f-custom-' + Date.now(),
           title,
@@ -273,7 +274,7 @@ export const SystemOverlays = {
       </template>
       <form class="bookmark-form" @submit.prevent="submitAddBookmark">
         <label>名称<input v-model="bookmark.title" class="apple-input" autofocus :placeholder="bookmark.mode === 'folder' ? '文件夹名称' : '网站名称'" required /></label>
-        <FolderSize v-if="bookmark.mode === 'folder'" v-model="size" />
+        <FolderSize v-if="bookmark.mode === 'folder'" v-model="size" custom />
         <template v-else>
           <label>网址<input v-model="bookmark.url" class="apple-input" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://example.com" required /></label>
           <div class="bookmark-icon-status" role="status">

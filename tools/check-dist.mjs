@@ -107,6 +107,36 @@ try {
       const search = frame.getByRole('combobox', { name: '搜索应用、网站或输入网址' });
       assert(await search.evaluate(input => input === document.activeElement));
       await search.press('Escape');
+      const desktopClock = frame.locator('.hero-clock-time');
+      assert.match((await desktopClock.innerText()).trim(), /^12:\d{2}$/);
+      assert.match(await frame.locator('.hero-clock-lunar').innerText(), /^8月31日 星期一 \S+月\S+$/);
+      await frame.locator('.hero-clock-lunar').click();
+      const display = frame.getByRole('dialog', { name: '显示与网格' });
+      await display.getByRole('button', { name: '12 小时制' }).click();
+      await display.getByRole('button', { name: '圆体', exact: true }).click();
+      assert.match((await desktopClock.innerText()).trim(), /^下午12:\d{2}$/);
+      await frame.locator('[data-clock-style="rounded"] .hero-clock-time').waitFor();
+      await display.getByRole('button', { name: '24 小时制' }).click();
+      await display.getByRole('button', { name: '系统', exact: true }).click();
+      await display.getByRole('button', { name: '完成' }).click();
+      const fullscreen = frame.locator('.menubar-fullscreen');
+      await fullscreen.click();
+      await frame.locator('.menubar-fullscreen[aria-pressed="true"]').waitFor();
+      await page.keyboard.press('Escape');
+      await frame.locator('.menubar-fullscreen[aria-pressed="false"]').waitFor();
+      const engine = frame.locator('.search-engine-toggle');
+      for (const name of ['百度', '谷歌', '必应']) {
+        await engine.click();
+        await frame.getByRole('group', { name: '搜索引擎' }).getByRole('button', { name }).click();
+        assert.equal(await engine.innerText(), name);
+      }
+      await search.fill('苹果');
+      await frame.locator('.search-suggestion').first().waitFor();
+      await search.press('ArrowDown');
+      const completion = await frame.getByRole('option', { selected: true }).locator('.search-title').innerText();
+      await search.press('Tab');
+      assert.equal(await search.inputValue(), completion);
+      await search.press('Escape');
       await frame.locator('[data-dock-app="home"]').click();
       const sidebar = frame.getByRole('navigation', { name: '工作区', exact: true });
       const selectedWorkspace = sidebar.locator('button[aria-current="page"]');
@@ -280,14 +310,20 @@ try {
       };
       await frame.locator('.desktop-toggle').click();
       const desktopWidth = (await frame.locator('.classic-page').boundingBox()).width;
+      await page.mouse.move(640, 380);
+      for (const [name, delta] of [['自用', 100], ['开发', 100], ['设计', 100], ['影音', 100], ['设计', -100]]) {
+        await page.mouse.wheel(0, delta);
+        await selectedWorkspace.filter({ hasText: name }).waitFor();
+        assert.equal((await frame.locator('.workspace-page').boundingBox()).width, desktopWidth);
+      }
+      await sidebar.getByRole('button', { name: '首页', exact: true }).click();
       await swipe(1050, 750, '自用');
-      assert((await frame.locator('.workspace-page').boundingBox()).width < desktopWidth);
-      await frame.locator('.nav-preferences').click();
-      const layout = gridDialog.getByRole('group', { name: '子页面布局' });
-      await layout.getByRole('button', { name: '与首页同宽' }).click();
       assert.equal((await frame.locator('.workspace-page').boundingBox()).width, desktopWidth);
-      assert(await frame.locator('.workspace-tabs').isHidden(), 'No workspace bar on the wide desktop');
+      await frame.locator('.hero-clock-lunar').click();
+      const layout = gridDialog.getByRole('group', { name: '子页面布局' });
+      assert.equal(await layout.getByRole('button', { name: '与首页同宽' }).getAttribute('aria-pressed'), 'true');
       await layout.getByRole('button', { name: '玻璃面板' }).click();
+      assert((await frame.locator('.workspace-page').boundingBox()).width < desktopWidth);
       await gridDialog.getByRole('button', { name: '完成' }).click();
       await dockBar.locator('[data-dock-app="home"]').click();
       await favorites.first().waitFor();
