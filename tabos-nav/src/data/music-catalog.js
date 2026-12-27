@@ -1,6 +1,8 @@
 import config from '../../../home.config.js';
+import { searchAudius } from '../../../navigation/music-audius.js';
 
 export const providers = {
+  audius: { title: 'Audius', stream: true },
   qq: { title: 'QQ 音乐', field: 'mid', label: '歌曲 MID' },
   kugou: { title: '酷狗音乐', field: 'id', label: '歌曲 ID' }
 };
@@ -22,6 +24,7 @@ export const endpoint = catalogOrigin(config.music?.endpoint);
 
 export function officialPage(source, value, byId) {
   const text = encodeURIComponent(value);
+  if (source === 'audius') return 'https://audius.co/search/' + text;
   if (source === 'qq') {
     return byId ? 'https://y.qq.com/n/ryqq/songDetail/' + text : 'https://y.qq.com/n/ryqq/search?w=' + text;
   }
@@ -30,6 +33,7 @@ export function officialPage(source, value, byId) {
 }
 
 export async function queryCatalog(source, params, signal) {
+  if (source === 'audius') return searchAudius(params.msg, signal);
   const url = new URL('/api/' + source + '_music', endpoint);
   url.search = new URLSearchParams(params).toString();
   const response = await fetch(url, { signal, credentials: 'omit', redirect: 'error', cache: 'no-store' });

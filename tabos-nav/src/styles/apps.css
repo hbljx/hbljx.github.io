@@ -166,12 +166,11 @@
 .ww-details {
   display: grid;
   justify-items: end;
-  gap: 1.4cqh;
+  gap: 5cqh;
   font-size: clamp(12px, 4.15cqw, 17px);
   font-weight: 500;
 }
 .ww-top-icon { width: min(16cqh, 10cqw); }
-.ww-cond { font-size: 1.1em; font-weight: 600; }
 .ww-forecast-grid {
   display: flex;
   justify-content: space-between;
@@ -216,7 +215,7 @@
   .ww-temp { font-size: 38cqh; }
 }
 @container weather (max-width: 120px) {
-  .ww-cond, .ww-city svg { display: none; }
+  .ww-city svg { display: none; }
   .ww-current { flex-direction: column-reverse; gap: 5cqh; text-align: center; }
   .ww-city { margin: 0 auto 4px; }
   .ww-temp { font-size: min(37cqw, 30cqh); }
@@ -1170,9 +1169,6 @@ input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 5px; }
   box-shadow: var(--control-shadow);
 }
 
-.music-app { width: 100%; }
-.music-cover { display: flex; }
-
 @container split-window (max-width: 700px) {
   .app-split-layout { flex-direction: column; }
   .app-sidebar {
@@ -1183,10 +1179,9 @@ input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 5px; }
     overflow: auto hidden;
     white-space: nowrap;
   }
-  .sidebar-group-title, .music-cover { display: none; }
+  .sidebar-group-title { display: none; }
   .sidebar-nav-btn { width: auto; flex-shrink: 0; }
   .app-main-pane { padding: 8px; }
-  .music-app .glass-panel-card { margin: 0; min-height: 150px; flex-shrink: 0; }
   .setting-row { flex-wrap: wrap; gap: 8px; }
   .app-sidebar { max-width: 100%; }
   html[data-window-style="mac27"] .app-sidebar { width: 100%; border: 0; border-bottom: 1px solid var(--border-subtle); }

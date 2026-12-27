@@ -160,6 +160,7 @@ export const state = reactive({
     tracks: [],
     currentIndex: 0,
     playing: false,
+    streamStatus: '',
     currentTime: 0,
     likedIds: [],
     showDesktopLyrics: false
@@ -502,6 +503,12 @@ export function handleDesktopItemClick(item) {
 let audioCtx = null;
 let htmlAudio = null;
 
+function playbackError(track) {
+  state.music.playing = false;
+  state.music.streamStatus = track.isOnline ? '无法播放，请重试或换一首' : '';
+  notify('无法播放', track.title, 'warn');
+}
+
 function ensureHtmlAudio() {
   if (htmlAudio) return htmlAudio;
   const audio = new Audio();
@@ -516,6 +523,15 @@ function ensureHtmlAudio() {
   });
   audio.addEventListener('pause', () => {
     if (audio.paused && !audio.ended) state.music.playing = false;
+  });
+  audio.addEventListener('waiting', () => {
+    if (currentTrack()?.isOnline && !audio.paused) state.music.streamStatus = '正在缓冲…';
+  });
+  audio.addEventListener('playing', () => { state.music.streamStatus = ''; });
+  audio.addEventListener('error', () => {
+    const track = currentTrack();
+    // A stream can fail after play() has already resolved.
+    if (track?.isOnline && audio.error && audio.src === track.audioUrl) playbackError(track);
   });
   audio.addEventListener('ended', nextTrack);
   htmlAudio = audio;
@@ -533,6 +549,7 @@ export function currentLyricLine() {
 
 export function togglePlayMusic(forceState) {
   const target = typeof forceState === 'boolean' ? forceState : !state.music.playing;
+  state.music.streamStatus = '';
   if (!target) {
     htmlAudio?.pause();
     state.music.playing = false;
@@ -545,14 +562,16 @@ export function togglePlayMusic(forceState) {
     return;
   }
   const audio = ensureHtmlAudio();
-  if (audio.src !== track.audioUrl || audio.error) audio.src = track.audioUrl;
+  if (audio.src !== track.audioUrl || audio.error) {
+    if (track.isOnline) state.music.streamStatus = '正在连接…';
+    audio.src = track.audioUrl;
+  }
   audio.volume = state.settings.soundVolume / 100;
   audio.currentTime = state.music.currentTime;
   state.music.playing = true;
   audio.play().catch(error => {
-    if (track !== currentTrack() || error.name === 'AbortError') return;
-    state.music.playing = false;
-    notify('无法播放', track.title, 'warn');
+    if (track !== currentTrack() || error.name === 'AbortError' || !state.music.playing) return;
+    playbackError(track);
   });
 }
 
@@ -562,6 +581,17 @@ export function selectTrack(idx) {
   state.music.currentIndex = (idx + count) % count;
   state.music.currentTime = 0;
   togglePlayMusic(true);
+}
+
+export function playOnlineTrack(track) {
+  if (currentTrack()?.id === track.id) return togglePlayMusic();
+  const tracks = state.music.tracks;
+  let index = tracks.findIndex(t => t.id === track.id);
+  if (index < 0) {
+    index = tracks.length;
+    tracks.push(track);
+  }
+  selectTrack(index);
 }
 
 export function nextTrack() {

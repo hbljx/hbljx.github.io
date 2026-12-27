@@ -184,7 +184,6 @@ export const WeatherWidget = {
             :title="(cityData.isExample ? '示例天气' : cityData.updatedAt + ' 更新') + ' · 体感 ' + cityData.feelsLike + '° · ' + cityData.wind"
             :aria-label="'打开' + cityData.city + (cityData.isExample ? '示例天气，' : '天气，') + cityData.condition + '，最高' + cityData.high + '°，最低' + cityData.low + '°'">
             <WeatherSymbol class="ww-top-icon" :condition="cityData.condition" :night="night" />
-            <span class="ww-cond">{{ cityData.condition }}</span>
             <span class="ww-range">最高{{ cityData.high }}°&ensp;最低{{ cityData.low }}°</span>
           </button>
         </div>

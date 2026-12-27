@@ -1,7 +1,8 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from '../../vendor/vue.esm-browser.prod.js';
 import { MacSymbol } from '../components/MacSymbol.js';
+import { MusicArtwork } from '../components/MusicArtwork.js';
 import { endpoint, officialPage, providers, queryCatalog } from '../data/music-catalog.js';
-import { state, selectTrack } from '../store/state.js';
+import { currentTrack, playOnlineTrack, state, selectTrack } from '../store/state.js';
 
 const errors = {
   400: '请检查关键词或歌曲编号。',
@@ -31,16 +32,19 @@ const catalogErrors = new Map([
 ]);
 
 export const MusicCatalog = {
-  components: { MacSymbol },
+  components: { MacSymbol, MusicArtwork },
   emits: ['import-file'],
   setup(_, { emit }) {
-    const source = ref('qq');
+    const source = ref('audius');
     const provider = computed(() => providers[source.value]);
+    const streaming = computed(() => !!provider.value.stream);
+    const activeId = computed(() => currentTrack()?.id);
+    const isPlaying = item => activeId.value === item.id && state.music.playing;
     const mode = ref('keyword');
     const quality = ref('flac');
     const input = ref('');
     const query = computed(() => input.value.trim());
-    const byId = computed(() => mode.value === 'id');
+    const byId = computed(() => !streaming.value && mode.value === 'id');
     const results = ref(null);
     const song = ref(null);
     const detail = ref(null);
@@ -60,18 +64,21 @@ export const MusicCatalog = {
       song.value = null;
       results.value = null;
     }
-    watch([source, input, mode], reset);
+    watch([source, input, mode], reset, { flush: 'sync' });
     watch(mode, () => { input.value = ''; });
-    watch(source, () => { if (byId.value) input.value = ''; });
+    watch(source, () => {
+      if (mode.value === 'id') input.value = '';
+      if (streaming.value) mode.value = 'keyword';
+    });
     onBeforeUnmount(() => current?.abort());
 
     async function search(item = null) {
-      if (!query.value) return;
+      if (!query.value || pending.value) return;
       if (byId.value && !/^[a-zA-Z0-9_-]{1,64}$/.test(query.value)) {
         error.value = '请检查' + provider.value.label + '，只需输入编号。';
         return;
       }
-      if (!endpoint) {
+      if (!streaming.value && !endpoint) {
         window.open(official.value, '_blank', 'noopener,noreferrer');
         return;
       }
@@ -95,7 +102,9 @@ export const MusicCatalog = {
           data = await queryCatalog(source.value, { [idKey]: item.id, size: quality.value }, controller.signal);
           if (current !== controller) return;
         }
-        if (data.status) {
+        if (data.status && streaming.value) {
+          error.value = data.status === 429 ? errors[429] : 'Audius 暂时无法提供搜索，请稍后重试。';
+        } else if (data.status) {
           error.value = catalogErrors.get(data.reason) || errors[data.status] || '曲库查询失败，请稍后再试。';
         } else if (data.song) {
           song.value = data.song;
@@ -122,40 +131,48 @@ export const MusicCatalog = {
     return {
       source, providers, provider, mode, quality, byId, input, query, results, song, detail, error, pending,
       endpoint, official, officialPage, search, importFile, localIndex, selectTrack,
-      duration: seconds => Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+      streaming, isPlaying, activeId, playOnlineTrack,
+      duration: seconds => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds) % 60).padStart(2, '0')
     };
   },
   template: `
-    <section class="glass-panel-card music-catalog" aria-label="在线找歌">
+    <section class="music-catalog" aria-label="在线找歌">
       <div class="catalog-heading">
-        <strong><MacSymbol name="search" :size="17" />在线找歌</strong>
+        <h2>在线找歌</h2>
         <div class="pill-tabs" role="group" aria-label="音乐平台">
           <button v-for="(p, key) in providers" :key="key" :class="{active: source === key}"
             :aria-pressed="source === key" @click="source = key">{{ p.title }}</button>
         </div>
       </div>
       <form class="catalog-form" role="search" @submit.prevent="search()">
-        <select class="apple-input" v-model="mode" aria-label="查询方式">
+        <select v-if="!streaming" class="apple-input" v-model="mode" aria-label="查询方式">
           <option value="keyword">关键词</option>
           <option value="id">{{ provider.label }}</option>
         </select>
-        <input class="apple-input" type="search" v-model="input" autocomplete="off" spellcheck="false"
-          :maxlength="byId ? 64 : 100" :aria-label="byId ? provider.label : '歌曲名或歌手'"
-          :placeholder="byId ? '输入' + provider.label : '歌曲名或歌手'" />
+        <label class="catalog-field">
+          <MacSymbol name="search" :size="18" />
+          <input class="apple-input" type="search" v-model="input" autocomplete="off" spellcheck="false" enterkeyhint="search"
+            :maxlength="byId ? 64 : 100" :aria-label="byId ? provider.label : '歌曲名或歌手'"
+            :placeholder="streaming ? '歌曲、歌手或风格' : byId ? '输入' + provider.label : '歌曲名或歌手'" />
+        </label>
         <button class="apple-btn" :disabled="!query || pending">
-          {{ endpoint ? (byId ? '查询' : '搜索') : (byId ? '官网查看' : '官网搜索') }}
+          {{ streaming || endpoint ? (byId ? '查询' : '搜索') : (byId ? '官网查看' : '官网搜索') }}
         </button>
       </form>
       <div v-if="!song" class="catalog-status">
         <span role="status">
           <template v-if="error">{{ error }}</template>
           <template v-else-if="pending">正在查询{{ provider.title }}…</template>
+          <template v-else-if="streaming && results">
+            {{ results.length ? results.length + ' 首可在线播放' : '没找到可播放的歌曲，试试其他歌名或英文关键词。' }}
+          </template>
+          <template v-else-if="streaming">点选歌曲即可在线播放并加入歌单。</template>
           <template v-else-if="!endpoint">将在新标签页打开{{ provider.title }}。</template>
           <template v-else-if="results">{{ results.length ? '找到 ' + results.length + ' 首歌曲' : '没有找到歌曲，试试其他关键词或平台。' }}</template>
           <template v-else>{{ byId ? '输入编号查看歌曲详情。' : '可查看歌曲详情，或关联本地音频播放。' }}</template>
           <a v-if="error && query" :href="official" target="_blank" rel="noopener noreferrer">前往官网 ↗</a>
         </span>
-        <label v-if="endpoint && (byId || results?.length)">
+        <label v-if="!streaming && endpoint && (byId || results?.length)">
           查询音质
           <select class="apple-input" v-model="quality" :disabled="pending">
             <option value="flac">FLAC 无损</option>
@@ -163,6 +180,10 @@ export const MusicCatalog = {
             <option value="128k">128K</option>
           </select>
         </label>
+      </div>
+      <div v-if="streaming && !query" class="catalog-suggestions">
+        <button v-for="term in ['钢琴', '古风', 'LoFi', 'Jazz']" :key="term"
+          @click="input = term; search()">{{ term }}</button>
       </div>
       <div v-if="song" ref="detail" class="catalog-detail">
         <button class="catalog-back" @click="song = null">
@@ -192,6 +213,20 @@ export const MusicCatalog = {
           </button>
           <input hidden type="file" accept="audio/*" ref="audioPicker" @change="importFile" />
         </div>
+      </div>
+      <div v-else-if="streaming && results?.length" class="catalog-results">
+        <button v-for="item in results" :key="item.id" class="setting-row music-track track-select"
+          :class="{ 'is-current': activeId === item.id }" :aria-current="activeId === item.id"
+          :aria-label="(isPlaying(item) ? '暂停 ' : '播放 ') + item.title + ' · ' + item.artist"
+          @click="playOnlineTrack(item)">
+          <MusicArtwork :track="item" />
+          <span class="catalog-track-name">
+            <span class="media-title" :title="item.title">{{ item.title }}</span>
+            <span class="music-subtitle">{{ item.artist }}</span>
+          </span>
+          <span v-if="item.duration" class="track-duration">{{ duration(item.duration) }}</span>
+          <span class="catalog-play"><MacSymbol :name="isPlaying(item) ? 'pause' : 'play'" :size="13" /></span>
+        </button>
       </div>
       <div v-else-if="results?.length" class="catalog-results">
         <button v-for="item in results" :key="item.n" class="setting-row music-track track-select"

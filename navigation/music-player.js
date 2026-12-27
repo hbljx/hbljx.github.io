@@ -1,9 +1,10 @@
-import defaultPlaylist from './music-playlist.json';
+import defaultPlaylist from './music-playlist.json' with { type: 'json' };
 import { BUNDLED_LYRICS } from './music-lyrics-fallback.js';
 
 import { parseLrc, prepareLyrics, indexAt } from './music-lyrics.js';
-import { DISC_PALETTES, ICONS, MODES, discSvg, gramophoneVinylSvg, playerMarkup, singleNote } from './music-player-view.js';
+import { DISC_PALETTES, ICONS, MODES, coverMarkup, playerMarkup, singleNote } from './music-player-view.js';
 import { createMeter } from './music-spectrum.js';
+import { setupMusicSearch } from './music-player-search.js';
 
 export { parseLrc };
 const DISC_KEYS = Object.keys(DISC_PALETTES);
@@ -28,7 +29,7 @@ function normalizeTracks(rawTracks) {
       return {
         id: item.id || `track-${idx + 1}`,
         title: (item.title || fileBase || `曲目 ${idx + 1}`).trim(),
-        artist: (item.artist || '像素小岛伴奏').trim(),
+        artist: (item.artist || '未知音乐人').trim(),
         src,
         lrc: typeof item.lrc === 'string' && item.lrc.trim() ? item.lrc.trim() : deducedLrc,
         duration: Number.isFinite(item.duration) && item.duration > 0 ? item.duration : 0,
@@ -113,7 +114,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   audio.preload = 'none';
   const root = document.createElement('aside');
   root.className = 'mc-jukebox';
-  root.setAttribute('aria-label', '我的世界风格音乐歌单播放器');
+  root.setAttribute('aria-label', '音乐播放器');
   root.innerHTML = playerMarkup();
   host.append(root);
   const $ = s => root.querySelector(s);
@@ -142,12 +143,6 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     ? audio.duration : currentTrack().duration;
   const position = () => pending ?? (loadedTrackSrc === currentTrack().src ? audio.currentTime : 0);
   const offset = () => clamp(Number(offsets[currentTrack().id]) || 0, -100, 100) / 10;
-  const header = $('#mc-player-title');
-  const [label, subtitle] = defaultPlaylist.title.split(' · ');
-  header.textContent = label;
-  const small = document.createElement('small');
-  small.textContent = subtitle || '';
-  header.append(small);
 
   function persist() {
     lastSave = Date.now();
@@ -167,16 +162,14 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     volumeRange.value = silent ? 0 : value;
     volumeRange.title = `音量 ${volumeRange.value}%`;
     volumeRange.setAttribute('aria-valuetext', volumeRange.value + '%');
-    $$('.mc-vol-bars i').forEach((bar, i) => {
-      bar.style.height = `${6 + i * 1.5}px`;
-      bar.classList.toggle('lit', !silent && i * 10 < value);
-    });
+    volumeRange.style.setProperty('--volume', volumeRange.value + '%');
   }
 
   function displayMode() {
     const option = MODES.find(m => m.id === mode);
     for (const button of $$('[data-action="cycle-mode"]')) {
-      button.innerHTML = ICONS[mode] + (button.classList.contains('mc-mode') ? `<span>${option.label}</span>` : '');
+      button.innerHTML = ICONS[mode];
+      button.dataset.mode = mode;
       button.title = `播放模式：${option.label}，点击切换`;
       button.setAttribute('aria-label', button.title);
     }
@@ -191,8 +184,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
       slot.setAttribute('role', 'option');
       slot.dataset.index = idx;
       slot.innerHTML = `
-        <span class="mc-slot-index">${String(idx + 1).padStart(2, '0')}</span>
-        ${discSvg(track.disc)}
+        ${coverMarkup(track.disc)}
         <span class="mc-slot-name"><strong></strong><small></small></span>
         <span class="mc-slot-badge"></span><span class="mc-slot-duration"></span>`;
       slot.querySelector('strong').textContent = track.title;
@@ -238,10 +230,8 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     const track = currentTrack();
     const [hi, lo] = DISC_PALETTES[track.disc];
     meter.setTrack(track.id, hi, lo);
-    root.style.setProperty('--mc-accent', hi);
-    root.style.setProperty('--mc-accent-low', lo);
-    const vinyl = gramophoneVinylSvg(track.disc);
-    for (const disc of $$('.mc-vinyl-platter,.mc-mini-disc,.mc-now-disc')) disc.innerHTML = vinyl;
+    const art = coverMarkup(track.disc);
+    for (const disc of $$('.mc-mini-disc,.mc-now-disc')) disc.innerHTML = art;
     for (const el of $$('.mc-mini-title,.mc-now-title,.mc-turntable-hint-song')) el.textContent = track.title;
     for (const el of $$('.mc-mini-artist,.mc-now-artist')) el.textContent = track.artist;
     turntableEl.setAttribute('aria-label', `${track.title}，点击展开播放器（按住拖动）`);
@@ -299,7 +289,6 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
       button.setAttribute('aria-label', label + '音乐');
       button.querySelector('.mc-play-icon').innerHTML = playRequested() ? ICONS.pause : ICONS.play;
     }
-    $('.mc-play-label').textContent = label;
     refreshSelection();
     updateLoop();
   }
@@ -350,10 +339,8 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     manual = false;
     followBtn.hidden = true;
     const list = lines.length ? lines : [{ text: '暂无歌词', time: 0 }];
-    // Reserve space once per song so the spectrum stays put as the lyrics roll.
-    const longest = list.reduce((n, line) => Math.max(n, line.text.length), 0);
-    miniEl.style.setProperty('--line-width', `${longest + .25}em`);
     for (const reel of reels) {
+      if (!lines.length) reel.style.removeProperty('--row');
       reel.replaceChildren(...list.map(item => {
         const row = document.createElement('span');
         const text = document.createElement('span');
@@ -376,6 +363,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
       if (item.intro) row.classList.add('mc-intro');
       return row;
     }));
+    if (!lines.length) countEl.textContent = '';
     if (sheet.open) fillSheet();
     syncLyrics(position());
     measureLyrics();
@@ -593,6 +581,10 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     const track = currentTrack();
     if (loadedTrackSrc === track.src && playback !== 'failed') return;
     loadedTrackSrc = track.src;
+    // The spectrum may already have connected this element to Web Audio.
+    // Request CORS before assigning an Audius URL to avoid silent playback.
+    if (track.isOnline) audio.crossOrigin = 'anonymous';
+    else audio.removeAttribute('crossorigin');
     audio.src = encodeAudioSrc(track.src);
   }
 
@@ -604,7 +596,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     if (audio.paused || !playRequested()) setPlayback('loading');
     try {
       const request = audio.play();
-      if (tracks.every(t => new URL(t.src, location.href).origin === location.origin)) meter.enable();
+      if (tracks.every(t => t.isOnline || new URL(t.src, location.href).origin === location.origin)) meter.enable();
       await request;
       if (token === playToken) onPlaying();
     } catch (error) {
@@ -730,7 +722,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
       finishTimer();
       return;
     }
-    control('timer').textContent = timer === -1 ? '本曲' : timer ? formatTime(seconds) : '定时';
+    control('timer').querySelector('span').textContent = timer === -1 ? '本曲' : timer ? formatTime(seconds) : '';
     control('timer').classList.toggle('armed', !!timer);
     $('.mc-sleep-status').textContent = timer === -1 ? '这首歌结束后暂停'
       : timer ? `将在 ${formatTime(seconds)} 后暂停` : '选择自动暂停的时间';
@@ -764,6 +756,10 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   function fillSheet() {
     const track = currentTrack();
     $('.mc-credit-title').textContent = `${track.title} · ${track.artist}`;
+    const source = $('.mc-source');
+    source.hidden = !track.pageUrl;
+    if (track.pageUrl) source.href = track.pageUrl;
+    else source.removeAttribute('href');
     $('.mc-credits').textContent = credits.join('\n');
     $('#mc-type-size').value = size;
     $('.mc-size-label').textContent = size + ' px';
@@ -771,16 +767,17 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     $('[data-shift="0"]').textContent = (offset() > 0 ? '+' : '') + offset().toFixed(1) + ' 秒';
     $('[data-shift="-1"]').disabled = offset() <= -10;
     $('[data-shift="1"]').disabled = offset() >= 10;
-    $('.mc-timing-note').textContent = lines.some(line => line.words)
+    $('.mc-timing-note').textContent = !lines.length ? '这首歌暂无歌词。' : lines.some(line => line.words)
       ? '优先使用歌词文件中的逐字时间。' : '此曲为逐句时间轴，逐字高亮按句长估算。';
     updateTimer();
   }
 
   function openSheet(kind) {
-    $('#mc-dialog-title').textContent = { timer: '睡眠定时', info: '歌曲详情', tune: '歌词设置' }[kind];
+    $('#mc-dialog-title').textContent = { timer: '睡眠定时', info: '歌曲详情', tune: '歌词设置', search: '在线找歌 · Audius' }[kind];
     for (const section of $$('[data-sheet]')) section.hidden = section.dataset.sheet !== kind;
     fillSheet();
     sheet.showModal();
+    if (kind === 'search') $('.mc-search-form input').focus();
   }
 
   function chooseView(view) {
@@ -793,6 +790,19 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
       else layout();
     }
   }
+
+  setupMusicSearch(sheet, formatTime, track => {
+    chooseView('all');
+    let index = tracks.findIndex(item => item.id === track.id);
+    if (index < 0) {
+      index = tracks.length;
+      tracks.push({ ...track, src: track.audioUrl, lrc: '', disc: DISC_KEYS[index % DISC_KEYS.length] });
+      shuffleBag.length = 0;
+      renderPlaylist();
+    }
+    if (index !== currentIndex) selectTrack(index);
+    else if (!playRequested()) void playCurrent();
+  });
 
   function toggleMute() {
     if (!volume) {
@@ -860,7 +870,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
       if (favoritesOnly) shuffleHistory.length = shuffleBag.length = 0;
       refreshSelection();
       persist();
-    } else if (action === 'info' || action === 'tune' || action === 'timer') openSheet(action);
+    } else if (action === 'info' || action === 'tune' || action === 'timer' || action === 'search') openSheet(action);
     else if (action === 'done') sheet.close();
   });
 
@@ -1135,6 +1145,8 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
       .then(data => {
         const fresh = normalizeTracks(data?.tracks);
         if (!fresh.length || JSON.stringify(data.tracks) === JSON.stringify(defaultPlaylist.tracks)) return;
+        // A listener might have already played a search result while this request was pending.
+        fresh.push(...tracks.filter(track => track.isOnline));
         const active = currentTrack();
         const idx = fresh.findIndex(t => t.src === active.src);
         tracks = fresh;

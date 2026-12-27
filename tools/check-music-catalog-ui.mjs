@@ -1,11 +1,12 @@
 // Exercise the real liquid desktop without a network connection, key or recording.
 import assert from 'node:assert/strict';
-import { readFileSync, statSync } from 'node:fs';
+import { mkdirSync, readFileSync, statSync } from 'node:fs';
 import { resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const project = fileURLToPath(new URL('../', import.meta.url));
+mkdirSync(project + 'tools/.check', { recursive: true });
 const site = 'https://site.example';
 const proxy = 'https://catalog.example';
 const first = { n: 1, name: '晴天', singer: '示例歌手', album: '夏日', id: '0039MnYb0qxYhV', duration: 208 };
@@ -16,7 +17,7 @@ try {
   for (const [width, configured] of [[1280, true], [390, true], [360, false]]) {
     const page = await browser.newPage({ viewport: { width, height: 844 }, hasTouch: width < 500 });
     page.setDefaultTimeout(12000);
-    const errors = [], requests = [];
+    const errors = [], requests = [], searches = [];
     page.on('pageerror', e => errors.push(e.message));
     await page.addInitScript(() => {
       window.open = href => { window.openedPage = href; };
@@ -24,6 +25,28 @@ try {
     });
     await page.route('**/*', async route => {
       const url = new URL(route.request().url());
+      if (url.origin === 'https://api.audius.co' && url.pathname === '/v1/tracks/search') {
+        const headers = { 'Access-Control-Allow-Origin': '*' };
+        const term = url.searchParams.get('query');
+        searches.push(term);
+        if (term === '限流') return route.fulfill({ headers, status: 429, json: {} });
+        const track = {
+          id: 'AaB34', title: '雨后', duration: 191, user: { name: '示例音乐人' }, permalink: '/example/rain',
+          is_available: true, is_streamable: true, access: { stream: true }, is_stream_gated: false,
+          stream: { url: 'https://untrusted.example/expired' }
+        };
+        const blocked = [
+          { access: { stream: false } }, { is_stream_gated: true }, { is_delete: true },
+          { is_unlisted: true }, { is_available: false }, { is_streamable: false },
+          { allowed_api_keys: ['abc'] }, { access_authorities: ['abc'] }, { stream_conditions: { follow: 1 } }
+        ].map((flags, i) => ({ ...track, id: 'X' + i, ...flags }));
+        return route.fulfill({ headers, json: {
+          data: term === '无结果' ? blocked : [
+            track, track, ...blocked, { ...track, id: '../other' },
+            { ...track, id: 'AaB35', title: '暮色与晚风'.repeat(12), permalink: '//untrusted.example' }
+          ]
+        } });
+      }
       if (url.origin === proxy) {
         requests.push(url);
         const params = url.searchParams;
@@ -59,6 +82,23 @@ try {
     const catalog = app.locator('.music-catalog');
     const field = catalog.getByRole('searchbox');
     const mode = catalog.getByRole('combobox', { name: '查询方式' });
+    assert.equal(await mode.count(), 0);
+    assert.deepEqual(searches, []);
+    await catalog.getByRole('button', { name: '钢琴' }).click();
+    await catalog.getByText('雨后').waitFor();
+    assert.equal(await catalog.locator('.catalog-results button').count(), 2);
+    assert.deepEqual(searches, ['钢琴']);
+    assert.equal(await page.evaluate(() => window.playSource), undefined);
+    assert.equal(await catalog.getByRole('combobox').count(), 0);
+    assert(await catalog.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+    await app.screenshot({ path: project + 'tools/.check/audius-' + width + '.png' });
+    for (const [term, expected] of [['无结果', '没找到可播放'], ['限流', '查询太频繁']]) {
+      await field.fill(term);
+      await field.press('Enter');
+      await catalog.getByRole('status').filter({ hasText: expected }).waitFor();
+    }
+    assert.equal(requests.length, 0);
+    await catalog.getByRole('button', { name: 'QQ 音乐' }).click();
     await field.fill('晴天');
     await field.press('Enter');
     if (configured) {

@@ -14,22 +14,35 @@ const tau = 2 * Math.PI;
 export function createMiniSpectrum(canvas) {
   const ctx = canvas.getContext('2d');
   const levels = new Float32Array(48);
-  const state = { ctx, levels, caps: new Float32Array(48), time: 0, width: 0 };
+  const state = { ctx, levels, time: 0, width: 0, height: 0 };
   let paint;
 
   function render() {
-    if (!ctx || !paint || !state.width) return;
-    ctx.clearRect(0, 0, state.width, canvas.height);
+    if (!ctx || !paint || !state.width || !state.height) return;
+    ctx.clearRect(0, 0, state.width, state.height);
     paint(state);
   }
 
-  // Use whole CSS pixels to match the record, even on high-density screens.
-  new ResizeObserver(([entry]) => {
-    state.width = Math.round(entry.contentRect.width);
-    if (!state.width) return;
-    canvas.width = state.width;
-    canvas.height = Math.round(entry.contentRect.height);
+  function configure() {
+    if (!ctx || !paint || !state.width || !state.height) return;
+    // Rebuild the cover tint only on resize or track change.
+    const tint = ctx.createLinearGradient(0, 0, state.width, state.height);
+    tint.addColorStop(0, state.lo);
+    tint.addColorStop(1, state.hi);
+    ctx.strokeStyle = ctx.fillStyle = tint;
+    ctx.lineCap = ctx.lineJoin = 'round';
     render();
+  }
+
+  new ResizeObserver(([entry]) => {
+    state.width = entry.contentRect.width;
+    state.height = entry.contentRect.height;
+    if (!ctx || !state.width || !state.height) return;
+    const scale = Math.min(3, window.devicePixelRatio || 1);
+    canvas.width = Math.ceil(state.width * scale);
+    canvas.height = Math.ceil(state.height * scale);
+    ctx.setTransform(canvas.width / state.width, 0, 0, canvas.height / state.height, 0, 0);
+    configure();
   }).observe(canvas);
 
   function setTrack(id, hi, lo) {
@@ -37,20 +50,20 @@ export function createMiniSpectrum(canvas) {
     state.hi = hi;
     state.lo = lo;
     state.time = 0;
-    state.caps.fill(0);
     // A still preview before playback and when reduced motion is requested.
     for (let i = 0; i < levels.length; i++) {
-      levels[i] = .36 + .2 * Math.cos(i * .57) + .13 * Math.sin(i * 1.31);
+      levels[i] = .4 + .2 * Math.cos(i * .57) + .13 * Math.sin(i * 1.31);
     }
-    render();
+    configure();
   }
 
   function draw(samples, time) {
     for (let i = 0; i < levels.length; i++) {
       let peak = 0;
       for (let j = edges[i]; j < edges[i + 1]; j++) peak = Math.max(peak, samples[j]);
-      // Lift quieter treble bands while keeping silence at zero.
-      levels[i] = Math.min(1, Math.max(0, (peak - 98 + i * 1.35) / 150));
+      // Catch transients quickly, then ease down without flicker.
+      const level = Math.min(1, Math.max(0, (peak - 98 + i * 1.35) / 150));
+      levels[i] += (level - levels[i]) * (level > levels[i] ? .8 : .32);
     }
     state.time = time;
     render();
@@ -58,107 +71,83 @@ export function createMiniSpectrum(canvas) {
   return { setTrack, draw };
 }
 
-// Mirrored bars with a bright core, tapered at both ends.
-function waveform({ ctx, width, levels, hi, lo }) {
-  const count = Math.floor(width / 4);
+function bars({ ctx, width, height, levels }, mirrored, gap = 0) {
+  const count = Math.max(2, 2 * Math.floor((width - gap) / 8));
+  const step = (width - gap) / count;
+  ctx.lineWidth = Math.min(3, step * .62);
+  ctx.beginPath();
   for (let i = 0; i < count; i++) {
-    const t = i / count;
-    const x = Math.round(t * width);
-    const amount = levels[Math.floor(t * levels.length)];
-    const h = 1 + Math.round((10 + 10 * Math.sqrt(Math.sin(t * Math.PI))) * amount ** 1.4);
-    const core = Math.ceil(h * .62);
-    ctx.fillStyle = lo;
-    ctx.fillRect(x, 22 - h, 3, h * 2);
-    ctx.fillStyle = hi;
-    ctx.fillRect(x, 22 - core, 3, core * 2);
-    ctx.fillStyle = '#e1ffcd';
-    ctx.fillRect(x, 21, 3, 2);
+    const t = (i + .5) / count;
+    const band = mirrored ? Math.abs(t * 2 - 1) : t;
+    const amount = levels[Math.floor(band * levels.length)];
+    const x = (i + .5) * step + (t > .5 ? gap : 0);
+    const h = (height - ctx.lineWidth) * (.55 + .45 * Math.sin(t * Math.PI)) * amount ** 1.25;
+    const base = mirrored && !gap ? height - ctx.lineWidth / 2 : (height + h) / 2;
+    ctx.moveTo(x, base);
+    ctx.lineTo(x, base - Math.max(.01, h));
   }
+  ctx.stroke();
 }
 
-// A stepped, symmetrical skyline. The small lights fall behind the beat.
-function peaks({ ctx, width, levels, caps, hi, lo }) {
-  const mid = Math.floor(width / 2);
-  const count = Math.max(1, Math.floor((mid - 2) / 5));
-  for (let i = 0; i <= count; i++) {
-    const band = Math.floor(i * (levels.length - 1) / count);
-    const level = Math.max(levels[band], levels[band - 1] || 0);
-    const rows = 1 + Math.round(level ** 1.5 * 11);
-    caps[i] = Math.max(rows, caps[i] - .32);
-    for (let y = 0; y < rows; y++) {
-      ctx.fillStyle = y < 3 ? lo : hi;
-      ctx.fillRect(mid + i * 5 - 2, 40 - y * 3, 4, 2);
-      if (i) ctx.fillRect(mid - i * 5 - 2, 40 - y * 3, 4, 2);
-    }
-    ctx.fillStyle = '#fff1ac';
-    const top = 39 - Math.round(caps[i]) * 3;
-    ctx.fillRect(mid + i * 5 - 2, top, 4, 2);
-    if (i) ctx.fillRect(mid - i * 5 - 2, top, 4, 2);
-  }
-}
+function waveform(state) { bars(state, false); }
+function peaks(state) { bars(state, true); }
 
-// Two crossing pixel waves, modulated locally by the frequency envelope.
-function ribbons({ ctx, width, levels, time, hi, lo }) {
+// Two crossing waves, modulated locally by the frequency envelope.
+function ribbons({ ctx, width, height, levels, time, hi, lo }) {
+  ctx.save();
+  ctx.lineWidth = 1.8;
   for (let layer = 0; layer < 2; layer++) {
-    ctx.fillStyle = layer ? hi : lo;
-    let previous = 22;
-    for (let x = 0; x < width; x += 2) {
+    ctx.strokeStyle = layer ? hi : lo;
+    ctx.beginPath();
+    for (let x = 0; x <= width; x++) {
       const t = x / width;
-      const band = Math.floor(t * (levels.length - 2));
-      const height = (levels[band] + levels[band + 1] + levels[band + 2]) * 6.5;
-      const phase = layer ? t * tau * 2.5 - time * 3 : t * tau * 2 + time * 2.5;
-      const y = 21 + Math.round(height * Math.sin(phase) * Math.sin(t * Math.PI) ** .5);
-      ctx.fillRect(x, Math.min(y, previous), 2, Math.abs(y - previous) + 2);
-      previous = y;
+      const interval = Math.min(5, Math.floor(t * 6));
+      const band = interval * 7 + 2;
+      const u = t * 6 - interval;
+      const amount = levels[band] + (levels[band + 7] - levels[band]) * u * u * (3 - 2 * u);
+      const phase = layer ? t * tau * 1.5 - time * 3 : t * tau * 2 + time * 2.5;
+      const y = height / 2 + (height / 2 - 1) * amount * Math.sin(phase) * Math.sin(t * Math.PI);
+      ctx.lineTo(x, y);
     }
+    ctx.stroke();
   }
+  ctx.restore();
 }
 
-// The petals of each blossom open to a different group of frequencies.
-function blossoms({ ctx, width, levels, time, hi, lo }) {
-  const count = width >= 194 ? 5 : 3;
-  const step = width / count;
-  for (let i = 0; i < count; i++) {
-    const cx = Math.round((i + .5) * step);
-    const scale = Math.min(step / 2 - 1, 20 - 2 * Math.abs(i - (count - 1) / 2));
+// Soft lobes expand with the bass, middle and treble bands.
+function blossoms({ ctx, width, height, levels, time }) {
+  const step = width / 3;
+  const radius = Math.min(step, height) * .44;
+  ctx.lineWidth = 1.65;
+  ctx.beginPath();
+  for (let i = 0; i < 3; i++) {
+    const size = radius * (.46 + .54 * levels[i * 16 + 4]);
     for (let p = 0; p < 48; p++) {
-      const angle = p * tau / 48 + time * (i % 2 ? .42 : -.42);
-      const level = levels[i * 9 + Math.floor(p / 8)];
-      const radius = scale * (.58 + .42 * level) * (.78 - .22 * Math.cos(p * tau / 8));
-      const dx = Math.cos(angle), dy = Math.sin(angle);
-      for (let r = 3; r <= radius; r += 1.5) {
-        ctx.fillStyle = r > radius - 3 ? hi : lo;
-        ctx.fillRect(cx + Math.round(dx * r) - 1, 21 + Math.round(dy * r), 2, 2);
-      }
+      const phase = tau * p / 48;
+      const angle = phase + time * (i === 1 ? .4 : -.4);
+      const r = size * (.83 - .17 * Math.cos(5 * phase));
+      const x = (i + .5) * step + Math.cos(angle) * r;
+      const y = height / 2 + Math.sin(angle) * r;
+      if (!p) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
     }
-    ctx.fillStyle = '#ffecab';
-    ctx.fillRect(cx - 3, 21, 6, 2);
-    ctx.fillRect(cx - 1, 19, 2, 6);
+    ctx.closePath();
   }
+  ctx.stroke();
 }
 
-// Seven outward-facing level meters flanking a bass-driven pixel heart.
-function pulse({ ctx, width, levels, hi, lo }) {
-  const mid = Math.floor(width / 2);
-  const count = Math.floor((mid - 13) / 6);
-  for (let row = 0; row < 7; row++) {
-    const band = Math.abs(3 - row) * 12 + row;
-    const n = Math.max(1, Math.round(count * levels[band]));
-    for (let j = 0; j < n; j++) {
-      ctx.fillStyle = j === n - 1 ? '#ffe3ac' : j < n / 2 ? lo : hi;
-      ctx.fillRect(mid + 13 + j * 6, 2 + row * 6, 5, 4);
-      ctx.fillRect(mid - 18 - j * 6, 2 + row * 6, 5, 4);
-    }
-  }
-  const size = levels[0] > .8 ? 3 : 2;
-  const left = mid - Math.floor(3.5 * size);
-  ctx.fillStyle = hi;
-  ctx.fillRect(left + size, 22 - 3 * size, 2 * size, size);
-  ctx.fillRect(left + 4 * size, 22 - 3 * size, 2 * size, size);
-  ctx.fillRect(left, 22 - 2 * size, 7 * size, size);
-  for (let i = 0; i < 4; i++) {
-    ctx.fillRect(left + i * size, 22 + (i - 1) * size, (7 - 2 * i) * size, size);
-  }
-  ctx.fillStyle = '#ffe3ac';
-  ctx.fillRect(left + size, 22 - 2 * size, size, size);
+function pulse(state) {
+  const { ctx, width, height, levels } = state;
+  const size = Math.min(width * .36, height * .86);
+  bars(state, true, size + 3);
+  ctx.save();
+  ctx.translate(width / 2, height / 2);
+  const scale = size * (.72 + .28 * levels[0]);
+  ctx.scale(scale, scale);
+  ctx.beginPath();
+  ctx.moveTo(0, .45);
+  ctx.bezierCurveTo(-.98, -.21, -.26, -.7, 0, -.27);
+  ctx.bezierCurveTo(.26, -.7, .98, -.21, 0, .45);
+  ctx.fill();
+  ctx.restore();
 }
