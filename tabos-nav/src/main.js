@@ -156,7 +156,7 @@ const App = {
     }
 
     function canScroll(target, delta) {
-      const page = target.closest('.workspace-page');
+      const page = target.closest('.workspace-page, .workspace-tabs');
       for (let el = target; page && el !== page.parentElement; el = el.parentElement) {
         if (el.scrollHeight <= el.clientHeight + 1 || !/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
         if (delta < 0 ? el.scrollTop > 1 : el.scrollTop + el.clientHeight < el.scrollHeight - 1) return true;

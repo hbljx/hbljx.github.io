@@ -8,7 +8,7 @@ import { loadWallpaper, releaseRetainedWallpaper } from '../data/wallpapers.js';
 import { retireHolidayNote } from '../data/holidays.js';
 import { indexAt } from '../../../navigation/music-lyrics.js';
 import homeConfig from '../../../home.config.js';
-import { addDateWidgets, addPixelShortcut, defaultPages, loadDirectory, migrateLegacyItems, syncDirectory, upgradeDesktopItems } from '../data/workspaces.js';
+import { addDateWidgets, addPixelShortcut, defaultPages, loadDirectory, migrateLegacyItems, syncDirectory, upgradeDesktopItems, upgradeWorkspacePages } from '../data/workspaces.js';
 import {
   PRESET_WALLPAPERS,
   DEFAULT_WEATHER_CITIES,
@@ -644,9 +644,10 @@ export function playDtmfTone(freq = 697) {
    ========================================================================== */
 let directory = new Map();
 let knownSiteIds = new Set();
+const desktopRevision = 4;
 
 export async function savePages() {
-  await kvSet('pages_v4', { pages: state.pages, siteIds: [...knownSiteIds], desktopRevision: 3 });
+  await kvSet('pages_v4', { pages: state.pages, siteIds: [...knownSiteIds], desktopRevision });
 }
 
 export async function resetDesktopPages() {
@@ -670,10 +671,11 @@ async function loadDesktopPages(bootKv, directoryPromise) {
   const savedV4 = bootKv ? bootKv.pages_v4 : await kvGet('pages_v4');
   const saved = savedV4 || (bootKv ? bootKv.pages_v3 : await kvGet('pages_v3'));
   const trash = (bootKv && bootKv.trash !== undefined) ? (bootKv.trash || []) : await kvGet('trash', []);
-  const needsSectionOrder = !savedV4;
+  let needsSectionOrder = !savedV4;
   let upgradedPages = false;
   if (saved?.pages?.length) {
-    state.pages = saved.pages;
+    upgradedPages = (saved.desktopRevision || 0) < desktopRevision;
+    state.pages = upgradedPages ? upgradeWorkspacePages(saved.pages) : saved.pages;
     knownSiteIds = new Set(saved.siteIds);
     state.trash = trash;
     for (const page of state.pages) {
@@ -698,16 +700,26 @@ async function loadDesktopPages(bootKv, directoryPromise) {
     addDateWidgets(state.pages, state.trash, saved?.desktopRevision);
     upgradedPages = true;
   }
-  if (upgradedPages && savedV4) savePages().catch(() => {});
   await directoryPromise.then(applySites => {
     applySites(sites => {
       directory = sites;
       syncDirectory(state.pages, sites, knownSiteIds, needsSectionOrder);
       knownSiteIds = new Set(sites.keys());
+      let movedTrash = false;
       for (const item of state.trash) {
-        if (sites.has(item.id)) Object.assign(item, sites.get(item.id));
+        const site = sites.get(item.id);
+        if (!site) continue;
+        if (item.originPageId === item.pageId && item.pageId !== site.pageId) {
+          item.originPageId = site.pageId;
+          movedTrash = true;
+        }
+        Object.assign(item, site);
       }
-      if (needsSectionOrder) savePages().catch(() => {});
+      if (movedTrash) saveTrash().catch(() => {});
+      if (needsSectionOrder || upgradedPages) {
+        savePages().catch(() => {});
+        needsSectionOrder = upgradedPages = false;
+      }
     });
   }).catch(() => notify('网址库加载失败', '请刷新页面重试', 'warn'));
 }

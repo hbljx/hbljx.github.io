@@ -2,61 +2,20 @@ import { NavigationStore } from '../../../navigation/navigation-store.js';
 import { directoryGroups } from '../../../navigation/zones.js';
 import { buildCategories } from '../../../navigation/business-categories.js';
 import { indexDirectoryIcons } from './bookmark-icons.js';
-import { DEFAULT_PAGES } from './defaults.js';
+import { DEFAULT_PAGES, DIRECTORY_WORKSPACES } from './defaults.js';
 
-// Unified category definitions for the four directory workspaces.
-// Overlapping sub-topics are merged so all same-kind websites sit together under a clear section header.
-export const WORKSPACE_SECTIONS = {
-  personal: [
-    { id: 'chat', title: 'AI 对话', sources: ['chat'] },
-    { id: 'mail', title: '电子邮箱', sources: ['mail'] },
-    { id: 'documents', title: '办公工具', sources: ['documents'] },
-    { id: 'finance', title: '金融行情', sources: ['funds', 'markets'] },
-    { id: 'library', title: '图书文献', sources: ['library'] },
-    { id: 'daily', title: '生活服务', sources: ['daily'] },
-    { id: 'charity', title: '公益与社工', sources: ['social', 'charity'] }
-  ],
-  dev: [
-    { id: 'api', title: 'API 与开放平台', sources: ['api'] },
-    { id: 'coding', title: '编程开发', sources: ['coding'] },
-    { id: 'forums', title: '技术社区', sources: ['forums'] },
-    { id: 'news', title: '软件资讯', sources: ['news'] },
-    { id: 'software', title: '软件与系统', sources: ['downloads', 'systems'] },
-    { id: 'network', title: '网络与代理', sources: ['network'] }
-  ],
-  design: [
-    { id: 'generation', title: 'AI 图像与视频', sources: ['generation'] },
-    { id: 'canvas', title: '在线设计', sources: ['canvas'] },
-    { id: 'publishing', title: '公众号排版', sources: ['publishing'] },
-    { id: 'slides', title: 'PPT 模板', sources: ['slides'] },
-    { id: 'images', title: '图片素材', sources: ['images'] },
-    { id: 'icons', title: '字体与图标', sources: ['icons'] },
-    { id: 'wallpaper', title: '桌面壁纸', sources: ['wallpaper'] }
-  ],
-  media: [
-    { id: 'music', title: '音乐工具', sources: ['music'] },
-    { id: 'video', title: '在线影视', sources: ['video'] },
-    { id: 'voice', title: '语音工具', sources: ['voice'] },
-    { id: 'courses', title: '视频课程', sources: ['courses'] }
-  ]
-};
-
-const SOURCE_TO_SECTION = new Map();
-for (const [pageId, defs] of Object.entries(WORKSPACE_SECTIONS)) {
-  defs.forEach((def, index) => {
-    for (const src of def.sources) {
-      SOURCE_TO_SECTION.set(src, {
-        pageId,
-        sectionId: def.id,
-        sectionTitle: def.title,
-        sectionOrder: index
-      });
-    }
+// One destination per shared section. Display order follows the workspace definition.
+const sectionsById = new Map();
+for (const [pageId, { sections }] of Object.entries(DIRECTORY_WORKSPACES)) {
+  Object.entries(sections).forEach(([sectionId, sectionTitle], sectionOrder) => {
+    sectionsById.set(sectionId, { pageId, sectionId, sectionTitle, sectionOrder });
   });
 }
 
-function resolveWorkspaceSection(section) {
-  const mapped = SOURCE_TO_SECTION.get(section.id);
+function resolveWorkspaceSection(section, site) {
+  // 虫部落快搜 is a general search directory in the shared software feed.
+  const key = section.id === 'news' && site.id === 'site-94w9za' ? 'daily' : section.id;
+  const mapped = sectionsById.get(key);
   if (mapped) return mapped;
   return {
     pageId: 'personal',
@@ -79,18 +38,15 @@ function readDirectory(base) {
     .flatMap((category) => category.sections);
 
   for (const section of sections) {
-    const meta = resolveWorkspaceSection(section);
     for (const site of section.items) {
+      const meta = resolveWorkspaceSection(section, site);
       const id = 'pixel-' + site.id;
       if (sites.has(id)) continue;
       const siteIcon = site.url === 'https://github.com/' && site.icon === 'uploads/wxgz.jpg'
         ? 'assets/ui/business/github.svg' : site.icon;
       sites.set(id, {
         id,
-        pageId: meta.pageId,
-        sectionId: meta.sectionId,
-        sectionTitle: meta.sectionTitle,
-        sectionOrder: meta.sectionOrder,
+        ...meta,
         siteOrder: siteOrder++,
         title: site.name,
         url: site.url,
@@ -117,8 +73,6 @@ export async function loadDirectory(onChange) {
 // Group a directory workspace's items by category in canonical display order.
 export function groupPageItems(page) {
   if (!page || page.id === 'home') return [];
-  const defs = WORKSPACE_SECTIONS[page.id] || [];
-  const defById = new Map(defs.map((d, idx) => [d.id, { ...d, order: idx }]));
   const buckets = new Map();
 
   for (const item of page.items) {
@@ -126,10 +80,10 @@ export function groupPageItems(page) {
     let title = item.sectionTitle;
     let order = item.sectionOrder;
 
-    if (key && defById.has(key)) {
-      const def = defById.get(key);
-      title = def.title;
-      order = def.order;
+    const def = sectionsById.get(key);
+    if (def?.pageId === page.id) {
+      title = def.sectionTitle;
+      order = def.sectionOrder;
     } else if (page.id === 'personal' && key && key.startsWith('custom-')) {
       title = title || '其他网址';
       order = order ?? 900;
@@ -164,12 +118,9 @@ export function syncDirectory(pages, sites, knownIds, reorderSections = false) {
       }
       pending.delete(item.id);
       // Preserve user-dragged intra-page section overrides unless resetting/migrating.
-      const keepSection = !reorderSections && item.pageId === page.id && item.sectionId &&
-        (WORKSPACE_SECTIONS[page.id] || []).some((s) => s.id === item.sectionId);
-      const prevSection = keepSection
-        ? { sectionId: item.sectionId, sectionTitle: item.sectionTitle, sectionOrder: item.sectionOrder }
-        : null;
-      Object.assign(item, site, prevSection || {});
+      const previous = sectionsById.get(item.sectionId);
+      const keepSection = !reorderSections && item.pageId === page.id && previous?.pageId === page.id;
+      Object.assign(item, site, keepSection ? previous : null);
       return true;
     });
   }
@@ -189,6 +140,21 @@ export function syncDirectory(pages, sites, knownIds, reorderSections = false) {
 
 export function defaultPages() {
   return JSON.parse(JSON.stringify(DEFAULT_PAGES));
+}
+
+// Add destinations before syncing links. Reuse saved pages so their items,
+// custom names and any extra workspaces survive the change of categories.
+export function upgradeWorkspacePages(pages) {
+  const previousNames = { personal: '自用', dev: '开发', design: '设计', media: '影音' };
+  const saved = new Map(pages.map(page => [page.id, page]));
+  const next = defaultPages().map(page => {
+    const existing = saved.get(page.id);
+    if (!existing) return page;
+    saved.delete(page.id);
+    if (existing.name === previousNames[page.id]) existing.name = page.name;
+    return existing;
+  });
+  return [...next, ...saved.values()];
 }
 
 // Revision 2 put these at the front. Only move that default group, so

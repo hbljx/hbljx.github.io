@@ -11,6 +11,53 @@ const bookmark = 'https://bookmark.example';
 const browser = await chromium.launch({ channel: 'chrome' })
   .catch(() => chromium.launch({ channel: 'msedge' })).catch(() => chromium.launch());
 
+async function checkWorkspaceUpgrade(page) {
+  const expectedPages = await page.evaluate(async () => {
+    const { kvGet, kvSet } = await import('./src/store/db.js');
+    const { pages, siteIds } = await kvGet('pages_v4');
+    const links = pages.flatMap(p => p.items).filter(item => siteIds.includes(item.id));
+    const oldLink = (title, sectionId, pageId = 'personal') =>
+      ({ ...links.find(item => item.title === title), pageId, sectionId });
+    // All other known sites were deleted. 豆包 was moved across pages, GitHub within its page.
+    await kvSet('pages_v4', { desktopRevision: 3, siteIds, pages: [
+      pages[0],
+      { id: 'personal', name: '自用', items: [oldLink('ChatGPT', 'chat'),
+        { id: 'bm-123', kind: 'link', title: '自建书签', url: 'https://example.com/' }] },
+      { id: 'dev', name: '开发', items: [oldLink('GitHub', 'forums', 'dev')] },
+      { id: 'design', name: '设计', items: [oldLink('豆包', 'chat')] },
+      { id: 'media', name: '影音', items: [] }
+    ] });
+    await kvSet('trash', [{ ...oldLink('QQ邮箱', 'mail'), originPageId: 'personal', originIndex: 1 }]);
+    return pages.map(p => [p.id, p.name]);
+  });
+
+  for (const restored of [false, true]) {
+    await page.reload();
+    await page.locator('#liquid-boot').waitFor({ state: 'detached' });
+    const { live, saved, trash } = await page.evaluate(async () => {
+      const { state } = await import('./src/store/state.js');
+      const { kvGet } = await import('./src/store/db.js');
+      const summary = pages => ({
+        names: pages.map(p => [p.id, p.name]),
+        links: pages.slice(1).flatMap(p => p.items.map(item => p.id + '/' + item.title)).sort(),
+        githubSection: pages.find(p => p.id === 'dev').items.find(item => item.title === 'GitHub')?.sectionId
+      });
+      return { live: summary(state.pages), saved: summary((await kvGet('pages_v4')).pages),
+        trash: state.trash.map(item => item.title) };
+    });
+    assert.deepEqual(live.names, expectedPages);
+    assert.deepEqual(live.links, ['ai/ChatGPT', 'design/豆包', 'dev/GitHub', 'personal/自建书签',
+      ...(restored ? ['office/QQ邮箱'] : [])].sort());
+    assert.equal(live.githubSection, 'forums');
+    assert.deepEqual(saved, live);
+    assert.deepEqual(trash, restored ? [] : ['QQ邮箱']);
+    if (!restored) await page.evaluate(async () => {
+      const { state, restoreFromTrash } = await import('./src/store/state.js');
+      await restoreFromTrash(state.trash[0]);
+    });
+  }
+}
+
 try {
   for (const width of [1320, 390]) {
     const mobile = width < 760;
@@ -111,6 +158,7 @@ try {
     assert.match(await page.locator('a[aria-label="旧图标"] img').first().getAttribute('src'), /site-38puz2/);
     await page.locator('a[aria-label="无图标"] .site-icon svg').first().waitFor();
     assert(!requests.some(url => /secret|cdn\.example|favicon\.im|itunes|duckduckgo|s2\/favicons/.test(url)));
+    if (!mobile) await checkWorkspaceUpgrade(page);
     assert.deepEqual(errors, []);
     console.log(width + 'px: ' + links.length + ' local icons, 8 favorites, site discovery and non-text fallback passed.');
     await page.close();

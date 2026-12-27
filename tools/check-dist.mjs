@@ -140,7 +140,15 @@ try {
       await frame.locator('[data-dock-app="home"]').click();
       const sidebar = frame.getByRole('navigation', { name: '工作区', exact: true });
       const selectedWorkspace = sidebar.locator('button[aria-current="page"]');
+      const workspaces = ['AI 工具', '办公协作', '设计素材', '开发社区', '软件网络', '阅读影音', '生活理财', '公益社工'];
+      const checkGlassSearch = async () => {
+        const clock = await desktopClock.boundingBox();
+        const field = await frame.locator('.hero-search-pill').boundingBox();
+        assert(Math.abs(clock.x + clock.width / 2 - field.x - field.width / 2) < 1,
+          'Center the glass field under the clock');
+      };
       await selectedWorkspace.filter({ hasText: '首页' }).waitFor();
+      await checkGlassSearch();
       const favorites = frame.locator('.favorites a.app-icon-box');
       await favorites.first().waitFor();
       assert(await favorites.count() > 0, 'Show saved sites on the navigation homepage');
@@ -317,17 +325,22 @@ try {
       const actions = await frame.locator('.toolbar-actions').boundingBox();
       assert(Math.abs(actions.y - field.y) < 4 && actions.x - field.x - field.width <= 16);
       await page.mouse.move(640, 380);
-      for (const [name, delta] of [['自用', 100], ['开发', 100], ['设计', 100], ['影音', 100], ['设计', -100]]) {
+      for (const [name, delta] of [...workspaces.map(name => [name, 100]), [workspaces.at(-2), -100]]) {
         await page.mouse.wheel(0, delta);
         await frame.locator('.nav-frame:not([inert]) h1').filter({ hasText: name }).waitFor();
         const wide = frame.locator('.wide-page:not([inert])');
         assert.equal((await wide.boundingBox()).width, desktopWidth);
-        assert(await wide.locator('.directory-section-title').count() >= 4);
+        assert(await wide.locator('.directory-section-title').count() >= 2);
+        assert(await wide.locator('.desk-grid').evaluateAll(grids => grids.every(grid => {
+          const style = getComputedStyle(grid);
+          return parseFloat(style.columnGap) >= 16 && parseFloat(style.rowGap) >= 18;
+        })), 'Leave space between icon rows and columns');
         assert(await sidebar.isHidden());
       }
       await frame.getByRole('button', { name: '打开完整桌面' }).click();
-      await swipe(1050, 750, '自用');
+      await swipe(1050, 750, workspaces[0]);
       assert((await frame.locator('.glass-page').boundingBox()).width < desktopWidth);
+      await checkGlassSearch();
       await frame.locator('.nav-preferences').click();
       const layout = gridDialog.getByRole('group', { name: '子页面布局' });
       await layout.getByRole('button', { name: '与首页同宽' }).click();
@@ -338,12 +351,12 @@ try {
       await gridDialog.getByRole('button', { name: '完成' }).click();
       await dockBar.locator('[data-dock-app="home"]').click();
       await favorites.first().waitFor();
-      await swipe(1050, 750, '自用');
+      await swipe(1050, 750, workspaces[0]);
       await swipe(750, 1050, '首页');
       const pixel = JSON.parse(readFileSync(resolve(root, 'navigation/data.json')));
       const shared = [...pixel.quickLinks, ...pixel.groups.flatMap(group => group.items)];
       const sharedLinks = [];
-      for (const name of ['自用', '开发', '设计', '影音']) {
+      for (const name of workspaces) {
         await sidebar.getByRole('button', { name, exact: true }).click();
         await frame.getByRole('heading', { name, exact: true, level: 1 }).waitFor();
         await frame.locator('.tile-caption').first().waitFor();
@@ -351,6 +364,9 @@ try {
           links.map(link => [link.getAttribute('aria-label'), link.href])));
       }
       assert.deepEqual(sharedLinks.sort(), shared.map(site => [site.name, new URL(site.url).href]).sort());
+      await page.setViewportSize({ width, height: 600 });
+      assert(await frame.locator('.workspace-tabs').evaluate(tabs => tabs.scrollHeight <= tabs.clientHeight),
+        'Keep the last category and layout settings visible on shorter screens');
       // Check the compact layout in the same embedded desktop and retain its saved bookmarks.
       await page.setViewportSize({ width: 390, height: 844 });
       await sidebar.getByRole('button', { name: '首页', exact: true }).click();
@@ -358,6 +374,9 @@ try {
       await checkHomeCalendar();
       const tabBox = await sidebar.boundingBox();
       assert(tabBox.y > 700 && tabBox.height >= 44, 'Keep phone tabs at the bottom with usable hit areas');
+      assert.equal(await sidebar.locator('button').count(), workspaces.length + 1);
+      assert(await sidebar.evaluate(nav => nav.scrollWidth <= nav.clientWidth), 'Fit all tabs on a phone');
+      await checkGlassSearch();
       await frame.getByRole('button', { name: '打开完整桌面' }).click();
       await search.focus();
       const fullWidth = (await search.boundingBox()).width;

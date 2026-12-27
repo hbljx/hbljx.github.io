@@ -36,7 +36,7 @@ export const GuidedTour = {
       {
         id: 'workspaces',
         title: '按场景切换分类工作区',
-        hint: '点击任一分类（如「自用」或「开发」）',
+        hint: '点击任一分类（如「办公」或「设计」）',
         desc: '上下滚动可浏览与首页同宽的分类工作区，左右滑动可切换玻璃面板。也可以点按面板中的工作区名称。',
         selector: () => '.workspace-tabs nav',
         radius: state.isMobile ? 36 : 16,
@@ -50,7 +50,7 @@ export const GuidedTour = {
         },
         runFallback: () => {
           restoreDesktopMode();
-          state.currentPageId = 'personal';
+          state.currentPageId = 'office';
         }
       },
       {

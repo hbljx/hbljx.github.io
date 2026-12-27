@@ -11,6 +11,7 @@ import {
 } from '../store/state.js';
 import { prepareWorkspaceIcons, resolveIconSvg } from '../data/icons.js';
 import { resolveBookmarkIconForItem } from '../data/bookmark-icons.js';
+import { DIRECTORY_WORKSPACES } from '../data/defaults.js';
 import { useNavigation } from './useNavigation.js';
 import { fullscreen, toggleFullscreen } from './fullscreen.js';
 import { HolidayWidget, CountdownWidget as EventWidget, CountdownEditor } from './DateWidgets.js';
@@ -30,13 +31,11 @@ import { MacDialog, bookmarkUrl } from './Dialogs.js';
 import { FolderSize, folderSizes, standardSizes, folderDimensions, folderGrid, parseFolderSize } from './FolderSize.js';
 import { MacSymbol } from './MacSymbol.js';
 
-const workspaceSymbols = {
-  home: 'home', personal: 'bookmark', dev: 'code', design: 'brush', media: 'play'
-};
+const workspaceTabs = { home: { symbol: 'home', tab: '首页' }, ...DIRECTORY_WORKSPACES };
 const sectionSymbols = {
-  chat: 'sparkles', mail: 'mail', documents: 'folder', finance: 'chart',
-  library: 'book', daily: 'location', charity: 'heart', api: 'cloud',
-  coding: 'code', forums: 'chat', news: 'notes', software: 'download', network: 'wifi',
+  chat: 'chat', mail: 'mail', documents: 'folder', funds: 'chart', markets: 'chart',
+  library: 'book', daily: 'location', social: 'briefcase', charity: 'heart', api: 'cloud',
+  coding: 'code', forums: 'chat', news: 'notes', downloads: 'download', systems: 'chip', network: 'wifi',
   generation: 'sparkles', canvas: 'brush', publishing: 'compose', slides: 'display',
   images: 'photos', icons: 'text', wallpaper: 'display', music: 'music',
   video: 'play', voice: 'sound', courses: 'book'
@@ -332,7 +331,7 @@ export const DesktopGrid = {
 
     return {
       state,
-      ...nav, workspaceSymbols, sectionSymbols, itemDetail, widgetComponents, setDesktopMode,
+      ...nav, workspaceTabs, sectionSymbols, itemDetail, widgetComponents, setDesktopMode,
       tileProps, linkProps,
       moveMenu, shortcutMenu, contextOpen, contextKeys, toggleMinimal,
       showFolderAdd,
@@ -372,12 +371,12 @@ export const DesktopGrid = {
             :style="{ '--current-tab': tabPreview ?? state.pages.indexOf(frame.page), '--tab-count': state.pages.length }"
             @pointerdown="startTabGesture" @pointermove="moveTabGesture" @pointerup="finishTabGesture"
             @pointercancel="finishTabGesture" @lostpointercapture="finishTabGesture">
-            <button v-for="(page, index) in state.pages" :key="page.id" :aria-current="frame.page.id === page.id ? 'page' : null"
+            <button v-for="(page, index) in state.pages" :key="page.id" :aria-label="page.name" :aria-current="frame.page.id === page.id ? 'page' : null"
               :class="{ 'is-preview': tabPreview !== null && index === Math.round(tabPreview) }"
               @pointerenter="prepareWorkspaceIcons(page)" @focus="prepareWorkspaceIcons(page)"
               @click="activateTab($event, page.id)">
-              <MacSymbol :name="workspaceSymbols[page.id] || 'folder'" :size="19" />
-              <span>{{ page.id === 'home' ? '首页' : page.name }}</span>
+              <MacSymbol :name="workspaceTabs[page.id]?.symbol || 'folder'" :size="19" />
+              <span>{{ mobile ? workspaceTabs[page.id]?.tab || page.name.slice(0, 2) : page.name }}</span>
               <span v-if="page.id !== 'home'" class="directory-count" aria-hidden="true">{{ page.items.length }}</span>
             </button>
           </nav>
@@ -393,6 +392,7 @@ export const DesktopGrid = {
               <template v-else>
                 <button class="mobile-desktop-toggle" :aria-label="frame.classic ? '返回常用网站' : '打开完整桌面'" @click="toggleHome">
                   <MacSymbol :name="frame.classic ? 'home' : 'display'" :size="21" />
+                  <span v-if="mobile && !frame.wide">桌面</span>
                 </button>
                 <button :title="showCards ? '切换到图标视图' : '切换到列表视图'" :aria-label="showCards ? '切换到图标视图' : '切换到列表视图'"
                   @click="setDesktopMode(showCards ? 'desktop' : 'tabs')"><MacSymbol :name="showCards ? 'grid' : 'rows'" :size="20" /></button>

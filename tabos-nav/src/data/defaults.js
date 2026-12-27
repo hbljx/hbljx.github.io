@@ -192,6 +192,42 @@ export const PRESET_WALLPAPERS = [
   { id: 'unsplash-cyber', title: '霓虹赛博之夜', category: '游戏', type: 'static', url: 'https://images.unsplash.com/photo-1515630278258-407f66498911?auto=format&fit=crop&w=1920&q=80' }
 ];
 
+// Order also drives wheel navigation. Keep full titles and compact phone labels together.
+export const DIRECTORY_WORKSPACES = {
+  ai: {
+    name: 'AI 工具', tab: 'AI', symbol: 'sparkles',
+    sections: { chat: 'AI 对话', generation: '图像与视频生成', api: 'API 与开放平台', voice: '语音工具' }
+  },
+  office: {
+    name: '办公协作', tab: '办公', symbol: 'briefcase',
+    sections: { documents: '办公工具', slides: 'PPT 模板', mail: '电子邮箱' }
+  },
+  design: {
+    name: '设计素材', tab: '设计', symbol: 'brush',
+    sections: { canvas: '在线设计', images: '图片素材', publishing: '公众号排版', icons: '字体与图标', wallpaper: '桌面壁纸' }
+  },
+  dev: {
+    name: '开发社区', tab: '开发', symbol: 'code',
+    sections: { coding: '编程开发', forums: '技术社区' }
+  },
+  software: {
+    name: '软件网络', tab: '软件', symbol: 'display',
+    sections: { downloads: '软件下载', systems: '系统工具', news: '软件资讯', network: '网络与代理' }
+  },
+  media: {
+    name: '阅读影音', tab: '文娱', symbol: 'play',
+    sections: { library: '图书文献', courses: '在线课程', music: '音乐工具', video: '在线影视' }
+  },
+  personal: {
+    name: '生活理财', tab: '生活', symbol: 'chart',
+    sections: { funds: '基金申购', markets: '金融行情', daily: '日常服务' }
+  },
+  community: {
+    name: '公益社工', tab: '公益', symbol: 'heart',
+    sections: { social: '社工服务', charity: '公益平台' }
+  }
+};
+
 export const DEFAULT_PAGES = [
   {
     id: 'home',
@@ -252,10 +288,7 @@ export const DEFAULT_PAGES = [
       { id: 'a-pixel-nav', title: '像素导航', kind: 'app', appId: 'pixel-nav', w: 1, h: 1, iconKey: 'pixelNav' }
     ]
   },
-  { id: 'personal', name: '自用', items: [] },
-  { id: 'dev', name: '开发', items: [] },
-  { id: 'design', name: '设计', items: [] },
-  { id: 'media', name: '影音', items: [] }
+  ...Object.entries(DIRECTORY_WORKSPACES).map(([id, { name }]) => ({ id, name, items: [] }))
 ];
 
 /* Store Catalog for One-Click Add to Desktop ("获取" -> "打开") */
