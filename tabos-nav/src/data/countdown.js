@@ -9,6 +9,15 @@ export function formatRemainingPercent(percent) {
   return percent === 100 ? '100' : Math.min(99.9, Math.max(0.1, percent)).toFixed(1);
 }
 
+export function formatDuration(ms) {
+  const wholeDays = Math.floor(ms / DAY);
+  const pad = n => String(n).padStart(2, '0');
+  const hh = pad(Math.floor((ms % DAY) / 3600000));
+  const mm = pad(Math.floor((ms % 3600000) / 60000));
+  const ss = pad(Math.floor((ms % 60000) / 1000));
+  return wholeDays ? `${wholeDays} 天 ${hh}:${mm}:${ss}` : `${hh}:${mm}:${ss}`;
+}
+
 export function buildCountdownMetrics(now = new Date()) {
   const base = getCountdownPeriods(now);
   const year = now.getFullYear();
@@ -23,7 +32,6 @@ export function buildCountdownMetrics(now = new Date()) {
     year: [new Date(year, 0, 1), new Date(year + 1, 0, 1)]
   };
 
-  const pad = (n) => String(n).padStart(2, '0');
   const fmtMonthDay = (dt) => `${dt.getMonth() + 1}月${dt.getDate()}日`;
   const sundayDate = new Date(year, month, monday + 6);
 
@@ -56,13 +64,6 @@ export function buildCountdownMetrics(now = new Date()) {
     const displayPct = formatRemainingPercent(percent);
     const elapsedPct = percent === 100 ? '0' : (100 - Number(displayPct)).toFixed(1);
 
-    const remainMs = Math.max(0, end - now);
-    const wholeDays = Math.floor(remainMs / DAY);
-    const hh = pad(Math.floor((remainMs % DAY) / 3600000));
-    const mm = pad(Math.floor((remainMs % 3600000) / 60000));
-    const ss = pad(Math.floor((remainMs % 60000) / 1000));
-    const exactClock = wholeDays > 0 ? `${wholeDays} 天 ${hh}:${mm}:${ss}` : `${hh}:${mm}:${ss}`;
-
     const info = meta[id];
     return {
       id,
@@ -76,7 +77,9 @@ export function buildCountdownMetrics(now = new Date()) {
       displayPct,
       percentText: `${displayPct}%`,
       elapsedText: `${elapsedPct}%`,
-      exactClock,
+      start,
+      end,
+      exactClock: formatDuration(Math.ceil((end - now) / 1000) * 1000),
       rangeText: info.rangeLabel(totalDays),
       progressLabel: `第 ${currentDay} / ${totalDays} 天`
     };

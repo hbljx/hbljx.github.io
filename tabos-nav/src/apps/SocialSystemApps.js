@@ -14,7 +14,7 @@ import {
 } from '../store/state.js';
 import { storePut, storeDelete } from '../store/db.js';
 import { STORE_CATALOG } from '../data/defaults.js';
-import { buildCountdownMetrics } from '../data/countdown.js';
+import { buildCountdownMetrics, formatDuration } from '../data/countdown.js';
 import { formatLiteLunar } from '../data/lunar-lite.js';
 import { PublicPhones } from '../components/PublicPhones.js';
 import { resolveIconSvg } from '../data/icons.js';
@@ -114,8 +114,13 @@ export const CountdownApp = {
     const selected = ref(0);
     const period = computed(() => metrics.value.items[selected.value]);
     const cells = computed(() => metrics.value[period.value.id + 'Cells']);
-    const details = ref(null);
-    watch(selected, () => details.value.scrollIntoView({ block: 'nearest' }), { flush: 'post' });
+    const elapsed = ref(false);
+    const clock = computed(() => elapsed.value
+      ? formatDuration(state.now - period.value.start) : period.value.exactClock);
+    const boundary = computed(() => {
+      const date = elapsed.value ? period.value.start : period.value.end;
+      return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日 00:00`;
+    });
 
     const headerMeta = computed(() => {
       const d = state.now;
@@ -131,7 +136,7 @@ export const CountdownApp = {
       };
     });
 
-    return { metrics, headerMeta, selected, period, cells, details };
+    return { metrics, headerMeta, selected, period, cells, elapsed, clock, boundary, openApp };
   },
   template: `
     <div class="app-main-pane countdown-app">
@@ -144,10 +149,9 @@ export const CountdownApp = {
           <time class="cd-hero-clock" title="本地时间"><MacSymbol name="clock" :size="18" />{{ headerMeta.timeText }}</time>
         </header>
 
-        <section class="cd-cards-grid" aria-label="时间倒计时概览">
-          <article v-for="item in metrics.items" :key="item.id" class="cd-period-card" :data-countdown="item.id"
-            :title="item.progressLabel + ' · 已过 ' + item.elapsedText">
-            <h3 class="cd-card-title">{{ item.title }}</h3>
+        <section class="cd-cards-grid" aria-label="选择时间范围">
+          <article v-for="(item, index) in metrics.items" :key="item.id" class="cd-period-card" :data-countdown="item.id"
+            :class="{ 'is-selected': selected === index }">
             <div
               class="cd-ring-wrap"
               role="progressbar"
@@ -164,33 +168,49 @@ export const CountdownApp = {
               </svg>
               <div class="cd-days-line"><strong>{{ item.days }}</strong>天</div>
             </div>
-            <span class="cd-percent">剩余 {{ item.percentText }}</span>
+            <div>
+              <h3 class="cd-card-title">{{ item.title }}</h3>
+              <span class="cd-percent">剩余 {{ item.percentText }}</span>
+            </div>
+            <button type="button" :aria-label="item.shortTitle" :aria-pressed="selected === index"
+              @click="selected = index"></button>
           </article>
         </section>
 
-        <section ref="details" class="cd-scales-panel" aria-label="时间刻度" :data-countdown="period.id">
-          <div class="cd-scale-head">
-            <div>
-              <h3 class="cd-scale-title">{{ period.rangeText }}</h3>
-              <p>距{{ period.next }}还有 <span class="cd-exact-clock">{{ period.exactClock }}</span></p>
+        <section class="cd-scales-panel" :aria-label="period.shortTitle + '详情'">
+          <div class="cd-stats">
+            <div class="pill-tabs" role="group" aria-label="时间显示方式">
+              <button :aria-pressed="!elapsed" :class="{ active: !elapsed }" @click="elapsed = false">剩余时间</button>
+              <button :aria-pressed="elapsed" :class="{ active: elapsed }" @click="elapsed = true">已用时间</button>
             </div>
-            <div class="pill-tabs" role="group" aria-label="选择时间范围">
-              <button v-for="(item, index) in metrics.items" :key="item.id"
-                :aria-pressed="selected === index" :class="{ active: selected === index }"
-                @click="selected = index">{{ item.shortTitle }}</button>
+            <div class="cd-reading">
+              <h3>{{ elapsed ? period.shortTitle + '已过' : '距离' + period.next + '还有' }}</h3>
+              <div class="cd-exact-clock" role="timer">{{ clock }}</div>
+              <p>{{ elapsed ? '开始于' : '结束于' }} {{ boundary }}</p>
+            </div>
+            <div class="cd-progress">
+              <p>{{ period.shortTitle }}进度 <strong>{{ period.elapsedText }}</strong></p>
+              <div aria-hidden="true"><span :style="{ width: (100 - period.percent) + '%' }"></span></div>
             </div>
           </div>
 
-          <div class="cd-scale" :class="'cd-' + period.id + '-grid'">
-            <template v-if="period.id === 'month'">
-              <span v-for="day in metrics.weekCells" :key="day.label" class="cd-weekday">{{ day.label }}</span>
-            </template>
-            <div v-for="(cell, i) in cells" :key="cell.key" class="cd-scale-cell"
-              :style="period.id === 'month' && i === 0 ? { gridColumnStart: metrics.monthStart + 1 } : null"
-              :class="'is-' + cell.state" :aria-current="cell.state === 'current' ? 'date' : null">
-              <span v-if="period.id === 'week'" class="cd-weekday">{{ cell.label }}</span>
-              <span class="cd-scale-value">{{ cell.day ?? cell.label }}</span>
+          <div class="cd-calendar">
+            <h3 class="cd-scale-title">{{ period.rangeText }}</h3>
+            <div :key="period.id" class="cd-scale" :class="'cd-' + period.id + '-grid'">
+              <template v-if="period.id === 'month'">
+                <span v-for="day in metrics.weekCells" :key="day.label" class="cd-weekday">{{ day.label }}</span>
+              </template>
+              <div v-for="(cell, i) in cells" :key="cell.key" class="cd-scale-cell"
+                :style="period.id === 'month' && i === 0 ? { gridColumnStart: metrics.monthStart + 1 } : null"
+                :class="'is-' + cell.state" :aria-current="cell.state === 'current' ? 'date' : null">
+                <span v-if="period.id === 'week'" class="cd-weekday">{{ cell.label }}</span>
+                <span class="cd-scale-value">{{ cell.day ?? cell.label }}</span>
+              </div>
             </div>
+            <footer>
+              <span>今天是{{ period.shortTitle }}第 {{ period.currentDay }} 天</span>
+              <button type="button" @click="openApp('calendar')">查看日历<MacSymbol name="forward" :size="13" /></button>
+            </footer>
           </div>
         </section>
         <p class="cd-note">剩余天数包含今天，每周从周一开始。</p>

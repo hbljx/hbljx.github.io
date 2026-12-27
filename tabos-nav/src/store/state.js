@@ -11,6 +11,7 @@ import homeConfig from '../../../home.config.js';
 import { addDateWidgets, addPixelShortcut, defaultPages, loadDirectory, migrateLegacyItems, syncDirectory, upgradeDesktopItems, upgradeWorkspacePages } from '../data/workspaces.js';
 import {
   PRESET_WALLPAPERS,
+  DIRECTORY_WORKSPACES,
   DEFAULT_WEATHER_CITIES,
   DEFAULT_MESSAGES,
   DEFAULT_EMAILS
@@ -152,7 +153,7 @@ export const state = reactive({
     url: 'https://'
   },
   displayGridModal: false,
-  editCountdown: false,
+  editCountdown: null,
 
   /* Window Stack */
   windows: [],
@@ -396,7 +397,8 @@ export function openApp(appId, options = {}) {
 
   if (appId === 'pixel-nav') return switchSiteStyle('craft');
   if (appId === 'events') {
-    state.editCountdown = true;
+    state.now = new Date();
+    state.editCountdown = { index: options.eventIndex ?? 0 };
     return;
   }
   if (appId === 'lockscreen') {
@@ -679,6 +681,10 @@ async function loadDesktopPages(bootKv, directoryPromise) {
     knownSiteIds = new Set(saved.siteIds);
     state.trash = trash;
     for (const page of state.pages) {
+      if (page.id === 'community' && page.name === '公益社工') {
+        page.name = DIRECTORY_WORKSPACES.community.name;
+        upgradedPages = true;
+      }
       if (upgradeDesktopItems(page.items)) upgradedPages = true;
     }
     const upgradedTrash = upgradeDesktopItems(state.trash);
@@ -847,7 +853,7 @@ export function syncClockHandsToDOM(d = new Date()) {
 }
 
 function needsSecondReactivity() {
-  if (state.isScreenLocked) return true;
+  if (state.isScreenLocked || state.editCountdown) return true;
   return state.windows.some(w => !w.minimized && (w.appId === 'clock' || w.appId === 'countdown'));
 }
 

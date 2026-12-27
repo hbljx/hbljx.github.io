@@ -140,8 +140,10 @@ try {
       await frame.locator('[data-dock-app="home"]').click();
       const sidebar = frame.getByRole('navigation', { name: '工作区', exact: true });
       const selectedWorkspace = sidebar.locator('button[aria-current="page"]');
-      const workspaces = ['AI 工具', '办公协作', '设计素材', '开发社区', '软件网络', '阅读影音', '生活理财', '公益社工'];
+      const workspaces = ['AI 工具', '办公协作', '设计素材', '开发社区', '软件网络', '阅读影音', '生活理财', '公益慈善'];
       const checkGlassSearch = async () => {
+        assert(await frame.locator('.nav-frame:not([inert]) .nav-toolbar h1').evaluate(el =>
+          getComputedStyle(el).clipPath === 'inset(50%)'), 'Keep page names out of the search toolbar');
         const clock = await desktopClock.boundingBox();
         const field = await frame.locator('.hero-search-pill').boundingBox();
         assert(Math.abs(clock.x + clock.width / 2 - field.x - field.width / 2) < 1,
@@ -216,6 +218,11 @@ try {
       await folder.getByRole('button', { name: '关闭文件夹' }).click();
       assert(!labels.some(label => ['游戏', '排行榜', '影视TV', '钱包'].includes(label)));
       const countdownTitles = ['本周倒计时', '本月倒计时', '今年倒计时'];
+      await frame.locator('.widget-events .date-widget-row').last().click();
+      const events = frame.getByRole('dialog', { name: '倒计时', exact: true });
+      assert.equal(await events.getByLabel('事件名称 2').inputValue(), '线下高级面审');
+      await events.locator('.event-preview img').evaluate(img => img.decode());
+      await events.getByRole('button', { name: '取消' }).click();
       assert.deepEqual(await frame.locator('.widget-countdown .wcd-title').allTextContents(), countdownTitles);
       const ringColors = parent => parent.locator('circle[stroke-dasharray]').evaluateAll(
         rings => rings.map(ring => getComputedStyle(ring).stroke));
@@ -241,6 +248,9 @@ try {
         if (period === 'month') assert(cells >= 28 && cells <= 31);
         else assert.equal(cells, count);
       }
+      await countdownWin.getByRole('button', { name: '已用时间' }).click();
+      await countdownWin.getByText('今年已过', { exact: true }).waitFor();
+      assert.match(await countdownWin.getByRole('timer').innerText(), /^242 天 \d\d:\d\d:\d\d$/);
       await countdownWin.locator('.tl-close').click();
       assert.equal(await frame.getByRole('link', { name: 'YouTube' }).getAttribute('href'), 'https://www.youtube.com/');
       const grid = await frame.locator('.workspace-viewport').boundingBox();
@@ -324,11 +334,21 @@ try {
       const field = await frame.locator('.hero-search-container').boundingBox();
       const actions = await frame.locator('.toolbar-actions').boundingBox();
       assert(Math.abs(actions.y - field.y) < 4 && actions.x - field.x - field.width <= 16);
-      await page.mouse.move(640, 380);
+      assert(await frame.locator('.classic-page').evaluate(el => {
+        for (const deltaY of [120, -120]) {
+          el.scrollTop = deltaY > 0 ? el.scrollHeight : 0;
+          const wheel = new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true });
+          if (!el.dispatchEvent(wheel)) return false;
+        }
+        return true;
+      }), 'Vertical wheel events must stay native at both edges of the full desktop');
+      await frame.getByRole('button', { name: '返回常用网站' }).click();
+      await favorites.first().waitFor();
+      await page.mouse.move(640, (await frame.locator('.desktop-workspace').boundingBox()).y + 4);
       for (const [name, delta] of [...workspaces.map(name => [name, 100]), [workspaces.at(-2), -100]]) {
         await page.mouse.wheel(0, delta);
-        await frame.locator('.nav-frame:not([inert]) h1').filter({ hasText: name }).waitFor();
-        const wide = frame.locator('.wide-page:not([inert])');
+        const wide = frame.locator('.nav-frame:not([inert]) .wide-page:not([inert])');
+        await wide.getByRole('region', { name, exact: true }).waitFor();
         assert.equal((await wide.boundingBox()).width, desktopWidth);
         assert(await wide.locator('.directory-section-title').count() >= 2);
         assert(await wide.locator('.desk-grid').evaluateAll(grids => grids.every(grid => {

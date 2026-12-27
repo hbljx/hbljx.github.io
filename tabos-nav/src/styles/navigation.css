@@ -63,9 +63,9 @@ html:is([data-glass-disabled="true"],[data-high-contrast="true"]) .nav-body {
   display:flex; align-items:center; position:relative; z-index:4;
   flex:none; gap:14px; padding:18px var(--nav-padding) 12px;
 }
+/* Keep the page heading for screen readers without repeating the sidebar label. */
 .nav-toolbar h1 {
-  color:var(--text-primary); font-size:25px; line-height:1.35; font-weight:650;
-  letter-spacing:-.6px; white-space:nowrap;
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
 }
 .mobile-desktop-toggle { display:none; }
 .nav-frame:not(.is-wide) .nav-toolbar {
@@ -189,10 +189,8 @@ html[data-theme="light"] .home-widget .widget-notes .wn-header { background:#fff
 .is-wide .nav-body {background:transparent;border:none;}
 .is-wide .mobile-desktop-toggle {display:inline-grid;}
 @media (min-width:761px) {
-  .nav-frame:not(.is-wide) .nav-toolbar h1 {
-    font-size:clamp(21px,2.2vw,25px); overflow:hidden; text-overflow:ellipsis;
-  }
-  .nav-frame:not(.is-wide) .toolbar-actions { justify-self:end; }
+  .nav-frame:not(.is-wide) .hero-search-container { grid-area:2/2; }
+  .nav-frame:not(.is-wide) .toolbar-actions { grid-area:2/3; justify-self:end; }
   .nav-frame:not(.is-wide) .toolbar-actions .mobile-desktop-toggle { display:none; }
   .nav-frame:not(.is-wide) :is(.hero-clock-time,.hero-clock-lunar,.directory-section-title) { color:var(--text-primary); text-shadow:none; }
   .is-wide .nav-toolbar {
@@ -204,13 +202,6 @@ html[data-theme="light"] .home-widget .widget-notes .wn-header { background:#fff
   .is-wide .hero-clock-wrap {grid-area:1/1/2/-1;}
   .is-wide .hero-search-container {grid-area:2/2; width:100%; margin:0;}
   .is-wide .toolbar-actions {grid-area:2/3; justify-self:start;}
-  .is-wide .nav-toolbar h1 {
-    grid-area:2/1; justify-self:end; padding-right:5px;
-    color:white; font-size:20px; text-shadow:0 1px 5px #041129a8;
-  }
-  .is-wide:has(.classic-page:not([inert])) .nav-toolbar h1 {
-    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
-  }
   .wide-page .directory-content {
     max-width:calc(var(--grid-cols) * (var(--cell-size) + var(--grid-gap-x)) - var(--grid-gap-x));
     margin-inline:auto;
@@ -393,9 +384,6 @@ html[data-theme="light"] .home-widget .widget-notes .wn-header { background:#fff
     grid-area:1/1/2/-1; margin:0 0 4px;
   }
   .nav-frame .nav-toolbar .hero-clock-time { font-size:clamp(56px,9.2dvh,84px); }
-  .nav-frame .nav-toolbar h1 {
-    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
-  }
   .nav-frame .nav-toolbar .hero-search-container {
     grid-area:2/1;
     width:100%; min-width:0; margin:0; --search-height:44px;

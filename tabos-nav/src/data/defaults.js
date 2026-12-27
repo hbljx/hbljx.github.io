@@ -223,7 +223,7 @@ export const DIRECTORY_WORKSPACES = {
     sections: { funds: '基金申购', markets: '金融行情', daily: '日常服务' }
   },
   community: {
-    name: '公益社工', tab: '公益', symbol: 'heart',
+    name: '公益慈善', tab: '公益', symbol: 'heart',
     sections: { social: '社工服务', charity: '公益平台' }
   }
 };

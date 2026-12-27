@@ -221,6 +221,11 @@ const App = {
           e.target.closest('.hero-search-container, input, textarea, select, [contenteditable]')) return;
       const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
       const vertical = !e.shiftKey && Math.abs(e.deltaY) > Math.abs(dx);
+      // Keep native scrolling on the full desktop, even at either edge of the grid.
+      if (vertical && grid.value?.classic) {
+        wheelDistance = 0;
+        return;
+      }
       const delta = vertical ? e.deltaY : dx;
       if (!delta) return;
       const axis = vertical ? 'y' : 'x';

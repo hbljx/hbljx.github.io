@@ -14,7 +14,7 @@ import { resolveBookmarkIconForItem } from '../data/bookmark-icons.js';
 import { DIRECTORY_WORKSPACES } from '../data/defaults.js';
 import { useNavigation } from './useNavigation.js';
 import { fullscreen, toggleFullscreen } from './fullscreen.js';
-import { HolidayWidget, CountdownWidget as EventWidget, CountdownEditor } from './DateWidgets.js';
+import { HolidayWidget, CountdownWidget as EventWidget } from './DateWidgets.js';
 import { HeroClockSearch, setDesktopMode } from './HeroClockSearch.js';
 import {
   MusicWidget,
@@ -44,7 +44,7 @@ const sectionSymbols = {
 export const DesktopGrid = {
   directives: { folderGrid },
   components: {
-    MacDialog, MacSymbol, HeroClockSearch, FolderWidget, FolderSize, CountdownEditor
+    MacDialog, MacSymbol, HeroClockSearch, FolderWidget, FolderSize
   },
   props: { mobile: Boolean },
   setup(props) {
@@ -494,7 +494,6 @@ export const DesktopGrid = {
       </div>
     </div>
 
-    <CountdownEditor v-if="state.editCountdown" />
     <MacDialog v-if="editor" class="nav-editor" :title="editor === 'sites' ? '编辑常用网站' : '自定小组件'" @dismiss="editor=''">
       <input v-if="editor === 'sites'" v-model="filter" class="apple-input" aria-label="查找网站" type="search" placeholder="查找网站或网址" autofocus />
       <div class="nav-options">
