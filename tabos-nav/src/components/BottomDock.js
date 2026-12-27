@@ -2,6 +2,7 @@ import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from '../.
 import { state, openApp, focusWindow, minimizeWindow, moveItemToTrash, notify, APP_META } from '../store/state.js';
 import { resolveIconSvg } from '../data/icons.js';
 import { showHome } from './HeroClockSearch.js';
+import { MacSymbol } from './MacSymbol.js';
 
 const pinned = [
   ['home', 'Li+ 导航'], ['browser', '浏览器'], ['mail', '邮箱'],
@@ -11,6 +12,7 @@ const pinnedIds = new Set(pinned.map(item => item.appId));
 const dragType = 'application/x-tabos-item';
 
 export const BottomDock = {
+  components: { MacSymbol },
   setup() {
     const dockRef = ref(null);
     const viewportWidth = ref(window.innerWidth);
@@ -242,7 +244,7 @@ export const BottomDock = {
             :aria-label="item.title + (isRunning(item.appId) ? '，已打开' : '')"
             :title="compact ? item.title : null" @click="clickDockApp(item)">
             <span class="dock-tooltip">{{ item.title }}</span>
-            <span v-if="item.appId === 'home'" class="dock-icon-inner dock-home-mark" aria-hidden="true">Li<span>+</span></span>
+            <span v-if="item.appId === 'home'" class="dock-icon-inner dock-home-mark" aria-hidden="true"><MacSymbol name="apple" /></span>
             <div v-else class="dock-icon-inner" v-html="item.iconHtml"></div>
             <span v-if="isRunning(item.appId)" class="dock-running-dot"></span>
           </button>
