@@ -121,7 +121,19 @@ try {
     await calculate(['Escape', ...'42*9', 'Enter'], '378');
     await shot('calculator');
     if (!mobile) {
-      await page.locator('#tabos-hero-search-input').focus();
+      // Double-click the empty desktop margin, then restore over the hidden window.
+      const layers = ['.top-menubar', '.desktop-workspace', '.calculator-app', '.dock-wrapper'];
+      await page.mouse.dblclick(8, 200);
+      for (const layer of layers) await page.locator(layer).waitFor({ state: 'hidden' });
+      assert.equal(await page.locator('.wallpaper-layer').isVisible(), true);
+      await page.keyboard.press('9');
+      await page.mouse.click(8, 200, { button: 'right' });
+      assert.equal(await page.locator('.context-menu').count(), 0);
+      await page.mouse.dblclick(width / 2, 400);
+      for (const layer of layers) await page.locator(layer).waitFor();
+      assert.equal(await page.locator('.calculator-readout output').textContent(), '378');
+
+      await page.locator('#tabos-hero-search-input').dblclick();
       await calculate('47', '378');
       await page.keyboard.press('Escape');
       await click('[data-app="calculator"] .tl-min');

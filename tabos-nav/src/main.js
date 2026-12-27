@@ -35,6 +35,7 @@ const App = {
     });
 
     const wallpaperLayerEl = ref(null);
+    const wallpaperViewer = ref(null);
 
     const wallpaperStyle = computed(() => {
       const wp = activeWallpaper.value;
@@ -145,11 +146,31 @@ const App = {
       onGlobalClick();
     }
 
+    function isDesktopBackground(target) {
+      return !!target.closest('.wallpaper-layer') || target.matches(
+        '.tabos-root, .desktop-workspace, .workspace-grid, .is-wide .nav-toolbar, .nav-body, ' +
+        '.workspace-viewport, .workspace-page, .desk-grid, .tabs-mode-grid, ' +
+        '.directory-content, .directory-section, .home-widgets'
+      );
+    }
+
+    // A first click can dismiss a window, leaving the second click on the desktop.
+    let firstClickOnBackground = false;
     function onWorkspaceClick(e) {
-      if (!ignoreClick || !e.detail) return;
-      ignoreClick = false;
-      e.preventDefault();
-      e.stopPropagation();
+      if (ignoreClick && e.detail) {
+        ignoreClick = false;
+        firstClickOnBackground = false;
+        e.preventDefault();
+        e.stopPropagation();
+      } else if (e.detail === 1) {
+        firstClickOnBackground = (!e.pointerType || e.pointerType === 'mouse') && isDesktopBackground(e.target);
+      }
+    }
+
+    function openWallpaperViewer(e) {
+      if (!firstClickOnBackground || !isDesktopBackground(e.target) || covered.value ||
+          state.isScreenLocked || state.showOobeGuide || document.querySelector('dialog[open]')) return;
+      wallpaperViewer.value.showModal();
     }
 
     function onWorkspaceWheel(e) {
@@ -223,7 +244,8 @@ const App = {
 
     return {
       state, wallpaperLayerEl, activeWallpaper, wallpaperStyle, handleSiteIconError, onGlobalClick, onRootContextMenu,
-      grid, mobile, covered, startSwipe, moveSwipe, endSwipe, onWorkspaceClick, onWorkspaceWheel
+      grid, mobile, covered, startSwipe, moveSwipe, endSwipe, onWorkspaceClick, onWorkspaceWheel,
+      wallpaperViewer, openWallpaperViewer
     };
   },
   template: `
@@ -237,8 +259,13 @@ const App = {
       @pointerup="endSwipe"
       @pointercancel="endSwipe"
       @click.capture="onWorkspaceClick"
+      @dblclick.left="openWallpaperViewer"
       @wheel="onWorkspaceWheel"
     >
+      <!-- Keep the live wallpaper in place while the modal blocks desktop shortcuts and gestures. -->
+      <dialog ref="wallpaperViewer" class="wallpaper-viewer" aria-label="壁纸预览，双击或按 Esc 恢复桌面"
+        @dblclick.left.stop="wallpaperViewer.close()" @contextmenu.prevent.stop></dialog>
+
       <!-- Wallpaper Background Layer -->
       <div
         ref="wallpaperLayerEl"

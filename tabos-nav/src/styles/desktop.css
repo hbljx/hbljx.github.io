@@ -23,6 +23,22 @@
 }
 
 /* Wallpaper Layer */
+.wallpaper-viewer {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border: 0;
+  outline: none;
+  background: transparent;
+}
+
+.wallpaper-viewer::backdrop { background: transparent; }
+
+/* Retain the layout and scroll positions of every open window and workspace. */
+.wallpaper-viewer[open] ~ :not(.wallpaper-layer) { visibility: hidden; }
+.wallpaper-viewer[open] ~ .wallpaper-layer::after { content: none; }
+
 .wallpaper-layer {
   position: fixed;
   touch-action: pan-y pinch-zoom;

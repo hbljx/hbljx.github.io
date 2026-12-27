@@ -179,7 +179,7 @@ export const SettingsApp = {
     <div class="app-split-layout settings-layout">
       <aside class="app-sidebar" ref="sidebar">
         <button class="settings-profile" @click="tab = 'about'">
-          <span class="system-avatar" aria-hidden="true">{{ state.user.username[0] }}</span>
+          <span class="system-avatar" aria-hidden="true"><MacSymbol name="apple" :size="23" /></span>
           <span><strong>{{ state.user.username }}</strong><small>{{ state.isMobile ? '移动主屏' : '本地桌面' }}</small></span>
         </button>
         <template v-for="group in sections" :key="group.label + '-' + (state.isMobile ? 'm' : tab)">

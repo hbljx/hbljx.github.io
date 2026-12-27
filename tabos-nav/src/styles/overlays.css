@@ -316,6 +316,18 @@ ol.dialog-message { padding-left: 18px; }
 .desktop-lyrics span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .desktop-lyrics .icon-btn { border-radius: 50%; }
 
+/* Keep lyrics above the full-screen music app without covering song controls. */
+@media (max-width: 760px) {
+  .tabos-root:has(.app-window.is-active[data-app="music"]) .desktop-lyrics {
+    z-index: 901;
+    bottom: calc(var(--dock-bottom) + var(--music-tabs-height, 0px) + 8px);
+  }
+  .tabos-root:has(.desktop-lyrics) .music-app .app-main-pane { margin-bottom: 56px; }
+}
+@media (max-width: 700px) {
+  .desktop-lyrics { --music-tabs-height: 68px; }
+}
+
 .lock-screen {
   --focus-ring: #ababaf;
   position: fixed;

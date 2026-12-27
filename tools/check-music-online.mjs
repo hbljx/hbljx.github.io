@@ -41,6 +41,9 @@ async function checkDesktop(page, width, requests) {
   const catalog = app.locator('.music-catalog');
   const result = catalog.locator('.catalog-results .track-select');
   const player = app.locator('.music-player');
+  const lyrics = page.locator('.desktop-lyrics');
+  const closeLyrics = lyrics.getByTitle('关闭桌面歌词');
+  assert.equal(await lyrics.isVisible(), false);
   await open.click();
   assert.equal(await catalog.getByRole('button', { name: 'Audius' }).getAttribute('aria-pressed'), 'true');
   const input = catalog.getByRole('searchbox');
@@ -55,12 +58,16 @@ async function checkDesktop(page, width, requests) {
   await page.waitForFunction(src => playerAudio.currentSrc === src && !playerAudio.paused && playerAudio.currentTime > 0.5, stream);
   assert.equal(await player.locator('.media-title').textContent(), track.title);
   assert.equal(await player.getByRole('link', { name: /在 Audius 打开/ }).getAttribute('href'), 'https://audius.co' + track.permalink);
+  await lyrics.waitFor();
   await app.screenshot({ path: output + 'music-online-liquid-' + width + '.png' });
+  await closeLyrics.click();
   await result.click();
   await page.waitForFunction(() => playerAudio.paused);
+  assert.equal(await lyrics.isVisible(), false);
   const paused = await page.evaluate(() => playerAudio.currentTime);
   await player.getByRole('button', { name: '播放', exact: true }).click();
   await page.waitForFunction(time => !playerAudio.paused && playerAudio.currentTime > time, paused);
+  await lyrics.waitFor();
   await app.getByRole('button', { name: /唱片机/ }).click();
   assert.equal(await rows.count(), initial);
   assert.equal(await rows.filter({ hasText: track.title }).count(), 0);
@@ -73,6 +80,10 @@ async function checkDesktop(page, width, requests) {
   await app.getByRole('button', { name: '全部歌曲' }).click();
   assert.equal(await rows.count(), initial + 1);
   assert.equal(await rows.filter({ hasText: track.title }).count(), 1);
+  await closeLyrics.click();
+  await page.evaluate(() => { playerAudio.currentTime = playerAudio.duration - 0.2; });
+  await page.waitForFunction(src => playerAudio.currentSrc !== src && !playerAudio.paused && playerAudio.currentTime > 0, stream);
+  assert.equal(await lyrics.isVisible(), false, 'Automatic advance must respect manually closed lyrics');
 }
 
 const args = ['--mute-audio'];

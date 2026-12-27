@@ -562,6 +562,8 @@ export function togglePlayMusic(forceState) {
     return;
   }
   const audio = ensureHtmlAudio();
+  // Check before resetting src or currentTime so automatic playback keeps the user's choice.
+  const showLyricsOnPlay = !audio.ended && !state.music.showDesktopLyrics;
   if (audio.src !== track.audioUrl || audio.error) {
     if (track.isOnline) state.music.streamStatus = '正在连接…';
     audio.src = track.audioUrl;
@@ -569,7 +571,11 @@ export function togglePlayMusic(forceState) {
   audio.volume = state.settings.soundVolume / 100;
   audio.currentTime = state.music.currentTime;
   state.music.playing = true;
-  audio.play().catch(error => {
+  audio.play().then(() => {
+    if (showLyricsOnPlay && track === currentTrack() && state.music.playing) {
+      state.music.showDesktopLyrics = true;
+    }
+  }).catch(error => {
     if (track !== currentTrack() || error.name === 'AbortError' || !state.music.playing) return;
     playbackError(track);
   });
