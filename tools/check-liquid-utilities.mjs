@@ -226,10 +226,18 @@ try {
     await mail('所有文件夹');
     assert.equal(await button('.mail-app', '新建文件夹').count(), 0);
 
-    // Simulate an upgrade with existing mail folders and an edited holiday note.
+    // Simulate both the original desktop and the revision with date cards at the front.
     const wasEmpty = await page.evaluate(async sizes => {
-      const { kvSet, storeGetAll, storePut } = await import('./src/store/db.js');
+      const { kvGet, kvSet, storeGetAll, storePut } = await import('./src/store/db.js');
       const { DEFAULT_EMAILS } = await import('./src/data/defaults.js');
+      const desktop = await kvGet('pages_v4');
+      const home = desktop.pages.find(p => p.id === 'home');
+      const dateCard = item => ['w-holidays', 'w-events'].includes(item.id);
+      const cards = home.items.filter(dateCard);
+      home.items = home.items.filter(item => !dateCard(item));
+      desktop.desktopRevision = window.innerWidth < 760 ? 1 : 2;
+      if (desktop.desktopRevision === 2) home.items.unshift(...cards);
+      await kvSet('pages_v4', desktop);
       const folders = sizes.map(size => {
         const [w, h] = size.split('x').map(Number);
         return { id: 'box-' + size, title: '归档' + size, size, w, h };
@@ -248,6 +256,10 @@ try {
     await page.clock.install({ time: new Date(2026, 1, 17, 12) });
     await page.reload();
     await page.locator('#liquid-boot').waitFor({ state: 'detached' });
+    const widgetOrder = await page.locator('.classic-grid .tile-caption').allTextContents();
+    const notesIndex = widgetOrder.indexOf('备忘录');
+    assert.deepEqual(widgetOrder.slice(notesIndex, notesIndex + 3), ['备忘录', '下一个假期', '倒计时']);
+    await checkRatio(folder('5x3'), '7x3');
     await click('.widget-calendar .wcal-day');
     await page.locator('.calendar-app .cal-ym-heading').filter({ hasText: '2026年2月' }).waitFor();
     assert.equal(await page.locator('.widget-calendar [data-holiday], .cal-corner-badge, .cal-legend, .cal-holiday-banner').count(), 0);

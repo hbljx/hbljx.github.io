@@ -363,7 +363,7 @@ export const DesktopGrid = {
       <div v-else v-for="frame in framesInView" :key="frame.key" class="directory-sections nav-frame"
         :class="{ 'is-wide': frame.wide, 'liquid-glass': !frame.wide }"
         :style="slideStyle(frame.shift, true)" :inert="!!frame.shift">
-        <aside class="directory-sidebar workspace-tabs">
+        <aside v-if="!frame.wide || mobile" class="directory-sidebar workspace-tabs">
           <button class="desktop-toggle" @click="toggleHome"><MacSymbol :name="frame.classic ? 'home' : 'grid'" :size="19" />
             {{ frame.classic ? '常用网站' : '完整桌面' }}
           </button>
@@ -401,10 +401,10 @@ export const DesktopGrid = {
             </div>
           </header>
           <div class="workspace-viewport">
-            <div v-for="view in frame.views" :key="layoutKey(view.page.id)" class="workspace-page"
+            <div v-for="view in frame.views" :key="layoutKey(view.page.id, view.layout)" class="workspace-page"
               :class="view.layout + '-page'" :style="slideStyle(view.shift, false)"
-              :inert="!!view.shift" :data-layout="layoutKey(view.page.id)" @scroll="rememberScroll" @vue:mounted="restorePosition($event.el)">
-              <div v-if="view.layout === 'classic' || view.layout === 'wide'" :class="showCards ? 'tabs-mode-grid classic-list' : 'desk-grid classic-grid'">
+              :inert="!!view.shift" :data-layout="layoutKey(view.page.id, view.layout)" @scroll="rememberScroll" @vue:mounted="restorePosition($event.el)">
+              <div v-if="view.layout === 'classic'" :class="showCards ? 'tabs-mode-grid classic-list' : 'desk-grid classic-grid'">
                 <div v-for="item in view.page.items" :key="item.id" class="desk-tile" v-bind="tileProps(item)"
                   :style="showCards ? null : tileGridStyle(item)"
                   :tabindex="!showCards && item.kind === 'widget' ? 0 : null"
@@ -430,7 +430,7 @@ export const DesktopGrid = {
                         v-bind="linkProps(item)" :aria-label="item.title" draggable="false"
                         :class="{ 'has-backing': state.settings.iconBgEnabled }"
                         @click="item.kind !== 'link' && handleDesktopItemClick(item)">
-                        <span class="classic-icon" :class="{ 'directory-icon': view.layout === 'wide' && item.kind === 'link' }" v-html="resolveIconSvg(item)"></span>
+                        <span class="classic-icon" v-html="resolveIconSvg(item)"></span>
                       </component>
                     </div>
                     <div class="tile-caption" :class="{ 'site-caption': item.kind === 'link' }">{{ item.title }}</div>
@@ -438,8 +438,9 @@ export const DesktopGrid = {
                 </div>
               </div>
 
-              <div v-else class="directory-content" :aria-label="view.page.name" role="region">
+              <div v-else class="directory-content" :class="{ 'grouped-icons': !showCards }" :aria-label="view.page.name" role="region">
                 <section v-for="group in view.sections" :key="group.id" class="directory-section"
+                  :style="{ '--site-count': group.items.length }"
                   :class="{ favorites: group.id === 'favorites' }">
                   <h2 class="directory-section-title">
                     <MacSymbol v-if="sectionSymbols[group.id]" :name="sectionSymbols[group.id]" :size="19" />
@@ -586,7 +587,7 @@ export const DesktopGrid = {
           </button>
         </template>
         <template v-if="!shortcutMenu">
-          <template v-if="!showCards && (state.contextMenu.targetItem.kind === 'folder' || state.contextMenu.targetItem.kind === 'widget' && (classic || currentPage.id !== 'home' && state.settings.subpageLayout === 'wide'))">
+          <template v-if="!showCards && (state.contextMenu.targetItem.kind === 'folder' || state.contextMenu.targetItem.kind === 'widget' && classic)">
             <div class="menu-divider"></div>
             <div class="widget-size-picker" :class="{ 'desktop-sizes': state.contextMenu.targetItem.kind === 'folder' }">
               <button v-for="sz in (state.contextMenu.targetItem.kind === 'folder' ? folderSizes : standardSizes)" :key="sz.join('x')" class="size-chip-btn"

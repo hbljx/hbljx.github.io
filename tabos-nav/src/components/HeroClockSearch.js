@@ -274,7 +274,7 @@ export const HeroClockSearch = {
           </button>
           <input ref="input" :id="inputId" v-model="query" :autofocus="spotlight"
             class="hero-search-input" type="text" role="combobox"
-            placeholder="搜索应用、网站或网址" aria-label="搜索应用、网站或输入网址"
+            :placeholder="state.isMobile && !spotlight && !focused ? '搜索' : '搜索应用、网站或网址'" aria-label="搜索应用、网站或输入网址"
             autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
             aria-autocomplete="list" :aria-expanded="expanded"
             :aria-controls="expanded ? inputId + '-list' : null"

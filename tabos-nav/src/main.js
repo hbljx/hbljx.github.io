@@ -97,6 +97,7 @@ const App = {
     const resize = () => { mobile.value = small.matches; };
     const covered = computed(() => mobile.value && !!activeWindow.value);
     let swipe = null;
+    let touchScroll = null;
     let ignoreClick = false;
     let wheelDistance = 0;
     let wheelTime = 0;
@@ -106,7 +107,8 @@ const App = {
     function canSwipe(e) {
       return !covered.value && !state.isScreenLocked && !state.editJiggleMode && !state.activeFolder &&
         e.target.closest('.desktop-workspace, .wallpaper-layer') &&
-        !e.target.closest('.context-menu, .hero-search-container, .workspace-tabs, .nav-toolbar, button:not(.app-icon-box,.tab-mode-card), input, textarea, select, a:not(.app-icon-box,.tab-mode-card)');
+        !state.showOobeGuide && !state.contextMenu.visible && state.settings.desktopMode !== 'minimal' &&
+        !e.target.closest('.context-menu, .hero-search-container, .workspace-tabs, button:not(.app-icon-box,.tab-mode-card), input, textarea, select, a:not(.app-icon-box,.tab-mode-card)');
     }
 
     function startSwipe(e) {
@@ -125,12 +127,16 @@ const App = {
       const dx = e.clientX - swipe.x;
       const dy = e.clientY - swipe.y;
       if (!swipe.dragging) {
-        if (Math.abs(dy) > 9 && Math.abs(dy) > Math.abs(dx)) { swipe = null; return; }
-        if (Math.abs(dx) < 9 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 9) return;
+        if (Math.abs(dy) > Math.abs(dx) * 1.5) {
+          // Native touch scrolling owns the vertical axis until touchend.
+          if (e.pointerType === 'touch') { swipe = null; return; }
+          swipe.vertical = true;
+        } else if (Math.abs(dx) < Math.abs(dy) * 1.5) return;
         if (state.contextMenu.visible) { swipe = null; return; }
         swipe.dragging = true;
       }
-      grid.value?.dragPage(dx);
+      grid.value?.dragPage(swipe.vertical ? dy : dx, swipe.vertical);
     }
 
     function endSwipe(e) {
@@ -141,11 +147,44 @@ const App = {
       swipe = null;
       if (!gesture.dragging) return;
       ignoreClick = true;
-      const speed = Math.abs(dx) / Math.max(1, e.timeStamp - gesture.time);
-      const advance = e.type !== 'pointercancel' && Math.abs(dx) > Math.abs(dy) * 1.5 &&
-        (Math.abs(dx) >= swipeThreshold || (Math.abs(dx) > 28 && speed > .5));
-      grid.value?.releasePage(advance ? (dx < 0 ? 1 : -1) : 0);
+      const delta = gesture.vertical ? dy : dx;
+      const speed = Math.abs(delta) / Math.max(1, e.timeStamp - gesture.time);
+      const advance = e.type !== 'pointercancel' &&
+        (Math.abs(delta) >= swipeThreshold || (Math.abs(delta) > 28 && speed > .5));
+      grid.value?.releasePage(advance ? (delta < 0 ? 1 : -1) : 0, gesture.vertical);
       onGlobalClick();
+    }
+
+    function canScroll(target, delta) {
+      const page = target.closest('.workspace-page');
+      for (let el = target; page && el !== page.parentElement; el = el.parentElement) {
+        if (el.scrollHeight <= el.clientHeight + 1 || !/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
+        if (delta < 0 ? el.scrollTop > 1 : el.scrollTop + el.clientHeight < el.scrollHeight - 1) return true;
+      }
+      return false;
+    }
+
+    // Only a fresh swipe starting at the edge changes pages on a long phone grid.
+    function startTouchScroll(e) {
+      touchScroll = null;
+      if (e.touches.length !== 1 || !canSwipe(e)) return;
+      const finger = e.touches[0];
+      touchScroll = {
+        x: finger.clientX, y: finger.clientY,
+        up: !canScroll(e.target, -1), down: !canScroll(e.target, 1)
+      };
+    }
+    function endTouchScroll(e) {
+      const start = touchScroll;
+      touchScroll = null;
+      if (!start || e.touches.length || !canSwipe(e) || ignoreClick) return;
+      const finger = e.changedTouches[0];
+      const delta = start.y - finger.clientY;
+      if (Math.abs(delta) < Math.max(swipeThreshold, 1.5 * Math.abs(start.x - finger.clientX))) return;
+      if (delta > 0 ? start.down : start.up) {
+        grid.value?.releasePage(Math.sign(delta), true);
+        onGlobalClick();
+      }
     }
 
     function isDesktopBackground(target) {
@@ -185,7 +224,7 @@ const App = {
       const delta = vertical ? e.deltaY : dx;
       if (!delta) return;
       const axis = vertical ? 'y' : 'x';
-      const unit = e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? (vertical ? window.innerHeight : window.innerWidth) : 1;
+      const unit = e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? (vertical ? window.innerHeight : window.innerWidth) : 1;
       const amount = delta * unit;
       // A trackpad can keep sending wheel events long after the page has changed.
       if (e.timeStamp - wheelTime > 190 || wheelAxis !== axis || amount * wheelDistance < 0) wheelDistance = 0;
@@ -197,15 +236,9 @@ const App = {
       }
       // Let longer grids and scrollable widgets reach their edges first. On a
       // short display the toolbar and wallpaper always allow direct paging.
-      if (vertical) {
-        const page = e.target.closest('.workspace-page');
-        for (let el = e.target; page && el !== page.parentElement; el = el.parentElement) {
-          if (el.scrollHeight <= el.clientHeight + 1 || !/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
-          if (delta < 0 ? el.scrollTop > 1 : el.scrollTop + el.clientHeight < el.scrollHeight - 1) {
-            wheelDistance = 0;
-            return;
-          }
-        }
+      if (vertical && canScroll(e.target, delta)) {
+        wheelDistance = 0;
+        return;
       }
       e.preventDefault();
       wheelDistance += amount;
@@ -273,7 +306,7 @@ const App = {
 
     return {
       state, wallpaperLayerEl, activeWallpaper, wallpaperStyle, handleSiteIconError, onGlobalClick, onRootContextMenu,
-      grid, mobile, covered, startSwipe, moveSwipe, endSwipe, onWorkspaceClick, onWorkspaceWheel,
+      grid, mobile, covered, startSwipe, moveSwipe, endSwipe, startTouchScroll, endTouchScroll, onWorkspaceClick, onWorkspaceWheel,
       wallpaperViewer, openWallpaperViewer
     };
   },
@@ -287,6 +320,8 @@ const App = {
       @pointermove="moveSwipe"
       @pointerup="endSwipe"
       @pointercancel="endSwipe"
+      @touchstart.passive="startTouchScroll"
+      @touchend.passive="endTouchScroll"
       @click.capture="onWorkspaceClick"
       @dblclick.left="openWallpaperViewer"
       @wheel="onWorkspaceWheel"

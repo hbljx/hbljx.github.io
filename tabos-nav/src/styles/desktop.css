@@ -419,8 +419,8 @@
 
 .hero-clock-time {
   position: relative;
-  font-size: clamp(44px, min(7vw, 9vh), 88px);
-  font-weight: 400;
+  font-size: clamp(54px, min(9vw, 11.2vh), 110px);
+  font-weight: 600;
   line-height: 1;
   letter-spacing: -.045em;
   font-variant-numeric: tabular-nums;
@@ -429,7 +429,7 @@
   cursor: pointer;
 }
 .clock-period {
-  font: 550 clamp(13px, .25em, 21px)/1 var(--font-family-system);
+  font: 600 clamp(14px, .26em, 25px)/1 var(--font-family-system);
   letter-spacing: 0;
   margin-right: .34em;
 }
@@ -439,10 +439,10 @@
 
 .hero-clock-lunar {
   margin-top: 5px;
-  font-size: clamp(14px, 2vh, 18px);
+  font-size: clamp(17px, 2.55vh, 23px);
   line-height: 1.35;
   word-spacing: .3em;
-  font-weight: 400;
+  font-weight: 600;
   letter-spacing: 0;
   opacity: 0.96;
   color: #ffffff;
@@ -636,8 +636,8 @@ html:not([data-glass-disabled="true"]) .desktop-workspace .hero-search-container
 @media (max-height: 715px), (min-width: 861px) and (max-width: 1180px) and (max-height: 820px) {
   .desktop-workspace { padding-top: 8px; }
   .hero-clock-wrap { margin-bottom: 8px; }
-  .hero-clock-time { font-size: 44px; }
-  .hero-clock-lunar { margin-top: 4px; font-size: 13px; }
+  .hero-clock-time { font-size: clamp(54px, 9.5vh, 74px); }
+  .hero-clock-lunar { margin-top: 4px; font-size: 17px; }
   .hero-search-container { --search-height: 42px; margin-bottom: 14px; }
 }
 

@@ -191,14 +191,27 @@ export function defaultPages() {
   return JSON.parse(JSON.stringify(DEFAULT_PAGES));
 }
 
-// Add only the new cards. Keep the order and sizes of all existing desktop items.
-export function addDateWidgets(pages, trash) {
+// Revision 2 put these at the front. Only move that default group, so
+// user-arranged, moved and deleted widgets keep their positions and sizes.
+export function addDateWidgets(pages, trash, revision = 0) {
   const home = pages.find(page => page.id === 'home');
   if (!home) return;
-  const ids = new Set([...pages.flatMap(page => page.items), ...trash].map(item => item.id));
-  const cards = DEFAULT_PAGES[0].items.filter(item =>
-    ['w-holidays', 'w-events'].includes(item.id) && !ids.has(item.id));
-  home.items.unshift(...cards.map(item => ({ ...item })));
+  const { items } = home;
+  const isDateWidget = item => item.id === 'w-holidays' || item.id === 'w-events';
+  let cards;
+  if (revision === 2) {
+    cards = items.filter(isDateWidget);
+    if (!cards.every((card, i) => items[i] === card) ||
+        (cards.length === 2 && cards[0].id !== 'w-holidays')) return;
+    items.splice(0, cards.length);
+  } else {
+    const ids = new Set([...pages.flatMap(page => page.items), ...trash].map(item => item.id));
+    cards = DEFAULT_PAGES[0].items.filter(item => isDateWidget(item) && !ids.has(item.id))
+      .map(item => ({ ...item }));
+  }
+  const notes = items.findIndex(item => item.id === 'w-notes');
+  const slot = notes >= 0 ? notes + 1 : items.findIndex(item => item.kind !== 'widget');
+  items.splice(slot < 0 ? items.length : slot, 0, ...cards);
 }
 
 // Only run when upgrading a saved layout. Subsequent moves and deletions must stick.

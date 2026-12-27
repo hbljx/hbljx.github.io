@@ -37,7 +37,7 @@ export const GuidedTour = {
         id: 'workspaces',
         title: '按场景切换分类工作区',
         hint: '点击任一分类（如「自用」或「开发」）',
-        desc: '在首页向下滚动鼠标滚轮，依次切换到自用、开发、设计和影音。也可以点按工作区名称，或在桌面左右滑动。',
+        desc: '上下滚动可浏览与首页同宽的分类工作区，左右滑动可切换玻璃面板。也可以点按面板中的工作区名称。',
         selector: () => '.workspace-tabs nav',
         radius: state.isMobile ? 36 : 16,
         prepare: () => {

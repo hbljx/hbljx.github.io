@@ -64,8 +64,7 @@ export const state = reactive({
     theme: 'auto',                // 'auto' | 'dark' | 'light'
     classicHome: true,            // Full desktop with apps and widgets
     desktopMode: 'desktop',       // 'desktop' | 'tabs' | 'minimal'
-    subpageLayout: 'wide',         // 'glass' | 'wide'
-    wideLayoutMigrated: true,
+    subpageLayout: 'glass',       // 'glass' | 'wide' for menu navigation
     hourCycle: 24,
     clockStyle: 'system',
     windowStyle: 'mac27',         // 'mac26' | 'mac27'
@@ -647,7 +646,7 @@ let directory = new Map();
 let knownSiteIds = new Set();
 
 export async function savePages() {
-  await kvSet('pages_v4', { pages: state.pages, siteIds: [...knownSiteIds], desktopRevision: 2 });
+  await kvSet('pages_v4', { pages: state.pages, siteIds: [...knownSiteIds], desktopRevision: 3 });
 }
 
 export async function resetDesktopPages() {
@@ -695,8 +694,8 @@ async function loadDesktopPages(bootKv, directoryPromise) {
     addPixelShortcut(state.pages, state.trash);
     upgradedPages = true;
   }
-  if ((saved?.desktopRevision || 0) < 2) {
-    addDateWidgets(state.pages, state.trash);
+  if ((saved?.desktopRevision || 0) < 3) {
+    addDateWidgets(state.pages, state.trash, saved?.desktopRevision);
     upgradedPages = true;
   }
   if (upgradedPages && savedV4) savePages().catch(() => {});
@@ -949,11 +948,6 @@ export async function initTabOSStore() {
       savedSettings.glassV27Migrated = true;
     }
     delete savedSettings.glassStyle;
-    // Older versions saved 'glass' even when the layout had never been changed.
-    if (!savedSettings.wideLayoutMigrated) {
-      savedSettings.subpageLayout = 'wide';
-      savedSettings.wideLayoutMigrated = true;
-    }
     // Start on the full desktop even after a previous visit in favorites, list or minimal mode.
     delete savedSettings.classicHome;
     delete savedSettings.desktopMode;

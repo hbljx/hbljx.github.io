@@ -19,7 +19,7 @@
 
   /* Size the grid to fill wide desktops with larger icons and balanced margins while staying clear of the dock. */
   --grid-cols: 17;
-  --cell-size: clamp(60px, min((100vw - 64px - 16 * var(--grid-gap-x)) / 17, 21vh - 76px), 112px);
+  --cell-size: clamp(60px, min((100vw - 64px - 16 * var(--grid-gap-x)) / 17, 20.5vh - 79px), 112px);
   --grid-gap-x: clamp(5px, 0.52vw, 11px);
   --grid-gap-y: clamp(10px, 1.65vh, 19px);
   --desk-icon-squircle-percent: 22.5%;

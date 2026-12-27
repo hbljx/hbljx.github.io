@@ -6,15 +6,18 @@ import { restoreDesktopMode } from './HeroClockSearch.js';
 
 const defaults = ['1rg9kkr', '38puz2', '1iulbtu', '129j19k', '1dx2srv', 'lnv6jj', '1sx4z1e', '1kbacf0']
   .map(id => 'pixel-site-' + id);
-const widgetDefaults = ['holidays', 'events', 'calendar', 'notes'];
+const widgetDefaults = ['calendar', 'notes', 'holidays', 'events'];
 
 export function useNavigation(props) {
   const currentPage = computed(() => state.pages.find(p => p.id === state.currentPageId) || state.pages[0]);
   const home = computed(() => state.pages.find(p => p.id === 'home'));
   const minimal = computed(() => state.settings.desktopMode === 'minimal');
-  function pageLayout(id) {
+  function pageLayout(id, incoming = false) {
+    // Pick the destination's actual size before previewing the swipe. The
+    // active page stays intact, including when the swipe is cancelled.
+    if (incoming && vertical.value) return id === 'home' ? 'classic' : 'wide';
     if (id === 'home') return state.settings.classicHome ? 'classic' : 'favorites';
-    return state.settings.subpageLayout;
+    return incoming ? 'glass' : state.settings.subpageLayout;
   }
   const classic = computed(() => pageLayout(currentPage.value.id) === 'classic');
   const showCards = computed(() => state.settings.desktopMode === 'tabs');
@@ -132,7 +135,7 @@ export function useNavigation(props) {
     if (side.value) list.push(nextPage(side.value));
     const frames = [];
     for (const [index, page] of list.entries()) {
-      const layout = pageLayout(page.id);
+      const layout = pageLayout(page.id, !!index);
       const wide = layout === 'classic' || layout === 'wide';
       const key = wide && !props.mobile ? 'desktop' : 'directory';
       const shift = index ? side.value : 0;
@@ -143,7 +146,7 @@ export function useNavigation(props) {
       }
       frame.views.push({
         page, layout, shift: shift - frame.shift,
-        sections: wide ? [] : page.id === 'home' ? homeSections.value : groupPageItems(page)
+        sections: page.id === 'home' ? homeSections.value : groupPageItems(page)
       });
     }
     return frames;
@@ -155,8 +158,8 @@ export function useNavigation(props) {
     return { transform: vertical.value ? `translate3d(0,${position}px,0)` : `translate3d(${position}px,0,0)` };
   }
   function rememberScroll(e) { positions.set(e.currentTarget.dataset.layout, e.currentTarget.scrollTop); }
-  function layoutKey(id) {
-    return [id, pageLayout(id), state.settings.desktopMode].join('/');
+  function layoutKey(id, layout) {
+    return [id, layout, state.settings.desktopMode].join('/');
   }
   function restorePosition(el) { if (el) el.scrollTop = positions.get(el.dataset.layout) || 0; }
   let swipeId = 0;
@@ -166,24 +169,22 @@ export function useNavigation(props) {
     vertical.value = false;
     side.value = offset.value = 0;
   }
-  function dragPage(dx) {
+  function dragPage(delta, alongY = false) {
     if (!viewport.value || minimal.value || settling.value || reduced()) return;
-    const direction = dx < 0 ? 1 : -1;
-    if (side.value !== direction) {
+    const direction = delta < 0 ? 1 : -1;
+    if (side.value !== direction || vertical.value !== alongY) {
+      vertical.value = alongY;
       side.value = direction;
-      distance.value = slideFrames.value ? window.innerWidth
-        : viewport.value.querySelector('.workspace-viewport').getBoundingClientRect().width;
+      const bounds = slideFrames.value ? window : viewport.value.querySelector('.workspace-viewport');
+      distance.value = alongY ? bounds.innerHeight || bounds.clientHeight : bounds.innerWidth || bounds.clientWidth;
     }
-    offset.value = Math.min(distance.value, Math.max(-distance.value, dx));
+    offset.value = Math.min(distance.value, Math.max(-distance.value, delta));
   }
-  async function releasePage(step, wheelY = false) {
+  async function releasePage(step, alongY = false) {
     if (settling.value) return;
     const dest = step ? nextPage(step) : null;
-    if (wheelY && dest && viewport.value && !reduced()) {
-      vertical.value = true;
-      side.value = step;
-      distance.value = slideFrames.value ? window.innerHeight
-        : viewport.value.querySelector('.workspace-viewport').clientHeight;
+    if (!side.value && dest && viewport.value && !reduced()) {
+      dragPage(-step, alongY);
       const id = swipeId;
       await nextTick();
       if (id !== swipeId || !viewport.value) return;
@@ -202,7 +203,11 @@ export function useNavigation(props) {
       if (id !== swipeId) return;
     }
     resetSwipe();
-    if (dest) selectPage(dest.id);
+    if (dest) {
+      if (dest.id !== 'home') state.settings.subpageLayout = alongY ? 'wide' : 'glass';
+      else if (alongY) state.settings.classicHome = true;
+      selectPage(dest.id);
+    }
   }
   watch([() => state.currentPageId, () => state.settings.desktopMode, classic,
     () => state.settings.subpageLayout, () => props.mobile], () => {

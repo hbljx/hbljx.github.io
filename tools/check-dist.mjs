@@ -194,6 +194,8 @@ try {
       assert.equal(await frame.locator('.menubar-right [data-switch-style], .menubar-right [data-world-link], .icon-badge').count(), 0);
       const labels = await frame.locator('.tile-caption').allTextContents();
       assert(labels.includes('软件资讯') && labels.includes('YouTube') && labels.includes('时间倒计时'));
+      const notesIndex = labels.indexOf('备忘录');
+      assert.deepEqual(labels.slice(notesIndex, notesIndex + 3), ['备忘录', '下一个假期', '倒计时']);
       assert.equal(labels[labels.indexOf('YouTube') + 1], '像素导航');
       const pixelShortcut = frame.locator('.desk-tile[title="像素导航"] .app-icon-box');
       await pixelShortcut.locator('img[src$=".png"]').evaluate(img => img.decode());
@@ -310,18 +312,27 @@ try {
       };
       await frame.locator('.desktop-toggle').click();
       const desktopWidth = (await frame.locator('.classic-page').boundingBox()).width;
+      assert(await sidebar.isHidden());
+      const field = await frame.locator('.hero-search-container').boundingBox();
+      const actions = await frame.locator('.toolbar-actions').boundingBox();
+      assert(Math.abs(actions.y - field.y) < 4 && actions.x - field.x - field.width <= 16);
       await page.mouse.move(640, 380);
       for (const [name, delta] of [['自用', 100], ['开发', 100], ['设计', 100], ['影音', 100], ['设计', -100]]) {
         await page.mouse.wheel(0, delta);
-        await selectedWorkspace.filter({ hasText: name }).waitFor();
-        assert.equal((await frame.locator('.workspace-page').boundingBox()).width, desktopWidth);
+        await frame.locator('.nav-frame:not([inert]) h1').filter({ hasText: name }).waitFor();
+        const wide = frame.locator('.wide-page:not([inert])');
+        assert.equal((await wide.boundingBox()).width, desktopWidth);
+        assert(await wide.locator('.directory-section-title').count() >= 4);
+        assert(await sidebar.isHidden());
       }
-      await sidebar.getByRole('button', { name: '首页', exact: true }).click();
+      await frame.getByRole('button', { name: '打开完整桌面' }).click();
       await swipe(1050, 750, '自用');
-      assert.equal((await frame.locator('.workspace-page').boundingBox()).width, desktopWidth);
-      await frame.locator('.hero-clock-lunar').click();
+      assert((await frame.locator('.glass-page').boundingBox()).width < desktopWidth);
+      await frame.locator('.nav-preferences').click();
       const layout = gridDialog.getByRole('group', { name: '子页面布局' });
-      assert.equal(await layout.getByRole('button', { name: '与首页同宽' }).getAttribute('aria-pressed'), 'true');
+      await layout.getByRole('button', { name: '与首页同宽' }).click();
+      assert.equal((await frame.locator('.workspace-page').boundingBox()).width, desktopWidth);
+      assert(await frame.locator('.workspace-tabs').isHidden());
       await layout.getByRole('button', { name: '玻璃面板' }).click();
       assert((await frame.locator('.workspace-page').boundingBox()).width < desktopWidth);
       await gridDialog.getByRole('button', { name: '完成' }).click();
@@ -348,8 +359,10 @@ try {
       const tabBox = await sidebar.boundingBox();
       assert(tabBox.y > 700 && tabBox.height >= 44, 'Keep phone tabs at the bottom with usable hit areas');
       await frame.getByRole('button', { name: '打开完整桌面' }).click();
+      await search.focus();
       const fullWidth = (await search.boundingBox()).width;
-      assert(fullWidth > 240, 'Keep the complete desktop search wide enough on phones');
+      assert(fullWidth > 240, 'Expand focused search to full width on phones');
+      await search.press('Escape');
       await frame.getByRole('button', { name: '返回常用网站' }).click();
       await search.fill('设置');
       await frame.getByRole('listbox', { name: '搜索结果' }).waitFor();
