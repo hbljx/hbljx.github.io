@@ -65,7 +65,8 @@ export const state = reactive({
     theme: 'auto',                // 'auto' | 'dark' | 'light'
     classicHome: true,            // Full desktop with apps and widgets
     desktopMode: 'desktop',       // 'desktop' | 'tabs' | 'minimal'
-    subpageLayout: 'glass',       // 'glass' | 'wide' for menu navigation
+    subpageLayout: 'glass',       // 'glass' | 'wide' for all directory navigation
+    subpageLayoutMigrated: true,
     hourCycle: 24,
     clockStyle: 'system',
     windowStyle: 'mac27',         // 'mac26' | 'mac27'
@@ -966,6 +967,8 @@ export async function initTabOSStore() {
       savedSettings.glassV27Migrated = true;
     }
     delete savedSettings.glassStyle;
+    // Older versions saved the last gesture direction as the layout preference.
+    if (!savedSettings.subpageLayoutMigrated) delete savedSettings.subpageLayout;
     // Start on the full desktop even after a previous visit in favorites, list or minimal mode.
     delete savedSettings.classicHome;
     delete savedSettings.desktopMode;

@@ -13,11 +13,9 @@ export function useNavigation(props) {
   const home = computed(() => state.pages.find(p => p.id === 'home'));
   const minimal = computed(() => state.settings.desktopMode === 'minimal');
   function pageLayout(id, incoming = false) {
-    // Pick the destination's actual size before previewing the swipe. The
-    // active page stays intact, including when the swipe is cancelled.
-    if (incoming && vertical.value) return id === 'home' ? 'classic' : 'wide';
-    if (id === 'home') return state.settings.classicHome ? 'classic' : 'favorites';
-    return incoming ? 'glass' : state.settings.subpageLayout;
+    // Preview each directory at its saved size, regardless of gesture direction.
+    if (id !== 'home') return state.settings.subpageLayout;
+    return state.settings.classicHome || (incoming && vertical.value) ? 'classic' : 'favorites';
   }
   const classic = computed(() => pageLayout(currentPage.value.id) === 'classic');
   const showCards = computed(() => state.settings.desktopMode === 'tabs');
@@ -204,8 +202,7 @@ export function useNavigation(props) {
     }
     resetSwipe();
     if (dest) {
-      if (dest.id !== 'home') state.settings.subpageLayout = alongY ? 'wide' : 'glass';
-      else if (alongY) state.settings.classicHome = true;
+      if (dest.id === 'home' && alongY) state.settings.classicHome = true;
       selectPage(dest.id);
     }
   }

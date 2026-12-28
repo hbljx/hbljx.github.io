@@ -359,8 +359,29 @@ try {
       await frame.getByRole('button', { name: '返回常用网站' }).click();
       await favorites.first().waitFor();
       assert.equal(await dots.count(), 0, 'Wallpaper paging belongs to the full desktop only');
-      await page.mouse.move(640, (await frame.locator('.desktop-workspace').boundingBox()).y + 4);
-      for (const [name, delta] of [...workspaces.map(name => [name, 100]), [workspaces.at(-2), -100]]) {
+      const wheelRoute = [...workspaces.map(name => [name, 100]), [workspaces.at(-2), -100]];
+      const wheelY = (await frame.locator('.desktop-workspace').boundingBox()).y + 4;
+      await page.mouse.move(640, wheelY);
+      for (const [name, delta] of wheelRoute) {
+        await page.mouse.wheel(0, delta);
+        const glass = frame.locator('.glass-page:not([inert])');
+        await glass.getByRole('region', { name, exact: true }).waitFor();
+        assert((await glass.boundingBox()).width < desktopWidth);
+        assert(await sidebar.isVisible());
+      }
+      await frame.locator('.desktop-toggle').click();
+      await swipe(1050, 750, workspaces[0]);
+      await checkGlassSearch();
+      await frame.locator('.nav-preferences').click();
+      const layout = gridDialog.getByRole('group', { name: '子页面布局' });
+      assert.equal(await layout.getByRole('button', { name: '玻璃面板' }).getAttribute('aria-pressed'), 'true');
+      await layout.getByRole('button', { name: '与首页同宽' }).click();
+      assert.equal((await frame.locator('.workspace-page').boundingBox()).width, desktopWidth);
+      await gridDialog.getByRole('button', { name: '完成' }).click();
+      await dockBar.locator('[data-dock-app="home"]').click();
+      await favorites.first().waitFor();
+      await page.mouse.move(640, wheelY);
+      for (const [name, delta] of wheelRoute) {
         await page.mouse.wheel(0, delta);
         const wide = frame.locator('.nav-frame:not([inert]) .wide-page:not([inert])');
         await wide.getByRole('region', { name, exact: true }).waitFor();
@@ -372,15 +393,11 @@ try {
         })), 'Leave space between icon rows and columns');
         assert(await sidebar.isHidden());
       }
-      await frame.getByRole('button', { name: '打开完整桌面' }).click();
-      await swipe(1050, 750, workspaces[0]);
-      assert((await frame.locator('.glass-page').boundingBox()).width < desktopWidth);
-      await checkGlassSearch();
-      await frame.locator('.nav-preferences').click();
-      const layout = gridDialog.getByRole('group', { name: '子页面布局' });
-      await layout.getByRole('button', { name: '与首页同宽' }).click();
-      assert.equal((await frame.locator('.workspace-page').boundingBox()).width, desktopWidth);
-      assert(await frame.locator('.workspace-tabs').isHidden());
+      await page.mouse.wheel(100, 0);
+      await frame.locator('.wide-page:not([inert])').getByRole('region', { name: workspaces.at(-1) }).waitFor();
+      await frame.getByRole('button', { name: '显示', exact: true }).click();
+      await frame.locator('.menubar-dropdown').getByText('显示与网格…').click();
+      assert.equal(await layout.getByRole('button', { name: '与首页同宽' }).getAttribute('aria-pressed'), 'true');
       await layout.getByRole('button', { name: '玻璃面板' }).click();
       assert((await frame.locator('.workspace-page').boundingBox()).width < desktopWidth);
       await gridDialog.getByRole('button', { name: '完成' }).click();
