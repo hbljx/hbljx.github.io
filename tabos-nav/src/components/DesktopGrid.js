@@ -400,6 +400,12 @@ export const DesktopGrid = {
               </template>
             </div>
           </header>
+          <nav v-if="frame.wide && !frame.classic && !mobile" class="wide-switcher" aria-label="切换分类">
+            <button v-for="page in state.pages.slice(1)" :key="page.id"
+              :aria-current="page.id === frame.page.id ? 'page' : null"
+              @pointerenter="prepareWorkspaceIcons(page)" @focus="prepareWorkspaceIcons(page)"
+              @click="selectPage(page.id)">{{ page.name }}</button>
+          </nav>
           <div class="workspace-viewport">
             <div v-for="view in frame.views" :key="layoutKey(view.page.id, view.layout)" class="workspace-page"
               :class="view.layout + '-page'" :style="slideStyle(view.shift, false)"
@@ -443,7 +449,7 @@ export const DesktopGrid = {
                   :style="{ '--site-count': group.items.length }"
                   :class="{ favorites: group.id === 'favorites' }">
                   <h2 class="directory-section-title">
-                    <MacSymbol v-if="sectionSymbols[group.id]" :name="sectionSymbols[group.id]" :size="19" />
+                    <MacSymbol v-if="sectionSymbols[group.id] || view.layout === 'wide'" :name="sectionSymbols[group.id] || 'folder'" :size="19" />
                     {{ group.title }}
                     <button v-if="group.id === 'favorites'" class="text-action" @click="editHome('sites')">编辑</button>
                   </h2>

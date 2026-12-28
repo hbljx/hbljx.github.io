@@ -126,8 +126,8 @@ export function useNavigation(props) {
     const index = state.pages.indexOf(currentPage.value);
     return state.pages[(index + step + state.pages.length) % state.pages.length];
   };
-  // A full desktop and a glass directory have different bounds on wide screens.
-  // Give each its final frame before sliding. Other swipes share a stationary toolbar.
+  // Each desktop layout has different toolbar or sidebar bounds. Give previews
+  // their final frame before sliding, keeping the toolbar still within a layout.
   const framesInView = computed(() => {
     const list = [currentPage.value];
     if (side.value) list.push(nextPage(side.value));
@@ -135,7 +135,7 @@ export function useNavigation(props) {
     for (const [index, page] of list.entries()) {
       const layout = pageLayout(page.id, !!index);
       const wide = layout === 'classic' || layout === 'wide';
-      const key = wide && !props.mobile ? 'desktop' : 'directory';
+      const key = wide && !props.mobile ? layout : 'directory';
       const shift = index ? side.value : 0;
       let frame = frames.at(-1);
       if (frame?.key !== key) {

@@ -62,10 +62,6 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.wide-page .desk-grid .folder-tile > .tile-caption {
-  color: white;
-  text-shadow: 0 1px 4px #041129da, 0 0 10px #04112999;
-}
 .widget-folder .folder-outline { max-width: 100%; max-height: 100%; }
 .widget-folder .folder-mini-icon { container-type: size; }
 .widget-folder .folder-mini-icon > :is(.site-icon, svg, img) {

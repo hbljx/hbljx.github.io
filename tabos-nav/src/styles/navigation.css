@@ -84,7 +84,7 @@ html[data-glass-disabled="true"] .home-screen-dots i { -webkit-backdrop-filter:n
   border-inline-start:1px solid var(--border-subtle);
   background:color-mix(in srgb, var(--surface-window-solid) 72%, transparent);
 }
-html:is([data-glass-disabled="true"],[data-high-contrast="true"]) .nav-body {
+html:is([data-glass-disabled="true"],[data-high-contrast="true"]) .nav-body:not(:has(.wide-page)) {
   background:var(--surface-window-solid);
 }
 .nav-toolbar {
@@ -231,63 +231,77 @@ html[data-theme="light"] .home-widget .widget-notes .wn-header { background:#fff
   .is-wide .hero-search-container {grid-area:2/2; width:100%; margin:0;}
   .is-wide .toolbar-actions {grid-area:2/3; justify-self:start;}
   .wide-page .directory-content {
+    --group-gap:clamp(12px,1.15vw,20px);
     max-width:calc(var(--grid-cols) * (var(--cell-size) + var(--grid-gap-x)) - var(--grid-gap-x));
     margin-inline:auto;
     padding:6px 0 16px;
+    gap:var(--group-gap);
   }
-  .wide-page .directory-section-title,.wide-page .app-icon-box .tile-caption {
-    color:white; text-shadow:0 1px 4px #041129da,0 0 10px #04112999;
+  .wide-switcher {
+    display:flex;
+    flex:none;
+    width:fit-content;
+    max-width:100%;
+    margin:0 auto clamp(6px,1.2vh,16px);
+    padding:4px;
+    gap:2px;
+    border-radius:24px;
+    flex-wrap:wrap;
+    justify-content:center;
   }
-  .wide-page .directory-section-title svg { color:inherit; filter:drop-shadow(0 1px 2px #041129b3); }
-  .wide-page .directory-section .tab-mode-card {background:rgba(var(--glass-tint-rgb),.9);}
-  .wide-page .directory-section .tab-mode-card:hover {background:var(--surface-window-solid);}
-  /* Wrap whole groups, dividing each row in proportion to its icon counts. */
+  .wide-switcher button {
+    min-height:32px;
+    padding:0 clamp(10px,1.25vw,22px);
+    border-radius:20px;
+    font-size:14px;
+    font-weight:500;
+  }
+  .wide-switcher button:hover {background:var(--surface-card-hover);}
+  .wide-switcher button[aria-current] {
+    color:white;
+    background:var(--action-blue);
+    box-shadow:0 1px 4px #05163224;
+  }
+  /* Let groups fill the home grid without stretching the gaps between icons. */
   .wide-page .directory-content.grouped-icons {
-    --group-columns:12;
-    --icon-gap:clamp(16px,1.5vw,30px);
-    --group-gap:calc(var(--icon-gap) * 1.8);
+    --wide-icon:clamp(50px,min(4.45vw,9vh),84px);
+    --wide-slot:calc(var(--wide-icon) + 11px);
     flex-flow:row wrap;
-    gap:clamp(26px,4vh,50px) var(--group-gap);
-    padding-block:clamp(12px,2vh,26px) 24px;
   }
   .wide-page .grouped-icons .directory-section {
-    --span:clamp(2,var(--site-count),var(--group-columns));
-    flex:var(--span) 1 calc((100% + var(--group-gap)) * var(--span) / var(--group-columns) - var(--group-gap));
+    --span:clamp(3,var(--site-count),12);
+    flex:var(--span) 1 calc((100% + var(--group-gap)) * var(--span) / 12 - var(--group-gap));
+    min-width:min(100%,232px);
   }
-  .wide-page .grouped-icons:has(> :nth-child(2):last-child) .directory-section {flex-basis:100%;}
+  .wide-page .grouped-icons:has(> :last-child:nth-child(-n+3)) .directory-section {flex-basis:0;}
   .wide-page .grouped-icons .directory-section-title {
-    min-height:0; font-size:clamp(15px,1.1vw,19px);
-    padding:0 3px 8px; margin:0 0 15px;
-    border-bottom:1px solid #ffffff57;
+    justify-content:center;
+    margin-inline:0;
+    font-size:clamp(16px,1.2vw,20px);
   }
   .wide-page .grouped-icons .desk-grid.is-directory {
-    max-width:calc(var(--span) * clamp(120px,10.6vw,186px) - var(--icon-gap));
-    grid-template-columns:repeat(var(--span),minmax(0,1fr));
+    grid-template-columns:repeat(auto-fit,var(--wide-slot));
     grid-auto-rows:auto;
-    gap:clamp(18px,2.8vh,32px) var(--icon-gap);
+    gap:18px 16px;
   }
-  .wide-page .grouped-icons .directory-icon {width:clamp(48px,min(4.4vw,7.4vh),72px);}
-  .wide-page .grouped-icons .tile-caption {
-    font-size:clamp(12.5px,.96vw,14px);
-    font-weight:500; margin-top:9px;
+  /* Balance three groups across two rows of icons instead of leaving a lone item. */
+  .wide-page .grouped-icons:has(> :nth-child(3):last-child) .desk-grid:not(:has(.folder-tile)) {
+    max-width:calc(max(2,round(up, var(--site-count) / 2, 1)) * (var(--wide-slot) + 16px) - 16px);
+    margin-inline:auto;
   }
-  .wide-page .grouped-icons .directory-section:has(.folder-tile) {--span:var(--group-columns);}
-  .wide-page .grouped-icons .desk-grid:has(.folder-tile) {
-    grid-auto-rows:minmax(96px,auto);
+  /* Folder resizing counts all available tracks, including unoccupied ones. */
+  .wide-page .directory-content.grouped-icons .directory-section:has(.folder-tile) {flex-basis:100%;}
+  .wide-page .grouped-icons .desk-grid.is-directory:has(.folder-tile) {
+    grid-template-columns:repeat(auto-fill,var(--wide-slot));
+    grid-auto-rows:minmax(94px,auto);
   }
-}
-@media (min-width:761px) and (max-width:1180px) {
-  .wide-page .directory-content.grouped-icons {--group-columns:10;}
-}
-@media (min-width:761px) and (max-width:860px) {
-  .wide-page .directory-content.grouped-icons {--group-columns:7;}
+  .wide-page .grouped-icons .directory-icon {width:var(--wide-icon);}
 }
 @media (min-width:761px) and (max-height:780px) {
   .desktop-workspace { padding-block:6px; }
   .is-wide .hero-clock-wrap { margin-bottom:10px; }
   .is-wide .hero-clock-lunar { margin-top:2px; }
-  .wide-page .directory-content.grouped-icons { padding-block:6px 12px; }
-  .wide-page .grouped-icons .directory-section-title { font-size:15px; margin-bottom:12px; }
+  .wide-switcher {margin-bottom:6px;}
 }
 @media (max-height:600px), (min-width:761px) and (max-height:639px) {
   .nav-frame .hero-clock-wrap { flex-direction:row; justify-content:center; gap:14px; margin-bottom:8px; }
@@ -490,9 +504,7 @@ html[data-theme="light"] .home-widget .widget-notes .wn-header { background:#fff
   .nav-frame .directory-section-title { min-height:36px; margin-bottom:12px; font-size:19px; }
   .nav-frame .text-action { min-width:44px; min-height:44px;font-size:15px; }
   .nav-frame .desk-grid.is-directory {grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 0;margin:0 -6px;}
-  .nav-frame .wide-page .desk-grid.is-directory {gap:22px clamp(10px,3.3vw,16px); margin:0;}
   .nav-frame .desk-grid.is-directory .directory-icon {width:min(60px,15vw);}
-  .nav-frame .wide-page .desk-grid.is-directory .directory-icon {width:min(56px,14vw);}
   .nav-frame .desk-grid.is-directory .tile-caption {font-size:13px;font-weight:500;}
   .nav-frame .desk-grid.is-directory .tile-caption,.nav-frame .directory-section-title {
     text-shadow:0 1px 4px #041129bd,0 0 10px #04112952;
@@ -536,6 +548,63 @@ html[data-theme="light"] .home-widget .widget-notes .wn-header { background:#fff
   .nav-frame .desk-tile {min-width:0;}
   .nav-editor .apple-input,.folder-title-input,.folder-add-form .apple-input {font-size:16px;}
   .nav-frame .tile-delete-btn {top:-7px; left:-2px;}
+}
+/* Wide directories use individual frosted groups on the wallpaper. */
+.wide-switcher,
+.wide-page .directory-section {
+  color:var(--text-primary);
+  background:linear-gradient(165deg,#ffffff1c,transparent 60%),
+    rgba(var(--glass-tint-rgb),calc(.5 + var(--glass-tint) * .4));
+  -webkit-backdrop-filter:blur(var(--blur-window-radius)) saturate(var(--liquid-saturation));
+  backdrop-filter:blur(var(--blur-window-radius)) saturate(var(--liquid-saturation));
+  box-shadow:inset 0 0 0 1px var(--glass-rim),inset 0 1px 1px #ffffff78,0 4px 14px #08132b15;
+}
+.wide-page .directory-section {
+  padding:clamp(14px,min(1.3vw,2vh),24px) clamp(12px,1vw,22px);
+  border-radius:24px;
+}
+.wide-page .directory-section:has(.is-dragging) {position:relative;z-index:1;}
+.wide-page .directory-section-title {
+  margin:0 0 12px 5px;
+  min-height:22px;
+  font-size:17px;
+  gap:7px;
+}
+.wide-page .directory-section-title svg {color:var(--directory-accent);}
+.wide-page .grouped-icons .app-icon-box {padding:2px 0;}
+.wide-page .grouped-icons .directory-icon {
+  box-shadow:0 1px 2px #0d1c341c,0 3px 7px #0d1c3414;
+}
+.wide-page .grouped-icons .tile-caption {
+  font-size:clamp(12.5px,.94vw,14px);
+  font-weight:500;
+  line-height:1.25;
+  margin-top:7px;
+}
+.wide-page .grouped-icons .directory-label {width:calc(100% + 12px);}
+.wide-page .directory-section .tab-mode-card {background:var(--surface-card);}
+.wide-page .directory-section .tab-mode-card:hover {background:var(--surface-card-hover);}
+html:is([data-glass-disabled="true"],[data-high-contrast="true"]) :is(.wide-switcher,.wide-page .directory-section) {
+  background:var(--surface-window-solid);
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
+@media(max-width:760px) {
+  .nav-frame .wide-page .directory-content {gap:12px;}
+  .wide-page .directory-section {padding:14px clamp(10px,3vw,16px);border-radius:22px;}
+  .wide-page .directory-section-title {font-size:16px;margin-bottom:10px;}
+  .nav-frame .wide-page .directory-section-title,
+  .nav-frame .wide-page .desk-grid .tile-caption {color:var(--text-primary);text-shadow:none;}
+  .nav-frame .wide-page .desk-grid.is-directory {
+    grid-template-columns:repeat(auto-fill,minmax(min(22%,72px),1fr));
+    grid-auto-rows:auto;
+    margin:0;
+    gap:12px 4px;
+  }
+  .nav-frame .wide-page .desk-grid.is-directory:has(.folder-tile) {grid-auto-rows:minmax(90px,auto);}
+  .nav-frame .wide-page .desk-grid.is-directory .directory-icon {width:min(60px,14.5vw);}
+  .nav-frame .wide-page .desk-grid.is-directory .tile-caption {font-size:12px;}
+  .wide-page .grouped-icons .directory-label {width:100%;}
 }
 @media(max-width:550px) {
   /* Give the month a full row and let unpaired widgets fill their row. */

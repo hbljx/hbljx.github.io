@@ -381,20 +381,35 @@ try {
       await dockBar.locator('[data-dock-app="home"]').click();
       await favorites.first().waitFor();
       await page.mouse.move(640, wheelY);
+      const categories = frame.getByRole('navigation', { name: '切换分类' });
       for (const [name, delta] of wheelRoute) {
         await page.mouse.wheel(0, delta);
         const wide = frame.locator('.nav-frame:not([inert]) .wide-page:not([inert])');
         await wide.getByRole('region', { name, exact: true }).waitFor();
+        assert.equal(await categories.locator('[aria-current="page"]').innerText(), name);
         assert.equal((await wide.boundingBox()).width, desktopWidth);
         assert(await wide.locator('.directory-section-title').count() >= 2);
         assert(await wide.locator('.desk-grid').evaluateAll(grids => grids.every(grid => {
           const style = getComputedStyle(grid);
-          return parseFloat(style.columnGap) >= 16 && parseFloat(style.rowGap) >= 18;
-        })), 'Leave space between icon rows and columns');
+          if (!(parseFloat(style.columnGap) >= 16 && parseFloat(style.rowGap) >= 18)) return false;
+          // A small grid gap alone cannot prevent stretched columns in sparse groups.
+          const icons = [...grid.querySelectorAll('.directory-icon')].map(icon => icon.getBoundingClientRect());
+          return icons.every((box, i) => !i || box.top !== icons[i - 1].top || box.left - icons[i - 1].right <= 36);
+        })), 'Keep wide directory icons compact with room between rows and columns');
         assert(await sidebar.isHidden());
       }
       await page.mouse.wheel(100, 0);
       await frame.locator('.wide-page:not([inert])').getByRole('region', { name: workspaces.at(-1) }).waitFor();
+      await categories.getByRole('button', { name: workspaces[0] }).click();
+      await frame.locator('.wide-page').getByRole('region', { name: workspaces[0] }).waitFor();
+      await page.setViewportSize({ width: 390, height: 844 });
+      await selectedWorkspace.filter({ hasText: 'AI' }).waitFor();
+      assert(await categories.isHidden());
+      assert(await frame.locator('.wide-page .desk-grid').first().evaluate(grid =>
+        getComputedStyle(grid).gridTemplateColumns.split(' ').length === 4 && grid.scrollWidth <= grid.clientWidth),
+        'Fit four columns within a phone group');
+      await page.setViewportSize({ width, height: 844 });
+      await categories.waitFor();
       await frame.getByRole('button', { name: '显示', exact: true }).click();
       await frame.locator('.menubar-dropdown').getByText('显示与网格…').click();
       assert.equal(await layout.getByRole('button', { name: '与首页同宽' }).getAttribute('aria-pressed'), 'true');
