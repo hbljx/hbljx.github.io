@@ -104,9 +104,44 @@ const App = {
     let wheelAxis = '';
     const swipeThreshold = 56;
 
+    // Only the full desktop gets extra screens. Favorites also has the id "home".
+    const fullHome = computed(() => grid.value?.classic && !grid.value.minimal && !activeWindow.value &&
+      !state.editJiggleMode && state.islandMode === 'collapsed');
+    const wallpaperScreens = 3;
+    const homeScreen = ref(0);
+    const showDots = ref(false);
+    let dotsTimer;
+
+    function resetHomeScreens() {
+      clearTimeout(dotsTimer);
+      homeScreen.value = 0;
+      showDots.value = false;
+    }
+    watch(fullHome, resetHomeScreens);
+    watch(homeScreen, screen => {
+      // Keep keyboard focus in the embedded desktop and out of the offscreen search field.
+      if (screen) document.querySelector('.home-wallpaper-screen:not([inert])')?.focus({ preventScroll: true });
+    }, { flush: 'post' });
+
+    function isHomeScroll(vertical, step) {
+      return vertical && fullHome.value && (homeScreen.value > 0 || step > 0);
+    }
+
+    function releasePage(step, vertical) {
+      if (!isHomeScroll(vertical, step)) {
+        grid.value?.releasePage(step, vertical);
+        return;
+      }
+      if (!step) return;
+      homeScreen.value = Math.max(0, Math.min(wallpaperScreens, homeScreen.value + step));
+      clearTimeout(dotsTimer);
+      showDots.value = homeScreen.value > 0;
+      if (showDots.value) dotsTimer = setTimeout(() => { showDots.value = false; }, 1400);
+    }
+
     function canSwipe(e) {
       return !covered.value && !state.isScreenLocked && !state.editJiggleMode && !state.activeFolder &&
-        e.target.closest('.desktop-workspace, .wallpaper-layer') &&
+        e.target.closest('.desktop-workspace, .wallpaper-layer, .home-track') &&
         !state.showOobeGuide && !state.contextMenu.visible && state.settings.desktopMode !== 'minimal' &&
         !e.target.closest('.context-menu, .hero-search-container, .workspace-tabs, button:not(.app-icon-box,.tab-mode-card), input, textarea, select, a:not(.app-icon-box,.tab-mode-card)');
     }
@@ -136,6 +171,13 @@ const App = {
         if (state.contextMenu.visible) { swipe = null; return; }
         swipe.dragging = true;
       }
+      if (isHomeScroll(swipe.vertical, -dy)) {
+        // A reversed drag may already have previewed the preceding workspace.
+        if (swipe.previewing) grid.value?.resetSwipe();
+        swipe.previewing = false;
+        return;
+      }
+      swipe.previewing = true;
       grid.value?.dragPage(swipe.vertical ? dy : dx, swipe.vertical);
     }
 
@@ -151,7 +193,7 @@ const App = {
       const speed = Math.abs(delta) / Math.max(1, e.timeStamp - gesture.time);
       const advance = e.type !== 'pointercancel' &&
         (Math.abs(delta) >= swipeThreshold || (Math.abs(delta) > 28 && speed > .5));
-      grid.value?.releasePage(advance ? (delta < 0 ? 1 : -1) : 0, gesture.vertical);
+      releasePage(advance ? (delta < 0 ? 1 : -1) : 0, gesture.vertical);
       onGlobalClick();
     }
 
@@ -182,14 +224,14 @@ const App = {
       const delta = start.y - finger.clientY;
       if (Math.abs(delta) < Math.max(swipeThreshold, 1.5 * Math.abs(start.x - finger.clientX))) return;
       if (delta > 0 ? start.down : start.up) {
-        grid.value?.releasePage(Math.sign(delta), true);
+        releasePage(Math.sign(delta), true);
         onGlobalClick();
       }
     }
 
     function isDesktopBackground(target) {
       return !!target.closest('.wallpaper-layer') || target.matches(
-        '.tabos-root, .desktop-workspace, .workspace-grid, .is-wide .nav-toolbar, .nav-body, ' +
+        '.tabos-root, .home-track, .home-wallpaper-screen, .desktop-workspace, .workspace-grid, .is-wide .nav-toolbar, .nav-body, ' +
         '.workspace-viewport, .workspace-page, .desk-grid, .tabs-mode-grid, ' +
         '.directory-content, .directory-section, .home-widgets'
       );
@@ -211,18 +253,19 @@ const App = {
     function openWallpaperViewer(e) {
       if (!firstClickOnBackground || !isDesktopBackground(e.target) || covered.value ||
           state.isScreenLocked || state.showOobeGuide || document.querySelector('dialog[open]')) return;
+      if (homeScreen.value) { resetHomeScreens(); return; }
       wallpaperViewer.value.showModal();
     }
 
     function onWorkspaceWheel(e) {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || swipe || covered.value || state.isScreenLocked ||
           state.editJiggleMode || state.activeFolder || state.showOobeGuide || state.contextMenu.visible ||
-          state.settings.desktopMode === 'minimal' || !e.target.closest('.desktop-workspace, .wallpaper-layer') ||
+          state.settings.desktopMode === 'minimal' || !e.target.closest('.desktop-workspace, .wallpaper-layer, .home-track') ||
           e.target.closest('.hero-search-container, input, textarea, select, [contenteditable]')) return;
       const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
       const vertical = !e.shiftKey && Math.abs(e.deltaY) > Math.abs(dx);
-      // Keep native scrolling on the full desktop, even at either edge of the grid.
-      if (vertical && grid.value?.classic) {
+      // Leave the top edge alone and never page behind an open app.
+      if (vertical && grid.value?.classic && !isHomeScroll(vertical, e.deltaY)) {
         wheelDistance = 0;
         return;
       }
@@ -248,7 +291,7 @@ const App = {
       e.preventDefault();
       wheelDistance += amount;
       if (Math.abs(wheelDistance) >= swipeThreshold) {
-        grid.value?.releasePage(Math.sign(wheelDistance), vertical);
+        releasePage(Math.sign(wheelDistance), vertical);
         onGlobalClick();
       }
     }
@@ -256,6 +299,7 @@ const App = {
     function onGlobalKeydown(e) {
       if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return;
       if (e.key === 'Escape') {
+        if (homeScreen.value && !state.contextMenu.visible) { resetHomeScreens(); return; }
         // Some embedded views deliver Escape to the document instead of
         // handling it at browser level. Native exits also fire fullscreenchange.
         if (fullscreen.value) toggleFullscreen();
@@ -268,6 +312,7 @@ const App = {
     function onParentMessage(e) {
       if (e.origin !== window.location.origin) return;
       if (e.data?.type === 'li-tabos-suspend') {
+        resetHomeScreens();
         if (state.music.playing) togglePlayMusic(false);
         setDesktopSuspended(true);
         onGlobalClick();
@@ -293,6 +338,7 @@ const App = {
     });
 
     onBeforeUnmount(() => {
+      clearTimeout(dotsTimer);
       small.removeEventListener('change', resize);
       window.removeEventListener('keydown', onGlobalKeydown);
       window.removeEventListener('message', onParentMessage);
@@ -312,12 +358,14 @@ const App = {
     return {
       state, wallpaperLayerEl, activeWallpaper, wallpaperStyle, handleSiteIconError, onGlobalClick, onRootContextMenu,
       grid, mobile, covered, startSwipe, moveSwipe, endSwipe, startTouchScroll, endTouchScroll, onWorkspaceClick, onWorkspaceWheel,
+      fullHome, wallpaperScreens, homeScreen, showDots, resetHomeScreens,
       wallpaperViewer, openWallpaperViewer
     };
   },
   template: `
     <div
       class="tabos-root"
+      :class="{ 'on-wallpaper-screen': homeScreen > 0 }"
       @error.capture="handleSiteIconError"
       @click="onGlobalClick"
       @contextmenu="onRootContextMenu"
@@ -352,13 +400,21 @@ const App = {
       <TopMenuBar />
       <DynamicIsland />
 
-      <main
-        :inert="covered"
-        class="desktop-workspace"
-        :class="{ 'has-dock': state.settings.showDock }"
-      >
-        <DesktopGrid ref="grid" :mobile="mobile" />
-      </main>
+      <div class="workspace-layer" :class="{ 'home-track': fullHome }" :style="{ '--home-screen': homeScreen }">
+        <main :inert="covered" class="desktop-workspace" :class="{ 'has-dock': state.settings.showDock }"
+          @focusin="resetHomeScreens">
+          <DesktopGrid ref="grid" :mobile="mobile" />
+        </main>
+        <!-- Transparent screens share the live wallpaper, including custom and animated backgrounds. -->
+        <template v-if="fullHome">
+          <div v-for="n in wallpaperScreens" :key="n" class="home-wallpaper-screen" tabindex="-1"
+            :style="{ top: n * 100 + '%' }" :inert="homeScreen !== n"
+            :aria-label="'壁纸 ' + n + ' / ' + wallpaperScreens" role="region"></div>
+        </template>
+      </div>
+      <div v-if="fullHome" class="home-screen-dots" :class="{ 'is-visible': showDots }" aria-hidden="true">
+        <i v-for="n in wallpaperScreens" :key="n" :class="{ 'is-current': n === homeScreen }"></i>
+      </div>
 
       <!-- Floating macOS 26 / 27 Liquid Glass Windows -->
       <WindowManager />

@@ -334,16 +334,31 @@ try {
       const field = await frame.locator('.hero-search-container').boundingBox();
       const actions = await frame.locator('.toolbar-actions').boundingBox();
       assert(Math.abs(actions.y - field.y) < 4 && actions.x - field.x - field.width <= 16);
+      const dots = frame.locator('.home-screen-dots');
+      assert.equal(await dots.evaluate(el => getComputedStyle(el).opacity), '0');
       assert(await frame.locator('.classic-page').evaluate(el => {
-        for (const deltaY of [120, -120]) {
-          el.scrollTop = deltaY > 0 ? el.scrollHeight : 0;
-          const wheel = new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true });
-          if (!el.dispatchEvent(wheel)) return false;
-        }
+        el.scrollTop = 0;
+        const wheel = deltaY => el.dispatchEvent(new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true }));
+        if (!wheel(-120) || (el.scrollHeight > el.clientHeight && !wheel(120))) return false;
+        el.scrollTop = el.scrollHeight;
         return true;
-      }), 'Vertical wheel events must stay native at both edges of the full desktop');
+      }), 'Keep native scrolling within the desktop grid and at its top edge');
+      await page.mouse.move(width / 2, 550);
+      for (const [delta, n] of [[120, 1], [120, 2], [120, 3], [-120, 2], [-120, 1]]) {
+        await page.mouse.wheel(0, delta);
+        await dots.locator('i.is-current:nth-child(' + n + ')').waitFor();
+        const screen = frame.locator('.home-wallpaper-screen:not([inert])');
+        await screen.evaluate(el => Promise.all(el.parentElement.getAnimations().map(a => a.finished)));
+        assert.deepEqual(await screen.boundingBox(), { x: 0, y: 0, width, height: 844 });
+        assert(await wallpaper.isVisible());
+        assert(await frame.locator('.top-menubar').isHidden());
+      }
+      await page.mouse.wheel(0, -120);
+      await frame.locator('.top-menubar').waitFor();
+      assert.equal(await dots.locator('i.is-current').count(), 0);
       await frame.getByRole('button', { name: '返回常用网站' }).click();
       await favorites.first().waitFor();
+      assert.equal(await dots.count(), 0, 'Wallpaper paging belongs to the full desktop only');
       await page.mouse.move(640, (await frame.locator('.desktop-workspace').boundingBox()).y + 4);
       for (const [name, delta] of [...workspaces.map(name => [name, 100]), [workspaces.at(-2), -100]]) {
         await page.mouse.wheel(0, delta);
