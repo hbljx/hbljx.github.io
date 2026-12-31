@@ -57,6 +57,8 @@ const symbols = {
   night: 'M20.6 14.5A9 9 0 0 1 9.5 3.4 9 9 0 1 0 20.6 14.5Z',
   sun: 'M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5',
   sound: 'M11 4 6 9H3v6h3l5 5zM15 9q3 3 0 6m3-9q6 6 0 12',
+  volumeDown: 'M11 4 6 9H2v6h4l5 5zM15 12h7',
+  volumeUp: 'M11 4 6 9H2v6h4l5 5zM15 12h7m-3.5-3.5v7',
   lock: 'M7 10V7a5 5 0 0 1 10 0v3M6 10h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2ZM12 15v2',
   play: 'M6 4v16l14-8Z',
   pause: 'M6 4h4v16H6zM14 4h4v16h-4z',

@@ -32,8 +32,11 @@ wav.writeUInt32LE(wav.length - 44, 40);
 async function checkDesktop(page, width, requests) {
   await page.goto(new URL('tabos-nav/index.html', site).href);
   await page.locator('.classic-grid').waitFor();
-  await page.getByRole('button', { name: '打开音乐播放器' }).click();
   const app = page.locator('.music-app');
+  const widget = page.locator('.widget-music');
+  await widget.getByRole('button', { name: '降低音量', exact: true }).click();
+  assert.equal(await app.isVisible(), false, 'Widget volume must not open the player');
+  await page.getByRole('button', { name: '打开音乐播放器' }).click();
   const rows = app.locator('.music-track:visible');
   await rows.first().waitFor();
   const initial = await rows.count();
@@ -41,6 +44,12 @@ async function checkDesktop(page, width, requests) {
   const catalog = app.locator('.music-catalog');
   const result = catalog.locator('.catalog-results .track-select');
   const player = app.locator('.music-player');
+  const volume = player.getByRole('slider', { name: '音乐音量', exact: true });
+  const quieter = player.getByRole('button', { name: '降低音量', exact: true });
+  const louder = player.getByRole('button', { name: '增加音量', exact: true });
+  assert.equal(await volume.inputValue(), '75');
+  assert(await player.locator('.music-controls').evaluate(el => el.scrollWidth <= el.clientWidth + 1),
+    'Playback and volume controls must fit the window');
   const lyrics = page.locator('.desktop-lyrics');
   const closeLyrics = lyrics.getByTitle('关闭桌面歌词');
   assert.equal(await lyrics.isVisible(), false);
@@ -60,6 +69,20 @@ async function checkDesktop(page, width, requests) {
   assert.equal(await player.getByRole('link', { name: /在 Audius 打开/ }).getAttribute('href'), 'https://audius.co' + track.permalink);
   await lyrics.waitFor();
   await app.screenshot({ path: output + 'music-online-liquid-' + width + '.png' });
+  assert.equal(await page.evaluate(() => playerAudio.volume), 0.75);
+  await volume.press('Home');
+  assert(await quieter.isDisabled());
+  assert.equal(await page.evaluate(() => playerAudio.volume), 0);
+  await louder.click();
+  assert.equal(await page.evaluate(() => playerAudio.volume), 0.05);
+  await volume.press('End');
+  await volume.press('ArrowLeft');
+  await louder.click();
+  assert(await louder.isDisabled());
+  assert(await widget.getByRole('button', { name: '增加音量', exact: true }).isDisabled());
+  assert.equal(await page.evaluate(() => playerAudio.volume), 1);
+  await quieter.click();
+  assert.equal(await page.evaluate(() => playerAudio.volume), 0.95);
   await closeLyrics.click();
   await result.click();
   await page.waitForFunction(() => playerAudio.paused);
@@ -74,6 +97,7 @@ async function checkDesktop(page, width, requests) {
   await rows.first().locator('.track-select').click();
   await page.waitForFunction(() => playerAudio.currentSrc.startsWith(location.origin + '/') &&
     !playerAudio.paused && playerAudio.currentTime > 0);
+  assert.equal(await page.evaluate(() => playerAudio.volume), 0.95, 'Changing tracks must keep the volume');
   await open.click();
   await result.click();
   await page.waitForFunction(src => playerAudio.currentSrc === src && !playerAudio.paused && playerAudio.currentTime > 0, stream);

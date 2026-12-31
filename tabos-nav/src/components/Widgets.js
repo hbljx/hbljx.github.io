@@ -1,5 +1,6 @@
 import { confirmAction } from './Dialogs.js';
 import { MacSymbol } from './MacSymbol.js';
+import { MusicVolumeButton } from './MusicVolumeButton.js';
 import { folderDimensions } from './FolderSize.js';
 import { ref, computed } from '../../vendor/vue.esm-browser.prod.js';
 import {
@@ -27,7 +28,7 @@ function formatSec(sec) {
 }
 
 export const MusicWidget = {
-  components: { MacSymbol },
+  components: { MacSymbol, MusicVolumeButton },
   setup() {
     const tr = computed(() => currentTrack());
     const musicIcon = resolveIconSvg({ iconKey: 'music' });
@@ -83,6 +84,7 @@ export const MusicWidget = {
             :value="state.music.currentTime" :disabled="!tr?.duration" :aria-valuetext="formatSec(state.music.currentTime)"
             @input="seekMusic($event.target.valueAsNumber)" />
           <span>{{ formatSec(state.music.currentTime) }}</span>
+          <span class="wm-volume"><MacSymbol name="sound" :size="13" />{{ state.settings.soundVolume }}%</span>
           <span>−{{ formatSec((tr?.duration || 0) - state.music.currentTime) }}</span>
         </div>
 
@@ -90,6 +92,7 @@ export const MusicWidget = {
           <button class="wm-like" title="喜欢" :aria-pressed="!!isLiked" :disabled="!tr" @click="toggleLike">
             <MacSymbol name="heart" :size="20" />
           </button>
+          <MusicVolumeButton />
           <button class="wm-skip" title="上一首" :disabled="!tr" @click="prevTrack">
             <MacSymbol name="rewind" :size="24" />
           </button>
@@ -99,6 +102,7 @@ export const MusicWidget = {
           <button class="wm-skip" title="下一首" :disabled="!tr" @click="nextTrack">
             <MacSymbol name="fastForward" :size="24" />
           </button>
+          <MusicVolumeButton increase />
           <button class="wm-lyrics" title="桌面歌词" :aria-pressed="state.music.showDesktopLyrics" @click="toggleLyrics">
             <MacSymbol name="lyrics" :size="21" />
           </button>

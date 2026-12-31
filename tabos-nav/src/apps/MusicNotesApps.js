@@ -4,6 +4,7 @@
 import { ref, computed, onMounted, watch } from '../../vendor/vue.esm-browser.prod.js';
 import { MacSymbol } from '../components/MacSymbol.js';
 import { MusicArtwork } from '../components/MusicArtwork.js';
+import { MusicVolumeButton } from '../components/MusicVolumeButton.js';
 import { MusicCatalog } from './MusicCatalog.js';
 import { confirmAction } from '../components/Dialogs.js';
 import { loadLyrics } from '../data/music.js';
@@ -41,7 +42,7 @@ function fmtTime(s) {
 }
 
 export const MusicApp = {
-  components: { MacSymbol, MusicArtwork, MusicCatalog },
+  components: { MacSymbol, MusicArtwork, MusicVolumeButton, MusicCatalog },
   setup() {
     const activeTab = ref('all');
     const library = { all: '全部歌曲', liked: '我喜欢', local: '本地音乐', jukebox: '唱片机' };
@@ -173,6 +174,13 @@ export const MusicApp = {
               <button class="icon-btn" title="下一首" aria-label="下一首" @click="nextTrack" :disabled="!tr">
                 <MacSymbol name="fastForward" :size="22" />
               </button>
+              <div class="music-volume" role="group" aria-label="音量控制">
+                <MusicVolumeButton class="icon-btn" />
+                <input type="range" v-slider aria-label="音乐音量" min="0" max="100"
+                  v-model.number="state.settings.soundVolume" :aria-valuetext="state.settings.soundVolume + '%'" />
+                <output>{{ state.settings.soundVolume }}%</output>
+                <MusicVolumeButton class="icon-btn" increase />
+              </div>
               <button class="apple-btn" :class="{ secondary: !state.music.showDesktopLyrics }"
                 :aria-pressed="state.music.showDesktopLyrics"
                 @click="state.music.showDesktopLyrics = !state.music.showDesktopLyrics">

@@ -111,11 +111,26 @@ html[data-theme="light"] .music-app {
 .music-lyric span + a { margin-left: 10px; }
 .music-lyric a, .music-import, .catalog-back, .catalog-status a { color: var(--music-tint); text-decoration: none; }
 .music-app a:not(.apple-btn):hover { text-decoration: underline; }
-.music-controls { grid-area: controls; min-width: 0; }
+.music-controls { grid-area: controls; min-width: 0; container: music-controls / inline-size; }
 .music-app .media-progress { gap: 12px; font-size: 12px; color: var(--text-muted); }
-.music-app .media-progress input { --rail: linear-gradient(to right, var(--music-fill) var(--filled), #8e8e933b var(--filled)); }
-.music-app .media-progress input::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: -4.5px; }
+.music-controls input { --rail: linear-gradient(to right, var(--music-fill) var(--filled), #8e8e933b var(--filled)); }
+.music-controls input::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: -4.5px; }
 .music-transport { margin-top: 8px; gap: 12px; }
+.music-volume {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  max-width: 220px;
+  margin-left: auto;
+  color: var(--text-secondary);
+}
+.music-volume input { flex: 1; }
+.music-volume output { width: 3.5em; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
+@container music-controls (max-width: 460px) {
+  .music-controls .music-transport { flex-wrap: wrap; row-gap: 4px; }
+  .music-volume { order: 1; flex-basis: 100%; max-width: none; }
+}
 .music-app .apple-btn { border: 0; border-radius: 11px; box-shadow: none; min-height: 36px; font-size: 14px; font-weight: 600; }
 .music-app .apple-btn.secondary { background: var(--music-control); color: var(--text-primary); }
 .music-transport .apple-btn { margin-left: auto; border-radius: 18px; font-size: 13px; gap: 7px; }

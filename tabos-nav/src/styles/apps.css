@@ -70,11 +70,13 @@
 .wm-more svg { stroke-width: 4; }
 .wm-progress-row {
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: 1fr auto 1fr;
   font-size: clamp(11px, 3.5cqw, 14px);
   line-height: 1;
   color: #ffffffc7;
 }
+.wm-progress-row span:last-child { text-align: right; }
+.wm-volume { display: flex; align-items: center; gap: 4px; }
 .wm-progress-row input[type="range"] {
   grid-column: 1 / -1;
   width: 100%;
@@ -87,7 +89,8 @@
 }
 .wm-progress-row input[type="range"]::-moz-range-thumb { width: 11px; height: 11px; }
 .wm-controls { margin-inline: -1.6cqw; }
-.wm-controls button { width: min(16cqw, 23cqh); }
+.wm-controls button { width: min(13cqw, 23cqh); }
+.wm-controls .music-volume-button svg { width: min(70%, 21px); height: auto; }
 .wm-skip svg { width: 62%; height: auto; }
 .wm-play svg { width: 72%; height: auto; }
 .wm-like, .wm-lyrics { color: #ffffffc9; }
@@ -98,7 +101,7 @@
 @container (max-width: 218px) {
   .wm-controls .wm-like, .wm-controls .wm-lyrics, .wm-top .wm-more, .wm-progress-row span { display: none; }
   .wm-controls { justify-content: space-evenly; }
-  .wm-controls button { width: 25cqw; }
+  .wm-controls button { width: min(18cqw, 23cqh); }
   .wm-top { flex-direction: column; text-align: center; gap: 4px; }
   .wm-cover { width: min(31cqh, 36cqw); }
   .wm-meta { max-width: 100%; }
