@@ -14,6 +14,7 @@ import { DesktopGrid } from './components/DesktopGrid.js';
 import { BottomDock } from './components/BottomDock.js';
 import { WindowManager } from './components/WindowManager.js';
 import { SystemOverlays } from './components/Overlays.js';
+import { MiniPlayer } from './components/MiniPlayer.js';
 
 const App = {
   components: {
@@ -22,6 +23,7 @@ const App = {
     DesktopGrid,
     BottomDock,
     WindowManager,
+    MiniPlayer,
     SystemOverlays
   },
   setup() {
@@ -345,7 +347,12 @@ const App = {
     });
 
     function onRootContextMenu(e) {
-      if (e.target.closest('.app-window, .dock-wrapper, .top-menubar, .di-wrapper, dialog, input, textarea, [contenteditable], .hero-search-container, .workspace-tabs, .nav-toolbar, button:not(.app-icon-box)')) return;
+      if (e.defaultPrevented || state.isScreenLocked) return;
+      const target = e.target;
+      if (target.closest('.app-window, .dock-wrapper, .di-wrapper, dialog, input, textarea, select, [contenteditable], .workspace-tabs, .hero-search-results, .search-engine-picker, .menu-dropdown-glass')) return;
+      // The clock, date and toolbar actions double as desktop background on right-click.
+      const header = target.closest('.top-menubar, .nav-toolbar, .hero-clock-wrap, .desktop-workspace .hero-search-pill');
+      if (!header && target.closest('.hero-search-container, button:not(.app-icon-box)')) return;
       e.preventDefault();
       onGlobalClick();
       state.contextMenu.targetType = 'desktop';
@@ -418,6 +425,7 @@ const App = {
 
       <!-- Floating macOS 26 / 27 Liquid Glass Windows -->
       <WindowManager />
+      <MiniPlayer v-if="state.music.mini && !state.isScreenLocked" />
 
       <!-- Bottom Refractive Glass Dock -->
       <BottomDock />

@@ -1,10 +1,15 @@
 /**
  * Built-in Apps: MusicApp (音乐) & NotesApp (备忘录 with Markdown live preview)
  */
-import { ref, computed, onMounted, watch } from '../../vendor/vue.esm-browser.prod.js';
+import { ref, computed, onMounted, onBeforeUnmount, watch } from '../../vendor/vue.esm-browser.prod.js';
 import { MacSymbol } from '../components/MacSymbol.js';
 import { MusicArtwork } from '../components/MusicArtwork.js';
 import { MusicVolumeButton } from '../components/MusicVolumeButton.js';
+import { MusicMode } from '../components/MusicMode.js';
+import { MusicLibrary } from './MusicLibrary.js';
+import { MusicQueue } from './MusicQueue.js';
+import { MusicLyrics } from './MusicLyrics.js';
+import { MusicOptions } from './MusicOptions.js';
 import { MusicCatalog } from './MusicCatalog.js';
 import { confirmAction } from '../components/Dialogs.js';
 import { loadLyrics } from '../data/music.js';
@@ -27,7 +32,7 @@ import {
   currentTrack,
   currentLyricLine,
   togglePlayMusic,
-  selectTrack,
+  activeWindow, minimizeWindow, importMusic, toggleLikeId, toggleShuffleMusic, cycleRepeat, toggleMute,
   nextTrack,
   prevTrack,
   seekMusic,
@@ -42,98 +47,75 @@ function fmtTime(s) {
 }
 
 export const MusicApp = {
-  components: { MacSymbol, MusicArtwork, MusicVolumeButton, MusicCatalog },
+  components: {
+    MacSymbol, MusicArtwork, MusicVolumeButton, MusicMode, MusicCatalog,
+    MusicLibrary, MusicQueue, MusicLyrics, MusicOptions
+  },
   setup() {
+    const tabs = {
+      all: ['全部歌曲', 'music', '歌曲'], catalog: ['在线找歌', 'search', '找歌'],
+      liked: ['我喜欢', 'heart', '喜欢'], local: ['本地音乐', 'folder', '本地'],
+      jukebox: ['唱片机', 'disc', '唱片'], lists: ['我的歌单', 'list', '歌单'],
+      history: ['最近播放', 'history', '最近']
+    };
     const activeTab = ref('all');
-    const library = { all: '全部歌曲', liked: '我喜欢', local: '本地音乐', jukebox: '唱片机' };
+    const previousTab = ref('all');
     const pane = ref(null);
-    watch(activeTab, () => { pane.value.scrollTop = 0; });
-    const tr = computed(() => currentTrack());
-    watch(tr, (track) => { if (track) loadLyrics(track); }, { immediate: true });
-
-    const filteredTracks = computed(() => {
-      if (activeTab.value === 'liked') {
-        return state.music.tracks.filter((t) => state.music.likedIds.includes(t.id));
-      }
-      if (activeTab.value === 'local') {
-        return state.music.tracks.filter((t) => t.isLocal);
-      }
-      if (activeTab.value === 'jukebox') {
-        return state.music.tracks.filter((t) => !t.isLocal && !t.isOnline);
-      }
-      return state.music.tracks;
+    watch(activeTab, tab => {
+      if (tabs[tab]) previousTab.value = tab;
+      pane.value.scrollTop = 0;
     });
+    function panel(tab) {
+      activeTab.value = activeTab.value === tab ? previousTab.value : tab;
+    }
+    const music = state.music;
+    const tr = computed(currentTrack);
+    watch(tr, track => { if (track) loadLyrics(track); }, { immediate: true });
+    const repeatText = computed(() => ({ off: '关闭循环', all: '列表循环', one: '单曲循环' })[music.repeat]);
 
     function onImportLocalAudio(e, song) {
       const files = Array.from(e.target.files || []);
       if (!files.length) return;
-      for (const f of files) {
-        const url = URL.createObjectURL(f);
-        const cleanName = f.name.replace(/\.[^.]+$/, '');
-        state.music.tracks.unshift({
-          id: 'tr-local-' + Date.now() + Math.random().toString(36).slice(2, 5),
-          title: song?.name || cleanName,
-          artist: song?.singer || '本地音频导入',
-          album: song?.album || '本地音乐库',
-          catalogId: song?.catalogId,
-          duration: 0,
-          isLocal: true,
-          audioUrl: url,
-          coverColor1: '#0f766e',
-          coverColor2: '#14b8a6',
-          lyrics: [{ time: 0, text: `正在播放本地音频：${cleanName}` }]
-        });
-      }
+      importMusic(files, song);
       activeTab.value = 'local';
-      selectTrack(0);
-      notify('导入成功', `已添加 ${files.length} 首本地音乐并开始播放`);
       e.target.value = '';
     }
-
-    function toggleLikeId(id) {
-      const idx = state.music.likedIds.indexOf(id);
-      if (idx === -1) state.music.likedIds.push(id);
-      else state.music.likedIds.splice(idx, 1);
+    function showMini() {
+      const win = state.windows.find(w => w.appId === 'music');
+      if (win) minimizeWindow(win.id);
+      music.mini = true;
     }
-
+    function shortcuts(e) {
+      if (activeWindow.value?.appId !== 'music' || e.defaultPrevented || e.isComposing ||
+          e.metaKey || e.ctrlKey || e.altKey || state.isScreenLocked || state.showControlCenter ||
+          document.querySelector('dialog[open]') || e.target.closest('input, select, textarea, [contenteditable]')) return;
+      if (e.key === ' ' && !e.target.closest('button, a')) togglePlayMusic();
+      else if (e.key === 'ArrowLeft') e.shiftKey ? prevTrack() : seekMusic(music.currentTime - 10);
+      else if (e.key === 'ArrowRight') e.shiftKey ? nextTrack() : seekMusic(music.currentTime + 10);
+      else if (e.key.toLowerCase() === 'm') toggleMute();
+      else return;
+      e.preventDefault();
+    }
+    onMounted(() => window.addEventListener('keydown', shortcuts));
+    onBeforeUnmount(() => window.removeEventListener('keydown', shortcuts));
     return {
-      state,
-      activeTab,
-      library,
-      pane,
-      tr,
-      filteredTracks,
-      fmtTime,
-      currentLyricLine,
-      togglePlayMusic,
-      selectTrack,
-      nextTrack,
-      prevTrack,
-      onImportLocalAudio,
-      toggleLikeId,
-      seekMusic
+      state, music, tabs, activeTab, pane, panel, tr, repeatText, fmtTime,
+      currentLyricLine, togglePlayMusic, nextTrack, prevTrack, onImportLocalAudio, toggleLikeId,
+      seekMusic, toggleShuffleMusic, cycleRepeat, toggleMute, showMini
     };
   },
   template: `
     <div class="music-app"><div class="app-split-layout">
       <aside class="app-sidebar">
-        <div class="sidebar-group-title">资料库</div>
-        <button class="sidebar-nav-btn" :class="{ active: activeTab === 'all' }" :aria-current="activeTab === 'all'" @click="activeTab = 'all'">
-          <MacSymbol name="music" /> 全部歌曲
-        </button>
-        <button class="sidebar-nav-btn" :class="{ active: activeTab === 'catalog' }" :aria-current="activeTab === 'catalog'" @click="activeTab = 'catalog'">
-          <MacSymbol name="search" /> 在线找歌
-        </button>
-        <button class="sidebar-nav-btn" :class="{ active: activeTab === 'liked' }" :aria-current="activeTab === 'liked'" @click="activeTab = 'liked'">
-          <MacSymbol name="heart" /> 我喜欢
-        </button>
-        <button class="sidebar-nav-btn" :class="{ active: activeTab === 'local' }" :aria-current="activeTab === 'local'" @click="activeTab = 'local'">
-          <MacSymbol name="folder" /> 本地音乐
-        </button>
-        <div class="sidebar-group-title">歌单</div>
-        <button class="sidebar-nav-btn" :class="{ active: activeTab === 'jukebox' }" :aria-current="activeTab === 'jukebox'" @click="activeTab = 'jukebox'">
-          <MacSymbol name="disc" /> 唱片机
-        </button>
+        <template v-for="(tab, key) in tabs" :key="key">
+          <div v-if="key === 'all' || key === 'jukebox'" class="sidebar-group-title">
+            {{ key === 'all' ? '资料库' : '歌单与记录' }}
+          </div>
+          <button class="sidebar-nav-btn" :class="{ active: activeTab === key }" :aria-label="tab[0]"
+            :aria-current="activeTab === key" @click="activeTab = key">
+            <MacSymbol :name="tab[1]" /><span>{{ tab[0] }}</span><small>{{ tab[2] }}</small>
+          </button>
+        </template>
         <input hidden ref="trackPicker" type="file" accept="audio/*" multiple @change="onImportLocalAudio" />
       </aside>
 
@@ -164,6 +146,10 @@ export const MusicApp = {
               <span>{{ fmtTime(tr?.duration) }}</span>
             </div>
             <div class="music-transport">
+              <button class="icon-btn music-order" title="随机播放" aria-label="随机播放"
+                :aria-pressed="music.shuffle" @click="toggleShuffleMusic">
+                <MacSymbol name="shuffle" :size="21" />
+              </button>
               <button class="icon-btn" title="上一首" aria-label="上一首" @click="prevTrack" :disabled="!tr">
                 <MacSymbol name="rewind" :size="22" />
               </button>
@@ -174,52 +160,50 @@ export const MusicApp = {
               <button class="icon-btn" title="下一首" aria-label="下一首" @click="nextTrack" :disabled="!tr">
                 <MacSymbol name="fastForward" :size="22" />
               </button>
+              <button class="icon-btn music-order" :title="'重复播放 · ' + repeatText"
+                :aria-label="'重复播放 · ' + repeatText" :aria-pressed="music.repeat !== 'off'" @click="cycleRepeat">
+                <MacSymbol :name="music.repeat === 'one' ? 'repeatOne' : 'repeat'" :size="21" />
+              </button>
               <div class="music-volume" role="group" aria-label="音量控制">
                 <MusicVolumeButton class="icon-btn" />
                 <input type="range" v-slider aria-label="音乐音量" min="0" max="100"
                   v-model.number="state.settings.soundVolume" :aria-valuetext="state.settings.soundVolume + '%'" />
-                <output>{{ state.settings.soundVolume }}%</output>
+                <button class="music-mute" :title="state.settings.soundVolume ? '静音 (M)' : '取消静音 (M)'"
+                  :aria-label="state.settings.soundVolume ? '静音' : '取消静音'" @click="toggleMute">
+                  <span v-if="state.settings.soundVolume">{{ state.settings.soundVolume }}%</span>
+                  <MacSymbol v-else name="mute" :size="17" />
+                </button>
                 <MusicVolumeButton class="icon-btn" increase />
               </div>
-              <button class="apple-btn" :class="{ secondary: !state.music.showDesktopLyrics }"
-                :aria-pressed="state.music.showDesktopLyrics"
-                @click="state.music.showDesktopLyrics = !state.music.showDesktopLyrics">
-                <MacSymbol name="lyrics" /> 桌面歌词
-              </button>
             </div>
+          </div>
+          <div class="music-actions">
+            <MusicMode />
+            <button title="完整歌词" aria-label="完整歌词" @click="panel('lyrics')" :aria-pressed="activeTab === 'lyrics'">
+              <MacSymbol name="lyrics" /><span>歌词</span>
+            </button>
+            <button title="待播清单" aria-label="待播清单" @click="panel('queue')" :aria-pressed="activeTab === 'queue'">
+              <MacSymbol name="queue" /><span>待播清单</span>
+            </button>
+            <button title="桌面歌词" aria-label="桌面歌词" :aria-pressed="music.showDesktopLyrics"
+              @click="music.showDesktopLyrics = !music.showDesktopLyrics">
+              <MacSymbol name="display" /><span>桌面歌词</span>
+            </button>
+            <button title="迷你播放器" aria-label="迷你播放器" @click="showMini">
+              <MacSymbol name="mini" /><span>迷你播放</span>
+            </button>
+            <button title="播放选项" aria-label="播放选项" :aria-pressed="activeTab === 'options'" @click="panel('options')">
+              <MacSymbol :name="music.sleepUntil ? 'night' : 'options'" /><span>播放选项</span>
+            </button>
           </div>
         </section>
 
         <MusicCatalog v-show="activeTab === 'catalog'" @import-file="onImportLocalAudio" />
-        <section v-if="activeTab !== 'catalog'" class="music-library">
-          <div class="music-heading">
-            <h2>{{ library[activeTab] }}</h2>
-            <span>{{ filteredTracks.length }} 首</span>
-            <button class="music-import" aria-label="导入本地歌曲" @click="$refs.trackPicker.click()">
-              <MacSymbol name="plus" /> 导入
-            </button>
-          </div>
-          <div v-if="!filteredTracks.length" class="media-empty">
-            {{ activeTab === 'liked' ? '轻点歌曲旁的爱心即可收藏' : activeTab === 'jukebox' ? '暂无共享歌曲' : '点击「导入」添加本地歌曲' }}
-          </div>
-          <div v-for="item in filteredTracks" :key="item.id" class="setting-row music-track"
-            :class="{ 'is-current': tr?.id === item.id }">
-            <button class="track-select" :aria-current="tr?.id === item.id"
-              @click="selectTrack(state.music.tracks.findIndex(x => x.id === item.id))">
-              <MusicArtwork :track="item" />
-              <span style="min-width:0;">
-                <span class="media-title" :title="item.title">{{ item.title }}</span>
-                <span class="music-subtitle">{{ item.artist }}{{ item.isOnline || item.isLocal ? ' · ' + item.album : '' }}</span>
-              </span>
-            </button>
-            <span class="track-duration">{{ fmtTime(item.duration) }}</span>
-            <button class="icon-btn track-like" @click="toggleLikeId(item.id)"
-              :aria-label="'收藏 ' + item.title" :aria-pressed="state.music.likedIds.includes(item.id)"
-              :title="state.music.likedIds.includes(item.id) ? '取消收藏' : '收藏'">
-              <MacSymbol name="heart" />
-            </button>
-          </div>
-        </section>
+        <MusicQueue v-if="activeTab === 'queue'" @history="activeTab = 'history'" />
+        <MusicLyrics v-else-if="activeTab === 'lyrics'" />
+        <MusicOptions v-else-if="activeTab === 'options'" />
+        <MusicLibrary v-else-if="activeTab !== 'catalog'" :tab="activeTab"
+          @import-files="$refs.trackPicker.click()" @queue="activeTab = 'queue'" />
       </main>
     </div></div>
   `

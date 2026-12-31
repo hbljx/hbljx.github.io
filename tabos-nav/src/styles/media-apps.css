@@ -77,7 +77,7 @@ html[data-theme="light"] .music-app {
   display: grid;
   align-items: center;
   grid-template-columns: clamp(136px, 16cqi, 172px) minmax(0, 1fr) auto;
-  grid-template-areas: "cover info like" "cover lyrics lyrics" "cover controls controls";
+  grid-template-areas: "cover info like" "cover lyrics lyrics" "cover controls controls" "actions actions actions";
   gap: 8px 24px;
   padding: 20px 24px 20px 20px;
   margin-bottom: 26px;
@@ -126,14 +126,14 @@ html[data-theme="light"] .music-app {
   color: var(--text-secondary);
 }
 .music-volume input { flex: 1; }
-.music-volume output { width: 3.5em; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
-@container music-controls (max-width: 460px) {
+.music-mute { width: 3.5em; min-height: 36px; display: grid; place-items: center; margin-left: 6px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.music-mute:hover { color: var(--music-tint); }
+@container music-controls (max-width: 450px) {
   .music-controls .music-transport { flex-wrap: wrap; row-gap: 4px; }
   .music-volume { order: 1; flex-basis: 100%; max-width: none; }
 }
 .music-app .apple-btn { border: 0; border-radius: 11px; box-shadow: none; min-height: 36px; font-size: 14px; font-weight: 600; }
 .music-app .apple-btn.secondary { background: var(--music-control); color: var(--text-primary); }
-.music-transport .apple-btn { margin-left: auto; border-radius: 18px; font-size: 13px; gap: 7px; }
 .music-app .icon-btn { width: 38px; height: 38px; border-radius: 50%; }
 .music-transport .music-play {
   width: 44px;
@@ -241,7 +241,6 @@ html[data-theme="light"] .music-app {
 @container split-window (min-width: 701px) and (max-width: 780px) {
   .music-player { gap: 8px 16px; padding: 16px; }
   .music-transport { gap: 6px; }
-  .music-transport .apple-btn { padding-inline: 10px; }
   .music-app .app-sidebar { width: 190px; }
 }
 @container split-window (max-width: 700px) {
@@ -256,7 +255,7 @@ html[data-theme="light"] .music-app {
     border-top: 1px solid var(--border-subtle);
     display: grid;
     gap: 2px;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     background: var(--music-surface);
   }
   .music-app .sidebar-nav-btn {
@@ -276,7 +275,7 @@ html[data-theme="light"] .music-app {
 @container split-window (max-width: 520px) {
   .music-player {
     grid-template-columns: 62px minmax(0, 1fr) auto;
-    grid-template-areas: "cover info like" "lyrics lyrics lyrics" "controls controls controls";
+    grid-template-areas: "cover info like" "lyrics lyrics lyrics" "controls controls controls" "actions actions actions";
     gap: 9px 14px;
     border-radius: 19px;
   }
@@ -284,7 +283,6 @@ html[data-theme="light"] .music-app {
   .music-player .media-title { font-size: 19px; }
   .music-player .music-subtitle { font-size: 14px; }
   .music-transport { gap: 8px; margin-top: 5px; }
-  .music-transport .apple-btn { padding-inline: 10px; }
   .music-app h2 { font-size: 20px; }
   .catalog-heading { gap: 12px; margin-bottom: 14px; }
   .catalog-heading .pill-tabs { width: 100%; }

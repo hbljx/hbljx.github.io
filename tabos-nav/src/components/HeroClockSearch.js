@@ -260,7 +260,7 @@ export const HeroClockSearch = {
         @click="state.displayGridModal = true">{{ dateLunarText }}</button>
     </div>
 
-    <div class="hero-search-container" :class="{ 'has-results': expanded || picking }" @contextmenu.stop
+    <div class="hero-search-container" :class="{ 'has-results': expanded || picking }"
       @focusout="onFocusOut">
       <div class="search-surface">
         <form class="hero-search-pill" role="search" @submit.prevent="!composing && choose(results[selected])"

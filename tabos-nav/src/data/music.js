@@ -34,7 +34,7 @@ export async function loadLyrics(track) {
     const response = await fetch(track.lyricUrl);
     if (!response.ok) return;
     const entries = parseLrc(await response.text(), track.duration);
-    track.lyrics = prepareLyrics(entries, track.title, track.duration).lines;
+    track.lyrics ??= prepareLyrics(entries, track.title, track.duration).lines;
   } catch {
     // A missing lyric file must not prevent audio playback.
   }

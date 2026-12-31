@@ -1,0 +1,89 @@
+/* Library and playlist controls live in the scrollable pane, including track actions. */
+.music-library {
+  container: library / inline-size;
+  --library-height: 36px;
+}
+.music-library .music-heading { flex-wrap: wrap; gap: 8px; }
+.library-play, .library-tools, .library-lists, .library-back, .library-actions button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.library-play { gap: 2px; margin-left: 6px; color: var(--music-tint); }
+.library-play .icon-btn { background: var(--music-control); }
+.library-play .icon-btn:first-child { border-radius: 18px 5px 5px 18px; }
+.library-play .icon-btn:last-child { border-radius: 5px 18px 18px 5px; }
+.library-tools, .library-lists { margin-bottom: 10px; }
+.music-library .apple-input {
+  min-height: var(--library-height);
+  background: var(--music-control);
+  border: 0;
+  border-radius: 10px;
+  box-shadow: none;
+  font-size: 14px;
+}
+.music-library select { cursor: pointer; padding-inline: 8px; }
+.music-library option { background: var(--surface-window-solid); color: var(--text-primary); }
+.library-lists select, .library-search { flex: 1; min-width: 0; }
+.library-search { position: relative; display: flex; align-items: center; }
+.library-search svg { position: absolute; left: 11px; color: var(--text-muted); pointer-events: none; }
+.library-search .apple-input { width: 100%; padding-left: 34px; caret-color: var(--music-tint); }
+.library-search input::-webkit-search-cancel-button { filter: grayscale(1); cursor: pointer; }
+.library-lists .apple-btn { padding-inline: 12px; }
+.library-lists .apple-btn[aria-pressed="true"] { background: var(--music-fill); color: white; }
+.library-back { color: var(--music-tint); font-size: 15px; max-width: 100%; min-height: var(--library-height); }
+.library-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 6px 14px; }
+.library-groups .track-select { padding: 10px; background: var(--music-panel); }
+.library-groups .track-select:hover { background: var(--music-control); }
+.library-name { flex: 1; min-width: 0; }
+.music-library .track-select[aria-pressed] > svg { color: var(--music-tint); }
+.music-library .track-select[aria-pressed="true"] { background: var(--music-control); }
+.music-library .track-more { color: var(--music-tint); }
+.track-more svg { stroke-width: 3.4; }
+.track-more[aria-expanded="true"] { background: var(--music-control); }
+.library-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 158px), 1fr));
+  gap: 2px;
+  margin-block: 4px 10px;
+  padding: 6px;
+  border-radius: 14px;
+  background: var(--music-panel);
+  scroll-margin-block: 56px;
+}
+.library-actions button {
+  min-width: 0;
+  min-height: var(--library-height);
+  padding: 8px 10px;
+  border-radius: 9px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+.library-actions button:hover:enabled { background: var(--music-control); }
+.library-actions svg, .library-remove { color: var(--music-tint); }
+.library-down { transform: rotate(180deg); }
+.music-library .mac-dialog .apple-input { width: 100%; }
+.music-library .mac-dialog textarea { height: 90px; }
+@container library (max-width: 445px) {
+  .music-library .music-heading { gap: 6px; }
+  .library-play { margin-left: 0; }
+  .music-library .music-import { padding-inline: 5px; }
+  .library-lists, .library-tools { gap: 5px; }
+  .library-lists .apple-btn { padding-inline: 8px; }
+  .music-library select { padding-inline: 4px; font-size: 13px; }
+  .music-library .music-track { gap: 4px; }
+  .music-library .track-select { gap: 9px; }
+  .music-library .music-artwork { width: 39px; }
+  .library-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .library-actions button { padding-inline: 6px; gap: 5px; }
+}
+@container library (max-width: 345px) {
+  .music-library .track-duration { display: none; }
+  .music-library .music-heading { gap: 4px; }
+  .library-actions button { padding-inline: 4px; font-size: 12px; }
+}
+@media (pointer: coarse) {
+  .music-library { --library-height: 44px; }
+  .music-library input.apple-input { font-size: 16px; }
+}

@@ -1,6 +1,7 @@
 import { confirmAction } from './Dialogs.js';
 import { MacSymbol } from './MacSymbol.js';
 import { MusicVolumeButton } from './MusicVolumeButton.js';
+import { MusicMode } from './MusicMode.js';
 import { folderDimensions } from './FolderSize.js';
 import { ref, computed } from '../../vendor/vue.esm-browser.prod.js';
 import {
@@ -11,6 +12,7 @@ import {
   nextTrack,
   prevTrack,
   seekMusic,
+  toggleLikeId,
   persistTodo,
   removeTodo,
   notify
@@ -28,7 +30,7 @@ function formatSec(sec) {
 }
 
 export const MusicWidget = {
-  components: { MacSymbol, MusicVolumeButton },
+  components: { MacSymbol, MusicVolumeButton, MusicMode },
   setup() {
     const tr = computed(() => currentTrack());
     const musicIcon = resolveIconSvg({ iconKey: 'music' });
@@ -36,13 +38,8 @@ export const MusicWidget = {
 
     function toggleLike() {
       if (!tr.value) return;
-      const idx = state.music.likedIds.indexOf(tr.value.id);
-      if (idx === -1) {
-        state.music.likedIds.push(tr.value.id);
-        notify('已加入我喜欢', tr.value.title);
-      } else {
-        state.music.likedIds.splice(idx, 1);
-      }
+      toggleLikeId(tr.value.id);
+      if (isLiked.value) notify('已加入我喜欢', tr.value.title);
     }
 
     function toggleLyrics() {
@@ -74,7 +71,8 @@ export const MusicWidget = {
             <div class="wm-title">{{ tr?.title || '唱片机歌单' }}</div>
             <div class="wm-artist">{{ tr?.artist }}</div>
           </div>
-          <button class="wm-more" title="音乐设置" aria-label="打开音乐播放器" @click.stop="openApp('music')">
+          <MusicMode />
+          <button class="wm-more" title="打开音乐播放器" aria-label="打开音乐播放器" @click.stop="openApp('music')">
             <MacSymbol name="ellipsis" :size="18" />
           </button>
         </div>

@@ -3,10 +3,9 @@
  */
 import { reactive, watch, computed } from '../../vendor/vue.esm-browser.prod.js';
 import { kvGet, kvSet, storeGetAll, storePut, storeDelete, readBootSnapshot } from './db.js';
-import { loadMusicPlaylist, loadLyrics } from '../data/music.js';
+import { createMusicPlayer, musicState } from './music-player.js';
 import { loadWallpaper, releaseRetainedWallpaper } from '../data/wallpapers.js';
 import { retireHolidayNote } from '../data/holidays.js';
-import { indexAt } from '../../../navigation/music-lyrics.js';
 import homeConfig from '../../../home.config.js';
 import { addDateWidgets, addPixelShortcut, defaultPages, loadDirectory, migrateLegacyItems, syncDirectory, upgradeDesktopItems, upgradeWorkspacePages } from '../data/workspaces.js';
 import {
@@ -161,15 +160,7 @@ export const state = reactive({
   nextZIndex: 0,
 
   /* Music & Audio State */
-  music: {
-    tracks: [],
-    currentIndex: 0,
-    playing: false,
-    streamStatus: '',
-    currentTime: 0,
-    likedIds: [],
-    showDesktopLyrics: false
-  },
+  music: musicState(),
 
   /* Weather */
   weather: {
@@ -453,6 +444,7 @@ export function openApp(appId, options = {}) {
 export function focusWindow(winId) {
   const win = state.windows.find((w) => w.id === winId);
   if (!win) return;
+  if (win.appId === 'music') state.music.mini = false;
   if (win.appId === 'weather' && (win.minimized || win.minimizing)) refreshLiveWeather();
   clearTimeout(win.minimizeTimer);
   win.minimized = false;
@@ -512,119 +504,12 @@ export function handleDesktopItemClick(item) {
    Shared jukebox and local audio files
    ========================================================================== */
 let audioCtx = null;
-let htmlAudio = null;
 
-function playbackError(track) {
-  state.music.playing = false;
-  state.music.streamStatus = track.isOnline ? '无法播放，请重试或换一首' : '';
-  notify('无法播放', track.title, 'warn');
-}
-
-function ensureHtmlAudio() {
-  if (htmlAudio) return htmlAudio;
-  const audio = new Audio();
-  audio.addEventListener('loadedmetadata', () => {
-    const track = currentTrack();
-    if (track?.audioUrl === audio.currentSrc && Number.isFinite(audio.duration)) {
-      track.duration = audio.duration;
-    }
-  });
-  audio.addEventListener('timeupdate', () => {
-    if (audio.currentSrc === currentTrack()?.audioUrl) state.music.currentTime = audio.currentTime;
-  });
-  audio.addEventListener('pause', () => {
-    if (audio.paused && !audio.ended) state.music.playing = false;
-  });
-  audio.addEventListener('waiting', () => {
-    if (currentTrack()?.isOnline && !audio.paused) state.music.streamStatus = '正在缓冲…';
-  });
-  audio.addEventListener('playing', () => { state.music.streamStatus = ''; });
-  audio.addEventListener('error', () => {
-    const track = currentTrack();
-    // A stream can fail after play() has already resolved.
-    if (track?.isOnline && audio.error && audio.src === track.audioUrl) playbackError(track);
-  });
-  audio.addEventListener('ended', nextTrack);
-  htmlAudio = audio;
-  return audio;
-}
-
-export function currentTrack() {
-  return state.music.tracks[state.music.currentIndex];
-}
-
-export function currentLyricLine() {
-  const lines = currentTrack()?.lyrics;
-  return lines?.length ? lines[indexAt(lines, state.music.currentTime)].text : '暂无歌词';
-}
-
-export function togglePlayMusic(forceState) {
-  const target = typeof forceState === 'boolean' ? forceState : !state.music.playing;
-  state.music.streamStatus = '';
-  if (!target) {
-    htmlAudio?.pause();
-    state.music.playing = false;
-    return;
-  }
-
-  const track = currentTrack();
-  if (!track) {
-    notify('暂无可播放歌曲', '请稍后再试，或导入本地歌曲');
-    return;
-  }
-  const audio = ensureHtmlAudio();
-  // Check before resetting src or currentTime so automatic playback keeps the user's choice.
-  const showLyricsOnPlay = !audio.ended && !state.music.showDesktopLyrics;
-  if (audio.src !== track.audioUrl || audio.error) {
-    if (track.isOnline) state.music.streamStatus = '正在连接…';
-    audio.src = track.audioUrl;
-  }
-  audio.volume = state.settings.soundVolume / 100;
-  audio.currentTime = state.music.currentTime;
-  state.music.playing = true;
-  audio.play().then(() => {
-    if (showLyricsOnPlay && track === currentTrack() && state.music.playing) {
-      state.music.showDesktopLyrics = true;
-    }
-  }).catch(error => {
-    if (track !== currentTrack() || error.name === 'AbortError' || !state.music.playing) return;
-    playbackError(track);
-  });
-}
-
-export function selectTrack(idx) {
-  const count = state.music.tracks.length;
-  if (!count) return;
-  state.music.currentIndex = (idx + count) % count;
-  state.music.currentTime = 0;
-  togglePlayMusic(true);
-}
-
-export function playOnlineTrack(track) {
-  if (currentTrack()?.id === track.id) return togglePlayMusic();
-  const tracks = state.music.tracks;
-  let index = tracks.findIndex(t => t.id === track.id);
-  if (index < 0) {
-    index = tracks.length;
-    tracks.push(track);
-  }
-  selectTrack(index);
-}
-
-export function nextTrack() {
-  selectTrack(state.music.currentIndex + 1);
-}
-
-export function prevTrack() {
-  selectTrack(state.music.currentIndex - 1);
-}
-
-export function seekMusic(sec) {
-  state.music.currentTime = Math.max(0, sec);
-  if (htmlAudio && htmlAudio.src === currentTrack()?.audioUrl) {
-    htmlAudio.currentTime = state.music.currentTime;
-  }
-}
+export const {
+  initMusic, currentTrack, currentLyricLine, togglePlayMusic, selectTrack, playList,
+  playOnlineTrack, queueTrack, playQueueIndex, nextTrack, prevTrack, seekMusic, toggleLikeId,
+  toggleShuffleMusic, cycleRepeat, setSleepTimer, toggleMute, importMusic, saveLocalTrack, removeLocalTrack
+} = createMusicPlayer(state, notify);
 
 export function playDtmfTone(freq = 697) {
   try {
@@ -923,23 +808,12 @@ export async function initTabOSStore() {
   });
 
   const snapshotPromise = readBootSnapshot();
-  loadMusicPlaylist()
-    .then(tracks => state.music.tracks.push(...tracks))
-    .catch(() => notify('唱片机歌单加载失败', '仍可导入本地歌曲', 'warn'));
+  initMusic().catch(() => notify('音乐资料库加载失败', '仍可导入本地歌曲', 'warn'));
 
   watchSystemPreferences();
   // A browser may expose SVG filters while disallowing canvas readback.
   // Native blur and CSS edge lighting still work without a displacement map.
   try { installGlassMaps(); } catch {}
-  watch(
-    [currentTrack, () => state.music.playing, () => state.music.showDesktopLyrics],
-    ([track, playing, showLyrics]) => {
-      if (track && (playing || showLyrics)) loadLyrics(track);
-    }
-  );
-  watch(() => state.settings.soundVolume, volume => {
-    if (htmlAudio) htmlAudio.volume = volume / 100;
-  });
   watch(() => state.isScreenLocked, locked => {
     if (locked) state.now = new Date();
     syncClockScheduler();

@@ -1,0 +1,61 @@
+.music-options {
+  max-width: 920px;
+  margin-inline: auto;
+  container: music-options / inline-size;
+  font-variant-numeric: tabular-nums;
+}
+.music-options-panel {
+  margin-top: 12px;
+  padding-inline: clamp(14px, 3cqi, 22px);
+  border-radius: 18px;
+  background: var(--music-panel);
+}
+.mo-row, .mo-row h3, .mo-label, .mo-timer, .mo-timer label, .mo-eq, .mo-range {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mo-row {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  min-height: 62px;
+  padding-block: 12px;
+}
+.mo-row + .mo-row { border-top: 1px solid var(--border-subtle); }
+.mo-label, .mo-row h3 { font-size: 15px; font-weight: 550; }
+.mo-row svg { color: var(--music-tint); }
+.mo-row .apple-input {
+  height: 36px;
+  font-size: 14px;
+  border: none;
+  border-radius: 10px;
+  box-shadow: none;
+  background: var(--music-control);
+}
+.mo-row select { min-width: 106px; cursor: pointer; }
+.mo-row option { background: var(--surface-window-solid); color: var(--text-primary); }
+.mo-row p, .mo-bands { width: 100%; }
+.mo-row p { color: var(--text-secondary); font-size: 13px; }
+.mo-timer { flex-wrap: wrap; color: var(--text-secondary); }
+.mo-timer label { gap: 6px; }
+.mo-timer input { width: 76px; }
+.mo-timer [role="timer"] { color: var(--music-tint); }
+.mo-range { font-size: 13px; color: var(--text-secondary); }
+.mo-range input { flex: 1; height: 32px; }
+.mo-range span { width: 4em; text-align: right; }
+.mo-fade .mo-range { width: min(100%, 310px); }
+.mo-eq { gap: 16px; }
+.mo-bands { display: grid; gap: 6px; }
+@container music-options (max-width: 510px) {
+  .mo-timer, .mo-fade .mo-range { width: 100%; }
+  .mo-timer { gap: 6px; justify-content: space-between; }
+  .mo-timer input { width: 60px; padding-inline: 5px; }
+  .mo-timer .apple-btn { padding-inline: 8px; font-size: 13px; }
+  .mo-eq { gap: 10px; }
+  .mo-row select { min-width: 94px; padding-inline: 6px; }
+}
+@media (pointer: coarse) {
+  .mo-row .apple-input { height: 44px; font-size: 16px; }
+  .mo-range input { height: 44px; }
+  .mo-row .apple-switch::before { content: ""; position: absolute; inset: -11px -4px; }
+}
