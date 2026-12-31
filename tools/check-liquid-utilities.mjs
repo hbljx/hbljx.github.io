@@ -290,12 +290,24 @@ try {
     assert.deepEqual(await page.locator('.widget-holidays b').allTextContents(), ['5', '40', '97']);
     assert.deepEqual(await page.locator('.widget-events strong').allTextContents(), ['高级面审通知', '线下高级面审']);
     assert.deepEqual(await page.locator('.widget-events b').allTextContents(), ['262', '338']);
-    await click('.widget-events');
+    const widgetCovers = () => page.locator('.widget-events .date-widget-row img').evaluateAll(images =>
+      Promise.all(images.map(async img => { await img.decode(); return img.currentSrc; })));
+    const initialCovers = await widgetCovers();
+    assert.equal(initialCovers.length, 2);
+    await click('.widget-events .date-widget-row:last-child');
     const eventEditor = page.locator('.event-editor');
     const eventAction = name => button('.event-editor', name).click();
+    const previewCover = () => eventEditor.locator('.event-preview img').evaluate(async img => {
+      await img.decode();
+      return img.currentSrc;
+    });
     await eventEditor.waitFor();
     assert(await eventEditor.evaluate(el => el.scrollWidth <= el.clientWidth));
     await shot('events');
+    assert.equal(await previewCover(), initialCovers[1]);
+    await eventAction('晨曦');
+    const newCover = await previewCover();
+    assert.notEqual(newCover, initialCovers[1]);
     await button('.event-editor', '添加倒计时').click();
     assert(await button('.event-editor', '保存').isDisabled());
     await dialog.getByLabel('事件名称 3').fill('测试');
@@ -303,21 +315,26 @@ try {
     await eventAction('每月');
     await dialog.getByLabel('备注').fill('会议室');
     await eventAction('湖畔');
+    const savedCovers = [initialCovers[0], newCover, await previewCover()];
     await eventAction('保存');
     await page.locator('.widget-events .date-widget-today').filter({ hasText: '今天' }).waitFor();
+    assert.deepEqual(await widgetCovers(), savedCovers);
     await click('.widget-events .date-widget-row:last-child');
     assert.equal(await eventEditor.getByLabel('备注').inputValue(), '会议室');
     assert.equal(await button('.event-editor', '每月').getAttribute('aria-pressed'), 'true');
     await eventAction('上移');
     assert.equal(await dialog.getByLabel('事件名称 2').inputValue(), '测试');
+    assert.equal(await previewCover(), savedCovers[2]);
     await eventEditor.getByRole('switch', { name: '指定时间' }).click();
     await dialog.getByLabel('目标时间').fill('16:00');
     assert.match(await eventEditor.locator('.event-number b').textContent(), /^0[34]:\d\d:\d\d$/);
     await eventAction('删除倒计时');
     await button('.confirm-dialog', '删除').click();
     assert.equal(await eventEditor.locator('.event-list button').count(), 2);
+    await eventAction('星空');
     await eventAction('取消');
     assert.equal(await page.locator('.widget-events strong').last().textContent(), '测试');
+    assert.deepEqual(await widgetCovers(), savedCovers);
 
     await click('.classic-grid .app-icon-box[aria-label="邮箱"]');
     await mail('所有文件夹');
@@ -336,6 +353,7 @@ try {
     await folder('1x2').locator('.folder-mini-icon').waitFor();
     await checkRatio(folder('5x3'), '7x3');
     await page.locator('.widget-events strong').filter({ hasText: '测试' }).waitFor();
+    assert.deepEqual(await widgetCovers(), savedCovers);
     await click('.widget-events .date-widget-row:last-child');
     assert.equal(await eventEditor.getByLabel('备注').inputValue(), '会议室');
     assert.equal(await button('.event-editor', '湖畔').getAttribute('aria-pressed'), 'true');

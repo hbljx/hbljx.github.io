@@ -2,19 +2,16 @@ import { computed, nextTick, onMounted, ref } from '../../vendor/vue.esm-browser
 import { state, notify } from '../store/state.js';
 import { kvSet } from '../store/db.js';
 import { calendarDay, formatDuration } from '../data/countdown.js';
-import { dayISO, defaultEvents, eventStatus } from '../data/event-dates.js';
+import { dayISO, defaultEvents, eventCoverIndex, eventCovers, eventStatus } from '../data/event-dates.js';
 import { MacDialog, confirmAction } from './Dialogs.js';
 import { MacSymbol } from './MacSymbol.js';
 
-const covers = ['雪山', '湖畔', '星空', '山谷', '秋日', '晨曦'].map((name, i) => ({
-  name, url: '../assets/wallpapers/scenery-' + [1, 5, 2, 4, 3, 6][i] + '.webp'
-}));
 const repeats = { none: '不重复', weekly: '每周', monthly: '每月', yearly: '每年' };
 const dayFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'full', timeZone: 'UTC' });
 
 function makeDraft(events) {
   return events.map((event, index) => ({
-    cover: index % covers.length, repeat: 'none', time: null, note: '', ...event
+    repeat: 'none', time: null, note: '', ...event, cover: eventCoverIndex(index, event.cover)
   }));
 }
 
@@ -54,7 +51,7 @@ export default {
     async function add() {
       draft.value.push({
         title: '', date: dayISO(calendarDay(state.now) + 1), time: null,
-        repeat: 'none', note: '', cover: draft.value.length % covers.length
+        repeat: 'none', note: '', cover: eventCoverIndex(draft.value.length)
       });
       await select(draft.value.length - 1);
       nameField.value?.focus();
@@ -112,7 +109,7 @@ export default {
 
     return {
       draft, active, index, statuses, current, remaining, saving, invalid, list, details, nameField,
-      covers, repeats, dayFormat, select, move, add, remove, restore, save, dismiss,
+      covers: eventCovers, repeats, dayFormat, select, move, add, remove, restore, save, dismiss,
       cancel() { if (!saving.value) state.editCountdown = null; }
     };
   },

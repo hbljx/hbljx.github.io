@@ -2,7 +2,7 @@ import { computed } from '../../vendor/vue.esm-browser.prod.js';
 import { state, openApp } from '../store/state.js';
 import { getAvailableHolidayYears, getYearHolidays } from '../data/holidays.js';
 import { calendarDay, isoDay } from '../data/countdown.js';
-import { defaultEvents, eventStatus } from '../data/event-dates.js';
+import { defaultEvents, eventCoverIndex, eventCovers, eventStatus } from '../data/event-dates.js';
 
 const today = computed(() => calendarDay(state.now));
 
@@ -37,18 +37,19 @@ export const HolidayWidget = {
 
 export const CountdownWidget = {
   setup() {
-    const rows = computed(() => (state.countdownEvents ?? defaultEvents).slice(0, 3).map(event => ({
-      ...event, ...eventStatus(event, state.now)
+    const rows = computed(() => (state.countdownEvents ?? defaultEvents).slice(0, 3).map((event, i) => ({
+      ...event, ...eventStatus(event, state.now), coverUrl: eventCovers[eventCoverIndex(i, event.cover)].url
     })));
     return { rows, openApp };
   },
   template: `
     <div class="widget-card widget-events" @click="openApp('events')" title="编辑倒计时">
-      <img class="event-sky" src="../assets/scenes/hero-05-orbit.webp" alt="" draggable="false" />
+      <img v-if="!rows.length" class="event-sky" src="../assets/scenes/hero-05-orbit.webp" alt="" draggable="false" />
       <div class="date-widget-list">
         <div v-for="(row, i) in rows" :key="i" class="date-widget-row"
           @click.stop="openApp('events', { eventIndex: i })"
           :title="[row.title, row.date, row.time, row.note].filter(Boolean).join(' · ')">
+          <img class="event-sky" :src="row.coverUrl" alt="" draggable="false" />
           <div class="date-widget-info">
             <strong>{{ row.title }}</strong>
             <time :datetime="row.date">{{ row.date.replaceAll('-', '/') }}</time>

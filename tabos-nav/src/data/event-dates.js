@@ -5,6 +5,15 @@ export const defaultEvents = [
   { title: '线下高级面审', date: '2027-11-30' }
 ];
 
+// Saved events store the index in this list, not the wallpaper file number.
+export const eventCovers = ['雪山', '湖畔', '星空', '山谷', '秋日', '晨曦'].map((name, i) => ({
+  name, url: '../assets/wallpapers/scenery-' + [1, 5, 2, 4, 3, 6][i] + '.webp'
+}));
+
+export function eventCoverIndex(index, cover) {
+  return Number.isInteger(cover) && eventCovers[cover] ? cover : index % eventCovers.length;
+}
+
 const DAY = 86400000;
 const firstDay = isoDay('0001-01-01');
 const lastDay = isoDay('9999-12-31');

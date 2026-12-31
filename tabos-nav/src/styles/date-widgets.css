@@ -14,14 +14,11 @@
 .widget-events { background: #041325; }
 .event-sky {
   position: absolute;
-  width: 152%;
-  height: 152%;
-  top: 0;
-  left: -10%;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
-  object-position: 42% top;
   opacity: .44;
-  filter: saturate(.45);
   pointer-events: none;
 }
 .date-widget-list {
@@ -70,7 +67,13 @@
   color: white;
 }
 .date-widget-today { color: #c2ecff; }
-.widget-events .date-widget-list { text-shadow: 0 1px 4px #041325; }
+.widget-events .date-widget-list { padding: 0; text-shadow: 0 1px 4px #041325; }
+.widget-events .date-widget-row {
+  position: relative;
+  isolation: isolate;
+  padding-inline: 7cqw;
+}
+.date-widget-row .event-sky { z-index: -1; }
 .widget-events .date-widget-info strong {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -91,6 +94,7 @@
 }
 @container dates (max-width: 138px) or (max-height: 145px) {
   .date-widget-list { padding: 6cqh 6cqw; }
+  .widget-events .date-widget-row { padding-inline: 6cqw; }
   .widget-events .date-widget-list:has(.date-widget-row:nth-child(3)) time { display: none; }
 }
 @container dates (max-height: 118px) or (max-width: 115px) {

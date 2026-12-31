@@ -1,10 +1,10 @@
 // Cover palette keys match the existing shared playlist.
 export const DISC_PALETTES = {
-  emerald: ['#ff7181', '#e62252'],
-  gold: ['#fbb965', '#e45b47'],
-  diamond: ['#66c8ed', '#3572d8'],
-  amethyst: ['#b795f9', '#6a50ce'],
-  coral: ['#63d2c9', '#178785'],
+  emerald: ['#8efa99', '#2fb967'],
+  gold: ['#ffe270', '#e38d33'],
+  diamond: ['#75efff', '#349cdb'],
+  amethyst: ['#e0acff', '#a46de2'],
+  coral: ['#ff9c89', '#ef5251'],
 };
 
 export const MODES = [
@@ -13,35 +13,46 @@ export const MODES = [
   { id: 'shuffle', label: '随机播放' },
 ];
 
-const icon = (paths, solid = false) => `<svg class="mc-icon" viewBox="0 0 24 24" aria-hidden="true"
-  fill="${solid ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="${solid ? 0 : 1.9}"
-  stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
+// Straight steps on the same 16-unit grid keep small controls legible.
+const icon = d => `<svg class="mc-icon" viewBox="0 0 16 16" aria-hidden="true"
+  fill="currentColor" shape-rendering="crispEdges"><path fill-rule="evenodd" d="${d}"/></svg>`;
 
 export const ICONS = {
-  music: icon('<path d="M20 3.2a1.2 1.2 0 0 0-1.47-1.17L7.7 4.25a1.42 1.42 0 0 0-1.14 1.4v10.08L4.3 16.2c-1.93.4-2.8 1.43-2.8 2.9 0 1.63 1.35 2.84 3.04 2.84 2.3 0 4.16-1.13 4.16-3.86V9.6l9.17-1.88v6.09l-2.26.46c-1.93.4-2.8 1.43-2.8 2.91 0 1.63 1.35 2.84 3.04 2.84 2.3 0 4.15-1.13 4.15-3.86Z"/>', true),
-  search: icon('<circle cx="10.4" cy="10.4" r="7.2"/><path d="m16 16 5.2 5.2"/>'),
-  prev: icon('<path d="M12 11V5.6a1.3 1.3 0 0 0-2.02-1.08L1.8 10.93a1.35 1.35 0 0 0 0 2.14l8.18 6.41A1.3 1.3 0 0 0 12 18.4V13l8.65 6.48a1.3 1.3 0 0 0 2.05-1.08V5.6a1.3 1.3 0 0 0-2.05-1.08Z"/>', true),
-  play: icon('<path d="M5.4 4.36c0-1.8 1.61-2.6 3.14-1.69l12.31 7.7c1.38.86 1.38 2.4 0 3.26l-12.31 7.7c-1.53.91-3.14.11-3.14-1.69Z"/>', true),
-  pause: icon('<rect x="4" y="3" width="6" height="18" rx="1.7"/><rect x="14" y="3" width="6" height="18" rx="1.7"/>', true),
-  sequence: icon('<path d="m15 3 3 3-3 3M18 6H7a4 4 0 0 0-4 4v2m6 9-3-3 3-3m-3 3h11a4 4 0 0 0 4-4v-2"/>'),
-  single: icon('<path d="m15 2 3 3-3 3M18 5H7a4 4 0 0 0-4 4v3m6 10-3-3 3-3m-3 3h11a4 4 0 0 0 4-4v-3m-11-1 2-1.5v5"/>'),
-  shuffle: icon('<path d="M3 6h2c5.8 0 8.2 12 14 12h2m-3-3 3 3-3 3M3 18h2c2 0 3.6-1.5 5-3.3m4-5.4C15.4 7.5 17 6 19 6h2m-3-3 3 3-3 3"/>'),
-  volOn: icon('<path d="M3 9h3l5-4v14l-5-4H3Z" fill="currentColor"/><path d="M15 9a4.5 4.5 0 0 1 0 6m3-9a8.5 8.5 0 0 1 0 12"/>'),
-  volMute: icon('<path d="M3 9h3l5-4v14l-5-4H3Z" fill="currentColor"/><path d="m16 10 5 5m0-5-5 5"/>'),
-  down: icon('<path d="m5 9 7 7 7-7"/>'),
-  right: icon('<path d="m9 5 7 7-7 7"/>'),
-  close: icon('<path d="m6 6 12 12M18 6 6 18"/>'),
-  timer: icon('<path d="M20.8 14.4A9.1 9.1 0 0 1 9.6 3.2a9 9 0 1 0 11.2 11.2Z"/>'),
-  queue: icon('<path d="M9 6h12M9 12h12M9 18h12M3 6h.8M3 12h.8M3 18h.8"/>'),
-  heart: icon('<path d="M12 20.8C6 16.1 2 12.6 2 8.6a5.4 5.4 0 0 1 10-2.8 5.4 5.4 0 0 1 10 2.8c0 4-4 7.5-10 12.2Z"/>'),
-  lyrics: icon('<path d="M6 4h12a3.5 3.5 0 0 1 3.5 3.5v6a3.5 3.5 0 0 1-3.5 3.5h-7l-5 3.5V17a3.5 3.5 0 0 1-3.5-3.5v-6A3.5 3.5 0 0 1 6 4Z"/><path d="M8 9h8m-8 4h5"/>'),
+  music: icon('M5 3h4V2h4V1h2v10h-1v1h-3v-1h-1V9h1V8h2V5H9v1H7v7H6v1H3v-1H2v-2h1v-1h2z'),
+  search: icon('M4 1h6v1h2v2h1v6h-1v1h1v1h1v1h1v2h-2v-1h-1v-1h-1v-1h-1v1H4v-1H2v-2H1V4h1V2h2zM4 3v1H3v6h1v1h6v-1h1V4h-1V3z'),
+  prev: icon('M2 3h2v10H2zM5 7h2V6h2V4h2V3h2v10h-2v-1H9v-2H7V9H5z'),
+  play: icon('M4 2h2v1h2v2h2v1h2v1h2v2h-2v1h-2v1H8v2H6v1H4z'),
+  pause: icon('M3 2h4v12H3zM9 2h4v12H9z'),
+  sequence: icon('M1 4h2V3h7V1h1v1h1v1h1v2h-1v1h-1v1h-1V5H3v3H1zM15 12h-2v1H6v2H5v-1H4v-1H3v-2h1v-1h1V9h1v2h7V8h2z'),
+  single: icon('M1 4h2V3h7V1h1v1h1v1h1v2h-1v1h-1v1h-1V5H3v3H1zM15 12h-2v1H6v2H5v-1H4v-1H3v-2h1v-1h1V9h1v2h7V8h2zM7 6h2v4H7V8H6V7h1z'),
+  shuffle: icon('M1 3h4v1h1v1h1v2H5V6H4V5H1zM1 11h3v-1h1V9h1V8h1V6h1V5h1V4h1V3h2V1h1v1h1v1h1v2h-1v1h-1v1h-1V5h-1v1h-1v1H9v2H8v1H7v1H6v1H5v1H1zM9 9h2v2h1V9h1v1h1v1h1v2h-1v1h-1v1h-1v-2h-2v-1H9z'),
+  volOn: icon('M1 6h3V5h1V4h1V3h2v10H6v-1H5v-1H4v-1H1zM10 6h2v4h-2zM12 3h2v2h1v6h-1v2h-2v-2h1V5h-1z'),
+  volMute: icon('M1 6h3V5h1V4h1V3h2v10H6v-1H5v-1H4v-1H1zM10 5h2v2h1V5h2v2h-1v2h1v2h-2V9h-1v2h-2V9h1V7h-1z'),
+  down: icon('M2 5h2v1h2v2h4V6h2V5h2v2h-1v1h-2v2H9v1H7v-1H5V8H3V7H2z'),
+  right: icon('M5 2h2v2h2v2h2v4H9v2H7v2H5v-3h2V9h2V7H7V5H5z'),
+  close: icon('M3 3h2v2h2v2h2V5h2V3h2v2h-1v1h-1v1h-1v2h1v1h1v1h1v2h-2v-2H9V9H7v2H5v2H3v-2h1v-1h1V9h1V7H5V6H4V5H3z'),
+  timer: icon('M6 1h3v2H7v4h1v1h1v1h4V8h2v3h-1v1h-1v1h-2v1H5v-1H3v-2H2V9H1V6h1V4h1V3h1V2h2z'),
+  queue: icon('M1 3h2v2H1zM5 3h10v2H5zM1 7h2v2H1zM5 7h10v2H5zM1 11h2v2H1zM5 11h10v2H5z'),
+  heart: icon('M2 3h1V2h4v1h2V2h4v1h1v1h1v4h-1v1h-1v1h-1v1h-1v1h-1v1H9v1H7v-1H6v-1H5v-1H4v-1H3V9H2V8H1V4h1z'),
+  lyrics: icon('M1 2h14v10H7v1H6v1H5v1H3v-3H1zM3 4v6h10V4zM4 5h8v1H4zM4 8h6v1H4z'),
 };
 ICONS.next = ICONS.prev;
-
 export const singleNote = ICONS.music;
+
 export function coverMarkup(key) {
   const [light, dark] = DISC_PALETTES[key] || DISC_PALETTES.emerald;
-  return `<span class="mc-art" aria-hidden="true" style="--cover-hi:${light};--cover-lo:${dark}">${ICONS.music}</span>`;
+  return `<svg class="mc-art" viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges">
+    <path fill="#080e16" d="M8 1h8v1h3v1h2v2h1v3h1v8h-1v3h-1v2h-2v1h-3v1H8v-1H5v-1H3v-2H2v-3H1V8h1V5h1V3h2V2h3z"/>
+    <path fill="#202c39" d="M8 2h8v1h3v2h2v3h1v8h-1v3h-2v2h-3v1H8v-1H5v-2H3v-3H2V8h1V5h2V3h3z"/>
+    <path fill="#364353" d="M8 4h8v1h2v2h1v2h1v6h-1v2h-1v2h-2v1H8v-1H6v-2H5v-2H4V9h1V7h1V5h2z"/>
+    <path fill="#101925" d="M9 6h6v1h2v2h1v6h-1v2h-2v1H9v-1H7v-2H6V9h1V7h2z"/>
+    <path fill="#617487" d="M8 3h4v1H8zM5 5h2v1H5zM3 8h1v3H3zm17 5h1v3h-1zm-3 5h2v1h-2zm-5 2h4v1h-4z"/>
+    <path fill="#96abba" d="M6 6h2v1H6zM4 9h1v2H4zm15 4h1v2h-1zm-3 4h2v1h-2z"/>
+    <path fill="${dark}" d="M9 8h6v1h1v6h-1v1H9v-1H8V9h1z"/>
+    <path fill="${light}" d="M9 8h5v1h1v4h-1v1h-4v-1H8V9h1z"/>
+    <path fill="#fff" d="M9 9h2v1H9z"/>
+    <path fill="#0b1014" d="M11 11h2v2h-2z"/>
+  </svg>`;
 }
 
 const spectrum = '<span class="mc-spectrum" aria-hidden="true">' + '<i></i>'.repeat(7) + '</span>';
@@ -69,7 +80,7 @@ function transport() {
 export function playerMarkup() {
   return `
     <button type="button" class="mc-jukebox-turntable" data-action="to-mini">
-      ${ICONS.music}
+      <span class="mc-dock-disc"></span>${ICONS.music}
       <span class="mc-turntable-hint"><span class="mc-turntable-hint-song"></span></span>
     </button>
 
@@ -94,7 +105,7 @@ export function playerMarkup() {
     <div class="mc-jukebox-workspace" hidden>
       <section class="mc-jukebox-panel" aria-labelledby="mc-player-title">
         <header class="mc-panel-header">
-          <h2 id="mc-player-title" class="mc-header-title">${ICONS.music}音乐</h2>
+          <h2 id="mc-player-title" class="mc-header-title">${ICONS.music}唱片机<small aria-hidden="true">JUKEBOX</small></h2>
           <div class="mc-header-actions">
             <button type="button" class="mc-btn mc-timer" data-action="timer" aria-label="睡眠定时" title="睡眠定时">${ICONS.timer}<span></span></button>
             <button type="button" class="mc-btn" data-action="to-mini" title="迷你播放器" aria-label="收起为迷你播放条">${ICONS.down}</button>

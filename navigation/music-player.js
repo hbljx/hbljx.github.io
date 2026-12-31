@@ -231,7 +231,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     const [hi, lo] = DISC_PALETTES[track.disc];
     meter.setTrack(track.id, hi, lo);
     const art = coverMarkup(track.disc);
-    for (const disc of $$('.mc-mini-disc,.mc-now-disc')) disc.innerHTML = art;
+    for (const disc of $$('.mc-dock-disc,.mc-mini-disc,.mc-now-disc')) disc.innerHTML = art;
     for (const el of $$('.mc-mini-title,.mc-now-title,.mc-turntable-hint-song')) el.textContent = track.title;
     for (const el of $$('.mc-mini-artist,.mc-now-artist')) el.textContent = track.artist;
     turntableEl.setAttribute('aria-label', `${track.title}，点击展开播放器（按住拖动）`);
