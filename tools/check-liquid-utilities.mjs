@@ -327,10 +327,11 @@ try {
     assert.deepEqual(await page.locator('.widget-events strong').allTextContents(), ['高级面审通知', '线下高级面审']);
     assert.deepEqual(await page.locator('.widget-events b').allTextContents(), ['262', '338']);
     assert(await page.locator('.widget-calendar .wcal-left').evaluate(el => {
-      const center = node => node.getBoundingClientRect().x + node.getBoundingClientRect().width / 2;
-      return ['.wcal-ym', '.wcal-weekday', '.wcal-day', '.wcal-lunar'].every(selector =>
-        Math.abs(center(el) - center(el.querySelector(selector))) < 1);
-    }), 'Center the full day summary in the calendar column');
+      const left = node => node.getBoundingClientRect().x;
+      const base = left(el.querySelector('.wcal-ym'));
+      return ['.wcal-weekday', '.wcal-day', '.wcal-lunar', '.wcal-shortcuts'].every(selector =>
+        Math.abs(base - left(el.querySelector(selector))) < 1);
+    }), 'Left-align the day summary and shortcuts in the calendar column');
     assert(await page.locator('.classic-grid .tile-caption').evaluateAll(labels =>
       labels.length && labels.every(label => Number(getComputedStyle(label).fontWeight) >= 700)));
 

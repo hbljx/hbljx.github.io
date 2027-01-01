@@ -1,11 +1,12 @@
 // Shared by both GitHub Pages players. No credentials in config, exported state or track data.
 export const platforms = {
   netease: { title: '网易云音乐', field: 'id', label: '歌曲 ID', playlist: true },
-  qq: { title: 'QQ 音乐', field: 'mid', label: '歌曲 MID', playlist: true },
+  qq: { title: 'QQ 音乐', field: 'mid', label: '歌曲 MID / ID', playlist: true, svip: true },
   kugou: { title: '酷狗音乐', field: 'id', label: '歌曲 ID' }
 };
 const storageKey = 'li.music.chksz.key';
 const levels = { '128k': 'standard', '320k': 'exhigh', flac: 'lossless', hires: 'hires', master: 'jymaster' };
+const qualityOrder = ['master', 'hires', 'flac', '320k', '128k'];
 const validIds = { netease: /^[1-9]\d{0,19}$/, qq: /^[a-z0-9]{1,64}$/i, kugou: /^[\w-]{1,64}$/ };
 const keyPattern = /^chksz_[\w-]{8,200}$/;
 
@@ -76,7 +77,10 @@ async function request(path, params, signal) {
     const safe = msg && !msg.includes(key) && !/https?:|apikey|chksz_|[<>]/i.test(msg);
     const reason = safe ? msg.slice(0, 120) : errors[code] || '曲库暂时不可用。';
     const wait = code === 429 && Number(response.headers.get('Retry-After'));
-    throw new Error('ChKSz (' + code + ') ' + reason + (wait > 0 ? ' 请在 ' + wait + ' 秒后重试。' : ''));
+    throw Object.assign(
+      new Error('ChKSz (' + code + ') ' + reason + (wait > 0 ? ' 请在 ' + wait + ' 秒后重试。' : '')),
+      { skippable: code === 404 }
+    );
   }
   // Drop the entire response if the provider echoes a key, including in media links.
   if (!json || JSON.stringify(json).includes(key)) throw new Error('曲库返回的数据不安全或无法识别。');
@@ -94,7 +98,7 @@ function mediaUrl(value) {
   try {
     const url = new URL(value);
     if (url.username || url.password || !/^https?:$/.test(url.protocol) || url.port ||
-        !/(^|\.)(126\.net|163\.com|qq\.com|qqmusic\.com|kugou\.com|kgimg\.com|kugoucdn\.com|gtimg\.cn|qpic\.cn|chksz\.com)$/i.test(url.hostname)) return '';
+        !/(^|\.)(126\.net|163\.com|qq\.com|qqmusic\.com|myqcloud\.com|kugou\.com|kgimg\.com|kugoucdn\.com|gtimg\.cn|qpic\.cn|chksz\.com)$/i.test(url.hostname)) return '';
     url.protocol = 'https:';
     return url.href;
   } catch { return ''; }
@@ -109,19 +113,24 @@ function durationOf(source, item) {
   return Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
 }
 
-const restricted = item => [item.vip, item.pay, item.needPay, item.isVip].some(v =>
-  v === true || Number(v) > 0 || /^(true|vip|付费)$/i.test(v)) || item.fee === 1 || item.fee === 4 ||
-  item.is_available === false || item.is_streamable === false || item.access?.stream === false;
+const isVip = item => [item.vip, item.pay, item.needPay, item.isVip].some(v =>
+  v === true || Number(v) > 0 || /^(true|vip|付费)$/i.test(v)) || item.fee === 1 || item.fee === 4;
+
+const unavailable = item => item.is_available === false || item.is_streamable === false || item.access?.stream === false;
+
+// QQ Music uses controlled SVIP native bridge resolution on ChKSz, so VIP tracks are playable.
+const isRestricted = (source, item) => Boolean(item.restricted) || unavailable(item) || (source !== 'qq' && isVip(item));
 
 function songInfo(source, item) {
   const id = String(item?.[platforms[source].field] ?? '');
   const name = label(item?.name || item?.title);
   if (!name || !validIds[source].test(id)) return null;
   const cover = mediaUrl(item.picUrl || item.cover || item.al?.picUrl || item.album?.picUrl || item.pic);
+  const vip = isVip(item);
   return {
     id, name, singer: label(item.artists || item.singer || item.ar || item.artist || item.singerList),
     album: label(item.album || item.al), duration: durationOf(source, item),
-    restricted: restricted(item), artwork: cover ? [cover] : []
+    vip, restricted: isRestricted(source, item), artwork: cover ? [cover] : []
   };
 }
 
@@ -155,7 +164,35 @@ export async function readPlaylist(source, value, offset, signal) {
   const page = data.pagination;
   const nextOffset = page?.hasMore ? page.nextOffset : null;
   if (page?.hasMore && (!Number.isSafeInteger(nextOffset) || nextOffset <= offset)) throw new Error('歌单分页信息无效。');
-  return { list: songs(source, data.tracks), name: label(data.name), nextOffset };
+  const trackCount = Number(data.trackCount) > 0 ? Math.floor(Number(data.trackCount)) : 0;
+  return {
+    list: songs(source, data.tracks),
+    name: label(data.name),
+    creator: label(data.creator?.nickname || data.creator),
+    trackCount,
+    nextOffset
+  };
+}
+
+export async function readSongDetail(source, value, signal) {
+  const raw = String(value ?? '').trim();
+  if (source !== 'qq' || !raw) throw new Error('请检查歌曲编号。');
+  const numeric = /^[1-9]\d{0,15}$/.test(raw) && Number.isSafeInteger(Number(raw));
+  if (!numeric && !validIds.qq.test(raw)) throw new Error('请检查歌曲 MID 或数字 ID。');
+  const data = await request('qq_detail', numeric ? { id: raw } : { mid: raw }, signal);
+  const info = songInfo('qq', { ...data, mid: data.mid || (!numeric ? raw : '') });
+  if (!info) throw new Error('未找到歌曲详情。');
+  const availableQualities = Array.isArray(data.availableQualities)
+    ? qualityOrder.filter(q => data.availableQualities.includes(q))
+    : [];
+  return {
+    ...info,
+    songNumId: Number.isSafeInteger(Number(data.id)) && Number(data.id) > 0 ? String(data.id) : '',
+    subtitle: label(data.subtitle),
+    timePublic: typeof data.timePublic === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(data.timePublic) ? data.timePublic : '',
+    vip: Boolean(data.vip) || info.vip,
+    availableQualities
+  };
 }
 
 function checkId(source, id) {
@@ -167,7 +204,13 @@ export async function readLyrics(source, id, signal) {
   if (source === 'kugou') throw new Error('酷狗歌词随歌曲返回。');
   const data = source === 'qq' ? await request('qq_lyric', { mid: id }, signal)
     : await request('163_lyric', { id }, signal);
-  return { lrc: lyricText(data.lrc), yrc: lyricText(data.yrc), qrc: lyricText(data.qrc) };
+  return {
+    lrc: lyricText(data.lrc),
+    yrc: lyricText(data.yrc),
+    qrc: lyricText(data.qrc),
+    tlyric: lyricText(data.tlyric),
+    ytlrc: lyricText(data.ytlrc)
+  };
 }
 
 function lyricText(value) {
@@ -180,28 +223,32 @@ export function catalogTrack(source, item, quality) {
   return {
     id: source + ':' + item.id, source, platform, songId: item.id, quality,
     title: item.name, artist: item.singer || '未知音乐人', album: item.album || platform,
-    duration: item.duration || 0, isOnline: true, artwork: item.artwork || [],
+    duration: item.duration || 0, vip: Boolean(item.vip), isOnline: true, artwork: item.artwork || [],
     pageUrl: officialPage(source, item.id, true)
   };
 }
 
-// Only resolve a selected track. Never follow provider redirects or use a paid fallback.
+// Only resolve a selected track. Never follow provider redirects.
 export async function resolveTrack(source, item, quality = '320k', signal) {
   checkId(source, item.id);
   if (!Object.hasOwn(levels, quality)) throw new Error('请选择有效音质。');
-  if (item.restricted) throw new Error('该歌曲有播放限制，请前往官方平台。');
+  if (item.restricted) throw Object.assign(new Error('该歌曲有播放限制，请前往官方平台。'), { skippable: true });
   const params = source === 'netease' ? { id: item.id, level: levels[quality] }
     : { [platforms[source].field]: item.id, size: quality };
   const data = await request(source === 'netease' ? '163_music' : source + '_music', { ...params, type: 'json' }, signal);
   const returnedId = data[platforms[source].field];
   if (returnedId != null && String(returnedId) !== String(item.id)) throw new Error('曲库返回的歌曲编号不匹配。');
   const audioUrl = mediaUrl(data.url ?? data.musicUrl);
-  if (!audioUrl || restricted(data)) throw new Error('暂无可用的播放地址，请前往官方平台或关联本地音频。');
+  if (!audioUrl || isRestricted(source, data)) {
+    throw Object.assign(new Error('暂无可用的播放地址，请前往官方平台或关联本地音频。'), { skippable: true });
+  }
   const info = songInfo(source, { ...data, [platforms[source].field]: item.id, name: data.name || item.name });
-  if (!info) throw new Error('未找到歌曲信息。');
+  if (!info) throw Object.assign(new Error('未找到歌曲信息。'), { skippable: true });
   const track = catalogTrack(source, {
     ...item, name: info.name, singer: info.singer || item.singer, album: info.album || item.album,
-    duration: info.duration || item.duration, artwork: info.artwork.length ? info.artwork : item.artwork
+    duration: info.duration || item.duration, vip: info.vip || item.vip,
+    artwork: info.artwork.length ? info.artwork : item.artwork
   }, quality);
-  return { ...track, audioUrl, rawLyrics: lyricText(data.lrc || data.lyric), format: label(data.format || data.level) };
+  const bitrate = typeof data.bitrate === 'number' && data.bitrate > 0 ? data.bitrate + 'kbps' : label(data.bitrate);
+  return { ...track, audioUrl, rawLyrics: lyricText(data.lrc || data.lyric), format: label(data.format || data.level), bitrate };
 }

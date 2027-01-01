@@ -509,7 +509,7 @@ let audioCtx = null;
 
 export const {
   initMusic, currentTrack, currentLyricLine, togglePlayMusic, selectTrack, playList,
-  playOnlineTrack, queueTrack, playQueueIndex, nextTrack, prevTrack, seekMusic, toggleLikeId,
+  playOnlineTrack, playOnlineList, queueTrack, playQueueIndex, nextTrack, prevTrack, seekMusic, toggleLikeId,
   toggleShuffleMusic, cycleRepeat, setSleepTimer, toggleMute, importMusic, saveLocalTrack, removeLocalTrack
 } = createMusicPlayer(state, notify);
 

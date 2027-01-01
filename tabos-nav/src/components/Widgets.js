@@ -392,11 +392,11 @@ export const CalendarWidget = {
         <div class="wcal-weeknum">{{ calMeta.dayWeekCount }}</div>
         <div class="wcal-shortcuts">
           <button class="wcal-toggle" :aria-expanded="showTodos" @click.stop="showTodos = !showTodos">
-            <MacSymbol :name="showTodos ? 'calendar' : 'list'" :size="15" />
+            <MacSymbol :name="showTodos ? 'calendar' : 'list'" :size="14" />
             {{ showTodos ? '月历' : '待办' }}<span v-if="!showTodos && pendingCount">{{ pendingCount }}</span>
           </button>
           <button v-if="!showTodos" class="wcal-circle-btn" title="新建待办" @click.stop="showTodos = true; showQuickAdd = true">
-            <MacSymbol name="plus" :size="16" />
+            <MacSymbol name="plus" :size="14" />
           </button>
         </div>
       </div>

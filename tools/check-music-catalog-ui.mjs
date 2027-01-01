@@ -86,6 +86,7 @@ try {
     assert.deepEqual(searches, []);
     await catalog.getByRole('button', { name: '钢琴' }).click();
     await catalog.getByText('雨后').waitFor();
+    await catalog.getByRole('button', { name: '全部播放', exact: true }).waitFor();
     assert.equal(await catalog.locator('.catalog-results button').count(), 2);
     assert.deepEqual(searches, ['钢琴']);
     assert.equal(await page.evaluate(() => window.playSource), undefined);

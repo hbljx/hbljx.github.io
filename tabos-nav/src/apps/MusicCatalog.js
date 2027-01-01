@@ -2,8 +2,10 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from '../../vendor/vu
 import { MacSymbol } from '../components/MacSymbol.js';
 import { MusicArtwork } from '../components/MusicArtwork.js';
 import { endpoint, officialPage, providers, queryCatalog } from '../data/music-catalog.js';
-import { hasMusicKey, saveMusicKey, searchSongs, resolveTrack, readPlaylist } from '../../../navigation/music-chksz.js';
-import { currentTrack, playOnlineTrack, state, selectTrack } from '../store/state.js';
+import { catalogTrack, hasMusicKey, saveMusicKey, searchSongs, resolveTrack, readPlaylist, readSongDetail } from '../../../navigation/music-chksz.js';
+import { currentTrack, playOnlineList, playOnlineTrack, state, selectTrack, togglePlayMusic } from '../store/state.js';
+
+const qualityLabels = { master: '母带', hires: 'Hi-Res', flac: 'FLAC 无损', '320k': '320K', '128k': '128K' };
 
 const errors = {
   400: '请检查关键词或歌曲编号。',
@@ -54,6 +56,8 @@ export const MusicCatalog = {
     const byId = computed(() => !streaming.value && mode.value === 'id');
     const playlist = computed(() => direct.value && mode.value === 'playlist');
     const playlistName = ref('');
+    const playlistCreator = ref('');
+    const playlistTotal = ref(0);
     const nextOffset = ref(null);
     const results = ref(null);
     const song = ref(null);
@@ -65,16 +69,21 @@ export const MusicCatalog = {
       track.isLocal && catalogId.value && track.catalogId === catalogId.value));
     const official = computed(() => officialPage(source.value, query.value, byId.value));
     let current;
+    let detailRequest;
     let resolved;
 
     function reset() {
       current?.abort();
       current = null;
+      detailRequest?.abort();
+      detailRequest = null;
       pending.value = false;
       error.value = '';
       song.value = null;
       results.value = null;
       playlistName.value = '';
+      playlistCreator.value = '';
+      playlistTotal.value = 0;
       nextOffset.value = null;
       resolved = null;
     }
@@ -101,24 +110,85 @@ export const MusicCatalog = {
     watch(source, () => {
       if (mode.value !== 'keyword') input.value = '';
       if (streaming.value || (mode.value === 'playlist' && !provider.value.playlist)) mode.value = 'keyword';
+      if (direct.value && source.value === 'qq' && quality.value === '320k') quality.value = 'flac';
       if (keyInput.value) keyInput.value.value = '';
       if (keyForm.value) keyForm.value.open = !configured.value;
     });
     onBeforeUnmount(() => {
       current?.abort();
+      detailRequest?.abort();
       window.removeEventListener('storage', syncKey);
     });
 
     const trackId = item => source.value + ':' + item.id;
     const playing = item => activeId.value === trackId(item) && state.music.playing;
+    const playableResults = computed(() => {
+      if (!results.value?.length) return [];
+      if (streaming.value) return results.value;
+      if (direct.value) return results.value.filter(item => !item.restricted);
+      return [];
+    });
+
+    function playAll() {
+      if (!playableResults.value.length || pending.value) return;
+      error.value = '';
+      const tracks = streaming.value
+        ? playableResults.value
+        : playableResults.value.map(item =>
+            resolved?.songId === item.id && resolved.quality === quality.value
+              ? resolved
+              : catalogTrack(source.value, item, quality.value));
+      playOnlineList(tracks);
+    }
+
+    function applySongDetail(info) {
+      if (info.availableQualities?.length && !info.availableQualities.includes(quality.value)) {
+        quality.value = info.availableQualities[0];
+      }
+      if (results.value) {
+        const row = results.value.find(entry => entry.id === info.id);
+        if (row) {
+          Object.assign(row, {
+            duration: info.duration || row.duration,
+            vip: info.vip || row.vip,
+            artwork: info.artwork?.length ? info.artwork : row.artwork
+          });
+        }
+      }
+    }
 
     function inspect(item) {
       error.value = '';
+      detailRequest?.abort();
+      detailRequest = null;
       song.value = item;
       nextTick(() => detail.value?.scrollIntoView({ block: 'nearest' }));
+      if (direct.value && source.value === 'qq' && item?.id && !item.availableQualities) {
+        const controller = detailRequest = new AbortController();
+        readSongDetail('qq', item.id, controller.signal).then(info => {
+          if (detailRequest !== controller || song.value?.id !== item.id) return;
+          applySongDetail(info);
+          song.value = {
+            ...song.value,
+            ...info,
+            duration: info.duration || song.value.duration,
+            artwork: info.artwork.length ? info.artwork : song.value.artwork
+          };
+        }).catch(() => {}).finally(() => {
+          if (detailRequest === controller) detailRequest = null;
+        });
+      }
     }
 
     async function directQuery(item, more, signal) {
+      if (!item && byId.value && source.value === 'qq') {
+        const info = await readSongDetail('qq', query.value, signal);
+        if (signal.aborted) return;
+        applySongDetail(info);
+        song.value = info;
+        nextTick(() => detail.value?.scrollIntoView({ block: 'nearest' }));
+        return;
+      }
       if (item || byId.value) {
         const id = item?.id || query.value;
         const track = resolved?.songId === id && resolved.quality === quality.value
@@ -127,7 +197,7 @@ export const MusicCatalog = {
         resolved = track;
         if (item) playOnlineTrack(track);
         else inspect({ id, name: track.title, singer: track.artist, album: track.album, duration: track.duration,
-          artwork: track.artwork, format: track.format });
+          vip: track.vip, artwork: track.artwork, format: track.format, bitrate: track.bitrate });
       } else if (playlist.value) {
         const page = await readPlaylist(source.value, query.value, more ? nextOffset.value : 0, signal);
         if (signal.aborted) return;
@@ -135,6 +205,8 @@ export const MusicCatalog = {
         results.value = [...items.values()];
         nextOffset.value = page.nextOffset;
         playlistName.value = page.name;
+        playlistCreator.value = page.creator || '';
+        playlistTotal.value = page.trackCount || 0;
       } else {
         const data = await searchSongs(source.value, query.value, signal);
         if (!signal.aborted) results.value = data.list;
@@ -145,7 +217,7 @@ export const MusicCatalog = {
       if (!query.value || pending.value || looksLikeKey.value) return;
       if (item && direct.value && item.restricted) return inspect(item);
       if (item && direct.value && activeId.value === trackId(item) && currentTrack().quality === quality.value &&
-          currentTrack().audioUrl && !state.music.streamStatus) return playOnlineTrack(currentTrack());
+          (state.music.playing || (currentTrack().audioUrl && !state.music.streamStatus))) return togglePlayMusic();
       if (byId.value && !/^[a-zA-Z0-9_-]{1,64}$/.test(query.value)) {
         error.value = '请检查' + provider.value.label + '，只需输入编号。';
         return;
@@ -207,8 +279,8 @@ export const MusicCatalog = {
     return {
       source, providers, provider, mode, quality, byId, input, query, results, song, detail, error, pending,
       available, official, officialPage, search, importFile, localIndex, selectTrack,
-      direct, configured, keyForm, keyInput, updateKey, looksLikeKey, playlist, playlistName, nextOffset, inspect, playing, trackId,
-      streaming, isPlaying, activeId, playOnlineTrack,
+      direct, configured, keyForm, keyInput, updateKey, looksLikeKey, playlist, playlistName, playlistCreator, playlistTotal, nextOffset, inspect, playing, trackId,
+      streaming, isPlaying, activeId, playOnlineTrack, playableResults, playAll, qualityLabels,
       duration: seconds => Math.floor(seconds / 60) + ':' + String(Math.floor(seconds) % 60).padStart(2, '0')
     };
   },
@@ -258,22 +330,29 @@ export const MusicCatalog = {
           <template v-else-if="streaming">点选歌曲即可在线播放并加入歌单。</template>
           <template v-else-if="!available">保存密钥后可站内找歌，也可以直接前往官网。</template>
           <template v-else-if="direct && song">{{ song.restricted ? '该歌曲有播放限制，可前往官网或关联本地音频。' : '' }}</template>
-          <template v-else-if="playlist && results">{{ playlistName || '歌单' }} · 已加载 {{ results.length }} 首</template>
-          <template v-else-if="results">{{ results.length ? '找到 ' + results.length + ' 首歌曲' : '没有找到歌曲，试试其他关键词或平台。' }}</template>
+          <template v-else-if="playlist && results">{{ playlistName || '歌单' }}{{ playlistCreator ? ' · ' + playlistCreator : '' }} · 已加载 {{ results.length }}{{ playlistTotal ? ' / ' + playlistTotal : '' }} 首{{ playableResults.length < results.length ? (playableResults.length ? ' · ' + playableResults.length + ' 首可播放' : ' · 均受播放限制') : '' }}</template>
+          <template v-else-if="results">{{ results.length ? '找到 ' + results.length + ' 首歌曲' + (direct && playableResults.length < results.length ? (playableResults.length ? ' · ' + playableResults.length + ' 首可播放' : ' · 均受播放限制') : '') : '没有找到歌曲，试试其他关键词或平台。' }}</template>
           <template v-else-if="direct">{{ playlist ? '按页读取歌单，每页消耗一次查询。' : byId ? '输入编号查看歌曲详情。' : '点选歌曲播放，受限曲目可前往官网。' }}</template>
           <template v-else>{{ byId ? '输入编号查看歌曲详情。' : '可查看歌曲详情，或关联本地音频播放。' }}</template>
           <a v-if="error && query && !looksLikeKey && !playlist && !song" :href="official" target="_blank" rel="noopener noreferrer">前往官网 ↗</a>
         </span>
-        <label v-if="!streaming && available && (byId || results?.length) && !song?.restricted">
-          {{ direct ? '播放音质' : '查询音质' }}
-          <select class="apple-input" v-model="quality" :disabled="pending">
-            <option v-if="direct" value="master">母带</option>
-            <option v-if="direct" value="hires">Hi-Res</option>
-            <option value="flac">FLAC 无损</option>
-            <option value="320k">320K</option>
-            <option value="128k">128K</option>
-          </select>
-        </label>
+        <div v-if="(!streaming && available && (byId || results?.length) && !song?.restricted) || (!song && playableResults.length)" class="catalog-status-tools">
+          <label v-if="!streaming && available && (byId || results?.length) && !song?.restricted">
+            {{ direct ? '播放音质' : '查询音质' }}
+            <select class="apple-input" v-model="quality" :disabled="pending">
+              <option v-if="direct" value="master">母带</option>
+              <option v-if="direct" value="hires">Hi-Res</option>
+              <option value="flac">FLAC 无损</option>
+              <option value="320k">320K</option>
+              <option value="128k">128K</option>
+            </select>
+          </label>
+          <button v-if="!song && playableResults.length" type="button" class="apple-btn catalog-play-all"
+            :disabled="pending" :title="'按顺序播放全部 ' + playableResults.length + ' 首歌曲'" @click="playAll">
+            <MacSymbol name="play" :size="13" />
+            <span>全部播放</span>
+          </button>
+        </div>
       </div>
       <div v-if="streaming && !query" class="catalog-suggestions">
         <button v-for="term in ['钢琴', '古风', 'LoFi', 'Jazz']" :key="term"
@@ -287,14 +366,23 @@ export const MusicCatalog = {
           <MusicArtwork v-if="song.artwork?.length" :track="song" />
           <div v-else class="catalog-disc"><MacSymbol name="disc" :size="30" /></div>
           <div>
-            <strong>{{ song.name }}</strong>
+            <strong>{{ song.name }}<span v-if="song.vip && source === 'qq'" class="catalog-vip is-svip">SVIP 专线</span></strong>
+            <div v-if="song.subtitle" class="catalog-subtitle">{{ song.subtitle }}</div>
             <div>{{ [song.singer, song.album].filter(Boolean).join(' · ') || provider.title }}</div>
           </div>
         </div>
         <div class="catalog-meta">
           <span class="selectable-text">{{ provider.label }}　{{ song.id }}</span>
           <span v-if="song.duration">{{ duration(song.duration) }}</span>
-          <span v-if="song.format" class="catalog-format">{{ song.format.toUpperCase() }}</span>
+          <span v-if="song.timePublic">发行 {{ song.timePublic }}</span>
+          <span v-if="song.format" class="catalog-format">{{ song.format.toUpperCase() }}{{ song.bitrate ? ' · ' + song.bitrate : '' }}</span>
+        </div>
+        <div v-if="direct && song.availableQualities?.length" class="catalog-qualities" role="group" aria-label="可用音质">
+          <span>可用音质</span>
+          <button v-for="q in song.availableQualities" :key="q" type="button" class="catalog-quality-chip"
+            :class="{ active: quality === q }" :aria-pressed="quality === q" @click="quality = q">
+            {{ qualityLabels[q] || q.toUpperCase() }}
+          </button>
         </div>
         <div class="catalog-actions">
           <button v-if="direct && !song.restricted" class="apple-btn" :disabled="pending" @click="search(song)">
@@ -335,7 +423,7 @@ export const MusicCatalog = {
             <MusicArtwork v-if="item.artwork.length" :track="item" />
             <span v-else class="catalog-play"><MacSymbol :name="item.restricted ? 'disc' : playing(item) ? 'pause' : 'play'" :size="13" /></span>
             <span class="catalog-track-name">
-              <span class="media-title" :title="item.name">{{ item.name }}</span>
+              <span class="media-title" :title="item.name">{{ item.name }}<span v-if="item.vip && !item.restricted" class="catalog-vip">VIP</span></span>
               <span class="music-subtitle">{{ [item.singer, item.album].filter(Boolean).join(' · ') || provider.title }}</span>
             </span>
             <span v-if="item.restricted" class="track-duration">受限</span>

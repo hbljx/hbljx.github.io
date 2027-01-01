@@ -1,5 +1,6 @@
 import { parseLrc, prepareLyrics } from '../../../navigation/music-lyrics.js';
 import { parseTimedLyrics } from '../../../navigation/music-timed-lyrics.js';
+import { hasMusicKey, readLyrics } from '../../../navigation/music-chksz.js';
 
 const coverPalettes = [
   ['#ff8766', '#da004d'], ['#fbb965', '#e45b47'], ['#66c8ed', '#3572d8'],
@@ -27,6 +28,49 @@ export async function loadMusicPlaylist() {
       coverColor2
     };
   });
+}
+
+export function buildSyncedLyrics(data, track) {
+  const entries = parseTimedLyrics(data, track?.duration);
+  if (!entries.length) return [];
+  const lines = prepareLyrics(entries, track?.title || '', track?.duration).lines;
+  const usedYrc = typeof data?.yrc === 'string' && parseTimedLyrics({ yrc: data.yrc }, track?.duration).length > 0;
+  const rawTrans = (usedYrc && data?.ytlrc) || data?.tlyric || '';
+  if (typeof rawTrans === 'string' && rawTrans.trim()) {
+    const timed = rawTrans.split(/\r?\n/).filter(row =>
+      /^\s*\[(?:\d{1,3}:[0-5]\d(?:[.:]\d{1,3})?|offset:\s*[+-]?\d+\s*)\]/i.test(row));
+    const trans = timed.length ? parseLrc(timed.join('\n'), track?.duration) : [];
+    for (const line of lines) {
+      if (line.intro) continue;
+      let best = null, gap = 0.85;
+      for (const item of trans) {
+        const diff = Math.abs(item.time - line.time);
+        if (diff <= gap && item.text && item.text !== '//' && item.text !== line.text) {
+          best = item.text;
+          gap = diff;
+        }
+      }
+      if (best) line.translation = best;
+    }
+  }
+  return lines;
+}
+
+export async function syncOnlineLyrics(track, signal) {
+  if (!track || track.source !== 'qq' || !track.songId || !track.audioUrl ||
+      track.customLyrics || track.syncedLyrics || track.lyricTried || !hasMusicKey()) return;
+  track.lyricTried = true;
+  try {
+    const data = await readLyrics('qq', track.songId, signal);
+    if (signal?.aborted || track.customLyrics) return;
+    const lines = buildSyncedLyrics(data, track);
+    if (lines.length) {
+      track.lyrics = lines;
+      track.syncedLyrics = true;
+    }
+  } catch {
+    // Missing or 404 instrumental lyrics must not interrupt audio playback.
+  }
 }
 
 export async function loadLyrics(track) {

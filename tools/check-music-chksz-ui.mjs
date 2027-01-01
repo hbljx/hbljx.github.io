@@ -18,19 +18,24 @@ const samples = providers.map(([title, prefix, field, id, host]) => ({
   title, prefix, field, id, url: 'https://' + host + '/test.wav',
   song: { [field]: id, name: title + '测试曲', singer: '演示音乐人', album: '测试专辑', interval: 20 }
 }));
-const wav = Buffer.alloc(44 + 16000 * 20);
-wav.write('RIFF');
-wav.writeUInt32LE(wav.length - 8, 4);
-wav.write('WAVEfmt ', 8);
-wav.writeUInt32LE(16, 16);
-wav.writeUInt16LE(1, 20);
-wav.writeUInt16LE(1, 22);
-wav.writeUInt32LE(8000, 24);
-wav.writeUInt32LE(16000, 28);
-wav.writeUInt16LE(2, 32);
-wav.writeUInt16LE(16, 34);
-wav.write('data', 36);
-wav.writeUInt32LE(wav.length - 44, 40);
+function makeWav(seconds) {
+  const buf = Buffer.alloc(44 + Math.floor(16000 * seconds));
+  buf.write('RIFF');
+  buf.writeUInt32LE(buf.length - 8, 4);
+  buf.write('WAVEfmt ', 8);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20);
+  buf.writeUInt16LE(1, 22);
+  buf.writeUInt32LE(8000, 24);
+  buf.writeUInt32LE(16000, 28);
+  buf.writeUInt16LE(2, 32);
+  buf.writeUInt16LE(16, 34);
+  buf.write('data', 36);
+  buf.writeUInt32LE(buf.length - 44, 40);
+  return buf;
+}
+const wav = makeWav(20);
+const shortWav = makeWav(0.45);
 
 function mockApi(url) {
   const params = url.searchParams;
@@ -39,6 +44,28 @@ function mockApi(url) {
   const keyword = params.get('msg') || params.get('keyword');
   if (keyword === '限流') return { code: 429, msg: '示例限流，请稍后重试' };
   if (keyword === '故障') return { code: 503, msg: 'https://private.invalid/?apikey=' + key };
+  if (url.pathname === '/api/qq_detail') {
+    const mid = params.get('mid') || (params.get('id') === '102065756' ? id : '');
+    if (!mid) return { code: 400 };
+    return {
+      code: 200,
+      data: {
+        ...song, id: 102065756, mid, subtitle: 'SVIP 原生母带版', timePublic: '2026-08-01',
+        cover: 'https://y.gtimg.cn/cover.jpg', vip: true,
+        availableQualities: ['128k', '320k', 'flac', 'hires']
+      }
+    };
+  }
+  if (url.pathname.endsWith('_lyric')) {
+    return {
+      code: 200,
+      data: {
+        lrc: '[00:00.00]天青色等烟雨',
+        qrc: '[0,1800]天(100,400)青(500,400)色(900,400)等烟雨(1300,500)',
+        tlyric: '[00:00.00]The azure sky awaits the misty rain'
+      }
+    };
+  }
   if (url.pathname.endsWith('_playlist')) {
     const more = params.get('offset') === '0';
     return { code: 200, data: {
@@ -46,10 +73,27 @@ function mockApi(url) {
       pagination: { hasMore: more, nextOffset: more ? 30 : null }
     } };
   }
+  if (keyword === '连播') {
+    const rows = [
+      { ...song, [field]: id + '1', name: '序曲一' },
+      { ...song, [field]: id + '9', name: '受限曲', vip: true },
+      { ...song, [field]: id + '2', name: '序曲二' },
+      { ...song, [field]: id + '3', name: '序曲三' }
+    ];
+    return sample.prefix === '163' ? { code: 200, data: { songs: rows } } : { code: 200, list: rows };
+  }
   if (keyword) return sample.prefix === '163'
     ? { code: 200, data: { songs: [song] } }
     : { code: 200, list: [song] };
-  if (params.get(field) !== id) return { code: 400 };
+  const targetId = params.get(field);
+  if (targetId === id + '2') return { code: 404, msg: '资源不存在' };
+  if (targetId === id + '1' || targetId === id + '3') {
+    const num = targetId.slice(-1);
+    const detail = { ...song, [field]: targetId, name: num === '1' ? '序曲一' : '序曲三',
+      url: sample.url + '?seq=' + num, lrc: '[00:00]同步测试' + num };
+    return sample.prefix === '163' ? { code: 200, data: detail } : { code: 200, ...detail };
+  }
+  if (targetId !== id) return { code: 400 };
   const detail = { ...song, url: sample.url, lrc: '[00:00]同步测试' };
   return sample.prefix === '163' ? { code: 200, data: detail } : { code: 200, ...detail };
 }
@@ -77,9 +121,9 @@ try {
         return route.fulfill({ status: json.code, headers: { 'Access-Control-Allow-Origin': '*' }, json });
       }
       if (url.href.includes(key)) errors.push('Credential sent to wrong host');
-      if (samples.some(sample => sample.url === url.href)) {
+      if (samples.some(sample => url.origin + url.pathname === sample.url)) {
         streams.push(url.href);
-        return route.fulfill({ contentType: 'audio/wav', body: wav });
+        return route.fulfill({ contentType: 'audio/wav', body: url.searchParams.get('seq') === '1' ? shortWav : wav });
       }
       if (url.origin !== site) return route.abort();
       const file = resolve(root, decodeURIComponent(url.pathname.slice(1)));
@@ -142,6 +186,48 @@ try {
     await fits('Playlist');
     await app.screenshot({ path: root + 'tools/.check/chksz-' + width + '.png' });
     await mode.selectOption('keyword');
+    {
+      // Verify Play All plays found songs sequentially, skips restricted/404 tracks and resolves one by one.
+      await app.locator('.music-player').getByRole('button', { name: '随机播放' }).click();
+      const before = requests.length;
+      await search('连播');
+      await catalog.getByRole('status').filter({ hasText: '找到 4 首歌曲 · 3 首可播放' }).waitFor();
+      await button('全部播放').waitFor();
+      await fits('Play All results');
+      assert.equal(requests.length, before + 1);
+      await app.screenshot({ path: root + 'tools/.check/chksz-playall-' + width + '.png' });
+      await button('全部播放').click();
+      await page.waitForFunction(url => window.playerAudio?.currentSrc === url &&
+        !playerAudio.paused && playerAudio.currentTime > 0, samples[0].url + '?seq=1');
+      assert.equal(requests.length, before + 2, 'Play All must resolve only the first track upfront');
+      assert.equal(await app.locator('.music-player .media-title').textContent(), '序曲一');
+      assert.equal(await app.locator('.music-player').getByRole('button', { name: '随机播放' }).getAttribute('aria-pressed'), 'false');
+      await page.waitForFunction(url => window.playerAudio?.currentSrc === url &&
+        !playerAudio.paused && playerAudio.currentTime > 0, samples[0].url + '?seq=3');
+      assert.equal(requests.length, before + 4, 'Track 2 (404) skipped and Track 3 resolved sequentially');
+      assert.equal(await app.locator('.music-player .media-title').textContent(), '序曲三');
+    }
+    {
+      // Verify QQ SVIP unlocks VIP tracks in Play All, loads /api/qq_detail qualities and renders QRC word lyrics.
+      await button('QQ 音乐').click();
+      await search('连播');
+      await catalog.getByRole('status').filter({ hasText: '找到 4 首歌曲' }).waitFor();
+      assert.doesNotMatch(await catalog.getByRole('status').textContent(), /可播放|受播放限制/);
+      await catalog.locator('.catalog-vip').first().waitFor();
+      await mode.selectOption('id');
+      await search('102065756');
+      await catalog.getByText('SVIP 专线').waitFor();
+      await catalog.getByRole('group', { name: '可用音质' }).getByRole('button', { name: 'Hi-Res' }).click();
+      await fits('QQ SVIP detail');
+      await button('播放').click();
+      await page.waitForFunction(url => window.playerAudio?.currentSrc === url &&
+        !playerAudio.paused && playerAudio.currentTime > 0, samples[1].url);
+      await app.locator('.music-player').getByRole('button', { name: '完整歌词' }).click();
+      await app.locator('.lyric-word-badge').waitFor();
+      await app.locator('.music-lyric-trans').filter({ hasText: 'The azure sky' }).waitFor();
+      await app.getByRole('button', { name: '在线找歌' }).click();
+      await mode.selectOption('keyword');
+    }
     for (const [term, text] of [['限流', '示例限流'], ['故障', '503']]) {
       const before = requests.length;
       await search(term);

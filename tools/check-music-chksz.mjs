@@ -16,7 +16,7 @@ globalThis.fetch = async (...args) => {
   return Response.json(reply.body, { status: reply.status });
 };
 const {
-  saveMusicKey, hasMusicKey, searchSongs, resolveTrack, readPlaylist, readLyrics, officialPage
+  saveMusicKey, hasMusicKey, searchSongs, resolveTrack, readPlaylist, readLyrics, readSongDetail, officialPage
 } = await import('../navigation/music-chksz.js');
 
 async function check(path, params, body, run, status = 200) {
@@ -122,6 +122,42 @@ for (const [source, prefix, field, id] of [['netease', '163', 'id', '55'], ['qq'
   assert.equal(last.name, page.name);
   assert.equal(last.list[0].id, id);
   assert.equal(last.nextOffset, null);
+}
+
+// Verify QQ SVIP native VIP playback, /api/qq_detail and quality ordering.
+{
+  const vipEntry = { n: 1, mid: 'TestMid42', ...meta, pay: '付费', vip: true };
+  const { list } = await check('qq_music', { msg: 'SVIP测试' },
+    { code: 200, list: [vipEntry] }, () => searchSongs('qq', 'SVIP测试'));
+  assert.equal(list[0].vip, true);
+  assert.equal(list[0].restricted, false, 'QQ SVIP must unlock VIP tracks');
+  const resolvedVip = await check('qq_music', { mid: 'TestMid42', size: 'flac' },
+    { code: 200, ...vipEntry, interval: 200, url: 'https://sample.qq.com/svip.flac', format: 'flac', bitrate: 960 },
+    () => resolveTrack('qq', list[0], 'flac'));
+  assert.equal(resolvedVip.audioUrl, 'https://sample.qq.com/svip.flac');
+  assert.equal(resolvedVip.vip, true);
+  assert.equal(resolvedVip.format, 'flac');
+  assert.equal(resolvedVip.bitrate, '960kbps');
+
+  const detailPayload = {
+    id: 102065756, mid: 'TestMid42', name: meta.name, subtitle: '电影主题曲',
+    timePublic: '2026-08-01', interval: 208, singer: meta.singer, album: meta.album,
+    cover: 'https://y.gtimg.cn/music/photo_new/T002R300x300M000Test.jpg',
+    vip: true, availableQualities: ['128k', 'flac', '320k', 'hires']
+  };
+  const byMid = await check('qq_detail', { mid: 'TestMid42' },
+    { code: 200, msg: 'success', data: detailPayload }, () => readSongDetail('qq', 'TestMid42'));
+  assert.equal(byMid.id, 'TestMid42');
+  assert.equal(byMid.songNumId, '102065756');
+  assert.equal(byMid.vip, true);
+  assert.equal(byMid.restricted, false);
+  assert.equal(byMid.subtitle, '电影主题曲');
+  assert.equal(byMid.timePublic, '2026-08-01');
+  assert.deepEqual(byMid.availableQualities, ['hires', 'flac', '320k', '128k']);
+
+  const byNumId = await check('qq_detail', { id: '102065756' },
+    { code: 200, msg: 'success', data: detailPayload }, () => readSongDetail('qq', '102065756'));
+  assert.equal(byNumId.id, 'TestMid42');
 }
 
 for (const code of [401, 402, 403, 429]) {
