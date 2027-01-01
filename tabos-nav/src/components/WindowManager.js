@@ -32,6 +32,7 @@ const APP_LOADERS = {
   office: [loadProductivity, 'OfficeApp'],
   mail: [loadProductivity, 'MailApp'],
   store: [loadSocialSystem, 'StoreApp'],
+  events: [() => import('./CountdownEditor.js'), 'default'],
   countdown: [loadSocialSystem, 'CountdownApp'],
   wallet: [loadSocialSystem, 'CountdownApp'],
   ai: [() => import('../apps/studio/Studio.js'), 'default'],

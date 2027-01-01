@@ -56,11 +56,6 @@
 .li-quick .menu-item:is(:hover,:focus-visible){color:#fff;background:var(--action-blue)}
 .li-toolbar-hint{position:fixed;transform:translateX(-100%);pointer-events:none;z-index:20000;padding:7px 12px;border-radius:11px;color:var(--text-primary);font-size:13px;white-space:nowrap}
 .toolbar-actions button:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
-.li-home-label{display:none}
-@media (min-width:1050px){
-  .is-wide .toolbar-actions .mobile-desktop-toggle:has(.li-home-label){display:inline-flex;gap:6px;align-items:center;padding-inline:14px;min-width:max-content;border-radius:24px}
-  .li-home-label{display:inline;font-weight:500;font-size:14px;white-space:nowrap}
-}
 .toast-stack{gap:7px;max-height:calc(100dvh - 120px)}
 .toast-stack .toast{gap:9px;padding:10px 11px 10px 13px;min-height:57px}
 .toast-stack .toast p{line-height:1.42}

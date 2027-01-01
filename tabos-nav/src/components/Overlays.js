@@ -28,8 +28,7 @@ const GuidedTour = defineAsyncComponent(() =>
 
 export const SystemOverlays = {
   components: {
-    MacDialog, ConfirmationDialog, MacSymbol, DesktopLayoutOptions, FolderSize, GuidedTour, LyricLine,
-    CountdownEditor: defineAsyncComponent(() => import('./CountdownEditor.js'))
+    MacDialog, ConfirmationDialog, MacSymbol, DesktopLayoutOptions, FolderSize, GuidedTour, LyricLine
   },
   setup() {
     const lockDialog = ref(null);
@@ -227,7 +226,6 @@ export const SystemOverlays = {
     };
   },
   template: `
-    <CountdownEditor v-if="state.editCountdown" />
     <ConfirmationDialog />
     <section v-if="state.showControlCenter" id="control-center" ref="controlCenter"
       class="menu-dropdown-glass control-center" aria-label="控制中心" @click.stop @keydown.esc.stop.prevent="closeControls">

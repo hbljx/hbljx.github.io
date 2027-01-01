@@ -26,6 +26,7 @@ export const APP_META = {
   browser: { title: '浏览器', width: 1020, height: 660, iconKey: 'browser' },
   camera: { title: '相机', width: 460, height: 660, iconKey: 'camera' },
   store: { title: '商店', width: 960, height: 650, iconKey: 'store' },
+  events: { title: '倒计时', width: 840, height: 610, iconKey: 'countdown' },
   countdown: { title: '时间倒计时', width: 880, height: 610, iconKey: 'countdown' },
   wallet: { title: '时间倒计时', width: 880, height: 610, iconKey: 'countdown' },
   contacts: { title: '联系人', width: 430, height: 650, iconKey: 'contacts' },
@@ -155,7 +156,7 @@ export const state = reactive({
     url: 'https://'
   },
   displayGridModal: false,
-  editCountdown: null,
+  eventsSelection: { index: 0, seq: 0 },
 
   /* Window Stack */
   windows: [],
@@ -391,9 +392,9 @@ export function openApp(appId, options = {}) {
 
   if (appId === 'pixel-nav') return switchSiteStyle('craft');
   if (appId === 'events') {
-    state.now = new Date();
-    state.editCountdown = { index: options.eventIndex ?? 0 };
-    return;
+    if (options.eventIndex != null || !state.windows.some((w) => w.appId === 'events')) {
+      state.eventsSelection = { index: options.eventIndex ?? 0, seq: state.eventsSelection.seq + 1 };
+    }
   }
   if (appId === 'lockscreen') {
     state.isScreenLocked = true;
@@ -405,7 +406,7 @@ export function openApp(appId, options = {}) {
   if (appId === 'weather') refreshLiveWeather();
   if (options.url) state.browserInitialUrl = options.url;
   ensureAppStoreLoaded(appId);
-  if (appId === 'clock' || appId === 'countdown') {
+  if (appId === 'clock' || appId === 'countdown' || appId === 'events') {
     state.now = new Date();
     syncClockScheduler();
   }
@@ -452,7 +453,7 @@ export function focusWindow(winId) {
   win.minimized = false;
   win.minimizing = false;
   if (activeWindow.value !== win) win.zIndex = ++state.nextZIndex;
-  if (win.appId === 'clock' || win.appId === 'countdown') {
+  if (win.appId === 'clock' || win.appId === 'countdown' || win.appId === 'events') {
     state.now = new Date();
     syncClockScheduler();
   }
@@ -752,8 +753,8 @@ export function syncClockHandsToDOM(d = new Date()) {
 }
 
 function needsSecondReactivity() {
-  if (state.isScreenLocked || state.editCountdown) return true;
-  return state.windows.some(w => !w.minimized && (w.appId === 'clock' || w.appId === 'countdown'));
+  if (state.isScreenLocked) return true;
+  return state.windows.some(w => !w.minimized && (w.appId === 'clock' || w.appId === 'countdown' || w.appId === 'events'));
 }
 
 function onClockTick() {

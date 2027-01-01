@@ -483,7 +483,7 @@ export const DesktopGrid = {
               <template v-else>
                 <button class="mobile-desktop-toggle" :title="frame.classic ? '常用网站' : '完整桌面'" :aria-label="frame.classic ? '返回常用网站' : '打开完整桌面'" @click="toggleHome">
                   <MacSymbol :name="frame.classic ? 'home' : 'display'" :size="21" />
-                  <span v-if="mobile && !frame.wide">桌面</span><span v-else-if="!mobile && frame.classic" class="li-home-label">常用网站</span>
+                  <span v-if="mobile && !frame.wide">桌面</span>
                 </button>
                 <button :title="showCards ? '切换到图标视图' : '切换到列表视图'" :aria-label="showCards ? '切换到图标视图' : '切换到列表视图'"
                   @click="setDesktopMode(showCards ? 'desktop' : 'tabs')"><MacSymbol :name="showCards ? 'grid' : 'rows'" :size="20" /></button>
