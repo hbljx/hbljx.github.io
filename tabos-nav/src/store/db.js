@@ -60,6 +60,45 @@ export async function kvSet(key, value) {
   }
 }
 
+export async function kvDelete(key) {
+  try {
+    const db = await openTabOSDB();
+    return await new Promise((resolve) => {
+      const tx = db.transaction('kv', 'readwrite');
+      tx.objectStore('kv').delete(key);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    });
+  } catch {
+    return false;
+  }
+}
+
+export async function replaceUserTodos(items) {
+  try {
+    const db = await openTabOSDB();
+    const raw = JSON.parse(JSON.stringify(items));
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction('todos', 'readwrite');
+      const store = tx.objectStore('todos');
+      const req = store.getAll();
+      req.onsuccess = () => {
+        for (const existing of req.result || []) {
+          if (!existing.contactId) store.delete(existing.id);
+        }
+        for (const item of raw) {
+          if (!item.contactId) store.put(item);
+        }
+      };
+      req.onerror = () => reject(req.error);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error);
+    });
+  } catch {
+    return false;
+  }
+}
+
 export async function storeGetAll(storeName) {
   try {
     const db = await openTabOSDB();

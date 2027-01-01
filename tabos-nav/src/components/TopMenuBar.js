@@ -2,7 +2,7 @@
  * Desktop menu bar
  */
 import { computed, nextTick, onMounted, onBeforeUnmount, ref } from '../../vendor/vue.esm-browser.prod.js';
-import { state, activeWindow, openApp, openAddModal, focusWindow, minimizeWindow, closeWindow, switchSiteStyle } from '../store/state.js';
+import { state, activeWindow, openApp, openAddModal, openSyncModal, focusWindow, minimizeWindow, closeWindow, switchSiteStyle } from '../store/state.js';
 
 import { MacSymbol } from './MacSymbol.js';
 import { HeroClockSearch, desktopTime, restoreDesktopMode, setDesktopMode, showHome } from './HeroClockSearch.js';
@@ -73,6 +73,7 @@ export const TopMenuBar = {
         items: [
           { label: '关于本机', action: () => openApp('settings', { settingsTab: 'about' }) },
           { label: '系统设置…', action: () => openApp('settings', { settingsTab: 'display' }) },
+          { label: '导入/导出与云同步…', action: () => openSyncModal() },
           { divider: true },
           { label: '搜索…', compact: true, action: focusSearch },
           { label: '桌面总览', compact: true, action: toggleOverview },
@@ -108,6 +109,7 @@ export const TopMenuBar = {
         items: [
           { label: '添加书签…', action: () => openAddModal('bookmark') },
           { label: '新建文件夹…', action: () => openAddModal('folder') },
+          { label: '导入/导出与云同步…', action: () => openSyncModal() },
           { divider: true },
           { label: '打开访达', action: () => openApp('files', { filesSection: 'disk' }) },
           { label: '打开废纸篓', action: () => openApp('files', { filesSection: 'trash', title: '废纸篓' }) }

@@ -158,7 +158,8 @@ export const state = reactive({
     url: 'https://'
   },
   displayGridModal: false,
-  eventsSelection: { index: 0, seq: 0 },
+  syncModalVisible: false,
+  eventsSelection: { index: 0, createNew: false, seq: 0 },
 
   /* Window Stack */
   windows: [],
@@ -368,6 +369,19 @@ export function openAddModal(mode) {
   Object.assign(state.addBookmarkModal, { mode, edit:null, title: '', url: 'https://', visible: true });
 }
 
+export function openSyncModal() {
+  state.activeTopMenu = null;
+  state.contextMenu.visible = false;
+  state.showControlCenter = false;
+  state.islandMode = 'collapsed';
+  const existing = state.windows.find((w) => w.appId === 'settings' && !w.minimized);
+  if (existing && state.settingsInitialTab === 'backup') {
+    focusWindow(existing.id);
+    return;
+  }
+  state.syncModalVisible = true;
+}
+
 export function switchSiteStyle(targetStyle) {
   try {
     if (window.parent !== window) {
@@ -392,8 +406,8 @@ export function openApp(appId, options = {}) {
 
   if (appId === 'pixel-nav') return switchSiteStyle('craft');
   if (appId === 'events') {
-    if (options.eventIndex != null || !state.windows.some((w) => w.appId === 'events')) {
-      state.eventsSelection = { index: options.eventIndex ?? 0, seq: state.eventsSelection.seq + 1 };
+    if (options.createNew || options.eventIndex != null || !state.windows.some((w) => w.appId === 'events')) {
+      state.eventsSelection = { index: options.eventIndex ?? 0, createNew: !!options.createNew, seq: state.eventsSelection.seq + 1 };
     }
   }
   if (appId === 'lockscreen') {

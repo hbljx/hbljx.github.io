@@ -6,6 +6,7 @@ import {
   state,
   openApp,
   openAddModal,
+  openSyncModal,
   handleDesktopItemClick,
   moveItemToTrash,
   refreshAutoWallpaper,
@@ -57,14 +58,17 @@ export const DesktopGrid = {
     const folderQuery=ref('');
     const folderItems=computed(()=>(state.activeFolder?.children || []).filter(i=>(i.title+' '+i.url).toLowerCase().includes(folderQuery.value.trim().toLowerCase())));
     const quickActions=[
-      ['globe','添加网址书签',()=>openAddModal('bookmark')],
+      ['globe','添加自定义网址',()=>openAddModal('bookmark')],
       ['folder','新建文件夹',()=>openAddModal('folder')],
       ['grid','添加小组件',()=>{state.settings.classicHome=false; state.currentPageId='home'; nav.restoreDesktopMode(); nav.editHome('widgets');}],
+      ['list','新建待办事项',()=>launch('calendar',{action:'new'})],
+      ['clock','新建倒计时',()=>openApp('events',{createNew:true})],
+      ['photos','更换桌面壁纸',()=>openApp('wallpaper')],
       ['notes','新建备忘录',()=>launch('notes',{action:'new'})],
-      ['calendar','新建日程',()=>launch('calendar',{action:'new'})],
       ['mail','写邮件',()=>launch('mail',{action:'compose'})],
       ['person','添加联系人',()=>launch('contacts',{action:'new'})],
-      ['book','管理书签',()=>manager.manage()]
+      ['book','管理书签',()=>manager.manage()],
+      ['cloud','导入/导出与云同步',()=>openSyncModal()]
     ];
     // Holding a toolbar icon on a touch screen shows its label without activating it.
     const hint = ref(null);
@@ -436,6 +440,7 @@ export const DesktopGrid = {
       resizeItem, folderSizes, standardSizes, resizeDraft, customizeFolder, applyFolderSize, parseFolderSize,
       moveItemToPage,
       openAddModal,
+      openSyncModal,
       fullscreen, toggleFullscreen,
       addBookmarkToActiveFolder,
       onFolderChildClick,
@@ -488,7 +493,8 @@ export const DesktopGrid = {
                 </button>
                 <button :title="showCards ? '切换到图标视图' : '切换到列表视图'" :aria-label="showCards ? '切换到图标视图' : '切换到列表视图'"
                   @click="setDesktopMode(showCards ? 'desktop' : 'tabs')"><MacSymbol :name="showCards ? 'grid' : 'rows'" :size="20" /></button>
-                <button aria-label="添加书签" aria-haspopup="menu" title="添加书签、文件夹或应用内容" @click.stop="quickMenu"><MacSymbol name="plus" :size="21" /></button>
+                <button aria-label="添加书签" aria-haspopup="menu" title="添加自定义网址、待办、倒计时或换壁纸" @click.stop="quickMenu"><MacSymbol name="plus" :size="21" /></button>
+                <button class="toolbar-sync-btn" aria-label="配置导入导出与云同步" title="JSON 导出/导入与 GitHub Gist 云同步" @click="openSyncModal"><MacSymbol name="cloud" :size="20" /></button>
               </template>
             </div>
           </header>
@@ -688,7 +694,7 @@ export const DesktopGrid = {
     >
       <template v-if="state.contextMenu.targetType==='quick'">
         <template v-for="(q,i) in quickActions" :key="q[1]">
-          <div class="menu-divider" v-if="i===3 || i===7"></div>
+          <div class="menu-divider" v-if="i===3 || i===7 || i===9"></div>
           <button class="menu-item" @click="state.contextMenu.visible=false; q[2]()"><MacSymbol :name="q[0]" :size="17" /><span>{{q[1]}}</span></button>
         </template>
       </template>
@@ -698,6 +704,7 @@ export const DesktopGrid = {
         <button v-if="undoLabel" class="menu-item" @click="undoDesktop">撤销 · {{undoLabel}}</button>
         <button class="menu-item" @click="refreshDesktop">刷新桌面</button>
         <button class="menu-item" @click="manager.manage()">管理书签…</button>
+        <button class="menu-item" @click="openSyncModal()">导入/导出与云同步…</button>
         <button class="menu-item" @click="state.contextMenu.visible=false;quickActions[2][2]()">添加小组件…</button>
         <button class="menu-item" @click="openAddModal('bookmark')"><span>添加网址书签…</span></button>
         <button class="menu-item" @click="openAddModal('folder')"><span>新建文件夹…</span></button>

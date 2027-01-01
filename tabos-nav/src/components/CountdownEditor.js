@@ -51,10 +51,22 @@ export default {
       list.value?.children[index.value]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       if (details.value) details.value.scrollTop = 0;
     }
-    onMounted(() => select(index.value));
+    onMounted(() => {
+      if (state.eventsSelection?.createNew) {
+        state.eventsSelection.createNew = false;
+        add();
+      } else {
+        select(index.value);
+      }
+    });
 
     watch(() => state.eventsSelection?.seq, () => {
-      select(state.eventsSelection?.index);
+      if (state.eventsSelection?.createNew) {
+        state.eventsSelection.createNew = false;
+        add();
+      } else {
+        select(state.eventsSelection?.index);
+      }
     });
 
     async function add() {

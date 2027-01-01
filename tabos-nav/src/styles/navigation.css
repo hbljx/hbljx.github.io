@@ -98,7 +98,7 @@ html:is([data-glass-disabled="true"],[data-high-contrast="true"]) .nav-body:not(
 .nav-frame:not(.is-wide) .nav-toolbar {
   display:grid;
   /* Reserve equal space either side so the field stays below the clock. */
-  grid-template-columns:minmax(0,1fr) min(480px,100% - 236px) minmax(0,1fr);
+  grid-template-columns:minmax(0,1fr) min(480px,100% - 312px) minmax(0,1fr);
   row-gap:0;
 }
 .nav-frame:not(.is-wide) .hero-clock-wrap {
@@ -505,6 +505,7 @@ html:is([data-glass-disabled="true"],[data-high-contrast="true"]) .home-pager {
   }
   .nav-frame:not(.is-wide) .nav-toolbar .hero-search-container {grid-area:2/2;}
   .nav-frame:not(.is-wide) .nav-toolbar:not(:has(.hero-search-container:focus-within)) .toolbar-actions {display:contents;}
+  .nav-frame:not(.is-wide) .toolbar-actions .toolbar-sync-btn {display:none;}
   .nav-frame:not(.is-wide) .toolbar-actions .mobile-desktop-toggle {
     grid-area:2/1; width:100%; border-radius:24px; grid-auto-flow:column; justify-content:center; gap:4px; font-size:13px;
   }

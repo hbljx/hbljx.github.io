@@ -163,7 +163,7 @@ export const SettingsApp = {
     const sections=computed(()=>buildSections(state.isMobile));
     const filteredSections=computed(()=>{
       const q=search.value.toLowerCase().trim();
-      const extra={display:'深色 夜间 模式 对比度 液态玻璃 性能 窗口 动画 模糊 透明度 亮度 颜色',desktop:'首页 网格 预设 日常 办公 图标 常用 时间 小组件',wallpaper:'背景 随机 轮换 白天 夜晚',backup:'WebDAV 云端 同步 恢复 导出 账号',font:'字号 指针 鼠标',sound:'音效 音量',about:'重置 版本 存储 权限'};
+      const extra={display:'深色 夜间 模式 对比度 液态玻璃 性能 窗口 动画 模糊 透明度 亮度 颜色',desktop:'首页 网格 预设 日常 办公 图标 常用 时间 小组件',wallpaper:'背景 随机 轮换 白天 夜晚',backup:'GitHub Gist Token JSON 导入 WebDAV 云端 同步 恢复 导出 账号 待办 倒计时 壁纸',font:'字号 指针 鼠标',sound:'音效 音量',about:'重置 版本 存储 权限'};
       return sections.value.map(g=>({...g,items:g.items.filter(([id,label])=>
         (id+' '+label+' '+(extra[id]||'')).toLowerCase().includes(q))})).filter(g=>g.items.length);
     });

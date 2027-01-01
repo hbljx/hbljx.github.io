@@ -23,6 +23,7 @@ const symbols = {
   chart: 'M3 20h18M5 16v-4m7 4V4m7 12V8',
   brush: 'M9 14c3-5 8-10 11-11 1-.4 1.4 0 1 1-1 3-6 8-11 11M10 16c0 4-3 5-8 4 3-1 1-6 5-6q3 0 3 2Z',
   download: 'M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4',
+  upload: 'M12 15V3m-5 5 5-5 5 5M4 15v4q0 2 2 2h12q2 0 2-2v-4',
   options: 'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0ZM17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0Z',
   bluetooth: 'M6 7l12 10-6 5V2l6 5L6 17',
   battery: 'M4 6h13q2 0 2 2v8q0 2-2 2H4q-2 0-2-2V8q0-2 2-2ZM22 10v4M5.5 9.5h8v5h-8z',

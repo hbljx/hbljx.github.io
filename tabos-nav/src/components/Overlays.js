@@ -2,6 +2,7 @@ import { ref, computed, watch, defineAsyncComponent } from '../../vendor/vue.esm
 import {
   state,
   openApp,
+  openSyncModal,
   switchSiteStyle,
   currentTrack,
   desktopLyricsPosition,
@@ -25,10 +26,13 @@ import { LyricLine } from './LyricLine.js';
 const GuidedTour = defineAsyncComponent(() =>
   import('./GuidedTour.js').then(mod => mod.GuidedTour)
 );
+const BackupPanel = defineAsyncComponent(() =>
+  import('../apps/BackupPanel.js').then(mod => mod.BackupPanel)
+);
 
 export const SystemOverlays = {
   components: {
-    MacDialog, ConfirmationDialog, MacSymbol, DesktopLayoutOptions, FolderSize, GuidedTour, LyricLine
+    MacDialog, ConfirmationDialog, MacSymbol, DesktopLayoutOptions, FolderSize, GuidedTour, BackupPanel, LyricLine
   },
   setup() {
     const lockDialog = ref(null);
@@ -222,7 +226,11 @@ export const SystemOverlays = {
       nextTrack,
       prevTrack,
       submitAddBookmark,
-      openApp
+      openApp,
+      openSyncInSettings() {
+        state.syncModalVisible = false;
+        openApp('settings', { settingsTab: 'backup' });
+      }
     };
   },
   template: `
@@ -337,6 +345,14 @@ export const SystemOverlays = {
           :class="{ on: state.editJiggleMode }" @click="toggleEditing"></button>
       </div>
       <div class="dialog-actions"><button class="apple-btn" autofocus @click="state.displayGridModal = false">完成</button></div>
+    </MacDialog>
+
+    <MacDialog v-if="state.syncModalVisible" class="li-sync-dialog" title="配置导入/导出与云端同步" @dismiss="state.syncModalVisible = false">
+      <BackupPanel modal @close="state.syncModalVisible = false" />
+      <div class="dialog-actions">
+        <button type="button" class="apple-btn secondary" @click="openSyncInSettings">在系统设置中打开</button>
+        <button type="button" class="apple-btn" @click="state.syncModalVisible = false">完成</button>
+      </div>
     </MacDialog>
 
     <GuidedTour v-if="state.showOobeGuide" />

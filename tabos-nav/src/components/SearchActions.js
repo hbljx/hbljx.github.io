@@ -1,4 +1,4 @@
-import { state, notify, openApp } from '../store/state.js';
+import { state, notify, openApp, openSyncModal } from '../store/state.js';
 import { launch } from '../store/intent.js';
 import { calculate } from '../data/calculate.js';
 import { matchContact } from '../data/people.js';
@@ -24,6 +24,9 @@ export function searchActions(q, privateMode) {
   if (/^(写邮件|新邮件|发邮件)$/.test(q)) add('mail', '写新邮件', '邮箱', { action:'compose' });
   if (/^(新建笔记|记一笔|新建备忘录)/.test(q)) add('notes', '新建备忘录', '备忘录', { action:'new', body:q.replace(/^(新建笔记|记一笔|新建备忘录)\s*/, '') });
   if (/^(换壁纸|更换壁纸)$/.test(q)) add('wallpaper', '更换壁纸', '壁纸中心', null, () => openApp('wallpaper'));
+  if (/^(新建待办|添加待办|待办事项)$/.test(q)) add('calendar', '新建待办事项', '日历与待办', { action:'new' });
+  if (/^(新建倒计时|添加倒计时)$/.test(q)) add('countdown', '新建目标日倒计时', '倒计时', null, () => openApp('events', { createNew: true }));
+  if (/^(备份|同步|云同步|导出|导入|导入配置|导出配置|gist)$/i.test(q)) add('settings', '配置导入/导出与云端同步', 'JSON · GitHub Gist', null, () => openSyncModal());
   const timer = /^(?:倒计时\s*)?(\d+)\s*(分钟|分|秒|小时)$/.exec(q);
   if (timer) {
     const seconds = Number(timer[1]) * ({分钟:60, 分:60, 秒:1, 小时:3600})[timer[2]];

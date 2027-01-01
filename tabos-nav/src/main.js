@@ -112,6 +112,15 @@ const App = {
       !activeWindow.value && !state.isScreenLocked && !state.editJiggleMode && state.islandMode === 'collapsed');
     const wallpaperScreens = 3;
     const homeScreen = ref(0);
+    // Skip the first pane. The remaining panes and wallpaper screens share one indicator.
+    const homeDots = computed(() => {
+      const { homePanes, activePane } = grid.value;
+      const extraPanes = Math.max(0, homePanes.length - 1);
+      return {
+        count: extraPanes + wallpaperScreens,
+        current: homeScreen.value ? extraPanes + homeScreen.value : homePanes.indexOf(activePane)
+      };
+    });
     const showDots = ref(false);
     let dotsTimer;
     let lastHomeStep = 0;
@@ -140,18 +149,15 @@ const App = {
         return;
       }
       if (!step || !fullHome.value) return;
-      if (!homeScreen.value) {
-        const { homePanes, activePane } = grid.value;
-        const next = homePanes[homePanes.indexOf(activePane) + step];
-        if (next) {
-          state.homePane = next.id;
-          return;
-        }
-        if (step < 0) return;
+      const { homePanes, activePane } = grid.value;
+      const next = !homeScreen.value && homePanes[homePanes.indexOf(activePane) + step];
+      if (next) {
+        state.homePane = next.id;
+      } else {
+        homeScreen.value = Math.max(0, Math.min(wallpaperScreens, homeScreen.value + step));
       }
-      homeScreen.value = Math.max(0, Math.min(wallpaperScreens, homeScreen.value + step));
       clearTimeout(dotsTimer);
-      showDots.value = homeScreen.value > 0;
+      showDots.value = homeDots.value.current > 0;
       if (showDots.value) dotsTimer = setTimeout(() => { showDots.value = false; }, 1400);
     }
 
@@ -413,7 +419,7 @@ const App = {
     return {
       state, wallpaperLayerEl, activeWallpaper, wallpaperStyle, handleSiteIconError, onGlobalClick, onRootContextMenu,
       grid, mobile, covered, startSwipe, moveSwipe, endSwipe, startTouchScroll, endTouchScroll, onWorkspaceClick, onWorkspaceWheel,
-      fullHome, wallpaperScreens, homeScreen, showDots, resetHomeScreens,
+      fullHome, wallpaperScreens, homeScreen, homeDots, showDots, resetHomeScreens,
       wallpaperViewer, openWallpaperViewer
     };
   },
@@ -468,7 +474,7 @@ const App = {
         </template>
       </div>
       <div v-if="fullHome" class="home-screen-dots" :class="{ 'is-visible': showDots }" aria-hidden="true">
-        <i v-for="n in wallpaperScreens" :key="n" :class="{ 'is-current': n === homeScreen }"></i>
+        <i v-for="n in homeDots.count" :key="n" :class="{ 'is-current': n === homeDots.current }"></i>
       </div>
 
       <!-- Floating macOS 26 / 27 Liquid Glass Windows -->

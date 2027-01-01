@@ -401,10 +401,12 @@ try {
       await apps.waitFor();
       await page.waitForTimeout(420);
       assert(await apps.evaluate(el => !el.classList.contains('is-away')));
+      assert.equal(await dots.locator('i').count(), 4);
+      await dots.locator('i.is-current:first-child').waitFor();
       await continueAtBottom(apps);
       for (const [delta, n] of [[0, 1], [120, 2], [120, 3], [-120, 2], [-120, 1]]) {
         if (delta) await page.mouse.wheel(0, delta);
-        await dots.locator('i.is-current:nth-child(' + n + ')').waitFor();
+        await dots.locator('i.is-current:nth-child(' + (n + 1) + ')').waitFor();
         const screen = frame.locator('.home-wallpaper-screen:not([inert])');
         await screen.evaluate(el => Promise.all(el.parentElement.getAnimations().map(a => a.finished)));
         assert.deepEqual(await screen.boundingBox(), { x: 0, y: 0, width, height: 844 });
@@ -413,6 +415,9 @@ try {
       }
       await page.mouse.wheel(0, -120);
       await frame.locator('.top-menubar').waitFor();
+      await dots.locator('i.is-current:first-child').waitFor();
+      await showPanels();
+      await dots.waitFor({ state: 'hidden' });
       assert.equal(await dots.locator('i.is-current').count(), 0);
       await frame.getByRole('button', { name: '返回常用网站' }).click();
       await favorites.first().waitFor();

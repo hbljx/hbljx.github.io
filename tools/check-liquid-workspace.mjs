@@ -25,10 +25,37 @@ try {
       isMobile:mobile,hasTouch:mobile,colorScheme:mobile?'dark':'light'});
     page.setDefaultTimeout(5000);
     const errors=[],outside=[];
-    let dav='',writes=0;
+    let dav='',writes=0,gistStore=null,gistWrites=0;
     page.on('pageerror',e=>{errors.push(e);console.error(e.stack)});
     await page.route('**/*',r=>{
       const url=new URL(r.request().url());
+      if (url.origin==='https://api.github.com') {
+        const auth=r.request().headers()['authorization']||'';
+        if (auth!=='Bearer ghp_TestOnlyToken123456') return r.fulfill({status:401,json:{message:'Bad credentials'}});
+        const method=r.request().method();
+        if (url.pathname==='/user') return r.fulfill({status:200,json:{login:'li-tester'}});
+        if (url.pathname==='/gists' && method==='GET') {
+          const list=gistStore?[{id:gistStore.id,owner:{login:'li-tester'},updated_at:gistStore.updated_at,files:{'Li-Desktop.json':{filename:'Li-Desktop.json'}}}]:[];
+          return r.fulfill({status:200,json:list});
+        }
+        if (url.pathname==='/gists' && method==='POST') {
+          const body=JSON.parse(r.request().postData()||'{}');
+          assert.equal(body.public,false);
+          gistWrites++;
+          gistStore={id:'gist9876543210abcdef',html_url:'https://gist.github.com/li-tester/gist9876543210abcdef',owner:{login:'li-tester'},updated_at:'2027-01-02T00:00:00Z',content:body.files['Li-Desktop.json'].content};
+          return r.fulfill({status:201,json:{...gistStore,files:{'Li-Desktop.json':{filename:'Li-Desktop.json',content:gistStore.content,truncated:false}}}});
+        }
+        if (url.pathname==='/gists/gist9876543210abcdef') {
+          if (method==='PATCH') {
+            const body=JSON.parse(r.request().postData()||'{}');
+            gistWrites++;
+            gistStore.content=body.files['Li-Desktop.json'].content;
+          }
+          if (!gistStore) return r.fulfill({status:404,json:{message:'Not Found'}});
+          return r.fulfill({status:200,json:{...gistStore,files:{'Li-Desktop.json':{filename:'Li-Desktop.json',content:gistStore.content,truncated:false}}}});
+        }
+        return r.fulfill({status:404,json:{message:'Not Found'}});
+      }
       if (url.origin!==site) {outside.push(decodeURIComponent(url.href));return r.abort();}
       if (url.pathname==='/private/Li-Desktop.json'){
         const method=r.request().method();
@@ -71,6 +98,15 @@ try {
         await page.getByRole('tooltip').waitFor();
       }
       await tap('添加书签','.toolbar-actions');
+      for (const itemLabel of ['添加自定义网址','新建待办事项','新建倒计时','更换桌面壁纸','导入/导出与云同步']) {
+        await page.locator('.context-menu').getByRole('button',{name:itemLabel,exact:true}).waitFor();
+      }
+      await tap('新建倒计时','.context-menu');
+      await page.locator('.event-editor').waitFor();
+      await page.locator('.event-editor input[placeholder="输入名称"]').fill('跨设备纪念日');
+      await tap('保存','.event-editor');
+      await page.locator('.event-editor').waitFor({state:'detached'});
+      await tap('添加书签','.toolbar-actions');
       await tap('管理书签','.context-menu');
       const mgr='.li-bookmarks';
       await page.locator(mgr+' input[type=search]').fill('https://linux.do/');
@@ -109,16 +145,97 @@ try {
       assert.ok(!outside.some(url=>url.includes('王老师')));
       await shot('compose');
       await close('mail');
+      // Seed a custom todo and custom HTTPS wallpaper, then verify JSON export/import and GitHub Gist sync.
+      await page.evaluate(async origin=>{
+        const { saveTodo } = await import('./src/store/daily.js');
+        const { state } = await import('./src/store/state.js');
+        await saveTodo({ title:'跨设备待办事项', date:'2027-01-15', time:'10:30', remind:true, advance:15, repeat:'none', category:'工作' });
+        state.settings.customWallpaperUrl = origin + '/assets/wallpapers/scenery-2.webp';
+      }, site);
+      if (!mobile) {
+        await tap('配置导入导出与云同步','.toolbar-actions');
+      } else {
+        await tap('添加书签','.toolbar-actions');
+        await tap('导入/导出与云同步','.context-menu');
+      }
+      const syncModal = page.locator('.li-sync-dialog');
+      await syncModal.waitFor();
+      await shot('sync-modal');
+      const [download] = await Promise.all([
+        page.waitForEvent('download'),
+        tap('导出 JSON','.li-sync-dialog')
+      ]);
+      const exportedPath = resolve(check, 'exported-' + width + '.json');
+      await download.saveAs(exportedPath);
+      await tap('完成','.li-sync-dialog');
+      await syncModal.waitFor({state:'detached'});
+
       await open('settings',{settingsTab:'backup'});
       await page.locator('.li-backup').waitFor();
       await shot('backup');
       const saved=await page.evaluate(async()=>{
         const {backupData}=await import('./src/store/backup.js');
-        return backupData({desktop:true,appearance:true});
+        return backupData({desktop:true,schedule:true,appearance:true});
       });
       assert.ok(!saved.includes('wang@example.com'));
       assert.ok(saved.includes('我的站点'));
+      assert.ok(saved.includes('跨设备待办事项'));
+      assert.ok(saved.includes('跨设备纪念日'));
+      assert.ok(saved.includes('/assets/wallpapers/scenery-2.webp'));
       const b=page.locator('.li-backup');
+
+      // Test GitHub Gist Personal Access Token cloud sync & auto-discovery restore
+      await b.getByLabel('个人访问令牌 (GitHub Token)').fill('ghp_TestOnlyToken123456');
+      await tap('连接 GitHub Gist','.li-backup');
+      await b.getByText(/云端尚无备份/).waitFor();
+      await tap('同步到 Gist','.li-backup');
+      await tap('同步到 Gist','.confirm-dialog');
+      await b.getByText(/已同步到 GitHub 私密 Gist/).waitFor();
+      assert.equal(gistWrites, 1);
+      assert.equal(gistStore.content.includes('ghp_TestOnlyToken123456'), false);
+      assert.ok(gistStore.content.includes('跨设备待办事项'));
+      assert.ok(gistStore.content.includes('跨设备纪念日'));
+
+      // Simulate clearing/changing local data on another device, then auto-discover & pull from Gist
+      await tap('断开连接','.li-backup');
+      await page.evaluate(async()=>{
+        const { state } = await import('./src/store/state.js');
+        const { replaceUserTodos, kvSet } = await import('./src/store/db.js');
+        await replaceUserTodos([]);
+        state.todos.splice(0, state.todos.length);
+        await kvSet('countdownEvents', []);
+        state.countdownEvents = [];
+        state.settings.customWallpaperUrl = '';
+      });
+      await b.getByLabel('Gist ID（可选）').fill('');
+      await b.getByLabel('个人访问令牌 (GitHub Token)').fill('ghp_TestOnlyToken123456');
+      await tap('连接 GitHub Gist','.li-backup');
+      await b.getByText(/已连接 GitHub Gist/).waitFor();
+      await tap('从 Gist 恢复','.li-backup');
+      await tap('恢复','.confirm-dialog');
+      await b.getByText('已恢复。').waitFor();
+      const restoredCheck = await page.evaluate(async()=>{
+        const { state } = await import('./src/store/state.js');
+        return {
+          todos: state.todos.map(t=>t.title),
+          events: (state.countdownEvents||[]).map(e=>e.title),
+          wall: state.settings.customWallpaperUrl
+        };
+      });
+      assert.ok(restoredCheck.todos.includes('跨设备待办事项'));
+      assert.ok(restoredCheck.events.includes('跨设备纪念日'));
+      assert.ok(restoredCheck.wall.endsWith('/assets/wallpapers/scenery-2.webp'));
+
+      // Also verify JSON file import
+      await page.evaluate(async()=>{
+        const { state } = await import('./src/store/state.js');
+        state.todos.splice(0, state.todos.length);
+      });
+      await b.locator('input[type="file"]').setInputFiles(exportedPath);
+      await tap('恢复','.confirm-dialog');
+      await b.getByText('已恢复。').waitFor();
+      assert.ok(await page.evaluate(async()=>(await import('./src/store/state.js')).state.todos.some(t=>t.title==='跨设备待办事项')));
+
       await b.getByLabel('云盘文件夹').fill(site+'/private');
       await b.getByLabel('用户名').fill('test');
       await b.getByLabel('应用密码').fill('demo-only');
