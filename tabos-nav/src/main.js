@@ -108,14 +108,18 @@ const App = {
     const swipeThreshold = 56;
 
     // Only the full desktop gets extra screens. Favorites also has the id "home".
-    const fullHome = computed(() => grid.value?.classic && !grid.value.minimal && !activeWindow.value &&
-      !state.editJiggleMode && state.islandMode === 'collapsed');
+    const fullHome = computed(() => state.currentPageId === 'home' && grid.value?.classic && !grid.value.minimal &&
+      !activeWindow.value && !state.isScreenLocked && !state.editJiggleMode && state.islandMode === 'collapsed');
     const wallpaperScreens = 3;
     const homeScreen = ref(0);
     const showDots = ref(false);
     let dotsTimer;
+    let lastHomeStep = 0;
+    let homeStepTime = -Infinity;
 
     function resetHomeScreens() {
+      if (wheelAxis === 'home') wheelDistance = 0;
+      lastHomeStep = 0;
       clearTimeout(dotsTimer);
       homeScreen.value = 0;
       showDots.value = false;
@@ -152,7 +156,7 @@ const App = {
     function startSwipe(e) {
       ignoreClick = false;
       swipe = null;
-      if (!e.isPrimary || e.button !== 0 || !canSwipe(e)) return;
+      if (!e.isPrimary || e.button !== 0 || !canSwipe(e) || homeScreen.value) return;
       // Leave mouse drags on icons and widgets to the desktop's native drag-and-drop.
       if (e.pointerType === 'mouse' && e.target.closest('.desk-tile, .widget-card')) return;
       swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp };
@@ -168,19 +172,13 @@ const App = {
         if (Math.max(Math.abs(dx), Math.abs(dy)) < 9) return;
         if (Math.abs(dy) > Math.abs(dx) * 1.5) {
           // Native touch scrolling owns the vertical axis until touchend.
-          if (e.pointerType === 'touch') { swipe = null; return; }
+          // A mouse drag must not bypass the bottom of the home grid.
+          if (e.pointerType === 'touch' || grid.value?.classic) { swipe = null; return; }
           swipe.vertical = true;
         } else if (Math.abs(dx) < Math.abs(dy) * 1.5) return;
         if (state.contextMenu.visible) { swipe = null; return; }
         swipe.dragging = true;
       }
-      if (isHomeScroll(swipe.vertical, -dy)) {
-        // A reversed drag may already have previewed the preceding workspace.
-        if (swipe.previewing) grid.value?.resetSwipe();
-        swipe.previewing = false;
-        return;
-      }
-      swipe.previewing = true;
       grid.value?.dragPage(swipe.vertical ? dy : dx, swipe.vertical);
     }
 
@@ -260,23 +258,60 @@ const App = {
       wallpaperViewer.value.showModal();
     }
 
-    function onWorkspaceWheel(e) {
-      if (e.defaultPrevented || e.ctrlKey || e.metaKey || swipe || covered.value || state.isScreenLocked ||
-          state.editJiggleMode || state.activeFolder || state.showOobeGuide || state.contextMenu.visible ||
-          state.settings.desktopMode === 'minimal' || !e.target.closest('.desktop-workspace, .wallpaper-layer, .home-track') ||
-          e.target.closest('.hero-search-container, input, textarea, select, [contenteditable]')) return;
-      const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
-      const vertical = !e.shiftKey && Math.abs(e.deltaY) > Math.abs(dx);
-      // Leave the top edge alone and never page behind an open app.
-      if (vertical && grid.value?.classic && !isHomeScroll(vertical, e.deltaY)) {
+    function onHomeWheel(e, amount) {
+      const page = grid.value.viewport?.querySelector('.classic-page');
+      if (!fullHome.value || !page || grid.value.settling) {
         wheelDistance = 0;
         return;
       }
+      if (!homeScreen.value) {
+        // A wheel over the clock or the margins still belongs to the actual grid.
+        // Inside it, let the browser scroll the innermost scrollable widget first.
+        const inside = page.contains(e.target);
+        if (canScroll(inside ? e.target : page, amount)) {
+          wheelDistance = 0;
+          if (!inside) {
+            e.preventDefault();
+            page.scrollBy(0, amount);
+          }
+          return;
+        }
+        if (amount < 0) { wheelDistance = 0; return; }
+      }
+      e.preventDefault();
+      const step = Math.sign(amount);
+      if (step === lastHomeStep && e.timeStamp - homeStepTime < 380) return;
+      if (wheelAxis !== 'home' || e.timeStamp - wheelTime > 360 || amount * wheelDistance < 0) wheelDistance = 0;
+      wheelTime = e.timeStamp;
+      wheelAxis = 'home';
+      // Require continued downward input at the bottom, even on a one-page grid.
+      // Cap a single large notch. Small trackpad deltas accumulate too.
+      wheelDistance += step * Math.min(Math.abs(amount), 100);
+      if (Math.abs(wheelDistance) < (homeScreen.value ? swipeThreshold : 150)) return;
+      wheelDistance = 0;
+      lastHomeStep = step;
+      homeStepTime = e.timeStamp;
+      releasePage(step, true);
+    }
+
+    function onWorkspaceWheel(e) {
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || swipe || covered.value || state.isScreenLocked ||
+          state.editJiggleMode || state.activeFolder || state.showOobeGuide || state.contextMenu.visible ||
+          state.showControlCenter || state.activeTopMenu || document.querySelector('dialog[open]') ||
+          state.settings.desktopMode === 'minimal' || !e.target.closest('.desktop-workspace, .wallpaper-layer, .home-track') ||
+          e.target.closest('.hero-search-container, input, textarea, select, [contenteditable]')) {
+        if (wheelAxis === 'home') wheelDistance = 0;
+        return;
+      }
+      const dx = e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX;
+      const vertical = !e.shiftKey && Math.abs(e.deltaY) > Math.abs(dx);
       const delta = vertical ? e.deltaY : dx;
       if (!delta) return;
       const axis = vertical ? 'y' : 'x';
       const unit = e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? (vertical ? window.innerHeight : window.innerWidth) : 1;
       const amount = delta * unit;
+      if (vertical && grid.value?.classic) return onHomeWheel(e, amount);
+      if (homeScreen.value) return;
       // A trackpad can keep sending wheel events long after the page has changed.
       if (e.timeStamp - wheelTime > 190 || wheelAxis !== axis || amount * wheelDistance < 0) wheelDistance = 0;
       wheelTime = e.timeStamp;
@@ -374,7 +409,7 @@ const App = {
   template: `
     <div
       class="tabos-root"
-      :class="{ 'on-wallpaper-screen': homeScreen > 0 }"
+      :class="{ 'on-wallpaper-screen': homeScreen > 0, 'is-locked': state.isScreenLocked }"
       @error.capture="handleSiteIconError"
       @click="onGlobalClick"
       @contextmenu="onRootContextMenu"

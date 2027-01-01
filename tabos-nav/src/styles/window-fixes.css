@@ -3,6 +3,17 @@
 .app-window:focus { outline: none; }
 .app-window:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
 .app-window.is-shrinking { pointer-events: none; }
+.win-load-state {
+  margin: auto;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 18px;
+  text-align: center;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+.win-load-state strong { color: var(--text-primary); font-size: 17px; }
 @media (min-width: 761px) {
   .app-window[data-tile] {
     inset: 0 auto 0 0;

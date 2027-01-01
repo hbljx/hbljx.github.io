@@ -183,8 +183,8 @@ try {
       await search.fill('商店');
       await search.press('Enter');
       const store = frame.locator('.app-window[data-app="store"]');
-      await store.waitFor();
       const icons = store.locator('.store-icon img');
+      await icons.first().waitFor();
       assert.equal(await icons.count(), await store.locator('.store-entry').count());
       assert(await icons.count() > 0);
       await icons.evaluateAll(images => Promise.all(images.map(image => image.decode())));
@@ -230,6 +230,10 @@ try {
       assert.equal(widgetColors.length, 3);
       assert.equal(new Set(widgetColors).size, 3, 'Give each countdown period a distinct color');
       const calendar = frame.locator('.widget-calendar');
+      assert(await calendar.evaluate(el => {
+        const day = el.querySelector('.wcal-grid span:last-child');
+        return el.clientHeight >= 200 && day.clientHeight >= 21 && parseFloat(getComputedStyle(day).fontSize) >= 13;
+      }), 'Leave space for six rows of legible dates on the full desktop');
       assert.equal(await calendar.locator('[aria-current="date"]').textContent(), await calendar.locator('.wcal-day').textContent());
       await calendar.getByTitle('新建待办').click();
       await calendar.getByRole('textbox', { name: '待办内容' }).waitFor();
@@ -237,7 +241,7 @@ try {
       await calendar.locator('.wcal-grid').waitFor();
       await frame.locator('.widget-countdown').click();
       const countdownWin = frame.locator('.app-window.is-active[data-app="countdown"]');
-      await countdownWin.waitFor();
+      await countdownWin.locator('.cd-card-title').first().waitFor();
       assert.deepEqual(await countdownWin.locator('.cd-card-title').allTextContents(), countdownTitles);
       assert.deepEqual(await ringColors(countdownWin.locator('.cd-ring-wrap')), widgetColors);
       for (const [name, period, count] of [['本周', 'week', 7], ['本月', 'month'], ['今年', 'year', 12]]) {
@@ -263,7 +267,22 @@ try {
       const clock = frame.locator('dialog[open] time.lock-time');
       assert.match(await clock.getAttribute('datetime'), /^\d{2}:\d{2}:\d{2}$/);
       assert.equal(await clock.locator('.flip-card').count(), 3);
+      assert(await wallpaper.isVisible() && await frame.locator('.desktop-workspace').isHidden());
+      const lockedImage = await wallpaper.getAttribute('style');
+      await page.clock.fastForward(config.wallpaper.intervalMinutes * 60000 + 1000);
+      await frame.locator('.wallpaper-layer').evaluate((el, before) => new Promise(resolve => {
+        if (el.getAttribute('style') !== before) return resolve();
+        const observer = new MutationObserver(() => {
+          if (el.getAttribute('style') === before) return;
+          observer.disconnect();
+          resolve();
+        });
+        observer.observe(el, { attributes: true, attributeFilter: ['style'] });
+      }), lockedImage);
+      const rotatedImage = await wallpaper.getAttribute('style');
+      assert.notEqual(rotatedImage, lockedImage);
       await frame.getByRole('button', { name: '解锁进入' }).click();
+      assert.equal(await wallpaper.getAttribute('style'), rotatedImage);
       await frame.locator('.classic-grid').getByRole('button', { name: '设置', exact: true }).click();
       const settings = frame.locator('.app-window.is-active[data-app="settings"]');
       await settings.locator('.app-sidebar').getByText('践行').waitFor();
@@ -344,6 +363,8 @@ try {
         return true;
       }), 'Keep native scrolling within the desktop grid and at its top edge');
       await page.mouse.move(width / 2, 550);
+      await page.mouse.wheel(0, 120);
+      assert.equal(await dots.locator('i.is-current').count(), 0, 'One notch at the bottom must not hide the desktop');
       for (const [delta, n] of [[120, 1], [120, 2], [120, 3], [-120, 2], [-120, 1]]) {
         await page.mouse.wheel(0, delta);
         await dots.locator('i.is-current:nth-child(' + n + ')').waitFor();

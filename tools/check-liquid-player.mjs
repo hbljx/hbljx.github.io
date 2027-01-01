@@ -38,7 +38,14 @@ async function check(page, width) {
   const player = app.locator('.music-player');
   const library = app.locator('.music-library');
   const title = () => player.locator('.media-title').textContent();
-  const mode = player.getByLabel('播放模式');
+  const mode = button(player, '播放模式');
+  const order = page.getByRole('menu', { name: '播放顺序' });
+  const selectMode = async (name, trigger = mode) => {
+    await trigger.click();
+    await order.getByRole('menuitemradio', { name, exact: true }).click();
+    assert.equal(await trigger.getAttribute('aria-expanded'), 'false');
+    assert.equal(await trigger.getAttribute('aria-description'), name);
+  };
   const playing = () => page.waitForFunction(() => window.playerAudio && !playerAudio.paused && playerAudio.currentTime > 0);
   const finish = () => page.evaluate(() => { playerAudio.currentTime = playerAudio.duration - .2; });
   const menu = page.locator('.context-menu');
@@ -54,13 +61,25 @@ async function check(page, width) {
   await widget.locator('.wm-title').click({button:'right'});
   await button(menu, '暂停').click();
   assert(!await menu.isVisible());
-  await widget.getByLabel('播放模式').selectOption({ label: '单曲循环' });
+  const widgetMode = button(widget, '播放模式');
+  await widgetMode.click();
+  assert.deepEqual(await order.getByRole('menuitemradio').allInnerTexts(),
+    ['顺序播放', '列表循环', '单曲循环', '随机播放', '随机循环', '自动连播']);
+  assert.equal(await order.getByRole('menuitemradio', { checked: true }).innerText(), '顺序播放');
+  await page.keyboard.press('End');
+  assert.equal(await order.locator(':focus').innerText(), '自动连播');
+  await page.keyboard.press('Escape');
+  await order.waitFor({ state: 'hidden' });
+  assert(await widgetMode.evaluate(el => document.activeElement === el));
+  await selectMode('随机循环', widgetMode);
+  await selectMode('自动连播', widgetMode);
+  await selectMode('单曲循环', widgetMode);
   assert(!await app.isVisible());
   await button(widget, '打开音乐播放器').click();
   await library.locator('.music-track').first().waitFor();
   const titles = await library.locator('.media-title').allTextContents();
   assert(titles.length >= 3);
-  assert.equal(await mode.inputValue(), 'one');
+  assert.equal(await mode.getAttribute('aria-description'), '单曲循环');
   await button(player, '播放').click();
   await playing();
   await finish();
@@ -68,7 +87,7 @@ async function check(page, width) {
   assert.equal(await title(), titles[0]);
   await button(player, '下一首').click();
   assert.equal(await title(), titles[1]);
-  await mode.selectOption({ label: '顺序播放' });
+  await selectMode('顺序播放');
   await playing();
   await finish();
   await player.getByText(titles[2], { exact: true }).waitFor();
@@ -77,13 +96,13 @@ async function check(page, width) {
   await finish();
   await button(player, '播放').waitFor();
   assert.equal(await title(), titles.at(-1));
-  await mode.selectOption({ label: '列表循环' });
+  await selectMode('列表循环');
   await button(player, '播放').click();
   await playing();
   await finish();
   await player.getByText(titles[0], { exact: true }).waitFor();
 
-  await mode.selectOption({ label: '随机播放' });
+  await selectMode('随机播放');
   const played = [await title()];
   for (let i = 1; i < titles.length; i++) {
     await button(player, '下一首').click();
@@ -93,7 +112,7 @@ async function check(page, width) {
   await button(player, '上一首').click();
   assert.equal(await title(), played.at(-2));
   await button(player, '暂停').click();
-  await mode.selectOption({ label: '顺序播放' });
+  await selectMode('顺序播放');
   console.log('PASS header, repeat one/all, sequential stop, shuffle and previous', width);
 
   await button(library, '播放全部').click();
@@ -146,7 +165,7 @@ async function check(page, width) {
   await options.getByLabel('均衡器预设').selectOption('人声突出');
   assert.equal(await options.getByLabel('中音', { exact: true }).inputValue(), '4');
   await button(options, '本曲结束').click();
-  await mode.selectOption({ label: '单曲循环' });
+  await selectMode('单曲循环');
   await button(player, '播放').click();
   await playing();
   await finish();
@@ -166,7 +185,7 @@ async function check(page, width) {
   await page.reload();
   await button(widget, '打开音乐播放器').click();
   await library.locator('.music-track').first().waitFor();
-  assert.equal(await mode.inputValue(), 'one');
+  assert.equal(await mode.getAttribute('aria-description'), '单曲循环');
   assert(await button(player, '播放').isVisible());
   await button(app, '我的歌单').click();
   assert.equal(await library.locator('.track-select').count(), 2);

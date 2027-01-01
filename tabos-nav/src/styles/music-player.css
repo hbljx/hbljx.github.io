@@ -7,16 +7,62 @@
   flex: none;
   border-radius: 20px;
 }
-.music-mode select {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  opacity: 0;
-  cursor: pointer;
+.music-mode-panel {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  width: min(188px, 100vw - 16px);
+  max-width: none;
+  max-height: calc(100dvh - 16px);
+  padding: 6px;
+  border-radius: 17px;
+  color: var(--text-primary);
+  font: 500 14px/1.2 var(--font-family-system);
+  overscroll-behavior: contain;
 }
-.music-mode:focus-within { outline: 3px solid var(--focus-ring); }
-.music-mode option { background: Canvas; color: CanvasText; }
+.music-mode-panel::backdrop { background: transparent; }
+.music-mode-panel button {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px 1fr 16px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 11px;
+  font-size: inherit;
+  text-align: start;
+}
+.music-mode-panel button:is(:nth-child(4), :nth-child(6)) { margin-top: 9px; }
+.music-mode-panel button:is(:nth-child(4), :nth-child(6))::before {
+  content: "";
+  position: absolute;
+  inset: -5px 10px auto;
+  height: 1px;
+  background: var(--border-subtle);
+}
+.music-mode-panel [aria-checked="true"] {
+  color: var(--accent-red);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--accent-red) 10%, transparent);
+}
+.music-mode-panel .mode-check { stroke-width: 2.8; }
+.music-mode-panel button:is(:focus-visible, :active) {
+  outline: none;
+  color: white;
+  background: var(--action-blue);
+}
+@media (hover: hover) {
+  .music-mode-panel button:hover { color: white; background: var(--action-blue); }
+}
+@media (pointer: coarse) {
+  .music-mode-panel { width: min(212px, 100vw - 16px); font-size: 16px; }
+  .music-mode-panel button { min-height: 44px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduce-motion="true"]) .music-mode-panel[open] { animation: tabos-window-in .14s ease-out; }
+}
 .widget-music .music-mode {
   background: #ffffff26;
   width: 28px;
@@ -91,15 +137,15 @@
   .music-transport { justify-content: space-between; }
 }
 @container split-window (min-width: 701px) and (max-width: 900px) {
-  .music-actions button span { display: none; }
+  .music-actions button:not(.music-mode) span { display: none; }
   .music-actions button svg { width: 19px; height: 19px; }
 }
 @container split-window (max-width: 700px) {
   .music-app .sidebar-nav-btn span { display: none; }
   .music-app .sidebar-nav-btn small { display: inline; font-size: 11.5px; }
   .music-actions { margin-top: 0; padding-top: 4px; }
-  .music-actions button span { display: none; }
-  .music-actions button { padding: 0; flex: 1; min-height: 40px; }
+  .music-actions button:not(.music-mode) span { display: none; }
+  .music-actions button:not(.music-mode) { padding: 0; flex: 1; min-height: 40px; }
   .music-actions button svg { width: 19px; height: 19px; }
   .music-actions .music-mode { gap: 5px; padding-inline: 9px; }
   .music-queue .music-heading { gap: 5px; }

@@ -455,7 +455,7 @@ html[data-glass-disabled="true"] .widget-countdown {
   --calendar-work-fg: rgba(235, 235, 245, 0.9);
   --calendar-work-bg: rgba(142, 142, 147, 0.28);
   display: grid;
-  grid-template-columns: 35% 1fr;
+  grid-template-columns: 32% minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
 }
 html[data-theme="light"] .widget-calendar {
@@ -472,12 +472,12 @@ html[data-theme="light"] .widget-calendar {
 }
 .wcal-left {
   align-items: flex-start;
-  padding-left: 5.5cqw;
+  padding-left: 5cqw;
   white-space: nowrap;
   line-height: 1.2;
 }
 .wcal-weekday, .wcal-ym {
-  font-size: clamp(13px, min(4.35cqw, 10cqh), 19px);
+  font-size: clamp(14px, min(4.7cqw, 10cqh), 20px);
   font-weight: 600;
   line-height: 1.3;
 }
@@ -504,14 +504,15 @@ html[data-theme="light"] .widget-calendar {
   background: var(--calendar-work-bg);
 }
 .wcal-day {
-  font-size: min(30cqh, 20cqw);
+  font-size: min(30cqh, 18.5cqw);
+  margin-block: 1.5cqh;
   line-height: 1.04;
   letter-spacing: -.05em;
   margin-left: -.04em;
   font-weight: 300;
 }
-.wcal-lunar { font-size: clamp(12px, min(4cqw, 9cqh), 17px); font-weight: 500; }
-.wcal-weeknum { margin-top: 2px; color: var(--text-secondary); font-size: clamp(10px, min(3.12cqw, 7.5cqh), 14px); }
+.wcal-lunar { font-size: clamp(13px, min(4.4cqw, 9cqh), 18px); font-weight: 500; }
+.wcal-weeknum { margin-top: 4px; color: var(--text-secondary); font-size: clamp(11px, min(3.4cqw, 7.5cqh), 14px); }
 .wcal-toggle, .wcal-circle-btn {
   display: inline-flex;
   align-items: center;
@@ -528,13 +529,13 @@ html[data-theme="light"] .widget-calendar {
   margin-top: auto;
 }
 .wcal-toggle:hover, .wcal-circle-btn:hover { background: var(--surface-card-hover); }
-.wcal-month, .wcal-right { padding-inline: 3.5cqw 4.5cqw; }
+.wcal-month, .wcal-right { padding-inline: 2.5cqw 4cqw; }
 .wcal-ym, .wcal-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-.wcal-ym { margin: -2px 0 1cqh 1cqw; }
+.wcal-ym { margin: -2px 0 2cqh 1cqw; }
 .wcal-circle-btn { width: 24px; height: 24px; color: var(--calendar-red); }
 .wcal-grid {
   flex: 1;
@@ -543,12 +544,12 @@ html[data-theme="light"] .widget-calendar {
   grid-template-columns: repeat(7, 1fr);
   grid-auto-rows: minmax(0, 1fr);
   place-items: center;
-  font-size: clamp(11px, min(3.8cqw, 8.5cqh), 16px);
+  font-size: clamp(13px, min(4.45cqw, 8cqh), 18px);
   font-weight: 500;
   line-height: 1;
 }
 /* Seven labels and five weeks fill 42 cells. Leave room for a sixth week. */
-.wcal-grid:has(> :nth-child(43)) { font-size: clamp(10.5px, min(3.8cqw, 7.5cqh), 16px); }
+.wcal-grid:has(> :nth-child(43)) { font-size: clamp(13px, min(4.3cqw, 7cqh), 18px); }
 .wcal-grid > span {
   position: relative;
   display: grid;
@@ -566,15 +567,16 @@ html[data-theme="light"] .widget-calendar {
   color: var(--text-primary);
   font-weight: 600;
 }
+.wcal-grid > span[data-badge] { padding-right: .25em; }
 .wcal-grid > span[data-badge]::after {
   content: attr(data-badge);
   position: absolute;
-  top: -1px;
-  right: 0;
-  font-size: clamp(7px, 1.95cqw, 8.5px);
+  top: 0;
+  right: -1px;
+  font-size: clamp(8px, 2.25cqw, 10px);
   font-weight: 700;
   line-height: 1;
-  padding: 1px 1.5px;
+  padding: 1px;
   border-radius: 3px;
   letter-spacing: 0;
   pointer-events: none;
@@ -588,14 +590,13 @@ html[data-theme="light"] .widget-calendar {
   background: var(--calendar-work-bg);
 }
 .wcal-grid > span[aria-current][data-badge]::after {
-  top: -2px;
-  right: -1px;
+  top: -1px;
   z-index: 1;
   color: var(--action-red);
   background: #ffffff;
   box-shadow: 0 1px 2.5px rgba(0, 0, 0, 0.25);
 }
-.wcal-label { font-size: .83em; font-weight: 600; }
+.wcal-label { font-size: .9em; font-weight: 600; }
 .wcal-grid span[aria-current] {
   color: white;
   font-weight: 700;
@@ -604,7 +605,8 @@ html[data-theme="light"] .widget-calendar {
   content: "";
   position: absolute;
   z-index: -1;
-  width: 1.55em;
+  width: min(1.55em, 96%);
+  max-height: 100%;
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--action-red);
@@ -658,6 +660,10 @@ html[data-theme="light"] .widget-calendar {
 .wcal-todo-item { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 .wcal-todo-item span.done { text-decoration: line-through; opacity: .5; }
 @container (max-width: 282px) {
+  .wcal-left { padding-left: 3.5cqw; }
+  .wcal-weekday { gap: 3px; font-size: 13px; }
+  .wcal-today-tag { padding: 2px 3px; }
+  .wcal-month { padding-inline: 1.5cqw 3cqw; }
   .wcal-toggle { gap: 3px; padding-inline: 6px; }
   .wcal-toolbar { flex-wrap: wrap; }
   .wcal-tabs button { padding-inline: 3px; }

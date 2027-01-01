@@ -297,7 +297,9 @@ export const DesktopGrid = {
         title: item.title,
         draggable: !state.settings.lockDesktop,
         class: {
+          'app-tile': item.kind === 'app',
           'folder-tile': item.kind === 'folder',
+          'calendar-tile': item.widgetType === 'calendar' && item.w >= 3 && item.h >= 2,
           'is-jiggling': state.editJiggleMode,
           'is-dragging': draggingId.value === item.id,
           'is-target': dropTarget.value === item.id && draggingId.value !== item.id
@@ -496,6 +498,7 @@ export const DesktopGrid = {
                   :style="showCards ? null : tileGridStyle(item)"
                   :tabindex="!showCards && item.kind === 'widget' ? 0 : null"
                   :aria-label="!showCards && item.kind === 'widget' ? item.title : null"
+                  @click="!showCards && item.kind === 'app' && handleDesktopItemClick(item)"
                   @keydown.enter.space.self.prevent="handleDesktopItemClick(item)">
                   <button v-if="state.editJiggleMode && item.appId !== 'settings'" class="tile-delete-btn"
                     @click.stop="moveItemToTrash(item)" :aria-label="'移入废纸篓 ' + item.title">−</button>
@@ -515,8 +518,7 @@ export const DesktopGrid = {
                       <FolderWidget v-else-if="item.kind === 'folder'" :item="item" @click="handleDesktopItemClick(item)" />
                       <component v-else :is="item.kind === 'link' ? 'a' : 'button'" class="app-icon-box"
                         v-bind="linkProps(item)" :aria-label="item.title" draggable="false"
-                        :class="{ 'has-backing': state.settings.iconBgEnabled }"
-                        @click="item.kind !== 'link' && handleDesktopItemClick(item)">
+                        :class="{ 'has-backing': state.settings.iconBgEnabled }">
                         <span class="classic-icon" v-html="resolveIconSvg(item)"></span>
                       </component>
                     </div>

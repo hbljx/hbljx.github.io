@@ -58,13 +58,8 @@ export const SystemOverlays = {
       restoreDesktopMode();
       state.editJiggleMode = !state.editJiggleMode;
     }
-    // Show only the wallpaper behind the clock, never a blurred copy of an open window.
-    watch(lockDialog, dialog => {
-      if (!dialog) return;
-      const wallpaper = document.querySelector('.wallpaper-layer');
-      if (wallpaper) dialog.style.setProperty('--lock-wallpaper', getComputedStyle(wallpaper).backgroundImage);
-      dialog.showModal();
-    }, { flush: 'post' });
+    // Keep the live desktop wallpaper running behind the modal, including no-store images.
+    watch(lockDialog, dialog => dialog?.showModal(), { flush: 'post' });
 
     function unlock() {
       lockDialog.value?.close();
@@ -355,7 +350,6 @@ export const SystemOverlays = {
 
     <dialog v-if="state.isScreenLocked" ref="lockDialog" class="lock-screen" :class="{ 'is-ios-lock': state.isMobile }" aria-label="Li+ 导航网页已锁定"
       @cancel.prevent @keydown.stop @contextmenu.stop.prevent @click.stop>
-      <div class="lock-backdrop" aria-hidden="true"></div>
       <div class="lock-clock">
         <div class="lock-date">{{ lockDate }}</div>
         <time class="lock-time" :datetime="lockTime.join(':')" :aria-label="lockTime.join(':')">

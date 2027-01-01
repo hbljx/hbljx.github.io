@@ -1,4 +1,4 @@
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from '../../vendor/vue.esm-browser.prod.js';
+import { nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from '../../vendor/vue.esm-browser.prod.js';
 import {
   state,
   activeWindow,
@@ -43,27 +43,28 @@ const APP_LOADERS = {
 };
 
 const resolvedApps = shallowReactive({});
-const loadingApps = new Map();
+const loadingApps = new Set();
 
 function appLoaderKey(appId) {
   return APP_LOADERS[appId] ? appId : 'browser';
 }
 
-function ensureWindowApp(appId) {
+async function ensureWindowApp(appId) {
   const key = appLoaderKey(appId);
-  if (resolvedApps[key]) return Promise.resolve(resolvedApps[key]);
-  if (loadingApps.has(key)) return loadingApps.get(key);
+  if (resolvedApps[key] || loadingApps.has(key)) return;
   const [loader, exportName] = APP_LOADERS[key];
-  const p = loader().then(mod => {
-    const comp = mod[exportName] || mod.default || mod;
-    resolvedApps[key] = comp;
-    return comp;
-  }).catch(err => {
+  loadingApps.add(key);
+  delete resolvedApps[key];
+  try {
+    const mod = await loader();
+    if (!mod[exportName]) throw new Error('Missing component: ' + exportName);
+    resolvedApps[key] = mod[exportName];
+  } catch (err) {
+    resolvedApps[key] = null;
+    console.warn('未能载入应用', key, err);
+  } finally {
     loadingApps.delete(key);
-    throw err;
-  });
-  loadingApps.set(key, p);
-  return p;
+  }
 }
 
 const resizeEdges = ['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'];
@@ -155,17 +156,15 @@ export const WindowManager = {
     });
     function clearInvoker() { pointerInvoker = null; }
     watch(() => state.settings.reduceMotion, cancelMotion);
-    watch(() => state.windows.map(w => w.appId), appIds => {
-      for (const id of appIds) ensureWindowApp(id);
+    // Show the window immediately. A slow or failed import must never create
+    // an invisible active window that blocks the desktop with no way to close it.
+    watch(() => state.windows.map(w => w.appId), (appIds, previous = []) => {
+      for (const id of appIds) if (!previous.includes(id)) ensureWindowApp(id);
     }, { immediate: true });
-
-    const readyWindows = computed(() =>
-      state.windows.filter(w => !!resolvedApps[appLoaderKey(w.appId)])
-    );
 
     // Track changes before v-show hides a panel. A restore can interrupt a
     // minimization, so reverse the in-flight animation when possible.
-    watch(() => readyWindows.value.map(w => ({
+    watch(() => state.windows.map(w => ({
       id: w.id, appId: w.appId, hidden: w.minimized, shrinking: w.minimizing
     })), (current, previous) => {
       const before = new Map(previous.map(w => [w.id, w]));
@@ -211,7 +210,7 @@ export const WindowManager = {
       }
     });
 
-    watch([activeWindow, () => readyWindows.value.length], ([win], [last]) => {
+    watch(activeWindow, (win, last) => {
       if (zoomId.value !== win?.id) dismissZoom();
       const opener = openers.get(last?.id);
       const panel = win && document.getElementById(win.id);
@@ -325,7 +324,7 @@ export const WindowManager = {
     }
 
     return {
-      state, readyWindows, activeWindow, resolveAppComp: appId => resolvedApps[appLoaderKey(appId)],
+      state, activeWindow, ensureWindowApp, resolveAppComp: appId => resolvedApps[appLoaderKey(appId)],
       focusWindow, closeWindow, minimizeWindow, startGesture, resizeEdges,
       zoomChoices, zoomId, hoverZoom, leaveZoom, showZoom, dismissZoom,
       zoomKeys, arrange, toggleFill, mobile
@@ -334,7 +333,7 @@ export const WindowManager = {
   template: `
     <div class="window-layer" :class="{ 'has-dock': state.settings.showDock }">
       <section
-        v-for="win in readyWindows" :key="win.id" :id="win.id"
+        v-for="win in state.windows" :key="win.id" :id="win.id"
         v-show="!win.minimized"
         class="app-window liquid-glass" tabindex="-1"
         role="region" :aria-label="win.title" :data-app="win.appId"
@@ -383,7 +382,13 @@ export const WindowManager = {
           <h2 class="win-title-text">{{ win.title }}</h2>
         </header>
         <div class="win-content">
-          <component :is="resolveAppComp(win.appId)" />
+          <component v-if="resolveAppComp(win.appId)" :is="resolveAppComp(win.appId)" />
+          <div v-else-if="resolveAppComp(win.appId) === null" class="win-load-state" role="alert">
+            <strong>无法打开{{ win.title }}</strong>
+            <p>请检查网络后重试。如果网站刚刚更新，请刷新页面。</p>
+            <button class="apple-btn" @click="ensureWindowApp(win.appId)">重试</button>
+          </div>
+          <div v-else class="win-load-state" role="status">正在打开{{ win.title }}…</div>
         </div>
         <template v-if="!mobile && !win.maximized">
           <div v-for="edge in resizeEdges" :key="edge" class="win-resize-handle"

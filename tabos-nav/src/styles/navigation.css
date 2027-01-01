@@ -16,7 +16,7 @@ html[data-glass-disabled="true"] .top-menubar {
   transition:transform .38s cubic-bezier(.22,.8,.25,1);
 }
 .home-wallpaper-screen { position:absolute; inset-inline:0; height:100%; }
-.on-wallpaper-screen > :is(.top-menubar,.di-wrapper,.dock-wrapper,.ios-home-indicator) {
+.on-wallpaper-screen > :is(.top-menubar,.di-wrapper,.dock-wrapper,.ios-home-indicator,.toast-stack,.music-mini-bounds,.desktop-lyrics) {
   visibility:hidden;
 }
 .home-screen-dots {
@@ -310,10 +310,19 @@ html[data-theme="light"] .home-widget .widget-notes .wn-header { background:#fff
   .nav-frame:has(.hero-search-container:focus-within) .hero-clock-wrap {display:none;}
 }
 .classic-grid { padding:5px 0 7px; }
-/* Two rows plus their gap, less the caption, equal two columns and their gap. */
+.classic-grid .app-tile { cursor:pointer; }
+/* Keep captions next to the icons when an adjacent widget needs taller rows. */
+.classic-grid .desk-tile:has(> .tile-body > .app-icon-box) { justify-content:center; }
+.classic-grid .tile-body:has(> .app-icon-box) { flex:none; }
+/* Let a month with six weeks grow its own rows, including in saved 4×2 layouts.
+   The other rows keep the square widget proportions and smaller calendar sizes. */
+.classic-grid .calendar-tile {
+  min-height:calc(20px + max(208px, 2 * var(--cell-size) + var(--grid-gap-x) + 52px));
+}
+.home-widget:has(.widget-calendar) { height:clamp(208px, 26vh, 244px); }
 @media (min-width:761px) {
   .classic-grid {
-    grid-auto-rows:calc(var(--cell-size) + (20px + var(--grid-gap-x) - var(--grid-gap-y)) / 2);
+    grid-auto-rows:minmax(calc(var(--cell-size) + (20px + var(--grid-gap-x) - var(--grid-gap-y)) / 2),auto);
   }
   .classic-grid .app-icon-box {
     width:min(calc(var(--cell-size) * .76), 100%);
@@ -520,7 +529,7 @@ html[data-theme="light"] .home-widget .widget-notes .wn-header { background:#fff
   .is-minimal .hero-search-results {max-height:clamp(132px,50dvh - 96px,400px);}
   .nav-frame :is(.classic-page,.wide-page) {padding-inline:16px;}
   .nav-frame .classic-grid.desk-grid {
-    grid-auto-rows:calc(var(--cell-size) + 10px);
+    grid-auto-rows:minmax(calc(var(--cell-size) + 10px),auto);
     padding:2px 0 16px;
   }
   .nav-frame .classic-grid .app-icon-box {

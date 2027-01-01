@@ -115,7 +115,7 @@ export const PhoneApp = {
       if (data.action === 'dial') dial(data.number);
       else if (tabs.some(([id]) => id === data.action)) tab.value = data.action;
     });
-    return { tabs, tab, letters, number, search, qr, qrPath, href, filter, matches, people, ready, remember, recent, record, clear,
+    return { state, tabs, tab, letters, number, search, qr, qrPath, href, filter, matches, people, ready, remember, recent, record, clear,
       persist, dial, contact, display, copy, paste, updateInput, beginHold, cancelHold, press, toggleFavorite, phones, emails,
       dateText: at => new Date(at).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) };
   },
