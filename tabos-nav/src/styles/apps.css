@@ -463,8 +463,7 @@ html[data-glass-disabled="true"] .widget-calendar {
   display: grid;
   grid-template-columns: 36% minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", sans-serif;
-  font-feature-settings: "ss01" 1;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", sans-serif;
 }
 html[data-theme="light"] .widget-calendar {
   --calendar-red: #ff3b30;
@@ -527,7 +526,7 @@ html[data-high-contrast="true"] .widget-calendar {
   background: var(--calendar-work-bg);
 }
 .wcal-day {
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Helvetica Neue", "Segoe UI Variable Display", Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Helvetica Neue", Arial, sans-serif;
   font-size: clamp(34px, min(24.5cqh, 12.6cqw), 46px);
   margin-block: clamp(3px, 1.8cqh, 6px) clamp(2px, 1.2cqh, 4px);
   line-height: 0.96;
