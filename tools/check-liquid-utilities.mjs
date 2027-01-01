@@ -58,7 +58,14 @@ try {
     });
     const reading = temp => page.locator('.weather-temp').getByText(temp + '°', { exact: true }).waitFor();
 
+    const startup = hold();
     await page.goto(site + '/tabos-nav/index.html');
+    const initialWeather = await startup;
+    response = null;
+    assert.equal((await page.locator('.widget-weather .ww-city').textContent()).trim(), '厦门');
+    assert.doesNotMatch(await page.locator('.widget-weather').textContent(), /示例|°/);
+    assert.doesNotMatch(await page.locator('.di-collapsed').textContent(), /示例/);
+    await initialWeather.fulfill({ json: forecast(13) });
     await page.locator('.ww-temp').filter({ hasText: '13°' }).waitFor();
     await page.locator('#liquid-boot').waitFor({ state: 'detached' });
     assert.equal(calls, 1);
@@ -284,8 +291,12 @@ try {
     await setHomePane('apps');
     await checkRatio(folder('5x3'), '7x3');
     await setHomePane('widgets');
+    // The first calendar window must be usable even if new scripts cannot load.
+    const blockApp = route => route.abort();
+    await page.route('**/src/apps/*.js', blockApp);
     await click('.widget-calendar .wcal-day');
     await page.locator('.calendar-app .cal-ym-heading').filter({ hasText: '2026年2月' }).waitFor();
+    await page.unroute('**/src/apps/*.js', blockApp);
     assert.equal(await page.locator('.widget-calendar [data-holiday], .cal-corner-badge, .cal-legend, .cal-holiday-banner').count(), 0);
     assert.deepEqual(await page.locator('.cal-year-switch button').allTextContents(), ['2027']);
     await shot('calendar');
@@ -315,6 +326,30 @@ try {
     assert.deepEqual(await page.locator('.widget-holidays b').allTextContents(), ['5', '40', '97']);
     assert.deepEqual(await page.locator('.widget-events strong').allTextContents(), ['高级面审通知', '线下高级面审']);
     assert.deepEqual(await page.locator('.widget-events b').allTextContents(), ['262', '338']);
+    assert(await page.locator('.widget-calendar .wcal-left').evaluate(el => {
+      const center = node => node.getBoundingClientRect().x + node.getBoundingClientRect().width / 2;
+      return ['.wcal-ym', '.wcal-weekday', '.wcal-day', '.wcal-lunar'].every(selector =>
+        Math.abs(center(el) - center(el.querySelector(selector))) < 1);
+    }), 'Center the full day summary in the calendar column');
+    assert(await page.locator('.classic-grid .tile-caption').evaluateAll(labels =>
+      labels.length && labels.every(label => Number(getComputedStyle(label).fontWeight) >= 700)));
+
+    // A timer takes the first slot, then shares the island with the daily cards.
+    await page.clock.pauseAt(new Date(2026, 11, 27, 12, 1));
+    await page.evaluate(async () => {
+      const { state } = await import('./src/store/state.js');
+      Object.assign(state.timer, { running: true, remainSec: 90 });
+    });
+    const pill = page.locator('.di-collapsed');
+    assert.match(await pill.textContent(), /计时器1:30/);
+    for (const expected of [/晴 \d+°/, /高级面审通知还剩 262 天/, /线下高级面审还剩 338 天/, /12月27日 周日/, /本周倒计时/, /计时器1:00/]) {
+      await page.clock.runFor(5000);
+      assert.match(await pill.textContent(), expected);
+    }
+    await page.clock.resume();
+    await click('.di-collapsed');
+    await button('.di-activity-row', '结束').click();
+    await click('.di-overview [title="收起"]');
     const widgetCovers = () => page.locator('.widget-events .date-widget-row img').evaluateAll(images =>
       Promise.all(images.map(async img => { await img.decode(); return img.currentSrc; })));
     const initialCovers = await widgetCovers();

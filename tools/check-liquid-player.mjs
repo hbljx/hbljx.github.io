@@ -23,7 +23,9 @@ async function check(page, width) {
   if (width > 700) {
     const menu = page.locator('.context-menu');
     for (const selector of ['.top-menubar', '.menubar-app-name', '.hero-clock-time', '.hero-clock-lunar', '.search-engine-toggle']) {
-      await page.locator(selector).first().click({ button: 'right' });
+      // The center of the header is the island's own context-menu target.
+      const position = selector === '.top-menubar' ? { x: 420, y: 14 } : undefined;
+      await page.locator(selector).first().click({ button: 'right', position });
       await button(menu, '打开访达').waitFor();
       assert(await button(menu, '显示与网格…').isVisible());
       await page.keyboard.press('Escape');

@@ -2,6 +2,7 @@ import { watch } from '../../vendor/vue.esm-browser.prod.js';
 import { openTabOSDB, kvGet, kvSet } from './db.js';
 import { loadMusicPlaylist } from '../data/music.js';
 import { setOrder } from './music-queue.js';
+import { catalogTrack, platforms } from '../../../navigation/music-chksz.js';
 
 const key = 'music_v1';
 const filePrefix = 'music_file:';
@@ -35,6 +36,14 @@ export function localTrack(metadata) {
 }
 
 function restoreOnline(item) {
+  const match = /^(netease|qq|kugou):([\w-]{1,64})$/.exec(item?.id);
+  if (match && item.title) {
+    const [, source, id] = match;
+    try {
+      return [catalogTrack(source, { id, name: item.title, singer: item.artist,
+        album: item.album, duration: item.duration }, item.quality || '320k')];
+    } catch { return []; }
+  }
   if (!/^audius:[\w-]{1,64}$/.test(item?.id)) return [];
   const { id, title, artist, duration, pageUrl, artwork } = item;
   return [{
@@ -98,8 +107,9 @@ export async function restoreMusic(m, notify) {
     resume:m.resume, colors:m.colors, edgeSeconds:m.edgeSeconds, skipFailed:m.skipFailed, progress:m.progress,
     fadeSeconds: m.fadeSeconds, eq: m.eq, order: m.order, original: m.original,
     cursor: m.cursor, current: m.order[m.cursor],
-    online: m.tracks.filter(t => t.isOnline).map(({ id, title, artist, duration, pageUrl, artwork }) =>
-      ({ id, title, artist, duration, pageUrl, artwork })),
+    // Signed URLs and provider lyrics stay in memory. Resolve again only on playback.
+    online: m.tracks.filter(t => t.isOnline).map(({ id, title, artist, duration, pageUrl, artwork, source, album, quality }) =>
+      platforms[source] ? { id, title, artist, album, duration, quality } : { id, title, artist, duration, pageUrl, artwork }),
     lyrics: m.tracks.filter(t => t.customLyrics && (!t.isLocal || t.saved))
       .map(({ id, lyrics }) => ({ id, lyrics }))
   });

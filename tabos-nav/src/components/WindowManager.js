@@ -1,4 +1,5 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from '../../vendor/vue.esm-browser.prod.js';
+import { CalendarApp } from '../apps/CalendarApp.js';
 import {
   state,
   activeWindow,
@@ -20,7 +21,6 @@ const APP_LOADERS = {
   wallpaper: [loadSettingsWallpaper, 'WallpaperApp'],
   music: [loadMusicNotes, 'MusicApp'],
   notes: [loadMusicNotes, 'NotesApp'],
-  calendar: [loadCalendarClockWeather, 'CalendarApp'],
   clock: [loadCalendarClockWeather, 'ClockApp'],
   weather: [loadCalendarClockWeather, 'WeatherApp'],
   calculator: [loadMediaGame, 'CalculatorApp'],
@@ -43,11 +43,12 @@ const APP_LOADERS = {
   taskmgr: [loadSocialSystem, 'TaskManagerApp']
 };
 
-const resolvedApps = shallowReactive({});
+// Render the calendar on the first click, even if the desktop has gone offline.
+const resolvedApps = shallowReactive({ calendar: CalendarApp });
 const loadingApps = new Set();
 
 function appLoaderKey(appId) {
-  return APP_LOADERS[appId] ? appId : 'browser';
+  return resolvedApps[appId] || APP_LOADERS[appId] ? appId : 'browser';
 }
 
 async function ensureWindowApp(appId) {

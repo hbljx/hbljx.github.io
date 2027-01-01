@@ -1,5 +1,6 @@
 import { watch } from '../../vendor/vue.esm-browser.prod.js';
 import { indexAt } from '../../../navigation/music-lyrics.js';
+import { resolveTrack } from '../../../navigation/music-chksz.js';
 import { loadLyrics } from '../data/music.js';
 import { advance, editQueue, setOrder, toggleShuffle } from './music-queue.js';
 import { restoreMusic, saveAudioFile, deleteAudioFile, localTrack } from './music-storage.js';
@@ -24,7 +25,7 @@ export function createMusicPlayer(state, notify) {
     return lines?.length ? lines[indexAt(lines, m.currentTime)]?.text || '' : '暂无歌词';
   }
 
-  let audio, fading, fadeTimer, sleepTimer;
+  let audio, fading, fadeTimer, sleepTimer, resolving;
   let generation = 0, blend = 1, lastVolume = 80;
   const skipped = new Set();
   let edgeTimer;
@@ -109,6 +110,12 @@ export function createMusicPlayer(state, notify) {
     clearInterval(edgeTimer);
     m.playing = false;
     generation++;
+    if (track.songId && !blocked) {
+      track.audioUrl = '';
+      m.streamStatus = '播放地址不可用，可重试或前往官网';
+      notify('无法播放', track.title, 'warn');
+      return;
+    }
     skipped.add(track.id);
     const next = m.order.findIndex((id, i) => i > m.cursor && !skipped.has(id));
     if (!blocked && m.skipFailed && next >= 0) {
@@ -157,13 +164,38 @@ export function createMusicPlayer(state, notify) {
     return el;
   }
 
-  function play(automatic = false, crossfade = false) {
+  async function play(automatic = false, crossfade = false) {
     const track = currentTrack();
     if (!track) return notify('暂无可播放歌曲', '请稍后再试，或导入本地歌曲');
     finishFade();
     const request = ++generation;
+    resolving?.abort();
     clearInterval(edgeTimer);
     if (!automatic) skipped.clear();
+    if (track.songId && !track.audioUrl) {
+      // A restored catalog entry has no cached stream. Pause and allow cancellation
+      // during the lookup, including when a media key selects a different song.
+      audio?.pause();
+      crossfade = false;
+      m.playing = true;
+      m.streamStatus = '正在连接…';
+      resolving = new AbortController();
+      try {
+        const fresh = await resolveTrack(track.source, { id: track.songId, name: track.title,
+          singer: track.artist, album: track.album, duration: track.duration }, track.quality, resolving.signal);
+        if (request !== generation) return;
+        Object.assign(track, fresh);
+        loadLyrics(track);
+      } catch (error) {
+        if (request !== generation) return;
+        m.playing = false;
+        m.streamStatus = error.message;
+        notify('无法播放', error.message, 'warn');
+        return;
+      } finally {
+        if (request === generation) resolving = null;
+      }
+    }
     if (crossfade) {
       fading = audio;
       audio = null;
@@ -200,6 +232,8 @@ export function createMusicPlayer(state, notify) {
     const shouldPlay = typeof forceState === 'boolean' ? forceState : !m.playing;
     if (shouldPlay) return play();
     generation++;
+    resolving?.abort();
+    resolving = null;
     clearInterval(edgeTimer);
     remember();
     finishFade();
@@ -218,8 +252,14 @@ export function createMusicPlayer(state, notify) {
     playList(m.tracks, index);
   }
   function playOnlineTrack(track) {
-    if (currentTrack()?.id === track.id) return togglePlayMusic();
-    if (!m.tracks.some(t => t.id === track.id)) m.tracks.push(track);
+    const existing = m.tracks.find(t => t.id === track.id);
+    if (existing && currentTrack()?.id === track.id) {
+      if (existing.audioUrl === track.audioUrl && existing.quality === track.quality) return togglePlayMusic();
+      Object.assign(existing, track);
+      return play();
+    }
+    if (!existing) m.tracks.push(track);
+    else if (track.songId) Object.assign(existing, track);
     // A result plays immediately, followed by the other library songs.
     playList([track, ...m.tracks.filter(t => t.id !== track.id)]);
   }

@@ -16,7 +16,7 @@ export default {
     gallerySize: {scenery: 6, beauty: 4},
     intervalMinutes: 10,
   },
-  // Public Worker origin only. See backend/music/README.md.
-  music: {endpoint:'https://li-music-catalog.adminofo.workers.dev/'},
+  // GitHub Pages uses each listener's browser key. Optional legacy metadata proxy only.
+  music: {endpoint:''},
   badge:true,
 };

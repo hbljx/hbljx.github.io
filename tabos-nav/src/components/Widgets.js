@@ -6,6 +6,8 @@ import { folderDimensions } from './FolderSize.js';
 import { ref, computed } from '../../vendor/vue.esm-browser.prod.js';
 import {
   state,
+  currentWeather as cityData,
+  weatherSummary,
   openApp,
   currentTrack,
   togglePlayMusic,
@@ -153,9 +155,8 @@ export const WeatherSymbol = {
 };
 
 export const WeatherWidget = {
-  components: { WeatherSymbol },
+  components: { WeatherSymbol, MacSymbol },
   setup() {
-    const cityData = computed(() => state.weather.cities[state.weather.currentCity] || state.weather.cities['厦门']);
     const hourly = computed(() => state.weather.forecastMode === 'hourly');
     const night = computed(() => cityData.value.night ?? (state.now.getHours() < 6 || state.now.getHours() >= 18));
     const forecast = computed(() => {
@@ -163,25 +164,30 @@ export const WeatherWidget = {
       return hourly.value ? city.hourly : city.daily;
     });
 
-    return { cityData, hourly, night, forecast, openApp };
+    return { cityData, weatherSummary, hourly, night, forecast, openApp };
   },
   template: `
     <div class="widget-card widget-weather" :class="{ 'is-night': night }"
       @click="openApp('weather')" title="打开并刷新天气">
-      <div class="ww-body">
+      <button v-if="!cityData.forecastAt" class="ww-empty" :aria-label="'打开' + cityData.city + '天气，' + weatherSummary">
+        <span class="ww-city">{{ cityData.city }}</span>
+        <MacSymbol :name="cityData.refreshFailed ? 'refresh' : 'cloud'" :size="28" />
+        <span>{{ cityData.refreshFailed ? '点按重试' : weatherSummary }}</span>
+      </button>
+      <div v-else class="ww-body">
         <div class="ww-current">
           <div>
             <span class="ww-city">
-              {{ cityData.city }}<small v-if="cityData.isExample" class="weather-example">示例</small>
+              {{ cityData.city }}
               <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                 <path d="M14.8 1.2a.8.8 0 0 0-.9-.16L1.4 6.45a.79.79 0 0 0 .2 1.5l5.65.8.8 5.65a.79.79 0 0 0 1.5.2l5.4-12.5a.8.8 0 0 0-.15-.9Z" />
               </svg>
             </span>
-            <div class="ww-temp">{{ cityData.temp }}°<small v-if="cityData.isExample" class="weather-example">示例</small></div>
+            <div class="ww-temp">{{ cityData.temp }}°</div>
           </div>
           <button class="ww-details"
-            :title="(cityData.isExample ? '示例天气' : cityData.updatedAt + ' 更新') + ' · 体感 ' + cityData.feelsLike + '° · ' + cityData.wind"
-            :aria-label="'打开' + cityData.city + (cityData.isExample ? '示例天气，' : '天气，') + cityData.condition + '，最高' + cityData.high + '°，最低' + cityData.low + '°'">
+            :title="cityData.updatedAt + ' 更新 · 体感 ' + cityData.feelsLike + '° · ' + cityData.wind"
+            :aria-label="'打开' + cityData.city + '天气，' + cityData.condition + '，最高' + cityData.high + '°，最低' + cityData.low + '°'">
             <WeatherSymbol class="ww-top-icon" :condition="cityData.condition" :night="night" />
             <span class="ww-range">最高{{ cityData.high }}°&ensp;最低{{ cityData.low }}°</span>
           </button>

@@ -1,9 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { calendarDay, isoDay } from '../tabos-nav/src/data/countdown.js';
-import { dayISO, eventDate, eventStatus } from '../tabos-nav/src/data/event-dates.js';
+import { dayISO, eventDate, eventStatus, upcomingEvents } from '../tabos-nav/src/data/event-dates.js';
 
 const next = (date, repeat, today) => eventDate({ date, repeat }, isoDay(today));
+
+test('upcoming countdowns skip expired items, honor an empty list and retain editor indices', () => {
+  const now = new Date(2027, 0, 1, 10);
+  assert.deepEqual(upcomingEvents([], now), []);
+  const rows = upcomingEvents([
+    { date: '2027-01-01', time: '09:59' },
+    { date: '2027-01-03' },
+    { date: '2026-12-25', repeat: 'weekly' },
+    { date: '2027-01-01', time: '10:30' }
+  ], now);
+  assert.deepEqual(rows.map(row => row.eventIndex), [2, 3, 1]);
+});
 
 test('saved events keep past dates and recurrence starts on the original day', () => {
   const saved = { title: '高级面审通知', date: '2027-09-15' };

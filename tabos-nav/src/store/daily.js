@@ -136,9 +136,7 @@ export async function startDaily() {
   const [saved, contacts] = await Promise.all([kvGet('daily_v1'), storeGetAll('contacts')]);
   if (saved?.daily) Object.assign(daily, saved.daily);
   if (saved?.alarms) state.alarms = saved.alarms;
-  for (const c of daily.cities) state.weather.cities[c.city] = {
-    ...c, isExample:true, condition:'等待更新', temp:'—', high:'—', low:'—', hourly:[], daily:[], wind:'', feelsLike:'—'
-  };
+  for (const c of daily.cities) state.weather.cities[c.city] = { ...c };
   if (state.weather.cities[saved?.city]) state.weather.currentCity = saved.city;
   if (state.weather.currentCity !== '厦门') refreshLiveWeather();
   if (saved?.mode) state.weather.forecastMode = saved.mode;
@@ -167,13 +165,15 @@ export async function startDaily() {
     if (document.hidden) return;
     checkReminders();
     schedule();
-    if (daily.rain && Date.now() - (state.weather.cities[state.weather.currentCity]?.forecastAt || 0) >= 1800000) refreshLiveWeather();
+    const city = state.weather.cities[state.weather.currentCity];
+    if ((daily.rain || city?.forecastAt) && Date.now() - (city?.forecastAt || 0) >= 1800000) refreshLiveWeather();
   }
   watch(() => state.weather.cities[state.weather.currentCity]?.forecastAt, () => {
     const city = state.weather.cities[state.weather.currentCity];
     if (city) warnForRain(city, daily);
   }, { immediate:true });
   document.addEventListener('visibilitychange', wake);
+  watch(() => dateKey(state.now), () => refreshLiveWeather());
   window.addEventListener('pageshow', wake);
   setInterval(wake, 1800000);
   wake();

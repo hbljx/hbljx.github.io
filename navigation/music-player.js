@@ -110,8 +110,12 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   let lastSave = 0;
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   const mobile = matchMedia('(max-width: 790px)');
-  const audio = new Audio();
-  audio.preload = 'none';
+  // A MediaElementAudioSourceNode permanently routes its element through Web Audio.
+  // CDNs without CORS need a separate native output, even after switching tracks.
+  const meteredAudio = new Audio();
+  const nativeAudio = document.createElement('audio');
+  let audio = meteredAudio;
+  meteredAudio.preload = nativeAudio.preload = 'none';
   const root = document.createElement('aside');
   root.className = 'mc-jukebox';
   root.setAttribute('aria-label', '音乐播放器');
@@ -138,7 +142,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   const seekTip = $('.mc-seek-tip');
   const volumeRange = $('.mc-volume-range');
   const sheet = $('.mc-sheet');
-  const meter = createMeter(audio, root);
+  const meter = createMeter(meteredAudio, root);
   const duration = () => loadedTrackSrc === currentTrack().src && Number.isFinite(audio.duration)
     ? audio.duration : currentTrack().duration;
   const position = () => pending ?? (loadedTrackSrc === currentTrack().src ? audio.currentTime : 0);
@@ -372,7 +376,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   async function loadLyricsForCurrentTrack() {
     const track = currentTrack();
     const key = track.lrc;
-    const raw = lyricsCache.get(key) || BUNDLED_LYRICS[key] || '';
+    const raw = track.rawLyrics || lyricsCache.get(key) || BUNDLED_LYRICS[key] || '';
     mountLyrics(parseLrc(raw, track.duration));
     if (lyricsCache.has(key) || !key || location.protocol === 'file:') return;
     try {
@@ -450,7 +454,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     frame = 0;
     if (document.hidden || playback !== 'playing' || stage === 'disc') return;
     if (!scrubbing) syncLyrics(position());
-    if (!reducedMotion.matches) meter.draw(now, stage === 'mini');
+    if (!reducedMotion.matches && audio === meteredAudio) meter.draw(now, stage === 'mini');
     frame = requestAnimationFrame(tick);
   }
 
@@ -568,6 +572,10 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     notice.hidden = !message;
     notice.querySelector('span').textContent = message;
     control('retry').hidden = !retry;
+    const link = notice.querySelector('a');
+    link.hidden = !retry || !currentTrack().pageUrl;
+    if (!link.hidden) link.href = currentTrack().pageUrl;
+    else link.removeAttribute('href');
   }
 
   function markFailure() {
@@ -581,9 +589,16 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     const track = currentTrack();
     if (loadedTrackSrc === track.src && playback !== 'failed') return;
     loadedTrackSrc = track.src;
-    // The spectrum may already have connected this element to Web Audio.
-    // Request CORS before assigning an Audius URL to avoid silent playback.
-    if (track.isOnline) audio.crossOrigin = 'anonymous';
+    const output = track.platform ? nativeAudio : meteredAudio;
+    if (audio !== output) {
+      const previous = audio;
+      audio = output;
+      previous.removeAttribute('src');
+      previous.load();
+      displayVolume();
+      root.dataset.nativeOutput = String(audio === nativeAudio);
+    }
+    if (track.isOnline && audio === meteredAudio) audio.crossOrigin = 'anonymous';
     else audio.removeAttribute('crossorigin');
     audio.src = encodeAudioSrc(track.src);
   }
@@ -596,7 +611,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     if (audio.paused || !playRequested()) setPlayback('loading');
     try {
       const request = audio.play();
-      if (tracks.every(t => t.isOnline || new URL(t.src, location.href).origin === location.origin)) meter.enable();
+      if (audio === meteredAudio && tracks.every(t => t.isOnline || new URL(t.src, location.href).origin === location.origin)) meter.enable();
       await request;
       if (token === playToken) onPlaying();
     } catch (error) {
@@ -758,7 +773,10 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     $('.mc-credit-title').textContent = `${track.title} · ${track.artist}`;
     const source = $('.mc-source');
     source.hidden = !track.pageUrl;
-    if (track.pageUrl) source.href = track.pageUrl;
+    if (track.pageUrl) {
+      source.href = track.pageUrl;
+      source.textContent = `在 ${track.platform || 'Audius'} 打开 ↗`;
+    }
     else source.removeAttribute('href');
     $('.mc-credits').textContent = credits.join('\n');
     $('#mc-type-size').value = size;
@@ -773,7 +791,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   }
 
   function openSheet(kind) {
-    $('#mc-dialog-title').textContent = { timer: '睡眠定时', info: '歌曲详情', tune: '歌词设置', search: '在线找歌 · Audius' }[kind];
+    $('#mc-dialog-title').textContent = { timer: '睡眠定时', info: '歌曲详情', tune: '歌词设置', search: '在线找歌' }[kind];
     for (const section of $$('[data-sheet]')) section.hidden = section.dataset.sheet !== kind;
     fillSheet();
     sheet.showModal();
@@ -794,13 +812,15 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   setupMusicSearch(sheet, formatTime, track => {
     chooseView('all');
     let index = tracks.findIndex(item => item.id === track.id);
-    if (index < 0) {
-      index = tracks.length;
-      tracks.push({ ...track, src: track.audioUrl, lrc: '', disc: DISC_KEYS[index % DISC_KEYS.length] });
+    // A new selection may have refreshed an expired signed link.
+    const refreshed = index >= 0 && tracks[index].src !== track.audioUrl;
+    if (index < 0 || refreshed) {
+      if (index < 0) index = tracks.length;
+      tracks[index] = { ...track, src: track.audioUrl, lrc: '', disc: DISC_KEYS[index % DISC_KEYS.length] };
       shuffleBag.length = 0;
       renderPlaylist();
     }
-    if (index !== currentIndex) selectTrack(index);
+    if (index !== currentIndex || refreshed) selectTrack(index);
     else if (!playRequested()) void playCurrent();
   });
 
@@ -1069,7 +1089,14 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     updateLoop();
   });
 
-  audio.addEventListener('loadedmetadata', () => {
+  function onAudio(event, handler) {
+    for (const output of [meteredAudio, nativeAudio]) {
+      output.addEventListener(event, () => {
+        if (output === audio) handler();
+      });
+    }
+  }
+  onAudio('loadedmetadata', () => {
     if (loadedTrackSrc !== currentTrack().src || !Number.isFinite(audio.duration)) return;
     currentTrack().duration = audio.duration;
     if (pending !== null) {
@@ -1079,21 +1106,21 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     refreshSelection();
     updateProgressUI();
   });
-  audio.addEventListener('timeupdate', () => {
+  onAudio('timeupdate', () => {
     if (!scrubbing) updateProgressUI();
     if (playback === 'playing' && Date.now() - lastSave >= 5000) persist();
     if (timer > 0 && Date.now() >= timer) finishTimer();
   });
   for (const event of ['progress', 'loadedmetadata', 'loadeddata', 'seeking', 'seeked', 'canplay']) {
-    audio.addEventListener(event, updateBuffer);
+    onAudio(event, updateBuffer);
   }
   function onWaiting() {
     if (audio.paused || audio.ended || !playRequested()) return;
     if (playback === 'playing') setPlayback('buffering');
     else updateBuffer();
   }
-  audio.addEventListener('waiting', onWaiting);
-  audio.addEventListener('stalled', () => {
+  onAudio('waiting', onWaiting);
+  onAudio('stalled', () => {
     // The network may stall while the decoder still has enough audio.
     if (audio.readyState < audio.HAVE_FUTURE_DATA) onWaiting();
   });
@@ -1101,19 +1128,19 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
     if (audio.paused || !isWaiting() || audio.readyState < audio.HAVE_FUTURE_DATA) return;
     setPlayback('playing');
   }
-  audio.addEventListener('playing', onPlaying);
-  audio.addEventListener('pause', () => {
+  onAudio('playing', onPlaying);
+  onAudio('pause', () => {
     if (audio.ended || !audio.paused || !playRequested()) return;
     setPlayback('paused');
     persist();
   });
-  audio.addEventListener('error', () => {
+  onAudio('error', () => {
     if (!audio.error) return;
     // A speculative load can fail offline. Retry on the user's first Play.
     if (warming) { warming = false; loadedTrackSrc = ''; return; }
     markFailure();
   });
-  audio.addEventListener('ended', handleEnd);
+  onAudio('ended', handleEnd);
   function handleEnd() {
     follow(true);
     if (timer === -1 || (timer > 0 && Date.now() >= timer)) {
@@ -1164,7 +1191,7 @@ export function mountMusicPlayer(host = document.querySelector('#flat-home') || 
   }
 
   return {
-    element: root, audio, play: playCurrent, pause: pauseCurrent, next: () => stepNext(true),
+    element: root, get audio() { return audio; }, play: playCurrent, pause: pauseCurrent, next: () => stepNext(true),
     prev: () => stepPrev(true), setMode, setStage, setLyricsWing,
   };
 }

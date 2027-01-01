@@ -17,7 +17,7 @@ export async function findCities(name) {
   }));
 }
 export function clothing(city) {
-  if (city.isExample || !Number.isFinite(city.feelsLike)) return '更新实况后提供穿衣建议';
+  if (!Number.isFinite(city.feelsLike)) return '更新实况后提供穿衣建议';
   const t = city.feelsLike;
   const text = t < 0 ? '羽绒服、围巾和手套' : t < 10 ? '厚外套搭配毛衣' : t < 18 ? '长袖和轻便外套'
     : t < 25 ? '薄长袖或衬衫' : '轻薄透气的短袖';

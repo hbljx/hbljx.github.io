@@ -59,7 +59,7 @@ html .mc-jukebox :is(.mc-wing-line,.mc-track-slot,.mc-search-play):focus-visible
   font-weight: 700;
   text-shadow: 1px 2px #112632;
 }
-.mc-jukebox :is(.mc-btn-play,.mc-search-form button,.mc-library-tabs [aria-pressed="true"]) {
+.mc-jukebox :is(.mc-btn-play,.mc-search-form button,.mc-search-platforms [aria-pressed="true"],.mc-library-tabs [aria-pressed="true"]) {
   background: var(--music-fill);
   color: #102c29;
   box-shadow: inset 2px 2px #aaffe0, inset -2px -3px #2c896b;
@@ -76,6 +76,7 @@ html .mc-jukebox :is(.mc-wing-line,.mc-track-slot,.mc-search-play):focus-visible
 }
 .mc-jukebox :is(.mc-timer.armed,[data-mode="single"],[data-mode="shuffle"],.mc-wing-footer [aria-pressed="true"],a) { color: var(--music-accent); }
 .mc-jukebox a:hover { text-decoration: underline; }
+.mc-jukebox[data-native-output="true"] :is(.mc-spectrum,.mc-mini-spectrum) { visibility: hidden; }
 .mc-art { display: block; width: 100%; aspect-ratio: 1; flex: none; }
 .mc-jukebox :is(.mc-jukebox-turntable,.mc-now-disc,.mc-mini-disc) {
   display: grid;
@@ -315,6 +316,9 @@ html .mc-jukebox :is(.mc-wing-line,.mc-track-slot,.mc-search-play):focus-visible
 .mc-track-slot[aria-selected="true"] strong { color: var(--music-accent); }
 .mc-track-slot[aria-selected="true"] .mc-art { box-shadow: inset 0 0 0 2px #76dcb0; background: #448174; }
 .mc-search-play > .mc-icon { width: 36px; height: 36px; padding: 7px; color: var(--music-accent); background: var(--music-rule); box-shadow: var(--music-bevel); }
+.mc-search-results a.mc-search-play { color: var(--music-text); text-decoration: none; }
+.mc-search-results a.mc-search-play:hover { background: var(--music-hover); }
+.mc-search-results a .mc-slot-duration { color: var(--music-accent); }
 
 /* Desktop lyrics alongside the queue, or one panel on small screens. */
 .mc-wing-banner,.mc-wing-footer { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-inline: var(--music-pad); }
@@ -392,8 +396,13 @@ html .mc-jukebox :is(.mc-wing-line,.mc-track-slot,.mc-search-play):focus-visible
 .mc-size-sample { margin-top: 12px; padding: 16px; box-shadow: var(--music-well); font-size: var(--lyric-size); font-weight: 600; color: var(--music-accent); background: var(--music-selected); }
 .mc-sheet-body .mc-timing-note,.mc-sheet-body small,.mc-search-status { color: var(--music-secondary); font-weight: 400; font-size: 13px; line-height: 1.6; }
 .mc-sheet-body .mc-timing-note { margin: 6px 0 0; }
+.mc-search-platforms { display: grid; grid-template-columns: repeat(4,1fr); gap: 4px; margin-bottom: 12px; }
+.mc-sheet-body .mc-search-platforms .mc-btn { min-width: 0; padding: 0; font-size: 13px; }
+.mc-search-key { margin-bottom: 12px; }
+.mc-search-key summary { color: var(--music-accent); cursor: pointer; padding-block: 5px; }
+.mc-search-key form { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 6px; margin-top: 8px; }
 .mc-search-form { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; }
-.mc-search-form input[type="search"] {
+.mc-search-form input[type="search"], .mc-search-key input[type="password"] {
   appearance: none;
   font-size: 16px;
   color: var(--music-text);
@@ -405,7 +414,7 @@ html .mc-jukebox :is(.mc-wing-line,.mc-track-slot,.mc-search-play):focus-visible
   user-select: text;
 }
 .mc-search-form input::-webkit-search-cancel-button { filter: grayscale(1); cursor: pointer; }
-.mc-search-form input::placeholder { color: var(--music-secondary); }
+.mc-search-form input::placeholder, .mc-search-key input::placeholder { color: var(--music-secondary); }
 .mc-search-form .mc-btn { min-width: 72px; }
 .mc-search-status { margin-top: 14px; }
 .mc-search-results:not(:empty) { max-height: min(440px,45vh); margin: 12px -8px -8px; }
@@ -446,7 +455,7 @@ html .mc-jukebox :is(.mc-wing-line,.mc-track-slot,.mc-search-play):focus-visible
   align-items: center;
   gap: 12px;
 }
-.mc-notice button { color: var(--music-accent); flex: none; }
+.mc-notice :is(button,a) { color: var(--music-accent); flex: none; }
 .mc-jukebox[data-h-side="right"] > :is(.mc-notice,.mc-buffer) { left: auto; right: 0; }
 .mc-jukebox[data-v-side="top"] > :is(.mc-notice,.mc-buffer) { bottom: auto; top: calc(100% + 10px); }
 .mc-jukebox[data-stage="panel"] > .mc-notice { bottom: 16px; top: auto; left: 50%; right: auto; transform: translateX(-50%); }
@@ -499,6 +508,7 @@ html .mc-jukebox :is(.mc-wing-line,.mc-track-slot,.mc-search-play):focus-visible
   .mc-transport { gap: 4px; }
 }
 @media (max-width: 355px) {
+  .mc-search-platforms { grid-template-columns: repeat(2,1fr); }
   .mc-jukebox { --music-pad: 12px; }
   .mc-volume-range { width: 46px; }
   .mc-now-playing { gap: 10px; }

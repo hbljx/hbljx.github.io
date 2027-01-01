@@ -146,6 +146,17 @@
   line-height: inherit;
 }
 .widget-weather button:focus-visible { outline-color: white; }
+.ww-empty {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5cqh;
+  font-size: clamp(11px, 4cqw, 15px);
+}
+.ww-empty svg { height: min(32cqh, 42px); width: auto; }
 .ww-current {
   display: flex;
   align-items: center;
@@ -458,8 +469,7 @@ html[data-theme="light"] .widget-calendar {
   padding-block: 12px;
 }
 .wcal-left {
-  align-items: flex-start;
-  padding-left: 16px;
+  align-items: center;
   white-space: nowrap;
   line-height: 1.2;
 }
@@ -495,7 +505,6 @@ html[data-theme="light"] .widget-calendar {
   margin-block: .6cqh;
   line-height: 1.04;
   letter-spacing: -.05em;
-  margin-left: -.04em;
   font-weight: 300;
 }
 .wcal-lunar { font-size: clamp(13px, min(4.4cqw, 8.4cqh), 17px); font-weight: 500; }
@@ -656,7 +665,6 @@ html[data-theme="light"] .widget-calendar {
 }
 @container (max-width: 320px) {
   .wcal-toggle svg { display:none; }
-  .wcal-left { padding-left: 3.5cqw; }
   .wcal-weekday { gap: 3px; font-size: 13px; }
   .wcal-today-tag { padding: 2px 3px; }
   .wcal-month { padding-inline: 1.5cqw 3cqw; }
@@ -666,7 +674,7 @@ html[data-theme="light"] .widget-calendar {
 }
 @container (max-width: 235px) or (max-height: 115px) {
   .wcal-month, .wcal-right, .wcal-shortcuts, .wcal-weeknum, .wcal-ym { display: none; }
-  .wcal-left { grid-column: 1 / -1; padding: 0; justify-content: center; align-items: center; }
+  .wcal-left { grid-column: 1 / -1; padding: 0; justify-content: center; }
   .wcal-day { font-size: min(52cqh, 57cqw); }
   .wcal-lunar { margin-top: 4px; }
 }

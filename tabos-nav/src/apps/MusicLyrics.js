@@ -1,5 +1,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from '../../vendor/vue.esm-browser.prod.js';
 import { indexAt, parseLrc, prepareLyrics } from '../../../navigation/music-lyrics.js';
+import { parseTimedLyrics } from '../../../navigation/music-timed-lyrics.js';
+import { readLyrics } from '../../../navigation/music-chksz.js';
 import { MacSymbol } from '../components/MacSymbol.js';
 import { currentTrack, notify, seekMusic, state } from '../store/state.js';
 
@@ -11,6 +13,35 @@ export const MusicLyrics = {
     const lines = computed(() => track.value?.lyrics || []);
     const active = computed(() => indexAt(lines.value, state.music.currentTime));
     const following = ref(true);
+    const loading = ref(false);
+    let pending;
+    function cancel() {
+      pending?.abort();
+      pending = null;
+      loading.value = false;
+    }
+    watch(track, cancel);
+    onBeforeUnmount(cancel);
+
+    async function syncLyrics() {
+      const song = track.value;
+      if (!song?.songId || loading.value || song.customLyrics) return;
+      const controller = pending = new AbortController();
+      loading.value = true;
+      try {
+        const data = await readLyrics(song.source, song.songId, controller.signal);
+        if (pending !== controller || track.value !== song || song.customLyrics) return;
+        const entries = parseTimedLyrics(data, song.duration);
+        const parsed = prepareLyrics(entries, song.title, song.duration).lines;
+        if (!parsed.length) return notify('暂无同步歌词', '可导入自己的歌词文件。');
+        song.lyrics = parsed;
+        song.syncedLyrics = true;
+      } catch (error) {
+        if (pending === controller) notify('歌词获取失败', error.message, 'warn');
+      } finally {
+        if (pending === controller) cancel();
+      }
+    }
     const list = ref(null);
 
     function centerLine() {
@@ -70,12 +101,14 @@ export const MusicLyrics = {
       return Math.floor(time / 60) + ':' + String(Math.floor(time % 60)).padStart(2, '0');
     }
 
-    return { track, lines, active, list, following, follow, jump, browse, importLyrics, timeLabel };
+    return { track, lines, active, list, following, follow, jump, browse, importLyrics, timeLabel, syncLyrics, loading };
   },
   template: `
     <section class="music-full-lyrics" aria-label="完整歌词">
       <header class="music-heading">
         <h2>歌词</h2>
+        <button v-if="track?.songId && track.source !== 'kugou' && !track.customLyrics && !track.syncedLyrics"
+          class="music-import" :disabled="loading" @click="syncLyrics">{{ loading ? '获取中…' : '获取同步歌词' }}</button>
         <button v-if="!following && lines.length" class="music-import" @click="follow">回到当前</button>
         <button class="music-import" aria-label="导入歌词" title="导入 LRC 或 TXT 歌词"
           :disabled="!track" @click="$refs.picker.click()">

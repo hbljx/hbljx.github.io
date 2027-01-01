@@ -1,4 +1,5 @@
 import { parseLrc, prepareLyrics } from '../../../navigation/music-lyrics.js';
+import { parseTimedLyrics } from '../../../navigation/music-timed-lyrics.js';
 
 const coverPalettes = [
   ['#ff8766', '#da004d'], ['#fbb965', '#e45b47'], ['#66c8ed', '#3572d8'],
@@ -29,6 +30,11 @@ export async function loadMusicPlaylist() {
 }
 
 export async function loadLyrics(track) {
+  if (track?.rawLyrics && !track.lyrics) {
+    const entries = parseTimedLyrics({ lrc: track.rawLyrics }, track.duration);
+    if (entries.length) track.lyrics = prepareLyrics(entries, track.title, track.duration).lines;
+    return;
+  }
   if (!track?.lyricUrl || track.lyrics) return;
   try {
     const response = await fetch(track.lyricUrl);

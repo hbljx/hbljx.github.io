@@ -65,3 +65,11 @@ export function eventStatus(event, now) {
     : (days < 0 ? '已过 ' : '还剩 ') + Math.abs(days) + ' 天';
   return { date, days, label, delta };
 }
+
+// Keep the desktop and the island in the same order, including recurring events.
+export function upcomingEvents(events, now) {
+  return (events ?? defaultEvents)
+    .map((event, eventIndex) => ({ event, eventIndex, status: eventStatus(event, now) }))
+    .filter(({ status }) => status && status.days >= 0 && (status.delta == null || status.delta > -60000))
+    .sort((a, b) => a.status.days - b.status.days || (a.status.delta ?? 0) - (b.status.delta ?? 0));
+}

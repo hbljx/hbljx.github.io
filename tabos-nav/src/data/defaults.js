@@ -298,120 +298,13 @@ export const STORE_CATALOG = [
   { id: 'st-eastmoney', title: '东方财富', category: '财经', desc: '实时行情、基金股票与全球财经资讯', url: 'https://www.eastmoney.com', iconFile: 'site-khknnj.png' }
 ];
 
-export const DEFAULT_WEATHER_CITIES = {
-  '厦门': {
-    city: '厦门',
-    temp: 23,
-    feelsLike: 23,
-    aqi: '24 优',
-    wind: '东风 3级',
-    condition: '多云',
-    low: 15,
-    high: 23,
-    lat: 24.4798,
-    lng: 118.0894,
-    hourly: [
-      { label: '现在', icon: '⛅', temp: 23 },
-      { label: '15:00', icon: '⛅', temp: 23 },
-      { label: '16:00', icon: '⛅', temp: 23 },
-      { label: '17:00', icon: '⛅', temp: 21 },
-      { label: '18:00', icon: '☁️', temp: 20 },
-      { label: '19:00', icon: '☁️', temp: 19 }
-    ],
-    daily: [
-      { label: '今天', icon: '⛅', low: 15, high: 23 },
-      { label: '明天', icon: '☀️', low: 16, high: 24 },
-      { label: '周五', icon: '☀️', low: 15, high: 23 },
-      { label: '周六', icon: '⛅', low: 14, high: 21 },
-      { label: '周日', icon: '🌦️', low: 13, high: 19 },
-      { label: '周一', icon: '☀️', low: 14, high: 22 }
-    ]
-  },
-  '北京': {
-    city: '北京',
-    temp: 6,
-    feelsLike: 3,
-    aqi: '36 优',
-    wind: '西北风 2级',
-    condition: '晴',
-    low: -3,
-    high: 8,
-    lat: 39.9042,
-    lng: 116.4074,
-    hourly: [
-      { label: '现在', icon: '☀️', temp: 6 },
-      { label: '15:00', icon: '☀️', temp: 8 },
-      { label: '16:00', icon: '☀️', temp: 7 },
-      { label: '17:00', icon: '⛅', temp: 4 },
-      { label: '18:00', icon: '🌙', temp: 2 },
-      { label: '19:00', icon: '🌙', temp: 0 }
-    ],
-    daily: [
-      { label: '今天', icon: '☀️', low: -3, high: 8 },
-      { label: '明天', icon: '☀️', low: -2, high: 9 },
-      { label: '周五', icon: '⛅', low: -4, high: 6 },
-      { label: '周六', icon: '⛅', low: -3, high: 7 },
-      { label: '周日', icon: '☀️', low: -1, high: 10 },
-      { label: '周一', icon: '☀️', low: 0, high: 11 }
-    ]
-  },
-  '上海': {
-    city: '上海',
-    temp: 14,
-    feelsLike: 13,
-    aqi: '31 优',
-    wind: '东南风 2级',
-    condition: '多云',
-    low: 8,
-    high: 16,
-    lat: 31.2304,
-    lng: 121.4737,
-    hourly: [
-      { label: '现在', icon: '⛅', temp: 14 },
-      { label: '15:00', icon: '⛅', temp: 16 },
-      { label: '16:00', icon: '⛅', temp: 15 },
-      { label: '17:00', icon: '☁️', temp: 13 },
-      { label: '18:00', icon: '☁️', temp: 12 },
-      { label: '19:00', icon: '🌙', temp: 11 }
-    ],
-    daily: [
-      { label: '今天', icon: '⛅', low: 8, high: 16 },
-      { label: '明天', icon: '🌦️', low: 9, high: 15 },
-      { label: '周五', icon: '☀️', low: 7, high: 16 },
-      { label: '周六', icon: '☀️', low: 8, high: 18 },
-      { label: '周日', icon: '⛅', low: 10, high: 17 },
-      { label: '周一', icon: '☀️', low: 9, high: 18 }
-    ]
-  },
-  '深圳': {
-    city: '深圳',
-    temp: 25,
-    feelsLike: 25,
-    aqi: '20 优',
-    wind: '南风 2级',
-    condition: '晴间多云',
-    low: 18,
-    high: 26,
-    lat: 22.5431,
-    lng: 114.0579,
-    hourly: [
-      { label: '现在', icon: '☀️', temp: 25 },
-      { label: '15:00', icon: '☀️', temp: 26 },
-      { label: '16:00', icon: '⛅', temp: 25 },
-      { label: '17:00', icon: '⛅', temp: 24 },
-      { label: '18:00', icon: '⛅', temp: 22 },
-      { label: '19:00', icon: '🌙', temp: 21 }
-    ],
-    daily: [
-      { label: '今天', icon: '☀️', low: 18, high: 26 },
-      { label: '明天', icon: '☀️', low: 19, high: 27 },
-      { label: '周五', icon: '⛅', low: 18, high: 25 },
-      { label: '周六', icon: '⛅', low: 17, high: 24 },
-      { label: '周日', icon: '☀️', low: 18, high: 26 },
-      { label: '周一', icon: '☀️', low: 19, high: 27 }
-    ]
-  }
-};
+// Start with locations only. Temperatures and forecasts arrive together.
+export const DEFAULT_WEATHER_CITIES = [
+  { city: '厦门', lat: 24.4798, lng: 118.0894 },
+  { city: '北京', lat: 39.9042, lng: 116.4074 },
+  { city: '上海', lat: 31.2304, lng: 121.4737 },
+  { city: '深圳', lat: 22.5431, lng: 114.0579 }
+];
 
 export const DEFAULT_MESSAGES = [
   {

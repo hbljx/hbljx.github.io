@@ -1,7 +1,7 @@
 /**
  * Mac OS Central Reactive Store, Window Manager, Web Audio Engine & Settings Sync
  */
-import { reactive, watch, computed } from '../../vendor/vue.esm-browser.prod.js';
+import { reactive, ref, watch, computed } from '../../vendor/vue.esm-browser.prod.js';
 import { kvGet, kvSet, storeGetAll, storePut, storeDelete, readBootSnapshot } from './db.js';
 import { createMusicPlayer, musicState } from './music-player.js';
 import { loadWallpaper, releaseRetainedWallpaper } from '../data/wallpapers.js';
@@ -169,8 +169,7 @@ export const state = reactive({
   weather: {
     currentCity: '厦门',
     forecastMode: 'hourly',       // 'hourly' | 'daily'
-    cities: Object.fromEntries(Object.entries(DEFAULT_WEATHER_CITIES)
-      .map(([name, sample]) => [name, { ...sample, isExample: true }]))
+    cities: Object.fromEntries(DEFAULT_WEATHER_CITIES.map(city => [city.city, { ...city }]))
   },
 
   /* Persistent App Collections (lazy-populated on app open) */
@@ -742,6 +741,9 @@ export async function ensureAppStoreLoaded(appId) {
 
 let clockInterval = null;
 let desktopSuspended = false;
+// Keep second-level updates local to live activities. The rest of the desktop
+// can continue to depend on state.now at minute resolution.
+export const desktopTick = ref(0);
 
 export function syncClockHandsToDOM(d = new Date()) {
   const root = document.querySelector('.tabos-root');
@@ -760,6 +762,7 @@ function needsSecondReactivity() {
 function onClockTick() {
   const now = new Date();
   const visible = !desktopSuspended && !document.hidden;
+  if (visible && !state.isScreenLocked) desktopTick.value = now.getTime();
   if (visible && document.querySelector('.wc-second')) {
     syncClockHandsToDOM(now);
   }
@@ -1096,6 +1099,13 @@ function sky(code, night = false) {
   return ['雨', '🌦️'];
 }
 
+export const currentWeather = computed(() => state.weather.cities[state.weather.currentCity] || state.weather.cities['厦门']);
+export const weatherSummary = computed(() => {
+  const city = currentWeather.value;
+  if (city.forecastAt) return city.condition + ' ' + city.temp + '°';
+  return city.refreshFailed ? '天气暂不可用' : '正在更新';
+});
+
 export async function refreshLiveWeather() {
   const cur = state.weather.cities[state.weather.currentCity];
   // The desktop, window and startup request share a single refresh per city.
@@ -1128,7 +1138,7 @@ async function updateForecast(cur) {
   const complete = (items, keys, from, count) =>
     Array.from({ length: count }, (_, index) => from + index)
       .every(i => keys.every(key => Number.isFinite(items[key]?.[i])));
-  // Replace the sample atomically. A partial response must never mix with a
+  // Replace the forecast atomically. A partial response must never mix with a
   // previous forecast or display missing readings as zero degrees.
   if (start < 0 || ![current.temperature_2m, current.apparent_temperature, current.weather_code].every(Number.isFinite)
       || !complete(hourly, ['temperature_2m', 'weather_code'], start, 6)
@@ -1150,7 +1160,7 @@ async function updateForecast(cur) {
   const chances = hourly.precipitation_probability?.slice(start, start + 6).filter(Number.isFinite);
   Object.assign(cur, {
     rainChance: chances?.length === 6 ? Math.max(...chances) : null, forecastAt: Date.now(),
-    isExample: false, updatedAt: current.time.slice(5).replace('T', ' '),
+    updatedAt: current.time.slice(5).replace('T', ' '),
     night: current.is_day === 0, condition, temp, feelsLike: Math.round(current.apparent_temperature),
     wind: Number.isFinite(current.wind_speed_10m) ? '风速 ' + Math.round(current.wind_speed_10m) + ' km/h' : '风速未知',
     high: days[0].high, low: days[0].low, daily: days, hourly: hours

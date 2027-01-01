@@ -2,6 +2,9 @@
 import { computed, ref, watch } from '../../vendor/vue.esm-browser.prod.js';
 import {
   state,
+  desktopTick,
+  currentWeather,
+  weatherSummary,
   openApp,
   currentTrack,
   desktopLyricsPosition,
@@ -12,11 +15,90 @@ import {
   notify
 } from '../store/state.js';
 import { PRESET_WALLPAPERS } from '../data/defaults.js';
+import { buildCountdownMetrics } from '../data/countdown.js';
+import { upcomingEvents } from '../data/event-dates.js';
+import { getHolidayInfo } from '../data/holidays.js';
+import { formatLiteLunar } from '../data/lunar-lite.js';
+import { daily } from '../store/daily.js';
+import { asDate, dateKey } from '../store/schedule.js';
 
 import { MacSymbol } from './MacSymbol.js';
 import { MusicArtwork } from './MusicArtwork.js';
 import { LyricsPosition } from './MusicMode.js';
 import { LyricLine } from './LyricLine.js';
+
+const secondsPerItem = 5;
+function formatTimer(seconds) {
+  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+}
+
+function useIslandFeed(hasLyric, timerText) {
+  const active = ref('weather');
+  const periodIndex = ref(0);
+  const minute = computed(() => Math.floor(state.now.getTime() / 60000));
+  const timers = computed(() => daily.timers.filter(t => t.end));
+  const events = computed(() => upcomingEvents(state.countdownEvents, new Date(minute.value * 60000)));
+  const pending = computed(() => state.todos.filter(t => !t.done).length);
+  const today = computed(() => dateKey(state.now));
+  const periods = computed(() => buildCountdownMetrics(asDate(today.value)).items);
+
+  const items = computed(() => {
+    const rows = [];
+    if (state.music.playing) rows.push({ id: 'music', icon: 'music', label: currentTrack()?.title || '正在播放' });
+    if (state.timer.running) rows.push({ id: 'timer', icon: 'clock', label: '计时器' });
+    for (const timer of timers.value) {
+      rows.push({ id: timer.id, icon: 'clock', label: timer.label, timer });
+    }
+
+    rows.push({ id: 'weather', icon: 'cloud', label: currentWeather.value.city, value: weatherSummary.value });
+    for (const { event, eventIndex, status } of events.value) {
+      rows.push({ id: 'event-' + eventIndex, icon: 'flag', label: event.title, value: status.label });
+    }
+    const now = asDate(today.value);
+    const holiday = getHolidayInfo(now.getFullYear(), now.getMonth(), now.getDate());
+    rows.push({
+      id: 'calendar', icon: 'calendar',
+      label: (now.getMonth() + 1) + '月' + now.getDate() + '日 周' + '日一二三四五六'[now.getDay()],
+      value: holiday?.festivalLabel || formatLiteLunar(now).monthDay
+    });
+    if (pending.value) rows.push({ id: 'todos', icon: 'list', label: '待办事项', value: pending.value + ' 项未完成' });
+    const period = periods.value[periodIndex.value];
+    rows.push({ id: 'period', icon: 'clock', label: period.title, value: '还剩 ' + period.days + ' 天' });
+    return rows;
+  });
+  const item = computed(() => items.value.find(row => row.id === active.value) || items.value[0]);
+  const value = computed(() => {
+    const row = item.value;
+    if (row.id === 'timer') return timerText.value;
+    if (row.timer) {
+      const now = Math.max(desktopTick.value, Date.now());
+      return formatTimer(Math.max(0, Math.ceil((row.timer.end - now) / 1000)));
+    }
+    return row.value;
+  });
+  const showLyric = computed(() => item.value.id === 'music' && hasLyric.value);
+  const description = computed(() => showLyric.value ? desktopLyric.value : [item.value.label, value.value].filter(Boolean).join(' '));
+
+  // Switch on a new activity, never on a lyric change or a timer's next second.
+  let elapsed = 0;
+  function show(id) {
+    active.value = id;
+    elapsed = 0;
+  }
+  watch([() => state.music.playing, hasLyric], ([playing]) => { if (playing) show('music'); });
+  watch(() => state.timer.running, running => { if (running) show('timer'); });
+  watch(() => timers.value[0]?.id, id => { if (id) show(id); });
+  watch(desktopTick, () => {
+    if (state.islandMode !== 'collapsed') return;
+    if (++elapsed < secondsPerItem) return;
+    const rows = items.value;
+    const index = rows.indexOf(item.value);
+    // Rotate week, month and year over successive rounds to keep other items frequent.
+    if (item.value.id === 'period') periodIndex.value = (periodIndex.value + 1) % periods.value.length;
+    show(rows[(index + 1) % rows.length].id);
+  });
+  return { item, value, showLyric, description, pending };
+}
 
 export const DynamicIsland = {
   components: { MacSymbol, MusicArtwork, LyricsPosition, LyricLine },
@@ -29,10 +111,7 @@ export const DynamicIsland = {
     // A new timer can be paused before its first tick; its full duration is still valid.
     const timerStarted = ref(state.timer.running);
     watch(() => state.timer.running, running => { if (running) timerStarted.value = true; });
-    const timerText = computed(() => {
-      const remaining = Math.max(0, state.timer.remainSec);
-      return Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0');
-    });
+    const timerText = computed(() => formatTimer(Math.max(0, state.timer.remainSec)));
     let invoker;
     watch(() => state.islandMode, (mode, oldMode) => {
       if (oldMode === 'collapsed') invoker = document.activeElement;
@@ -42,10 +121,6 @@ export const DynamicIsland = {
         invoker.focus({ preventScroll: true });
       }
     }, { flush: 'post' });
-
-    const weatherObj = computed(() => {
-      return state.weather.cities[state.weather.currentCity] || state.weather.cities['厦门'];
-    });
 
     const worldTimes = computed(() => {
       const fmt = timeZone => state.now.toLocaleTimeString('zh-CN', {
@@ -147,7 +222,8 @@ export const DynamicIsland = {
 
     return {
       state,
-      assistantInput, assistantKey, island, hasActivity, timerText, timerStarted, weatherObj,
+      ...useIslandFeed(hasLyric, timerText),
+      assistantInput, assistantKey, island, hasActivity, timerText, timerStarted, currentWeather, weatherSummary,
       worldTimes,
       currentTrack, desktopLyric, hasLyric,
       onIslandLeftClick,
@@ -159,7 +235,7 @@ export const DynamicIsland = {
     };
   },
   template: `
-    <div ref="island" class="di-wrapper" :class="{ 'is-idle': !hasActivity && state.islandMode === 'collapsed', 'is-ios-island': state.isMobile, 'is-active-pill': hasActivity, 'has-lyric': hasLyric }"
+    <div ref="island" class="di-wrapper" :class="{ 'is-ios-island': state.isMobile, 'is-active-pill': hasActivity, 'has-lyric': hasLyric }"
       @click.stop @keydown.esc.stop="!$event.isComposing && (state.islandMode = 'collapsed')">
       <div
         class="di-shell"
@@ -169,22 +245,23 @@ export const DynamicIsland = {
         <template v-if="state.islandMode === 'collapsed'">
           <button
             class="di-collapsed" :aria-expanded="state.islandMode !== 'collapsed'"
-            @click="onIslandLeftClick" :title="hasLyric ? desktopLyric : '灵动岛 · 点击展开系统总览'"
+            @click="onIslandLeftClick" :title="description + ' · 点击展开总览'" :aria-label="'灵动岛，' + description + '，点击展开总览'"
           >
-            <template v-if="hasLyric">
-              <MusicArtwork :track="currentTrack()" />
-              <LyricLine />
-              <span v-if="state.timer.running" class="di-lyric-timer" :aria-label="'计时器 ' + timerText">{{ timerText }}</span>
-              <span v-else class="di-playing-bars" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
-            </template>
-            <template v-else-if="hasActivity">
-              <MacSymbol v-if="state.timer.running" name="clock" :size="15" />
-              <MacSymbol v-else name="music" :size="15" />
-              <span v-if="state.timer.running" class="di-activity-label">计时器 {{ timerText }}</span>
-              <span v-else class="di-activity-label">{{ currentTrack()?.title || '正在播放' }}</span>
-              <span v-if="state.music.playing" class="di-playing-bars"><span></span><span></span><span></span></span>
-            </template>
-            <span v-else class="di-camera-lens" aria-hidden="true"></span>
+            <span class="di-item" :key="item.id" :data-activity="item.id" :data-icon="item.icon">
+              <template v-if="showLyric">
+                <MusicArtwork :track="currentTrack()" />
+                <LyricLine />
+              </template>
+              <template v-else>
+                <MacSymbol :name="item.icon" :size="15" />
+                <span class="di-activity-label"><span>{{ item.label }}</span></span>
+                <span v-if="value" class="di-value">{{ value }}</span>
+              </template>
+              <template v-if="item.id === 'music'">
+                <span v-if="state.timer.running" class="di-lyric-timer" :aria-label="'计时器 ' + timerText">{{ timerText }}</span>
+                <span v-else class="di-playing-bars" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+              </template>
+            </span>
           </button>
         </template>
 
@@ -210,7 +287,7 @@ export const DynamicIsland = {
               <div class="di-ov-sub">{{ state.notes.find(n => !n.locked && !n.deletedAt)?.title || '暂无备忘录' }}</div>
             </button>
             <button class="di-ov-card" @click="openApp('calendar'); state.islandMode='collapsed'">
-              <div class="di-ov-title"><span><MacSymbol name="calendar" />日历</span><span>待办 {{ state.todos.filter(t=>!t.done).length }}</span></div>
+              <div class="di-ov-title"><span><MacSymbol name="calendar" />日历</span><span>待办 {{ pending }}</span></div>
               <div class="di-ov-sub">{{ state.now.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }) }}</div>
             </button>
             <button class="di-ov-card" @click="state.islandMode='assistant'">
@@ -218,8 +295,8 @@ export const DynamicIsland = {
               <div class="di-ov-sub">打开应用、播放音乐、计时</div>
             </button>
             <button class="di-ov-card" @click="openApp('weather'); state.islandMode='collapsed'">
-              <div class="di-ov-title"><span><MacSymbol name="cloud" />{{ state.weather.currentCity }}</span><span>{{ weatherObj.condition }} {{ weatherObj.temp }}°</span></div>
-              <div class="di-ov-sub">{{ weatherObj.isExample ? '示例天气' : weatherObj.wind }}</div>
+              <div class="di-ov-title"><span><MacSymbol name="cloud" />{{ currentWeather.city }}</span><span>{{ weatherSummary }}</span></div>
+              <div class="di-ov-sub">{{ currentWeather.wind || '查看天气' }}</div>
             </button>
             <button class="di-ov-card" @click="openApp('clock'); state.islandMode='collapsed'">
               <div class="di-ov-title"><span><MacSymbol name="clock" />世界时钟</span><span>{{ worldTimes.bj }}</span></div>

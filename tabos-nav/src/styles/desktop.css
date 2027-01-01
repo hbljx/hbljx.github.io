@@ -308,32 +308,53 @@
 
 .di-collapsed {
   position: relative;
-  width: 118px;
-  height: 26px;
-  padding: 0 10px;
+  width: clamp(184px, 100vw - 766px, 218px);
+  height: 28px;
+  padding: 0 14px;
+  border-radius: inherit;
+  overflow: hidden;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
+  color: white;
+  font: 600 13px/1.4 var(--font-family-system);
   cursor: pointer;
   z-index: 2;
 }
 
-.di-wrapper.is-active-pill .di-collapsed {
-  width: auto;
-  min-width: 196px;
-  max-width: 280px;
-  height: 28px;
-  padding: 0 12px;
-  justify-content: space-between;
+.di-item {
+  --activity-color: #81d5ff;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
-
-.di-camera-lens {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #3b82f6 0%, #1e1b4b 48%, #07090f 78%);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+.di-item[data-icon="flag"], .di-item[data-icon="clock"] { --activity-color: #ffba55; }
+.di-item[data-icon="calendar"], .di-item[data-icon="music"] { --activity-color: #ff7888; }
+.di-item[data-icon="list"] { --activity-color: #68e6a1; }
+.di-item > svg, .di-value { color: var(--activity-color); }
+.di-item > :not(.di-activity-label, .lyric-strip) { flex: none; }
+.di-activity-label {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  container-type: inline-size;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduce-motion="true"]) .di-item { animation: di-rise .35s cubic-bezier(.2,.7,.2,1); }
+  html:not([data-reduce-motion="true"]) .di-activity-label > span {
+    display: block;
+    width: max-content;
+    animation: di-pan 3.4s linear .9s both;
+  }
+}
+@keyframes di-rise { from { transform: translateY(125%); opacity: .2; } }
+@keyframes di-pan { to { transform: translateX(min(0px, 100cqw - 100%)); } }
+@media (max-width: 900px) {
+  .di-collapsed { width: 218px; }
 }
 
 .di-playing-bars {
@@ -798,7 +819,6 @@ html[data-theme="light"] .directory-sections { --directory-accent: #0068cf; }
   padding: 0;
   margin-top: 8px;
   font-size: 12.5px;
-  font-weight: 400;
   line-height: 1.3;
   color: var(--text-primary);
   white-space: normal;
@@ -967,7 +987,7 @@ html[data-theme="light"] .directory-sections { --directory-accent: #0068cf; }
   max-width: 100%;
   padding: 0 1px;
   font-size: var(--desk-label-font-size);
-  font-weight: 500;
+  font-weight: 700;
   color: #ffffff;
   text-align: center;
   white-space: nowrap;

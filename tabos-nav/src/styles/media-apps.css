@@ -194,6 +194,14 @@ html[data-theme="light"] .music-app {
 .catalog-form input::-webkit-search-cancel-button { filter: grayscale(1); cursor: pointer; }
 .catalog-form select { padding-inline: 8px; }
 .catalog-form .apple-btn { padding-inline: 22px; }
+.catalog-key { margin-bottom: 16px; font-size: 13px; }
+.catalog-key summary { color: var(--music-tint); cursor: pointer; width: fit-content; padding-block: 5px; }
+.catalog-key p { margin: 4px 0 10px; line-height: 1.6; color: var(--text-secondary); }
+.catalog-key .apple-input { min-width: 0; flex: 1; padding-inline: 12px; }
+.catalog-key .apple-btn { padding-inline: 12px; }
+.catalog-row .track-select { min-width: 0; flex: 1; text-align: left; }
+.catalog-row .icon-btn { color: var(--music-tint); }
+.catalog-more { display: block; margin: 14px auto; }
 .music-catalog option { background: var(--surface-window-solid); color: var(--text-primary); }
 .catalog-status, .catalog-meta { font-size: 13px; color: var(--text-muted); line-height: 1.6; }
 .catalog-status { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
@@ -286,7 +294,7 @@ html[data-theme="light"] .music-app {
   .music-app h2 { font-size: 20px; }
   .catalog-heading { gap: 12px; margin-bottom: 14px; }
   .catalog-heading .pill-tabs { width: 100%; }
-  .catalog-heading .pill-tabs button { flex: 1; font-size: 14px; padding-inline: 4px; }
+  .catalog-heading .pill-tabs button { flex: auto; font-size: 13px; padding-inline: 4px; white-space: nowrap; }
   .catalog-form { gap: 8px; }
   .catalog-form .apple-btn { padding-inline: 15px; }
   .catalog-form select { padding-inline: 4px; }
@@ -294,6 +302,8 @@ html[data-theme="light"] .music-app {
   .music-track.setting-row { gap: 9px; }
 }
 @container split-window (max-width: 380px) {
+  .catalog-heading .pill-tabs { display: grid; grid-template-columns: 1fr 1fr; }
+  .catalog-key .apple-btn { padding-inline: 9px; }
   .catalog-form { flex-wrap: wrap; }
   .catalog-form select ~ .apple-btn { flex-basis: 100%; }
   .catalog-suggestions button { padding-inline: 13px; }

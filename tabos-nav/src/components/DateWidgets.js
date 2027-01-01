@@ -2,7 +2,7 @@ import { computed, ref } from '../../vendor/vue.esm-browser.prod.js';
 import { state, openApp } from '../store/state.js';
 import { getAvailableHolidayYears, getYearHolidays } from '../data/holidays.js';
 import { calendarDay, isoDay, buildCountdownMetrics } from '../data/countdown.js';
-import { defaultEvents, eventCoverIndex, eventCovers, eventStatus } from '../data/event-dates.js';
+import { defaultEvents, eventCoverIndex, eventCovers, eventStatus, upcomingEvents } from '../data/event-dates.js';
 
 const today = computed(() => calendarDay(state.now));
 
@@ -26,10 +26,7 @@ export const UpcomingWidget = {
         }));
       }
       if (tab.value === '倒计时') {
-        return (state.countdownEvents ?? defaultEvents)
-          .map((event, eventIndex) => ({ event, eventIndex, status: eventStatus(event, state.now) }))
-          .filter(({status}) => status && status.days >= 0 && (status.delta == null || status.delta > -60000))
-          .sort((a,b) => a.status.days - b.status.days || (a.status.delta ?? 0) - (b.status.delta ?? 0))
+        return upcomingEvents(state.countdownEvents, state.now)
           .slice(0,3)
           .map(({event,eventIndex,status}) => ({
             title: event.title, detail: status.date.replaceAll('-', '/'), value: status.label,

@@ -181,6 +181,7 @@ export function playerMarkup() {
     </div>
     <div class="mc-notice" role="status" hidden>
       <span></span><button type="button" class="mc-btn" data-action="retry">重试</button>
+      <a target="_blank" rel="noopener noreferrer" hidden>官网 ↗</a>
       <button type="button" data-action="dismiss">关闭</button>
     </div>
     <dialog class="mc-sheet" aria-labelledby="mc-dialog-title">
@@ -190,6 +191,16 @@ export function playerMarkup() {
       </header>
       <div class="mc-sheet-body">
         <section data-sheet="search" hidden>
+          <div class="mc-search-platforms" role="group" aria-label="音乐平台"></div>
+          <details class="mc-search-key" hidden>
+            <summary>设置 ChKSz 密钥</summary>
+            <small>使用你自己的 API Key，仅保存在此浏览器。查询时会发送给 ChKSz。</small>
+            <form autocomplete="off">
+              <input type="password" aria-label="ChKSz API Key" autocomplete="off" spellcheck="false" placeholder="个人 API Key" required>
+              <button type="submit" class="mc-btn">保存</button>
+              <button type="button" class="mc-btn">清除</button>
+            </form>
+          </details>
           <form class="mc-search-form" role="search">
             <input type="search" aria-label="歌曲名或歌手" placeholder="歌曲名或歌手" autocomplete="off" spellcheck="false" maxlength="100" enterkeyhint="search">
             <button type="submit" class="mc-btn" disabled>搜索</button>
@@ -207,7 +218,7 @@ export function playerMarkup() {
         </section>
         <section data-sheet="info" hidden>
           <strong class="mc-credit-title"></strong>
-          <a class="mc-source" target="_blank" rel="noopener noreferrer" hidden>在 Audius 打开 ↗</a>
+          <a class="mc-source" target="_blank" rel="noopener noreferrer" hidden></a>
           <div class="mc-credits"></div>
           <p>键盘快捷键</p>
           <dl>

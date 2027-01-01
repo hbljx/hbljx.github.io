@@ -77,7 +77,8 @@ html[data-theme="light"] .dock-tooltip { background: #fafafaea; color: var(--tex
   background: color-mix(in srgb, var(--surface-window-solid) 52%, transparent);
 }
 html[data-theme="light"] .settings-layout .glass-panel-card { background: #ffffffa8; }
-.weather-source, .weather-example {
+.weather-source {
+  margin-left: 8px;
   display: inline-block;
   color: white;
   background: #00182d57;
@@ -88,11 +89,6 @@ html[data-theme="light"] .settings-layout .glass-panel-card { background: #fffff
   line-height: 1.1;
   letter-spacing: 0;
   vertical-align: middle;
-}
-.weather-source { margin-left: 8px; }
-.ww-temp .weather-example { display: none; }
-@container weather (max-width: 120px) and (max-height: 115px) {
-  .ww-temp .weather-example { display: block; font-size: 10px; padding: 1px 3px; }
 }
 
 .settings-layout .setting-row small {

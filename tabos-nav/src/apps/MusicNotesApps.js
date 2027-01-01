@@ -138,8 +138,9 @@ export const MusicApp = {
           </button>
           <div v-if="tr?.isOnline" class="music-lyric" role="status">
             <span v-if="state.music.streamStatus">{{ state.music.streamStatus }}</span>
-            <a v-if="tr.pageUrl" :href="tr.pageUrl" target="_blank" rel="noopener noreferrer">在 Audius 打开 ↗</a>
-            <span v-else>Audius</span>
+            <span v-else-if="tr.lyrics?.length">{{ currentLyricLine() }}</span>
+            <a v-if="tr.pageUrl" :href="tr.pageUrl" target="_blank" rel="noopener noreferrer">在 {{ tr.platform || 'Audius' }} 打开 ↗</a>
+            <span v-else>{{ tr.platform || 'Audius' }}</span>
           </div>
           <div v-else class="music-lyric">{{ currentLyricLine() }}</div>
           <div class="music-controls">
