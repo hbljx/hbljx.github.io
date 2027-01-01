@@ -7,9 +7,14 @@ import { showHome } from './HeroClockSearch.js';
 import { MacSymbol } from './MacSymbol.js';
 
 const pinned = [
-  ['home', 'Li+ 导航'], ['browser', '浏览器'], ['mail', '邮箱'],
-  ['files', '文件'], ['ai', 'AI 助手'], ['settings', '设置']
+  ['home', 'Li+ 导航'], ['settings', '设置']
 ].map(([appId, title]) => ({ appId, title, iconHtml: appId === 'home' ? '' : resolveIconSvg({ iconKey: appId }) }));
+const pinnedLinks = [
+  { id: 'm-linuxdo', title: 'LinuxDo', kind: 'link', url: 'https://linux.do', iconKey: 'miscLinuxDo' },
+  { id: 'm-v2ex', title: 'V2EX', kind: 'link', url: 'https://www.v2ex.com/', iconKey: 'miscV2ex' },
+  { id: 'm-tophub', title: '今日热榜', kind: 'link', url: 'https://tophub.today/', iconKey: 'miscTopHub' },
+  { id: 'm-448', title: '448刷步数', kind: 'link', url: 'https://bs.yanwan.store/run4/', iconKey: 'misc448' }
+].map(site => ({ ...site, iconHtml: resolveIconSvg(site) }));
 const pinnedIds = new Set(pinned.map(item => item.appId));
 const dragType = 'application/x-tabos-item';
 
@@ -56,7 +61,7 @@ export const BottomDock = {
         iconHtml: resolveIconSvg({ iconKey: APP_META[win.appId]?.iconKey || 'browser' })
       })));
     const compact = computed(() =>
-      viewportWidth.value < (pinned.length + bookmarks.value.length + rightItems.value.length + 1) * 70 + 112
+      viewportWidth.value < (pinned.length + pinnedLinks.length + bookmarks.value.length + rightItems.value.length + 1) * 70 + 112
     );
     const trashIconHtml = computed(() =>
       resolveIconSvg({ iconKey: state.trash.length ? 'trashFull' : 'trashEmpty' })
@@ -242,7 +247,7 @@ export const BottomDock = {
     });
 
     return {
-      state, dockRef, compact, pinned, rightItems, trashIconHtml, bookmarks, resolveIconSvg,
+      state, dockRef, compact, pinned, pinnedLinks, rightItems, trashIconHtml, bookmarks, resolveIconSvg,
       isRunning, clickDockApp, openTrash, onDockMove, resetDock, dockKeys,
       onDragOver, dropItem, dropping, openBookmarkMenu, menuId, menuLeft, menu, selectedSite, menuKeys, unpin, selectedApp, commands, editBookmark
     };
@@ -266,6 +271,14 @@ export const BottomDock = {
             <span v-if="isRunning(item.appId)" class="dock-running-dot"></span>
           </button>
           <template v-if="index === 0">
+            <a v-for="site in pinnedLinks" :key="site.id"
+              class="dock-item dock-bookmark" :data-bookmark-id="site.id"
+              :href="site.url" target="_blank" rel="noopener noreferrer" draggable="false"
+              :aria-label="site.title + '，在新标签页打开'"
+              :title="compact ? site.title : null">
+              <span class="dock-tooltip">{{ site.title }}</span>
+              <span class="dock-icon-inner" aria-hidden="true" v-html="site.iconHtml"></span>
+            </a>
             <a v-for="site in bookmarks" :key="site.id"
               class="dock-item dock-bookmark" :data-bookmark-id="site.id"
               :href="site.url" target="_blank" rel="noopener noreferrer" draggable="false"

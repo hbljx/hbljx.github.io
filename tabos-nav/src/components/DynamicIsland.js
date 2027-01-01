@@ -167,12 +167,9 @@ export const DynamicIsland = {
         @contextmenu="onIslandRightClick"
       >
         <template v-if="state.islandMode === 'collapsed'">
-          <svg v-if="!state.isMobile && !hasLyric" class="di-desk-shape" width="236.16" height="36" viewBox="-1 -2 236.16 36" aria-hidden="true">
-            <path d="M -1 -2 L -1 0 L 0 0 C 10.54 0 19.08 8.54 19.08 19.08 L 19.08 21.08 C 19.08 28.22 24.86 34 32 34 L 202.16 34 C 209.3 34 215.08 28.22 215.08 21.08 L 215.08 19.08 C 215.08 8.54 223.62 0 234.16 0 L 235.16 0 L 235.16 -2 Z" fill="#000"/>
-          </svg>
           <button
             class="di-collapsed" :aria-expanded="state.islandMode !== 'collapsed'"
-            @click="onIslandLeftClick" :title="hasLyric ? desktopLyric : state.isMobile ? '灵动岛 · 点击展开系统总览' : '显示活动详情'"
+            @click="onIslandLeftClick" :title="hasLyric ? desktopLyric : '灵动岛 · 点击展开系统总览'"
           >
             <template v-if="hasLyric">
               <MusicArtwork :track="currentTrack()" />
@@ -187,7 +184,7 @@ export const DynamicIsland = {
               <span v-else class="di-activity-label">{{ currentTrack()?.title || '正在播放' }}</span>
               <span v-if="state.music.playing" class="di-playing-bars"><span></span><span></span><span></span></span>
             </template>
-            <span v-else-if="state.isMobile" class="di-camera-lens" aria-hidden="true"></span>
+            <span v-else class="di-camera-lens" aria-hidden="true"></span>
           </button>
         </template>
 

@@ -236,27 +236,13 @@ export const DEFAULT_PAGES = [
       { id: 'w-music', title: '音乐', kind: 'widget', widgetType: 'music', appId: 'music', w: 4, h: 2, iconKey: 'music' },
       { id: 'w-weather', title: '天气', kind: 'widget', widgetType: 'weather', appId: 'weather', w: 4, h: 2, iconKey: 'weather' },
       { id: 'w-clock', title: '时钟', kind: 'widget', widgetType: 'clock', appId: 'clock', w: 2, h: 2, iconKey: 'clock' },
-      { id: 'w-notes', title: '备忘录', kind: 'widget', widgetType: 'notes', appId: 'notes', w: 2, h: 2, iconKey: 'notes' },
       { id: 'w-holidays', title: '下一个假期', kind: 'widget', widgetType: 'holidays', appId: 'calendar', w: 2, h: 2, iconKey: 'calendar', keywords: ['节假日', '放假'] },
       { id: 'w-events', title: '倒计时', kind: 'widget', widgetType: 'events', appId: 'events', w: 2, h: 2, iconKey: 'countdown', keywords: ['纪念日', '面审'] },
       { id: 'a-settings', title: '设置', kind: 'app', appId: 'settings', w: 1, h: 1, iconKey: 'settings' },
       { id: 'a-recorder', title: '录音机', kind: 'app', appId: 'recorder', w: 1, h: 1, iconKey: 'recorder' },
       { id: 'a-browser', title: '浏览器', kind: 'app', appId: 'browser', w: 1, h: 1, iconKey: 'browser' },
-
-      {
-        id: 'f-misc',
-        title: '软件资讯',
-        kind: 'folder',
-        folderStyle: '2x1',
-        w: 2,
-        h: 1,
-        children: [
-          { id: 'm-linuxdo', title: 'LinuxDo', kind: 'link', url: 'https://linux.do', iconKey: 'miscLinuxDo' },
-          { id: 'm-v2ex', title: 'V2EX', kind: 'link', url: 'https://www.v2ex.com/', iconKey: 'miscV2ex' },
-          { id: 'm-tophub', title: '今日热榜', kind: 'link', url: 'https://tophub.today/', iconKey: 'miscTopHub' },
-          { id: 'm-448', title: '448刷步数', kind: 'link', url: 'https://bs.yanwan.store/run4/', iconKey: 'misc448' }
-        ]
-      },
+      { id: 'a-notes', title: '备忘录', kind: 'app', appId: 'notes', w: 1, h: 1, iconKey: 'notes' },
+      { id: 'a-calculator', title: '计算器', kind: 'app', appId: 'calculator', w: 1, h: 1, iconKey: 'calculator' },
       {
         id: 'w-countdown',
         title: '时间倒计时',
@@ -280,7 +266,6 @@ export const DEFAULT_PAGES = [
       { id: 'a-camera', title: '相机', kind: 'app', appId: 'camera', w: 1, h: 1, iconKey: 'camera' },
       { id: 'a-store', title: '商店', kind: 'app', appId: 'store', w: 1, h: 1, iconKey: 'store' },
       { id: 'a-files', title: '文件', kind: 'app', appId: 'files', w: 1, h: 1, iconKey: 'files' },
-      { id: 'w-calculator', title: '计算器', kind: 'widget', widgetType: 'calculator', appId: 'calculator', w: 2, h: 1, iconKey: 'calculator' },
       { id: 'a-messages', title: '信息', kind: 'app', appId: 'messages', w: 1, h: 1, iconKey: 'messages' },
       { id: 'a-ai', title: 'AI 助手', kind: 'app', appId: 'ai', w: 1, h: 1, iconKey: 'ai' },
       { id: 'a-photos', title: '图片', kind: 'app', appId: 'photos', w: 1, h: 1, iconKey: 'photos' },

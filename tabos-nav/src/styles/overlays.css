@@ -358,8 +358,8 @@ html:is([data-glass-disabled="true"],[data-high-contrast="true"]) .desktop-lyric
   .desktop-lyrics[data-position="right"] { right:max(3px,env(safe-area-inset-right)); }
   .tabos-root:has(.desktop-lyrics[data-position="left"]) .classic-page { padding-left:46px; }
   .tabos-root:has(.desktop-lyrics[data-position="right"]) .classic-page { padding-right:46px; }
-  .nav-frame:has(.home-pager) .workspace-viewport { anchor-name:--home-content; }
-  .tabos-root:has(.home-pager):not(:has(.app-window.is-active)) .desktop-lyrics:not([data-position="bottom"]) {
+  .nav-frame:has(.classic-page) .workspace-viewport { anchor-name:--home-content; }
+  .tabos-root:has(.classic-page):not(:has(.app-window.is-active)) .desktop-lyrics:not([data-position="bottom"]) {
     top:56%; max-height:48dvh;
     position-anchor:--home-content;
     top:anchor(center,56%);

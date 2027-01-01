@@ -103,9 +103,21 @@ try {
       assert.equal((await frame.locator('.menubar-app-name').textContent()).trim(), 'Li+ 导航');
       const panels = frame.locator('.classic-page[data-pane="widgets"]');
       const apps = frame.locator('.classic-page[data-pane="apps"]');
-      const showApps = frame.locator('[data-home-pane="apps"]');
-      const showPanels = frame.locator('[data-home-pane="widgets"]');
+      const switchHomePane = async (fromPane, toPane, deltaY) => {
+        await page.waitForTimeout(420);
+        await fromPane.evaluate(async (el, dy) => {
+          el.scrollTop = dy > 0 ? el.scrollHeight : 0;
+          const fire = () => el.dispatchEvent(new WheelEvent('wheel', { deltaY: dy, bubbles: true, cancelable: true }));
+          fire();
+          await Promise.resolve();
+          fire();
+        }, deltaY);
+        await frame.locator(`.classic-page[data-pane="${toPane}"]:not(.is-away)`).waitFor();
+      };
+      const showApps = () => switchHomePane(panels, 'apps', 120);
+      const showPanels = () => switchHomePane(apps, 'widgets', -120);
       await panels.waitFor();
+      assert.equal(await frame.locator('.home-pager').count(), 0);
       assert.equal(await panels.locator('.desk-tile:not([data-widget])').count(), 0);
       assert.equal(await apps.locator('[data-widget]').count(), 0);
       assert(await apps.isHidden());
@@ -179,7 +191,9 @@ try {
       await page.setViewportSize({ width, height: 844 });
       const dockBar = frame.locator('.dock-bar');
       assert.deepEqual(await dockBar.locator('[data-dock-app]').evaluateAll(items =>
-        items.map(item => item.dataset.dockApp)), ['home', 'browser', 'mail', 'files', 'ai', 'settings']);
+        items.map(item => item.dataset.dockApp)), ['home', 'settings']);
+      assert.deepEqual(await dockBar.locator('[data-bookmark-id]').evaluateAll(items =>
+        items.map(item => item.dataset.bookmarkId)), ['m-linuxdo', 'm-v2ex', 'm-tophub', 'm-448']);
       const wallpaper = frame.locator('.wallpaper-layer[style*="blob:"]');
       await wallpaper.waitFor();
       await search.fill('时');
@@ -205,27 +219,23 @@ try {
       assert.notEqual(await wallpaper.getAttribute('style'), first);
       await frame.locator('.workspace-tabs .desktop-toggle').click();
       await panels.waitFor();
-      await showApps.click();
+      await showApps();
       await frame.locator('.desk-tile[title="联系人"] .app-icon-box').click();
       await frame.locator('.contacts-app').getByText('暂无联系人').waitFor();
       await frame.locator('.app-window[data-app="contacts"] .tl-close').click();
       assert.equal(await frame.locator('.menubar-right [data-switch-style], .menubar-right [data-world-link], .icon-badge').count(), 0);
       const labels = await frame.locator('.tile-caption').allTextContents();
-      assert(labels.includes('软件资讯') && labels.includes('YouTube') && labels.includes('时间倒计时'));
-      const notesIndex = labels.indexOf('备忘录');
-      assert.deepEqual(labels.slice(notesIndex, notesIndex + 3), ['备忘录', '下一个假期', '倒计时']);
+      assert(labels.includes('备忘录') && labels.includes('计算器') && labels.includes('YouTube') && labels.includes('时间倒计时'));
+      assert(!labels.includes('软件资讯'));
+      const clockIndex = labels.indexOf('时钟');
+      assert.deepEqual(labels.slice(clockIndex, clockIndex + 3), ['时钟', '下一个假期', '倒计时']);
       assert.equal(labels[labels.indexOf('YouTube') + 1], '像素导航');
       const pixelShortcut = frame.locator('.desk-tile[title="像素导航"] .app-icon-box');
       await pixelShortcut.locator('img[src$=".png"]').evaluate(img => img.decode());
-      const news = frame.getByRole('button', { name: '软件资讯', exact: true });
-      assert.equal(await news.locator('.folder-mini-icon').count(), 4);
-      await news.click();
-      const folder = frame.getByRole('dialog', { name: '软件资讯', exact: true });
-      assert.deepEqual(await folder.locator('.folder-child-label').allTextContents(),
+      assert.deepEqual(await dockBar.locator('.dock-bookmark .dock-tooltip').allTextContents(),
         ['LinuxDo', 'V2EX', '今日热榜', '448刷步数']);
-      await folder.getByRole('button', { name: '关闭文件夹' }).click();
       assert.equal(await frame.getByRole('link', { name: 'YouTube' }).getAttribute('href'), 'https://www.youtube.com/');
-      await showPanels.click();
+      await showPanels();
       assert(!labels.some(label => ['游戏', '排行榜', '影视TV', '钱包'].includes(label)));
       const countdownTitles = ['本周倒计时', '本月倒计时', '今年倒计时'];
       await frame.locator('.widget-events .date-widget-row').last().click();
@@ -245,8 +255,8 @@ try {
       const calendar = frame.locator('.widget-calendar');
       assert(await calendar.evaluate(el => {
         const day = el.querySelector('.wcal-grid span:last-child');
-        return el.querySelector('.wcal-left .wcal-ym') && el.clientWidth >= 400 && el.clientHeight < 210
-          && day.clientHeight >= 21 && parseFloat(getComputedStyle(day).fontSize) >= 15;
+        return el.querySelector('.wcal-left .wcal-ym') && el.clientWidth >= 340 && el.clientWidth <= 420 && el.clientHeight < 210
+          && day.clientHeight >= 18 && parseFloat(getComputedStyle(day).fontSize) >= 14;
       }), 'Leave space for six rows of legible dates on the full desktop');
       assert.equal(await calendar.locator('[aria-current="date"]').textContent(), await calendar.locator('.wcal-day').textContent());
       await calendar.getByTitle('新建待办').click();
@@ -276,7 +286,7 @@ try {
       const { tracks } = JSON.parse(readFileSync(resolve(root, 'navigation/music-playlist.json')));
       await frame.locator('.wm-title').filter({ hasText: tracks[0].title }).waitFor();
       await frame.locator('.widget-music').getByRole('slider', { name: '播放进度' }).waitFor();
-      await showApps.click();
+      await showApps();
       await frame.locator('.desk-tile[title="锁屏"] .app-icon-box').click();
       const clock = frame.locator('dialog[open] time.lock-time');
       assert.match(await clock.getAttribute('datetime'), /^\d{2}:\d{2}:\d{2}$/);
@@ -383,10 +393,11 @@ try {
         down();
         return true;
       }), 'One notch at the bottom must not change the active screen');
+      await page.waitForTimeout(420);
       await continueAtBottom(panels);
       await apps.waitFor();
       await page.waitForTimeout(420);
-      assert.equal(await showApps.getAttribute('aria-current'), 'page');
+      assert(await apps.evaluate(el => !el.classList.contains('is-away')));
       await continueAtBottom(apps);
       for (const [delta, n] of [[0, 1], [120, 2], [120, 3], [-120, 2], [-120, 1]]) {
         if (delta) await page.mouse.wheel(0, delta);
@@ -501,7 +512,7 @@ try {
       await settings.getByRole('button', { name: '返回，关闭设置' }).click();
       await sidebar.waitFor();
       await frame.getByRole('button', { name: '打开完整桌面' }).click();
-      await showApps.click();
+      await showApps();
       await pixelShortcut.click();
       await page.locator('html[data-site-style="craft"]:not(.style-transitioning) #flat-home').waitFor();
       assert.equal(new URL(page.url()).searchParams.get('style'), 'craft');

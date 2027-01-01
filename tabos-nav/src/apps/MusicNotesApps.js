@@ -226,6 +226,13 @@ export const NotesApp = {
     const caption = ref('');
     const target = ref(null);
     const imageBusy = ref(false);
+    const exportMenuOpen = ref(false);
+    const exportMenuRef = ref(null);
+    function closeExportMenu(e) {
+      if (exportMenuOpen.value && !exportMenuRef.value?.contains(e.target)) exportMenuOpen.value = false;
+    }
+    onMounted(() => document.addEventListener('pointerdown', closeExportMenu, true));
+    onBeforeUnmount(() => document.removeEventListener('pointerdown', closeExportMenu, true));
     async function insertImage(event) {
       const file = event.target.files?.[0];
       event.target.value = '';
@@ -421,6 +428,7 @@ export const NotesApp = {
     return {
       state,
       search, daily, folder, folders, target, dialog, input, caption, openTool, applyTool, append, toggleTask, exportNote, restore,
+      exportMenuOpen, exportMenuRef,
       selectedId,
       viewMode,
       filteredNotes,
@@ -500,9 +508,14 @@ export const NotesApp = {
             <button :disabled="imageBusy" @click="openTool('lock')"><MacSymbol name="lock" />锁定</button>
             <button :aria-pressed="daily.pinnedNote===currentNote.id" @click="daily.pinnedNote = daily.pinnedNote===currentNote.id ? '' : currentNote.id"><MacSymbol name="display" />桌面显示</button>
             <button :aria-pressed="daily.noteTitleOnly" @click="daily.noteTitleOnly = !daily.noteTitleOnly" title="仅在桌面小组件中隐藏正文"><MacSymbol :name="daily.noteTitleOnly ? 'eyeOff' : 'eye'" />桌面只显示标题</button>
-            <select class="apple-input" aria-label="导出笔记" @change="exportNote($event.target.value); $event.target.value=''">
-              <option value="" disabled selected>导出</option><option value="md">Markdown</option><option value="txt">TXT</option>
-            </select>
+            <div ref="exportMenuRef" class="note-export-menu" @keydown.esc.stop="exportMenuOpen = false">
+              <button type="button" :aria-expanded="exportMenuOpen" aria-haspopup="menu" aria-label="导出笔记"
+                @click="exportMenuOpen = !exportMenuOpen"><MacSymbol name="download" />导出</button>
+              <div v-if="exportMenuOpen" class="note-export-dropdown menu-dropdown-glass" role="menu" aria-label="导出格式">
+                <button type="button" class="menu-item" role="menuitem" @click="exportNote('md'); exportMenuOpen = false">导出 Markdown</button>
+                <button type="button" class="menu-item" role="menuitem" @click="exportNote('txt'); exportMenuOpen = false">导出 TXT</button>
+              </div>
+            </div>
           </div>
           <div class="notes-body">
             <textarea v-if="viewMode !== 'preview'" v-model="currentNote.content" @input="saveCurrent"

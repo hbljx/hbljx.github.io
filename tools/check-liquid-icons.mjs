@@ -89,7 +89,7 @@ try {
 
     await page.goto(site + '/tabos-nav/index.html');
     await page.locator('#liquid-boot').waitFor({ state: 'detached' });
-    await page.locator('[data-home-pane="apps"]').click();
+    await page.evaluate(async () => { (await import('./src/store/state.js')).state.homePane = 'apps'; });
     await page.locator('.classic-grid .app-icon-box[aria-label="YouTube"]').waitFor();
 
     const { pages, links } = await page.evaluate(async () => {

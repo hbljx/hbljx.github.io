@@ -542,7 +542,7 @@ export function playDtmfTone(freq = 697) {
    ========================================================================== */
 let directory = new Map();
 let knownSiteIds = new Set();
-const desktopRevision = 4;
+const desktopRevision = 5;
 
 export async function savePages() {
   await kvSet('pages_v4', { pages: state.pages, siteIds: [...knownSiteIds], desktopRevision });
@@ -580,6 +580,11 @@ async function loadDesktopPages(bootKv, directoryPromise) {
       if (page.id === 'community' && page.name === '公益社工') {
         page.name = DIRECTORY_WORKSPACES.community.name;
         upgradedPages = true;
+      }
+      if ((saved.desktopRevision || 0) < 5 && page.id === 'home') {
+        const before = page.items.length;
+        page.items = page.items.filter(item => item.id !== 'f-misc');
+        if (page.items.length !== before) upgradedPages = true;
       }
       if (upgradeDesktopItems(page.items)) upgradedPages = true;
     }

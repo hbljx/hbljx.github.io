@@ -26,10 +26,14 @@ export function useNavigation(props) {
   const showCards = computed(() => state.settings.desktopMode === 'tabs');
   const allSites = computed(() => new Map(entries().map(({item})=>[item.id,item])));
   const folderNames = computed(()=>new Map(entries().filter(e=>e.parent).map(e=>[e.item.id,e.parent.title])));
-  const homeWidgets = computed(() => [
-    ...home.value.items.filter(i => i.kind === 'widget'),
-    { id:'w-upcoming', kind:'widget', widgetType:'upcoming', appId:'calendar', iconKey:'calendar', title:'接下来' }
-  ]);
+  const homeWidgets = computed(() => {
+    const base = home.value.items.filter(i => i.kind === 'widget');
+    if (!base.some(i => i.widgetType === 'notes')) {
+      base.push({ id:'w-notes', kind:'widget', widgetType:'notes', appId:'notes', iconKey:'notes', title:'备忘录' });
+    }
+    base.push({ id:'w-upcoming', kind:'widget', widgetType:'upcoming', appId:'calendar', iconKey:'calendar', title:'接下来' });
+    return base;
+  });
   const widgetTypes = computed(() => state.settings.homeWidgets || widgetDefaults);
   const widgets = computed(() => widgetTypes.value.map(type =>
     homeWidgets.value.find(w => w.widgetType === type)).filter(Boolean));

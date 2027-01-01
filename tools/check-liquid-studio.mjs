@@ -106,7 +106,7 @@ try {
     };
     const open = async () => {
       await page.locator('#liquid-boot').waitFor({ state: 'detached' });
-      await page.locator('[data-home-pane="apps"]').click();
+      await page.evaluate(async () => { (await import('./src/store/state.js')).state.homePane = 'apps'; });
       await page.locator('.classic-grid .app-icon-box[aria-label="AI 助手"]').click();
       await app.waitFor();
     };

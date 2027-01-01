@@ -73,10 +73,10 @@ try {
       await tap('添加书签','.toolbar-actions');
       await tap('管理书签','.context-menu');
       const mgr='.li-bookmarks';
-      await page.locator(mgr+' input[type=search]').fill('LinuxDo');
+      await page.locator(mgr+' input[type=search]').fill('https://linux.do/');
       await page.locator(mgr+' .li-site-name').first().waitFor();
       await shot('manager');
-      await page.locator(mgr+' .li-row').filter({hasText:'软件资讯'}).getByText('编辑',{exact:true}).click();
+      await page.locator(mgr+' .li-row').filter({hasText:'LINUX DO'}).first().getByText('编辑',{exact:true}).click();
       await page.locator('.bookmark-form input[placeholder="网站名称"]').fill('我的站点');
       await tap('保存更改','.bookmark-form');
       await page.getByRole('button',{name:'返回常用网站'}).click();
@@ -90,7 +90,7 @@ try {
       const q=page.locator('#tabos-hero-search-input');
       await q.fill('我的站点');
       const match = page.locator('.li-match.has-pin').filter({hasText:'我的站点'}).first();
-      assert.equal(await match.locator('.search-source').innerText(), '软件资讯');
+      assert.equal(await match.locator('.search-source').innerText(), 'linux.do');
       await match.locator('.li-pin').click();
       assert.equal(await match.locator('.li-pin').getAttribute('aria-pressed'), 'false');
       await page.locator('.toast').filter({hasText:'已从常用网站移除'}).getByText('撤销').click();

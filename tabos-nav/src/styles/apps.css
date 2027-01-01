@@ -387,11 +387,11 @@ html[data-glass-disabled="true"] .widget-calendar {
 .wcd-content {
   height: 100%;
   display: grid;
-  grid-template-columns: 1.08fr 1fr;
+  grid-template-columns: 1fr auto;
   grid-template-rows: minmax(0, 1fr);
   align-items: center;
-  gap: 5cqw;
-  padding: 7cqh 5.5cqw;
+  gap: 14px;
+  padding: 14px 18px;
 }
 .wcd-rings { width: 100%; max-height: 100%; }
 .wcd-legend {
@@ -442,7 +442,7 @@ html[data-glass-disabled="true"] .widget-calendar {
   --calendar-work-fg: rgba(235, 235, 245, 0.9);
   --calendar-work-bg: rgba(142, 142, 147, 0.28);
   display: grid;
-  grid-template-columns: 31% minmax(0, 1fr);
+  grid-template-columns: 35% minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
 }
 html[data-theme="light"] .widget-calendar {
@@ -455,11 +455,11 @@ html[data-theme="light"] .widget-calendar {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding-block: 5.5cqh;
+  padding-block: 12px;
 }
 .wcal-left {
   align-items: flex-start;
-  padding-left: 4.1cqw;
+  padding-left: 16px;
   white-space: nowrap;
   line-height: 1.2;
 }
@@ -516,7 +516,7 @@ html[data-theme="light"] .widget-calendar {
   padding: 5px 9px;
 }
 .wcal-toggle:hover, .wcal-circle-btn:hover { background: var(--surface-card-hover); }
-.wcal-month, .wcal-right { padding-inline: 1.8cqw 3.4cqw; }
+.wcal-month, .wcal-right { padding-inline: 10px 14px; }
 .wcal-ym { font-size:clamp(12px,min(4cqw,8.6cqh),17px); margin-bottom:1cqh; }
 .wcal-toolbar {
   display: flex;

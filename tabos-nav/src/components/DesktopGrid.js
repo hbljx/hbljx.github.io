@@ -590,12 +590,6 @@ export const DesktopGrid = {
               </div>
             </div>
           </div>
-          <nav v-if="frame.classic && homePanes.length > 1" class="home-pager" aria-label="桌面分页">
-            <button type="button" v-for="pane in homePanes" :key="pane.id" :data-home-pane="pane.id"
-              :aria-current="activePane === pane ? 'page' : null" @click="state.homePane = pane.id">
-              {{ pane.label }}
-            </button>
-          </nav>
         </div>
       </div>
     </div>

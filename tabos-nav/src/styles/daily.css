@@ -116,8 +116,33 @@ html[data-theme="light"] .notes-app { --note-gold: #9b5a06; }
   font-size: 13px;
   overflow-wrap: anywhere;
 }
-.note-actions button:hover, .note-actions button[aria-pressed=true] { background: var(--surface-card-hover); color: var(--note-gold); }
-.note-actions select { max-width: 72px; }
+.note-actions button:hover, .note-actions button[aria-pressed=true], .note-export-menu > button[aria-expanded=true] { background: var(--surface-card-hover); color: var(--note-gold); }
+.note-export-menu { position: relative; }
+.note-export-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 148px;
+  padding: 5px;
+  border-radius: 14px;
+  display: grid;
+  gap: 2px;
+  z-index: 40;
+}
+.note-export-dropdown .menu-item {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 7px 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-primary);
+  min-height: 32px;
+}
+.note-export-dropdown .menu-item:hover {
+  background: var(--action-blue);
+  color: #fff;
+}
 .note-chart { display: grid; gap: 10px; padding: 12px; background: var(--surface-input); border-radius: 10px; }
 .note-chart > div { display:grid; grid-template-columns: 4em minmax(0,1fr) 3em; align-items:center; gap:8px; }
 .note-chart i { height:12px; background:var(--accent-blue); border-radius:6px; }

@@ -195,7 +195,8 @@ export function upgradeDesktopItems(items) {
   if (!Array.isArray(items)) return false;
   const home = DEFAULT_PAGES[0].items;
   const countdown = home.find((tile) => tile.id === 'w-countdown');
-  const links = home.find((tile) => tile.id === 'f-misc').children;
+  const misc = home.find((tile) => tile.id === 'f-misc');
+  const links = misc?.children || [];
   let changed = false;
   for (const item of items) {
     if (item.id === 'w-wallet' || item.widgetType === 'wallet' || item.appId === 'wallet') {
@@ -204,8 +205,15 @@ export function upgradeDesktopItems(items) {
       Object.assign(item, countdown, { w: prevW, h: prevH });
       changed = true;
     }
+    if ((item.id === 'w-notes' || item.id === 'w-calculator') && item.kind === 'widget') {
+      item.kind = 'app';
+      delete item.widgetType;
+      item.w = 1;
+      item.h = 1;
+      changed = true;
+    }
     // Update only the original bookmarks, preserving user additions, deletions and order.
-    if (item.id !== 'f-misc' || !Array.isArray(item.children)) continue;
+    if (item.id !== 'f-misc' || !Array.isArray(item.children) || !links.length) continue;
     for (const [index, child] of item.children.entries()) {
       let replacementId;
       if (child.id === 'm-greasy' && child.url === 'https://greasyfork.org/zh-CN') replacementId = 'm-v2ex';
@@ -231,6 +239,7 @@ export function migrateLegacyItems(items, pageId) {
   upgradeDesktopItems(items);
   return items.flatMap((item) => {
     if (item.id === 'f-games' || item.appId === 'ranking' || item.kind === 'game') return [];
+    if (item.id === 'f-misc') return [];
     if (item.id === 'a-tv') {
       const youtube = home.find((tile) => tile.id === 'a-youtube');
       delete item.appId;
@@ -240,7 +249,6 @@ export function migrateLegacyItems(items, pageId) {
     } else if ((pageId || item.originPageId) !== 'home' && ['link', 'folder'].includes(item.kind)) {
       return [];
     }
-    if (item.id === 'f-misc') item.title = home.find((tile) => tile.id === item.id).title;
     delete item.badge;
     return [item];
   });
