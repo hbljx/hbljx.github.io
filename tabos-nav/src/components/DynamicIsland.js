@@ -216,6 +216,9 @@ export const DynamicIsland = {
       } else if (q.includes('备忘录') || q.includes('笔记')) {
         openApp('notes');
         state.islandAssistantReply = '已打开备忘录。';
+      } else if (q.includes('股市') || q.includes('股票') || q.includes('纳斯达克') || q.includes('标普') || q.includes('上证')) {
+        openApp('stocks');
+        state.islandAssistantReply = '已为你打开股市面板与指数行情。';
       } else if (q.includes('计算器')) {
         openApp('calculator');
         state.islandAssistantReply = '已打开计算器。';

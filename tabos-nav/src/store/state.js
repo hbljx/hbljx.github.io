@@ -7,7 +7,8 @@ import { createMusicPlayer, musicState } from './music-player.js';
 import { loadWallpaper, releaseRetainedWallpaper } from '../data/wallpapers.js';
 import { retireHolidayNote } from '../data/holidays.js';
 import homeConfig from '../../../home.config.js';
-import { addDateWidgets, addPixelShortcut, defaultPages, loadDirectory, migrateLegacyItems, syncDirectory, upgradeDesktopItems, upgradeWorkspacePages } from '../data/workspaces.js';
+import { checkStocksSchedule, initStocksStore, setStocksSuspended, stocksState } from './stocks.js';
+import { addDateWidgets, addPixelShortcut, addStocksWidget, defaultPages, loadDirectory, migrateLegacyItems, syncDirectory, upgradeDesktopItems, upgradeWorkspacePages } from '../data/workspaces.js';
 import {
   PRESET_WALLPAPERS,
   DIRECTORY_WORKSPACES,
@@ -32,6 +33,7 @@ export const APP_META = {
   contacts: { title: '联系人', width: 430, height: 650, iconKey: 'contacts' },
   files: { title: '访达 · 文件', width: 1020, height: 650, iconKey: 'files' },
   calendar: { title: '日历', width: 980, height: 650, iconKey: 'calendar' },
+  stocks: { title: '股市', width: 900, height: 600, iconKey: 'stocks' },
   wallpaper: { title: '壁纸中心', width: 920, height: 640, iconKey: 'wallpaper' },
   office: { title: 'Office 办公套件', width: 980, height: 650, iconKey: 'office' },
   mail: { title: '邮箱', width: 980, height: 620, iconKey: 'mail' },
@@ -403,6 +405,7 @@ export function openApp(appId, options = {}) {
   if (options.settingsTab) state.settingsInitialTab = options.settingsTab;
   if (appId === 'files') state.filesInitialSection = options.filesSection || 'disk';
   if (appId === 'weather') refreshLiveWeather();
+  if (appId === 'stocks' && options.symbolId) stocksState.selectedId = options.symbolId;
   if (options.url) state.browserInitialUrl = options.url;
   ensureAppStoreLoaded(appId);
   if (appId === 'clock' || appId === 'countdown' || appId === 'events') {
@@ -542,7 +545,7 @@ export function playDtmfTone(freq = 697) {
    ========================================================================== */
 let directory = new Map();
 let knownSiteIds = new Set();
-const desktopRevision = 5;
+const desktopRevision = 6;
 
 export async function savePages() {
   await kvSet('pages_v4', { pages: state.pages, siteIds: [...knownSiteIds], desktopRevision });
@@ -606,6 +609,9 @@ async function loadDesktopPages(bootKv, directoryPromise) {
   if ((saved?.desktopRevision || 0) < 3) {
     addDateWidgets(state.pages, state.trash, saved?.desktopRevision);
     upgradedPages = true;
+  }
+  if ((saved?.desktopRevision || 0) < 6) {
+    if (addStocksWidget(state.pages, state.trash)) upgradedPages = true;
   }
   await directoryPromise.then(applySites => {
     applySites(sites => {
@@ -800,6 +806,7 @@ export function syncClockScheduler() {
 
 export function setDesktopSuspended(suspended) {
   desktopSuspended = !!suspended;
+  setStocksSuspended(desktopSuspended);
   if (!desktopSuspended && !document.hidden) {
     const now = new Date();
     state.now = now;
@@ -963,6 +970,8 @@ export async function initTabOSStore() {
 
   /* Optional live weather refresh for Xiamen / current city via Open-Meteo (non-blocking) */
   refreshLiveWeather();
+  initStocksStore();
+  watch(() => state.now, () => checkStocksSchedule());
 
   /* Mount auto-updating dynamic wallpaper scheduler */
   setupAutoWallpaperRotation();

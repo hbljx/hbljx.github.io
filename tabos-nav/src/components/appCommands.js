@@ -1,10 +1,18 @@
 import { state, openApp, togglePlayMusic, prevTrack, nextTrack } from '../store/state.js';
+import { refreshStocks } from '../store/stocks.js';
 import { launch } from '../store/intent.js';
 import { showHome } from './HeroClockSearch.js';
 
 // The desktop, home widgets and Dock share app shortcuts and playback state.
 export function appCommands(appId) {
   switch (appId) {
+    case 'stocks':
+      return [
+        ['刷新行情', () => refreshStocks({ manual: true })],
+        ['纳斯达克 100', () => openApp('stocks', { symbolId: 'ndx' })],
+        ['标普 500', () => openApp('stocks', { symbolId: 'spx' })],
+        ['上证指数', () => openApp('stocks', { symbolId: 'sse' })]
+      ];
     case 'music':
       return [
         [state.music.playing ? '暂停' : '播放', () => togglePlayMusic()],

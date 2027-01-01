@@ -594,6 +594,7 @@ html:is([data-glass-disabled="true"],[data-high-contrast="true"]) .home-pager {
     grid-template-columns:repeat(4,minmax(0,1fr));
   }
   .classic-grid [data-widget="calendar"][data-size="4x2"] { --panel-w:4; }
+  .classic-grid [data-widget="stocks"][data-size="3x2"] { --panel-w:4; }
   .classic-grid [data-widget="calculator"][data-size="2x1"] { --panel-w:4; --panel-h:1; }
   .nav-frame .classic-grid.desk-grid { padding:2px 0; }
   .nav-frame [data-pane="apps"] .classic-grid {

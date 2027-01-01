@@ -23,6 +23,7 @@ const APP_LOADERS = {
   notes: [loadMusicNotes, 'NotesApp'],
   clock: [loadCalendarClockWeather, 'ClockApp'],
   weather: [loadCalendarClockWeather, 'WeatherApp'],
+  stocks: [() => import('../apps/StocksApp.js'), 'StocksApp'],
   calculator: [loadMediaGame, 'CalculatorApp'],
   recorder: [loadMediaGame, 'RecorderApp'],
   camera: [loadMediaGame, 'CameraApp'],

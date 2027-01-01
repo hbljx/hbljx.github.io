@@ -309,6 +309,37 @@ export const APP_ICONS = {
     </g>
   </svg>`,
 
+  stocks: `<svg class="stocks-icon" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <clipPath id="ic-stk-clip"><rect width="80" height="80" rx="18"/></clipPath>
+      <linearGradient id="ic-stk-bg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#1f2126"/>
+        <stop offset="100%" stop-color="#0f1013"/>
+      </linearGradient>
+      <linearGradient id="ic-stk-area" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="#5ac8fa" stop-opacity=".46"/>
+        <stop offset="72%" stop-color="#0a84ff" stop-opacity=".12"/>
+        <stop offset="100%" stop-color="#0a84ff" stop-opacity="0"/>
+      </linearGradient>
+    </defs>
+    <g clip-path="url(#ic-stk-clip)">
+      <rect width="80" height="80" fill="url(#ic-stk-bg)"/>
+      <g stroke="#ffffff" stroke-opacity=".09" stroke-width="1">
+        <line x1="17" y1="8" x2="17" y2="72"/>
+        <line x1="32" y1="8" x2="32" y2="72"/>
+        <line x1="48" y1="8" x2="48" y2="72"/>
+        <line x1="63" y1="8" x2="63" y2="72"/>
+        <line x1="6" y1="56" x2="74" y2="56" stroke-dasharray="2.4 2.4" stroke-opacity=".16"/>
+      </g>
+      <path d="M2 54 L11 48 L18 53 L27 39 L35 44 L48 23 L56 32 L65 19 L78 26 L78 76 L2 76 Z" fill="url(#ic-stk-area)"/>
+      <line x1="48" y1="10" x2="48" y2="72" stroke="#5ac8fa" stroke-width="1.8" stroke-opacity=".92"/>
+      <path d="M2 54 L11 48 L18 53 L27 39 L35 44 L48 23 L56 32 L65 19 L78 26" fill="none" stroke="#ffffff" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="48" cy="23" r="5.2" fill="#5ac8fa" fill-opacity=".35"/>
+      <circle cx="48" cy="23" r="3.2" fill="#64d2ff" stroke="#ffffff" stroke-width="1.5"/>
+    </g>
+    <rect width="78.5" height="78.5" x=".75" y=".75" rx="17.25" fill="none" stroke="#ffffff" stroke-opacity=".2"/>
+  </svg>`,
+
   wallet: `<svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg">
     <rect width="80" height="80" rx="18" fill="#172033"/>
     <circle cx="40" cy="40" r="27" fill="none" stroke="rgba(56,189,248,0.2)" stroke-width="5.5"/>

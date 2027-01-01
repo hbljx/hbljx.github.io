@@ -191,6 +191,22 @@ export function addPixelShortcut(pages, trash) {
   home.items.splice(youtube < 0 ? home.items.length : youtube + 1, 0, { ...shortcut });
 }
 
+export function addStocksWidget(pages, trash) {
+  const widget = DEFAULT_PAGES[0].items.find(item => item.id === 'w-stocks');
+  const home = pages.find(page => page.id === 'home');
+  const exists = item => item.id === widget.id || item.widgetType === 'stocks';
+  if (!home || pages.some(page => page.items.some(exists)) || trash.some(exists)) return false;
+  const calendar = home.items.findIndex(item => item.id === 'w-calendar');
+  if (calendar >= 0) {
+    home.items.splice(calendar + 1, 0, { ...widget, keywords: [...widget.keywords] });
+  } else {
+    let lastWidget = -1;
+    home.items.forEach((item, idx) => { if (item.kind === 'widget') lastWidget = idx; });
+    home.items.splice(lastWidget + 1, 0, { ...widget, keywords: [...widget.keywords] });
+  }
+  return true;
+}
+
 export function upgradeDesktopItems(items) {
   if (!Array.isArray(items)) return false;
   const home = DEFAULT_PAGES[0].items;

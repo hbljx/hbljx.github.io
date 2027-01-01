@@ -256,6 +256,17 @@ export const DEFAULT_PAGES = [
       },
       { id: 'a-contacts', title: '联系人', kind: 'app', appId: 'contacts', w: 1, h: 1, iconKey: 'contacts' },
       { id: 'w-calendar', title: '日历', kind: 'widget', widgetType: 'calendar', appId: 'calendar', w: 4, h: 2, iconKey: 'calendar' },
+      {
+        id: 'w-stocks',
+        title: '股市',
+        kind: 'widget',
+        widgetType: 'stocks',
+        appId: 'stocks',
+        w: 3,
+        h: 2,
+        iconKey: 'stocks',
+        keywords: ['股票', '行情', '纳斯达克 100', '标普 500', '上证指数', 'NDX', 'SPX', 'A股', '美股']
+      },
       { id: 'a-wallpaper', title: '壁纸', kind: 'app', appId: 'wallpaper', w: 1, h: 1, iconKey: 'wallpaper' },
       { id: 'a-office', title: 'Office', kind: 'app', appId: 'office', w: 1, h: 1, iconKey: 'office' },
       { id: 'a-mail', title: '邮箱', kind: 'app', appId: 'mail', w: 1, h: 1, iconKey: 'mail' },

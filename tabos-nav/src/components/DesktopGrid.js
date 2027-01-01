@@ -18,6 +18,7 @@ import { DIRECTORY_WORKSPACES } from '../data/defaults.js';
 import { useNavigation } from './useNavigation.js';
 import { fullscreen, toggleFullscreen } from './fullscreen.js';
 import { HolidayWidget, UpcomingWidget, CountdownWidget as EventWidget } from './DateWidgets.js';
+import { StocksWidget } from './StocksWidget.js';
 import { HeroClockSearch, setDesktopMode } from './HeroClockSearch.js';
 import {
   MusicWidget,
@@ -129,7 +130,7 @@ export const DesktopGrid = {
     const moveMenu = ref(false);
     const shortcutMenu = ref(false);
     const widgetComponents = {
-      holidays: HolidayWidget, events: EventWidget, upcoming: UpcomingWidget,
+      holidays: HolidayWidget, events: EventWidget, upcoming: UpcomingWidget, stocks: StocksWidget,
       music: MusicWidget, weather: WeatherWidget, clock: ClockWidget, notes: NotesWidget,
       countdown: CountdownWidget, calendar: CalendarWidget, calculator: CalculatorWidget
     };
