@@ -3,8 +3,8 @@
  * BrowserApp (Safari Startpage + Embedded/External), FilesApp (访达 + 废纸篓), OfficeApp (Word/Excel/PPT), MailApp
  */
 import { ref, reactive, computed, h, watch, nextTick, toRef } from '../../vendor/vue.esm-browser.prod.js';
-import { state, APP_META, restoreFromTrash, saveTrash, notify } from '../store/state.js';
-import { storePut, storeDelete } from '../store/db.js';
+import { state, notify } from '../store/state.js';
+
 import { resolveIconSvg } from '../data/icons.js';
 import { confirmAction, MacDialog } from '../components/Dialogs.js';
 import { FolderSize } from '../components/FolderSize.js';
@@ -107,161 +107,7 @@ export const BrowserApp = {
   `
 };
 
-export const FilesApp = {
-  components: { ToolIcon },
-  setup() {
-    const section = toRef(state, 'filesInitialSection');
-    const selectedFile = ref(null);
-    const newFileName = ref('');
-
-    watch(section, (current) => {
-      selectedFile.value = null;
-      const finder = state.windows.find(win => win.appId === 'files');
-      if (finder) finder.title = current === 'trash' ? '废纸篓' : APP_META.files.title;
-    });
-
-    const visibleFiles = computed(() => {
-      if (section.value === 'favorites') return state.files.filter((f) => f.folder === 'favorites');
-      return state.files;
-    });
-
-    async function createTextFile() {
-      const name = newFileName.value.trim() || `新建文档_${state.files.length + 1}.md`;
-      const f = {
-        id: 'fl-' + Date.now(),
-        name,
-        size: '1.0 KB',
-        type: '文档',
-        folder: section.value === 'favorites' ? 'favorites' : 'disk',
-        updatedAt: new Date().toLocaleString('zh-CN'),
-        content: `# ${name}\n\n创建于 Mac OS 本地访达磁盘。`
-      };
-      state.files.unshift(f);
-      await storePut('files', f);
-      newFileName.value = '';
-      selectedFile.value = f;
-      notify('文件已创建', name);
-    }
-
-    async function deleteFile(f) {
-      if (!await confirmAction({
-        title: `永久删除“${f.name}”？`,
-        message: '此文件将从本地磁盘删除，无法从废纸篓恢复。',
-        confirmLabel: '删除',
-        destructive: true
-      })) return;
-      const idx = state.files.findIndex((x) => x.id === f.id);
-      if (idx !== -1) state.files.splice(idx, 1);
-      await storeDelete('files', f.id);
-      if (selectedFile.value?.id === f.id) selectedFile.value = null;
-    }
-
-    async function emptyTrash() {
-      if (!await confirmAction({
-        title: '确定要清空废纸篓吗？',
-        message: `将永久移除废纸篓中的 ${state.trash.length} 个项目。此操作无法撤销。`,
-        confirmLabel: '清空废纸篓',
-        destructive: true
-      })) return;
-      state.trash = [];
-      await saveTrash();
-      notify('废纸篓已清空');
-    }
-
-    return {
-      state,
-      section,
-      selectedFile,
-      newFileName,
-      visibleFiles,
-      resolveIconSvg,
-      createTextFile,
-      deleteFile,
-      notify,
-      restoreFromTrash,
-      emptyTrash
-    };
-  },
-  template: `
-    <div class="app-split-layout finder-app">
-      <aside class="app-sidebar">
-        <div class="sidebar-group-title">个人空间</div>
-        <button class="sidebar-nav-btn" :class="{ active: section === 'disk' }" :aria-pressed="section === 'disk'" @click="section = 'disk'">
-          <ToolIcon name="disk" /> 本地磁盘 <small>{{ state.files.length }}</small>
-        </button>
-        <button class="sidebar-nav-btn" :class="{ active: section === 'favorites' }" :aria-pressed="section === 'favorites'" @click="section = 'favorites'">
-          <ToolIcon name="star" /> 个人收藏
-        </button>
-        <button class="sidebar-nav-btn" :class="{ active: section === 'webdav' }" :aria-pressed="section === 'webdav'" @click="section = 'webdav'">
-          <ToolIcon name="cloud" /> WebDAV
-        </button>
-        <div class="sidebar-group-title">位置</div>
-        <button class="sidebar-nav-btn" :class="{ active: section === 'trash' }" :aria-pressed="section === 'trash'" @click="section = 'trash'">
-          <ToolIcon name="trash" /> 废纸篓 <small>{{ state.trash.length }}</small>
-        </button>
-      </aside>
-
-      <main class="app-main-pane">
-        <template v-if="section === 'trash'">
-          <div class="finder-toolbar">
-            <h3>废纸篓</h3>
-            <button v-if="state.trash.length" class="apple-btn danger" @click="emptyTrash">清空废纸篓</button>
-          </div>
-          <div v-if="!state.trash.length" class="finder-empty">
-            <ToolIcon name="trash" />
-            <h3>废纸篓为空</h3>
-            可在这里恢复从桌面移除的图标。
-          </div>
-          <div v-for="item in state.trash" :key="item.id" class="finder-row">
-            <span class="finder-item-icon" aria-hidden="true" v-html="resolveIconSvg(item)"></span>
-            <div class="finder-details">
-              <strong>{{ item.title }}</strong>
-              <small>删除时间 {{ item.deletedAt }}</small>
-            </div>
-            <button class="apple-btn secondary" @click="restoreFromTrash(item)">放回原处</button>
-          </div>
-        </template>
-
-        <template v-else-if="section === 'webdav'">
-          <form class="glass-panel-card finder-cloud" autocomplete="off"
-            @submit.prevent="notify('WebDAV 本地演示', '未连接外部服务器')">
-            <h3>WebDAV 私有云盘</h3>
-            <p>本地演示，不会连接到外部服务器。请勿输入真实密码。</p>
-            <label>服务器地址<input class="apple-input" placeholder="https://nas.example.com:5244/dav" /></label>
-            <label>用户名<input class="apple-input" /></label>
-            <label>应用密码<input type="password" class="apple-input" autocomplete="new-password" /></label>
-            <button type="submit" class="apple-btn">测试连接</button>
-          </form>
-        </template>
-
-        <template v-else>
-          <form @submit.prevent="createTextFile" class="finder-toolbar">
-            <input v-model="newFileName" class="apple-input" aria-label="文件名" placeholder="文件名，如 笔记.md" />
-            <button type="submit" class="apple-btn"><ToolIcon name="plus" /> 新建文件</button>
-          </form>
-          <div v-if="!visibleFiles.length" class="finder-empty">没有文件</div>
-          <div v-for="f in visibleFiles" :key="f.id" class="finder-row" :class="{ selected: selectedFile?.id === f.id }">
-            <button class="finder-file" :aria-pressed="selectedFile?.id === f.id" @click="selectedFile = f">
-              <ToolIcon name="doc" />
-              <span class="finder-details">
-                <strong>{{ f.name }}</strong>
-                <small>{{ f.type }} · {{ f.size }} · {{ f.updatedAt }}</small>
-              </span>
-            </button>
-            <button class="icon-btn finder-delete" title="删除" :aria-label="'删除 ' + f.name" @click="deleteFile(f)">
-              <ToolIcon name="trash" />
-            </button>
-          </div>
-
-          <label v-if="selectedFile" class="finder-preview">
-            {{ selectedFile.name }}
-            <textarea class="apple-input" v-model="selectedFile.content" aria-label="编辑文件内容"></textarea>
-          </label>
-        </template>
-      </main>
-    </div>
-  `
-};
+export { FilesApp } from './Finder.js';
 
 export const OfficeApp = {
   components: { ToolIcon },
@@ -346,8 +192,14 @@ export const OfficeApp = {
   `
 };
 
+import { onIntent } from '../store/intent.js';
+import { emails } from '../data/people.js';
+import { MailPortals, mailPrefs, defaultPortal, portals } from './MailPortals.js';
+import { GmailInbox } from './GmailInbox.js';
+import { previewMarkup } from './MailBody.js';
+
 export const MailApp = {
-  components: { ToolIcon, MailCompose, FolderSize, MacDialog },
+  components: { ToolIcon, MailCompose, FolderSize, MacDialog, GmailInbox, MailPortals },
   setup() {
     const folder = ref('inbox');
     const selectedId = ref(null);
@@ -371,9 +223,10 @@ export const MailApp = {
     function saveFolder() {
       const { id, title, size } = draft.value;
       const item = folders.value.find(folder => folder.id === id);
-      if (!item || !title.trim() || duplicate.value) return;
+      if (!title.trim() || duplicate.value) return;
       const [w, h] = size.split('x').map(Number);
-      Object.assign(item, { title: title.trim(), size, w, h });
+      if (item) Object.assign(item, { title: title.trim(), size, w, h });
+      else folders.value.push({ id: 'folder-' + Date.now(), title: title.trim(), size, w, h });
       draft.value = null;
       selectFolder('folders');
     }
@@ -393,71 +246,147 @@ export const MailApp = {
       m.original ||= m.folder;
       m.folder = id;
       event.target.value = '';
-      notify('邮件已移动', folders.value.find(f => f.id === id)?.title || (id === 'sent' ? '已发送' : '收件箱'));
+      notify('邮件已移动', folders.value.find(f => f.id === id)?.title || labels[id] || '收件箱');
     }
 
-    const list = computed(() => {
-      if (folder.value === 'starred') return state.emails.filter((e) => e.starred);
-      return state.emails.filter((e) => e.folder === folder.value);
+    const query = ref('');
+    const synced = ref(false);
+    const labels = { inbox: '收件箱', drafts: '草稿箱', sent: '已发送', starred: '星标邮件', trash: '已删除', examples: '使用示例' };
+    const isExample = m => ['em-1', 'em-2'].includes(m.id);
+    // Preserve user-created folders, deleted messages and any real local mail.
+    for (const m of state.emails.filter(isExample)) {
+      if (m.folder === 'inbox') m.folder = 'examples';
+      if (m.original === 'inbox') m.original = 'examples';
+      if (m.beforeTrash === 'inbox') m.beforeTrash = 'examples';
+      m.unread = m.starred = false;
+    }
+    const latest = computed(() => state.emails.find(m => m.folder === 'drafts'));
+    const continuation = computed(() => {
+      const address = latest.value?.to?.split(/[，,;；]/)[0].trim();
+      if (!address) return '继续编辑草稿';
+      const person = state.contacts.find(c => emails(c).some(e => e.toLowerCase() === address.toLowerCase()));
+      return '继续给' + (person?.name || address) + '写信';
     });
-
+    const unread = computed(() => state.emails.filter(m => m.folder === 'inbox' && m.unread && !isExample(m)).length);
+    const list = computed(() => {
+      const match = query.value.trim().toLowerCase();
+      return state.emails.filter(m => {
+        const keep = folder.value === 'starred' ? m.starred && !m.deletedAt : m.folder === folder.value;
+        return keep && (!match || [m.from, m.to, m.subject, m.body].join(' ').toLowerCase().includes(match));
+      });
+    });
     const selected = computed(() => list.value.find(m => m.id === selectedId.value) || list.value[0]);
 
     function selectFolder(name) {
-      folder.value = name;
-      selectedId.value = null;
+      if (composing.value) composer.value.leave();
       composing.value = false;
+      query.value = '';
+      folder.value = name;
+      if (name === 'gmail') synced.value = true;
+      selectedId.value = null;
     }
-
-    async function setComposing(value) {
-      composing.value = value;
-      await nextTick();
-      (value ? composer : composeButton).value?.focus();
+    function write(seed = {}) {
+      composing.value = true;
+      composer.value.start(seed);
     }
-
-    function recordSent({ from, to, subject, body }) {
+    function resume() {
+      if (composing.value) composer.value.focus();
+      else write(latest.value);
+    }
+    function cancel() {
+      selectFolder(folder.value);
+      nextTick(() => composeButton.value?.focus());
+    }
+    function composeFrom({ message, forward, gmail }) {
+      const sender = message.replyTo || message.from || '';
+      const address = sender.match(/<([^>]+)>/)?.[1] || sender;
+      const to = forward ? '' : (message.folder === 'sent' ? message.to : address);
+      const subject = /^Re:/i.test(message.subject) && !forward ? message.subject : (forward ? 'Fwd: ' : 'Re: ') + message.subject;
+      const signature = mailPrefs.signature.trim();
+      const body = (signature ? '\n\n' + signature : '') + '\n\n' + message.date + '，' + message.from + ' 写道：\n' +
+        (message.body || '').split(/\r?\n/).map(line => '> ' + line).join('\n');
+      const files = forward && !gmail ? (message.files || []).map(({ cid, ...file }) => file) : [];
+      if (forward && gmail && message.files.length) notify('请重新添加附件', '请先在 Gmail 中下载所需附件。');
+      write({ gmail, to, subject, body, files });
+    }
+    function recordSent(sent) {
       const m = {
-        id: 'em-' + Date.now(),
-        folder: 'sent',
-        starred: false,
-        unread: false,
-        from: `${from} → ${to}`,
-        subject,
-        date: new Date().toLocaleString('zh-CN'),
-        body
+        ...sent, id: 'em-' + Date.now(), folder: 'sent', starred: false, unread: false,
+        date: new Date().toLocaleString('zh-CN')
       };
       state.emails.unshift(m);
       if (composing.value) {
         selectFolder('sent');
         selectedId.value = m.id;
       }
-      notify('发件服务器已受理', to);
+      notify('发件服务器已受理', m.to);
     }
 
+    async function remove(m) {
+      if (m.folder === 'trash') {
+        if (!await confirmAction({ title: '永久删除本机副本？', message: '删除后无法恢复。', confirmLabel: '永久删除', destructive: true })) return;
+        state.emails = state.emails.filter(item => item.id !== m.id);
+        return;
+      }
+      m.deletedAt = Date.now();
+      m.beforeTrash = m.folder;
+      m.folder = 'trash';
+      notify('已移到本机已删除', '可以在“已删除”中恢复。');
+    }
+    function restore(m) {
+      delete m.deletedAt;
+      m.folder = labels[m.beforeTrash] || folders.value.some(f => f.id === m.beforeTrash) ? m.beforeTrash : m.original || 'inbox';
+      delete m.beforeTrash;
+      selectFolder(m.folder);
+      selectedId.value = m.id;
+    }
+    onIntent('mail', action => {
+      if (action.action === 'compose') write({ to: action.to || '' });
+      if (action.action === 'show') {
+        const mail = state.emails.find(m => m.id === action.id);
+        if (!mail) return;
+        selectFolder(mail.folder);
+        selectedId.value = mail.id;
+        mail.unread = false;
+        if (mail.folder === 'drafts') write(mail);
+      }
+    });
+
     return {
-      folder, selected, selectedId, composing, list,
+      folder, selected, selectedId, composing, list, query, unread, labels, isExample, synced, defaultPortal, portals, mailPrefs, latest, continuation, previewMarkup,
       folders, active, counts, draft, duplicate, editFolder, saveFolder, deleteFolder, moveMessage,
-      composer, composeButton, recordSent, selectFolder, setComposing
+      composer, composeButton, recordSent, selectFolder, write, resume, cancel, composeFrom, remove, restore
     };
   },
   template: `
     <div class="app-split-layout mail-app">
       <aside class="app-sidebar">
-        <button ref="composeButton" class="apple-btn" @click="setComposing(true)">
+        <button ref="composeButton" class="apple-btn" @click="resume">
           <ToolIcon name="compose" /> 写邮件
         </button>
-        <div class="sidebar-group-title">在我的设备上</div>
-        <button class="sidebar-nav-btn" :class="{ active: !composing && folder === 'inbox' }" :aria-pressed="!composing && folder === 'inbox'" @click="selectFolder('inbox')">
-          <ToolIcon name="inbox" /> 收件箱
+        <a v-if="defaultPortal" class="sidebar-nav-btn mail-open-default" :href="defaultPortal.url" target="_blank" rel="noopener noreferrer"
+          :title="'打开' + defaultPortal.name + '（默认邮箱）'">
+          <ToolIcon name="external" /><span class="mail-folder-name">打开{{ defaultPortal.name }}</span>
+        </a>
+        <button v-else class="sidebar-nav-btn mail-open-default" @click="selectFolder('portals')">
+          <ToolIcon name="external" /> 打开常用邮箱
         </button>
-        <button class="sidebar-nav-btn" :class="{ active: !composing && folder === 'starred' }" :aria-pressed="!composing && folder === 'starred'" @click="selectFolder('starred')">
-          <ToolIcon name="star" /> 星标邮件
-        </button>
-        <button class="sidebar-nav-btn" :class="{ active: !composing && folder === 'sent' }" :aria-pressed="!composing && folder === 'sent'" @click="selectFolder('sent')">
-          <ToolIcon name="sent" /> 已发送
+        <div class="sidebar-group-title">本机记录</div>
+        <button v-for="(title, key) in labels" :key="key" class="sidebar-nav-btn" :aria-label="title"
+          :class="{ active: !composing && folder === key }" :aria-pressed="!composing && folder === key" @click="selectFolder(key)">
+          <ToolIcon :name="({inbox:'inbox', starred:'star', drafts:'doc', sent:'sent', trash:'trash', examples:'book'})[key]" /> {{ title }}
+          <small v-if="key === 'inbox' && unread" class="mail-count">{{ unread }}</small>
+          <small v-else-if="key === 'drafts' && counts.get('drafts')" class="mail-count">{{ counts.get('drafts') }}</small>
         </button>
         <button class="sidebar-nav-btn" :class="{ active: !composing && folder === 'folders' }" @click="selectFolder('folders')">
           <ToolIcon name="grid" /> 所有文件夹
+        </button>
+        <div class="sidebar-group-title">邮箱帐户</div>
+        <button class="sidebar-nav-btn" :class="{ active: !composing && folder === 'gmail' }" @click="selectFolder('gmail')">
+          <ToolIcon name="refresh" /> Gmail 同步
+        </button>
+        <button class="sidebar-nav-btn" :class="{ active: !composing && folder === 'portals' }" @click="selectFolder('portals')">
+          <ToolIcon name="options" /> 邮箱入口与签名
         </button>
         <button v-for="item in folders" :key="item.id" class="sidebar-nav-btn" :title="item.title"
           :class="{ active: !composing && folder === item.id }" @click="selectFolder(item.id)">
@@ -466,11 +395,50 @@ export const MailApp = {
       </aside>
 
       <main class="app-main-pane">
-        <MailCompose v-show="composing" ref="composer" @sent="recordSent" @cancel="setComposing(false)" />
+        <MailCompose v-show="composing" ref="composer" @sent="recordSent" @cancel="cancel" />
+        <GmailInbox v-if="synced" v-show="!composing && folder === 'gmail'" @compose="composeFrom" />
+        <MailPortals v-if="!composing && folder === 'portals'" />
+        <template v-if="!composing && !['portals','gmail'].includes(folder)">
+          <section v-if="folder === 'inbox'" class="mail-home">
+            <div class="mail-home-primary">
+              <a v-if="defaultPortal" class="apple-btn" :href="defaultPortal.url" target="_blank" rel="noopener noreferrer">
+                <ToolIcon name="external" /><span class="mail-folder-name">打开 {{ defaultPortal.name }}</span>
+              </a>
+              <button v-else class="apple-btn" @click="selectFolder('portals')"><ToolIcon name="external" /> 打开常用邮箱</button>
+              <button class="apple-btn secondary" @click="write()"><ToolIcon name="compose" /> 写新邮件</button>
+            </div>
+            <div v-if="!defaultPortal" class="mail-home-choices">
+              <p>选择常用邮箱，下次可直接打开网页版。</p>
+              <a v-for="entry in portals" :key="entry.id" :href="entry.url" target="_blank" rel="noopener noreferrer"
+                @click="mailPrefs.preferred = entry.id">{{ entry.name }}</a>
+            </div>
+            <button v-if="latest" class="mail-draft-resume" @click="write(latest)">
+              <ToolIcon name="doc" /><span>{{ continuation }}<small>{{ latest.subject || '无主题' }}</small></span><ToolIcon name="forward" />
+            </button>
+            <div class="mail-records">
+              <h3>本机记录</h3>
+              <p>这里只显示本浏览器保存的内容。清除网站数据也会删除本机草稿。</p>
+              <nav aria-label="本机邮件">
+                <button v-for="key in ['drafts','sent','examples']" :key="key" @click="selectFolder(key)">
+                  <ToolIcon :name="({drafts:'doc',sent:'sent',examples:'book'})[key]" />
+                  {{ labels[key] }}<small>{{ counts.get(key) || 0 }}</small>
+                </button>
+              </nav>
+            </div>
+          </section>
+          <header v-if="labels[folder] && (folder !== 'inbox' || counts.get('inbox'))" class="mail-heading">
+            <div>
+              <h3>{{ labels[folder] }}</h3>
+              <small>本机 · {{ list.length }} 封{{ folder === 'inbox' && unread ? ' · ' + unread + ' 未读' : '' }}</small>
+            </div>
+            <input v-model="query" type="search" class="apple-input" placeholder="搜索邮件" aria-label="搜索邮件" />
+            <button v-if="folder === 'drafts'" class="icon-btn" aria-label="新建邮件" title="新建邮件" @click="write()"><ToolIcon name="compose" /></button>
+          </header>
 
         <div v-if="!composing && (active || folder === 'folders')" class="mail-folder-bar">
           <button v-if="active" class="icon-btn" aria-label="所有文件夹" @click="selectFolder('folders')"><ToolIcon name="back" /></button>
           <h3 class="mail-folder-name">{{ active?.title || '所有文件夹' }}</h3>
+          <button v-if="!active" class="mail-text-btn" @click="editFolder({title:'',size:'1x1'})">添加文件夹</button>
           <button v-if="active" class="icon-btn" aria-label="编辑文件夹" @click="editFolder(active)">
             <ToolIcon name="options" />
           </button>
@@ -488,39 +456,58 @@ export const MailApp = {
         <div v-else-if="!composing && list.length" class="mail-columns">
           <div class="mail-list">
             <button v-for="m in list" :key="m.id" :aria-pressed="selected?.id === m.id"
-              :class="{ unread: m.unread }" @click="selectedId = m.id; m.unread = false">
-              <strong>{{ m.subject }}</strong>
+              :class="{ unread: m.unread && !isExample(m) }" @click="selectedId = m.id; m.unread = false">
+              <strong>{{ m.subject || '无主题' }}</strong>
+              <small v-if="isExample(m)" class="mail-origin">示例</small>
               <small>{{ m.from }} · {{ m.date }}</small>
             </button>
           </div>
 
           <article v-if="selected" class="mail-reader selectable-text">
             <header>
-              <h3>{{ selected.subject }}</h3>
-              <label v-if="folders.length" class="icon-btn mail-move" title="移动邮件">
+              <h3>{{ selected.subject || '无主题' }}</h3>
+              <label v-if="folders.length && !['trash','drafts'].includes(selected.folder)" class="icon-btn mail-move" title="移动邮件">
                 <ToolIcon name="folder" />
                 <select aria-label="移动邮件" @change="moveMessage">
                   <option value="" disabled selected>移动到…</option>
                   <option v-if="selected.original && selected.folder !== selected.original" :value="selected.original">
-                    {{ selected.original === 'sent' ? '已发送' : '收件箱' }}
+                    {{ labels[selected.original] || '收件箱' }}
                   </option>
                   <option v-for="item in folders" :key="item.id" :value="item.id" :disabled="item.id === selected.folder">{{ item.title }}</option>
                 </select>
               </label>
-              <button class="icon-btn" :aria-pressed="selected.starred" aria-label="星标邮件"
+              <button v-if="!isExample(selected)" class="icon-btn" :aria-pressed="selected.starred" aria-label="星标邮件"
                 :title="selected.starred ? '取消星标' : '添加星标'" @click="selected.starred = !selected.starred">
                 <ToolIcon name="star" />
               </button>
             </header>
+            <small class="mail-origin">{{ isExample(selected) ? '示例邮件 · 仅供预览' : '本机副本' }}</small>
             <small>{{ selected.from }} · {{ selected.date }}</small>
-            <p>{{ selected.body }}</p>
+            <small v-if="selected.to">收件人 {{ selected.to }}</small>
+            <small v-if="selected.cc">抄送 {{ selected.cc }}</small>
+            <small v-if="selected.bcc">密送 {{ selected.bcc }}</small>
+            <div class="mail-actions">
+              <button v-if="folder === 'trash'" @click="restore(selected)">恢复</button>
+              <button v-else-if="selected.folder === 'drafts'" @click="write(selected)">继续编辑</button>
+              <template v-else>
+                <button @click="composeFrom({message: selected})">回复</button>
+                <button @click="composeFrom({message: selected, forward: true})">转发</button>
+                <button v-if="!isExample(selected)" @click="selected.unread = !selected.unread">{{ selected.unread ? '标为已读' : '标为未读' }}</button>
+              </template>
+              <button class="mail-danger" @click="remove(selected)">{{ folder === 'trash' ? '永久删除' : '删除' }}</button>
+            </div>
+            <div v-if="selected.html" class="mail-rendered" v-html="previewMarkup(selected)"></div>
+            <p v-else>{{ selected.body }}</p>
+            <a v-for="file in selected.files" class="mail-download" :download="file.name"
+              :href="'data:application/octet-stream;base64,' + file.data">{{ file.name }}</a>
           </article>
         </div>
-        <div v-else-if="!composing" class="mail-empty">
+        <div v-else-if="!composing && (folder !== 'inbox' || query)" class="mail-empty">
           {{ folder === 'folders' ? '还没有文件夹' : active ? '暂无邮件。可从邮件上方的文件夹菜单移入。' : '没有邮件' }}
         </div>
+        </template>
       </main>
-      <MacDialog v-if="draft" title="编辑文件夹" @dismiss="draft = null">
+      <MacDialog v-if="draft" :title="draft.id ? '编辑文件夹' : '添加文件夹'" @dismiss="draft = null">
         <template #icon><span class="dialog-emblem"><ToolIcon name="folder" /></span></template>
         <form class="bookmark-form" @submit.prevent="saveFolder">
           <label>名称<input autofocus v-model="draft.title" maxlength="48" class="apple-input" placeholder="文件夹名称" required /></label>

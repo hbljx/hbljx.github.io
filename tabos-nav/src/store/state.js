@@ -220,7 +220,7 @@ export function notify(title, message = '', type = 'info', action = null) {
   setTimeout(() => {
     const idx = state.toasts.findIndex((t) => t.id === id);
     if (idx !== -1) state.toasts.splice(idx, 1);
-  }, action ? 8000 : 3400);
+  }, action ? 10000 : 3400);
 }
 
 /* ==========================================================================
@@ -362,7 +362,7 @@ export const activeWindow = computed(() => state.windows.reduce((top, win) =>
 
 export function openAddModal(mode) {
   state.contextMenu.visible = false;
-  Object.assign(state.addBookmarkModal, { mode, title: '', url: 'https://', visible: true });
+  Object.assign(state.addBookmarkModal, { mode, edit:null, title: '', url: 'https://', visible: true });
 }
 
 export function switchSiteStyle(targetStyle) {
@@ -543,7 +543,7 @@ export async function resetDesktopPages() {
   state.currentPageId = 'home';
   // Optional arrays override the built-in shortcuts, widgets and Dock pins.
   // Removing them restores future defaults, unlike persisting an empty array.
-  for (const key of ['homeShortcuts', 'homeWidgets', 'dockBookmarks', 'previousDesktopMode']) {
+  for (const key of ['homeShortcuts', 'homeWidgets', 'dockBookmarks', 'previousDesktopMode', 'homePreset', 'personalWidgets']) {
     delete state.settings[key];
   }
   state.settings.classicHome = true;
@@ -600,7 +600,7 @@ async function loadDesktopPages(bootKv, directoryPromise) {
       let movedTrash = false;
       for (const item of state.trash) {
         const site = sites.get(item.id);
-        if (!site) continue;
+        if (!site || item.userEdited) continue;
         if (item.originPageId === item.pageId && item.pageId !== site.pageId) {
           item.originPageId = site.pageId;
           movedTrash = true;
@@ -632,6 +632,7 @@ export async function moveItemToTrash(item, pageId = state.currentPageId) {
     const [removed] = page.items.splice(idx, 1);
     state.trash.unshift({
       ...removed,
+      trashedAt: Date.now(),
       deletedAt: new Date().toLocaleString('zh-CN'),
       originPageId: pageId,
       originIndex: idx
@@ -651,15 +652,19 @@ export async function restoreFromTrash(trashItem) {
   const [item] = state.trash.splice(idx, 1);
   const targetPage = state.pages.find((p) => p.id === item.originPageId) || state.pages[0];
   const index = Number.isInteger(item.originIndex) ? Math.max(0, item.originIndex) : targetPage.items.length;
+  const folder = item.originFolderId && state.pages.flatMap(p=>p.items).find(f=>f.id===item.originFolderId && f.kind==='folder');
+  if (folder) folder.children ||= [];
+  delete item.originFolderId;
+  delete item.trashedAt;
   delete item.deletedAt;
   delete item.originPageId;
   delete item.originIndex;
   if (!state.pages.some(page => page.items.some(tile => tile.id === item.id))) {
-    targetPage.items.splice(index, 0, item);
+    (folder?.children || targetPage.items).splice(index, 0, item);
   }
   await savePages();
   await saveTrash();
-  notify('已还原项目', `「${item.title}」已放回 ${targetPage.name}`);
+  notify('已还原项目', `「${item.title}」已放回 ${folder?.title || targetPage.name}`);
 }
 
 const loadedAppStores = new Set();
@@ -685,16 +690,8 @@ export async function ensureAppStoreLoaded(appId) {
     const files = await storeGetAll('files');
     const manual = files.find(f => f.id === 'fl-1' && f.name === 'TabOS 系统架构说明.md');
     if (manual) manual.name = 'Mac OS 系统架构说明.md';
-    for (const f of files) {
-      if (f.id === 'fl-1' && /27\.[23]/.test(f.content || '')) {
-        f.content = 'Vue 3 + IndexedDB + Apple Liquid Glass 液态玻璃导航系统。';
-        storePut('files', f).catch(() => {});
-      } else if (f.id === 'fl-2' && /27\.[23]/.test(f.content || '')) {
-        f.content = '{"version":"1.0"}';
-        storePut('files', f).catch(() => {});
-      }
-    }
-    if (!files.length) {
+    const initialized=await kvGet('files_initialized',false);
+    if (!files.length && !initialized && !state.trash.some(t=>t.kind==='file')) {
       const seedFiles = [
         { id: 'fl-1', name: 'Mac OS 系统架构说明.md', size: '4.2 KB', type: '文档', folder: 'disk', updatedAt: '2026-12-25 09:00', content: 'Vue 3 + IndexedDB + Apple Liquid Glass 液态玻璃导航系统。' },
         { id: 'fl-2', name: '个人常用书签备份.json', size: '12.8 KB', type: '数据', folder: 'favorites', updatedAt: '2026-12-25 09:00', content: '{"version":"1.0"}' },
@@ -705,11 +702,12 @@ export async function ensureAppStoreLoaded(appId) {
     } else {
       state.files = files;
     }
+    if (!initialized) await kvSet('files_initialized',true);
   } else if ((appId === 'photos' || appId === 'camera') && !loadedAppStores.has('photos')) {
     loadedAppStores.add('photos');
     const photos = await storeGetAll('photos');
-    if (!photos.length) {
-      state.photos = PRESET_WALLPAPERS.slice(0, 6).map((wp, idx) => ({
+    {
+      const seeds = PRESET_WALLPAPERS.slice(0, 6).map((wp, idx) => ({
         id: 'ph-seed-' + idx,
         title: wp.title,
         url: wp.url,
@@ -717,12 +715,12 @@ export async function ensureAppStoreLoaded(appId) {
         album: idx < 3 ? '收藏' : '相机胶卷',
         date: '2026-12-23'
       }));
-    } else {
-      state.photos = photos;
+      state.photos = [...photos, ...seeds.filter(s=>!photos.some(p=>p.id===s.id))];
     }
   } else if (appId === 'recorder' && !loadedAppStores.has('recordings')) {
     loadedAppStores.add('recordings');
-    state.recordings = await storeGetAll('recordings');
+    state.recordings = (await storeGetAll('recordings')).sort((a,b)=>b.id.localeCompare(a.id))
+      .map(row=>({...row,audioUrl:row.blob ? URL.createObjectURL(row.blob) : ''}));
   }
 }
 
@@ -844,8 +842,10 @@ export async function initTabOSStore() {
     // Older versions saved the last gesture direction as the layout preference.
     if (!savedSettings.subpageLayoutMigrated) delete savedSettings.subpageLayout;
     // Start on the full desktop even after a previous visit in favorites, list or minimal mode.
-    delete savedSettings.classicHome;
-    delete savedSettings.desktopMode;
+    if (!savedSettings.homePreset) {
+      delete savedSettings.classicHome;
+      delete savedSettings.desktopMode;
+    }
     if ('aiApiKey' in savedSettings) {
       const { aiBaseUrl: base, aiModel: chat, aiApiKey: key } = savedSettings;
       if (base) {
@@ -863,6 +863,7 @@ export async function initTabOSStore() {
   }
 
   const desktop = loadDesktopPages(bootKv, directoryPromise);
+  await ensureAppStoreLoaded('contacts');
 
   const mailbox = bootKv ? bootKv.mailbox_v1 : await kvGet('mailbox_v1');
   if (Array.isArray(mailbox?.folders) && Array.isArray(mailbox.messages)) {
@@ -893,6 +894,17 @@ export async function initTabOSStore() {
   state.todos = snap ? snap.todos : await storeGetAll('todos');
 
   await desktop;
+  function pruneTrash() {
+    const days=Number(state.settings.trashDays);
+    if (![30,60,90].includes(days)) return;
+    const then=Date.now()-days*86400000;
+    const kept=state.trash.filter(t=>!(t.trashedAt>0 && t.trashedAt<then));
+    if (kept.length===state.trash.length) return;
+    state.trash=kept;
+    saveTrash();
+  }
+  watch(()=>state.settings.trashDays,pruneTrash,{immediate:true});
+  setInterval(pruneTrash,86400000);
   syncSettingsToDOM();
   state.ready = true;
   syncClockHandsToDOM(state.now);
@@ -1019,6 +1031,19 @@ function scheduleWallpaper() {
 }
 
 function setupAutoWallpaperRotation() {
+  const applySchedule=()=>{
+    const s=state.settings;
+    if (!s.dayNight) return;
+    const hour=new Date().getHours();
+    const id=hour>=7 && hour<19 ? s.dayWallpaper : s.nightWallpaper;
+    if (PRESET_WALLPAPERS.some(w=>w.id===id)) {
+      s.wallpaperId=id;
+      s.customWallpaperUrl='';
+    }
+  };
+  watch(()=>[state.settings.dayNight,state.settings.dayWallpaper,state.settings.nightWallpaper],applySchedule,{immediate:true});
+  setInterval(applySchedule,60000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden) applySchedule();});
   watch(
     [() => state.settings.wallpaperId, () => state.settings.customWallpaperUrl],
     () => {
@@ -1074,7 +1099,7 @@ async function updateForecast(cur) {
   const query = new URLSearchParams({
     latitude: cur.lat, longitude: cur.lng, timezone: 'auto', forecast_days: 6,
     current: 'temperature_2m,apparent_temperature,weather_code,wind_speed_10m,is_day',
-    hourly: 'temperature_2m,weather_code,is_day',
+    hourly: 'temperature_2m,weather_code,is_day,precipitation_probability',
     daily: 'temperature_2m_min,temperature_2m_max,weather_code'
   });
   const res = await fetch('https://api.open-meteo.com/v1/forecast?' + query, {
@@ -1106,7 +1131,9 @@ async function updateForecast(cur) {
     ? { label: '现在', icon, temp }
     : { label: time.slice(11, 16), icon: sky(hourly.weather_code[start + i], hourly.is_day?.[start + i] === 0)[1],
         temp: Math.round(hourly.temperature_2m[start + i]) });
+  const chances = hourly.precipitation_probability?.slice(start, start + 6).filter(Number.isFinite);
   Object.assign(cur, {
+    rainChance: chances?.length === 6 ? Math.max(...chances) : null, forecastAt: Date.now(),
     isExample: false, updatedAt: current.time.slice(5).replace('T', ' '),
     night: current.is_day === 0, condition, temp, feelsLike: Math.round(current.apparent_temperature),
     wind: Number.isFinite(current.wind_speed_10m) ? '风速 ' + Math.round(current.wind_speed_10m) + ' km/h' : '风速未知',

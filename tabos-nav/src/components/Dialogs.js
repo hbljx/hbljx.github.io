@@ -61,10 +61,10 @@ export const ConfirmationDialog = {
 
 export function bookmarkUrl(input) {
   const value = input.trim();
-  if (!value) return '';
+  if (!value || /[\s\\]/.test(value) || /^(?!https?:)[a-z][\w+.-]*:(?!\d)/i.test(value)) return '';
   try {
     const url = new URL(/^https?:\/\//i.test(value) ? value : 'https://' + value);
-    return url.href;
+    return url.hostname && !url.username && !url.password ? url.href : '';
   } catch {
     return '';
   }

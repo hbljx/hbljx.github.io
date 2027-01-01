@@ -6,6 +6,8 @@ import { searchEngines, canSuggest, requestSuggestions } from '../data/search-su
 
 import { resolveIconSvg } from '../data/icons.js';
 import { formatLiteLunar } from '../data/lunar-lite.js';
+import { searchActions } from './SearchActions.js';
+import { pinned, toggleShortcut } from '../store/bookmarks.js';
 import { MacSymbol } from './MacSymbol.js';
 
 // Keep a saved path intact, including the case of its query string.
@@ -64,7 +66,8 @@ export const HeroClockSearch = {
     const picking = ref(false);
     const suggestions = ref([]);
     const engine = computed(() => searchEngines.find(e => e.id === state.settings.searchEngine) || searchEngines[0]);
-    const onlineSuggestions = computed(() => state.settings.searchSuggestions !== false);
+    const privateMode = computed(() => !!state.settings.localSearch);
+    const onlineSuggestions = computed(() => !privateMode.value && state.settings.searchSuggestions !== false);
     const inputId = computed(() => props.spotlight ? 'spotlight-search'
       : props.preview ? 'tabos-preview-search-input' : 'tabos-hero-search-input');
     const shortcut = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
@@ -101,7 +104,7 @@ export const HeroClockSearch = {
       if (!q) return [];
       const matches = [];
       const seen = new Set();
-      function add(item, source, category = '') {
+      function add(item, source, category = '', folder = '', catalog = false) {
         const title = item.title.toLowerCase();
         const url = webAddress(item.url);
         const host = url?.hostname.replace(/^www\./, '') || '';
@@ -115,11 +118,12 @@ export const HeroClockSearch = {
         else if (item.keywords?.some(k => k.toLowerCase().includes(q))) rank = 3;
         else if (q === 'ai' && (/\bai\b/.test(title) || /\bai\b/i.test(category))) rank = 3;
         else if (q === 'ai') return;
-        else if (title.includes(q) || category.toLowerCase().includes(q)) rank = 4;
+        else if (title.includes(q) || category.toLowerCase().includes(q) || folder.toLowerCase().includes(q)) rank = 4;
         else if (url?.href.replace(/^https?:\/\//, '').toLowerCase().includes(q)) rank = 5;
         else return;
         seen.add(key);
-        matches.push({ item, id: item.id, title: item.title, source: host || source, rank });
+        matches.push({ item, id: item.id, title: item.title, source: folder || host || source, rank,
+          shortcut: !catalog && item.kind === 'link' && !!item.url });
       }
 
       for (const page of state.pages) {
@@ -127,11 +131,11 @@ export const HeroClockSearch = {
           const pageName = page.id === 'home' ? '首页' : page.name;
           const source = item.sectionTitle ? `${pageName} · ${item.sectionTitle}` : pageName;
           add(item, source, item.sectionTitle);
-          for (const child of item.children || []) add(child, `${pageName} · ${item.title}`);
+          for (const child of item.children || []) add(child, pageName, '', item.title);
         }
       }
       for (const site of STORE_CATALOG) {
-        add({ ...site, kind: 'link' }, '商店 · ' + site.category, site.category);
+        add({ ...site, kind: 'link' }, '商店 · ' + site.category, site.category, '', true);
       }
       const direct = address.value;
       if (direct && !seen.has(direct.href)) {
@@ -143,7 +147,12 @@ export const HeroClockSearch = {
 
     const results = computed(() => {
       if (!term.value) return [];
-      const local = localResults.value;
+      const actions = searchActions(term.value, privateMode.value);
+      if (privateMode.value) {
+        const rows = [...actions, ...localResults.value.filter(row => !row.url)];
+        return rows.length ? rows : [{ id:'empty', item:{iconKey:'browser'}, title:'本机没有匹配结果', source:'更换关键词', run:clearSearch }];
+      }
+      const local = [...actions, ...localResults.value];
       const provider = engine.value;
       const web = [{ id: 'web', engine: provider, title: '搜索“' + term.value + '”', source: provider.name }];
       if (suggestible.value) {
@@ -199,7 +208,8 @@ export const HeroClockSearch = {
     function choose(result) {
       if (!result) return;
       state.editJiggleMode = false;
-      if (result.engine || result.url) {
+      if (result.run) result.run();
+      else if (result.engine || result.url) {
         const words = result.suggestion ? result.title : term.value;
         window.open(result.url || result.engine.url + encodeURIComponent(words), '_blank', 'noopener,noreferrer');
       } else {
@@ -234,6 +244,7 @@ export const HeroClockSearch = {
       if (!['ArrowDown', 'ArrowUp'].includes(event.key)) return;
       event.preventDefault();
       const count = results.value.length;
+      if (!count) return;
       const index = (selected.value + (event.key === 'ArrowDown' ? 1 : -1) + count) % count;
       selection.value = results.value[index].id;
       list.value.querySelectorAll('[role="option"]')[index]?.scrollIntoView({ block: 'nearest' });
@@ -246,8 +257,8 @@ export const HeroClockSearch = {
 
     return {
       state, input, inputId, query, focused, composing, expanded, shortcut, list, results, selected, selection,
-      engine, searchEngines, onlineSuggestions, picking, picker, togglePicker, closePicker, onFocusOut,
-      choose, clearSearch, onKeydown, resolveIconSvg, timeText, dateLunarText, toggleMinimalMode
+      engine, searchEngines, privateMode, onlineSuggestions, picking, picker, togglePicker, closePicker, onFocusOut,
+      pinned, toggleShortcut, choose, clearSearch, onKeydown, resolveIconSvg, timeText, dateLunarText, toggleMinimalMode
     };
   },
   template: `
@@ -265,16 +276,16 @@ export const HeroClockSearch = {
       <div class="search-surface">
         <form class="hero-search-pill" role="search" @submit.prevent="!composing && choose(results[selected])"
           @click.self="input.focus()">
-          <button type="button" class="search-engine-toggle" :aria-label="'切换搜索引擎，当前为' + engine.name"
-            :title="'切换搜索引擎 · ' + engine.name" :aria-expanded="picking"
+          <button type="button" class="search-engine-toggle" :class="{'li-local':privateMode}" :aria-label="'切换搜索引擎，当前为' + (privateMode ? '本机' : engine.name)"
+            :title="'切换搜索引擎 · ' + (privateMode ? '本机' : engine.name)" :aria-expanded="picking"
             :aria-controls="picking ? inputId + '-engines' : null" @mousedown.prevent @click="togglePicker">
-            <img :src="'../assets/ui/business/' + engine.id + '.svg'" alt="" />
-            <span>{{ engine.name }}</span>
+            <MacSymbol v-if="privateMode" name="display" :size="18" /><img v-else :src="'../assets/ui/business/' + engine.id + '.svg'" alt="" />
+            <span>{{ privateMode ? '本机' : engine.name }}</span>
             <MacSymbol name="up" :size="14" />
           </button>
           <input ref="input" :id="inputId" v-model="query" :autofocus="spotlight"
-            class="hero-search-input" type="text" role="combobox"
-            :placeholder="state.isMobile && !spotlight && !focused ? '搜索' : '搜索应用、网站或网址'" aria-label="搜索应用、网站或输入网址"
+            class="hero-search-input" type="text" role="combobox" :aria-description="privateMode?'本机搜索，不发送给互联网搜索引擎':'选择搜索引擎可切换到本机搜索'"
+            :placeholder="state.isMobile && !spotlight && !focused ? (privateMode ? '本机搜索' : '搜索') : privateMode ? '搜联系人、笔记、邮件或应用' : '搜索应用、网站或网址'" aria-label="搜索应用、网站或输入网址"
             autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"
             aria-autocomplete="list" :aria-expanded="expanded"
             :aria-controls="expanded ? inputId + '-list' : null"
@@ -294,14 +305,19 @@ export const HeroClockSearch = {
 
         <div v-if="picking" ref="picker" :id="inputId + '-engines'" class="search-engine-picker"
           @mousedown.prevent @keydown.esc.stop.prevent="closePicker">
-          <div class="pill-tabs" role="group" aria-label="搜索引擎">
+          <div class="pill-tabs li-scope" role="group" aria-label="搜索范围">
+            <button :class="{ active: !privateMode }" :aria-pressed="!privateMode" @click="if(privateMode) query=''; state.settings.localSearch=false; closePicker()">网页搜索</button>
+            <button :class="{ active: privateMode }" :aria-pressed="privateMode" @click="state.settings.localSearch=true; closePicker()">本机搜索</button>
+          </div>
+          <p v-if="privateMode" class="li-hint">只在此浏览器中查找联系人、笔记和邮件，不发送搜索词。</p>
+          <div v-else class="pill-tabs" role="group" aria-label="搜索引擎">
             <button v-for="choice in searchEngines" :key="choice.id" type="button"
               :class="{ active: choice.id === engine.id }" :aria-pressed="choice.id === engine.id"
               @click="state.settings.searchEngine = choice.id; closePicker()">
               <img :src="'../assets/ui/business/' + choice.id + '.svg'" alt="" />{{ choice.name }}
             </button>
           </div>
-          <button type="button" class="search-suggestions-switch" role="switch"
+          <button type="button" v-if="!privateMode" class="search-suggestions-switch" role="switch"
             :aria-checked="onlineSuggestions" aria-label="联网联想"
             @click="state.settings.searchSuggestions = !onlineSuggestions">
             <span>联网联想<small>输入时向{{ engine.name }}获取搜索建议</small></span>
@@ -312,8 +328,9 @@ export const HeroClockSearch = {
           role="listbox" aria-label="搜索结果" @mousedown.prevent>
           <template v-for="(res, index) in results" :key="res.id">
             <div v-if="index === 0 || !!res.engine !== !!results[index - 1].engine" class="search-section" role="presentation">
-              {{ res.engine ? '网页搜索与建议' : index === 0 ? '最佳匹配' : '应用与网站' }}
+              {{ privateMode ? '仅在本机搜索' : res.engine ? '网页搜索与建议' : index === 0 ? '最佳匹配' : '应用与网站' }}
             </div>
+            <div class="li-match" :class="{ 'has-pin': res.shortcut }">
             <div class="search-result-row" role="option" :aria-selected="selected === index"
               :id="inputId + '-' + index" @click="choose(res)"
               @pointermove="$event.pointerType === 'mouse' && (selection = res.id)">
@@ -324,9 +341,16 @@ export const HeroClockSearch = {
               <span v-else class="search-icon" v-html="resolveIconSvg(res.item)" aria-hidden="true"></span>
               <span class="search-title">{{ res.title }}</span>
               <span v-if="res.source" class="search-source">{{ res.source }}</span>
-              <svg v-if="selected === index" class="search-return" width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg v-if="!res.shortcut && selected === index" class="search-return" width="16" height="16" viewBox="0 0 20 20" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M17 4v5q0 3-3 3H3m4-4-4 4 4 4"/>
               </svg>
+            </div>
+            <button v-if="res.shortcut" type="button" class="li-pin" :aria-pressed="pinned.includes(res.id)"
+              :aria-label="(pinned.includes(res.id) ? '从常用网站移除' : '添加到常用网站') + ' · ' + res.title"
+              :title="pinned.includes(res.id) ? '从常用网站移除' : '添加到常用网站'"
+              @click.stop="toggleShortcut(res.item)" @keydown.esc.prevent.stop="input.focus()">
+              <MacSymbol name="star" :size="19" />
+            </button>
             </div>
           </template>
         </div>

@@ -83,3 +83,11 @@ export function advance(m, automatic) {
   m.cursor = 0;
   return true;
 }
+
+export function nextTitle(m) {
+  if (!m.order.length) return '下一首';
+  if (m.cursor + 1 === m.order.length && (m.shuffle || m.autoplay)) return '下一首 · ' + (m.shuffle ? '随机播放' : '自动连播');
+  const id = m.order[(m.cursor + 1) % m.order.length];
+  const next = m.tracks.find(t => t.id === id);
+  return next ? '下一首 · ' + next.title + ' — ' + next.artist : '下一首';
+}

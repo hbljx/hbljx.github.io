@@ -1,9 +1,10 @@
 """Personal SMTP companion. Only the local terminal ever takes an app password."""
 from contextlib import closing
 from email.message import EmailMessage
-from email.utils import formatdate, make_msgid
+from email.utils import formatdate, getaddresses, make_msgid
 from getpass import getpass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import base64
 import json
 import re
 import secrets
@@ -25,15 +26,50 @@ def make_message(sender, draft):
     if not isinstance(draft, dict) or not all(isinstance(draft.get(k), str) for k in ('to', 'subject', 'body')):
         raise ValueError()
     subject = draft['subject']
-    if not valid_address(draft['to']) or not subject.strip() or len(subject) > 200 or re.search(r'[\x00-\x1f\x7f]', subject):
+    groups = {}
+    for field in ('To', 'Cc', 'Bcc'):
+        text = draft.get(field.lower(), '')
+        if not isinstance(text, str) or re.search(r'[\x00-\x1f\x7f]', text):
+            raise ValueError()
+        group = [a.strip() for a in re.split('[,，;；]', text) if a.strip()]
+        if not all(valid_address(a) for a in group):
+            raise ValueError()
+        if group:
+            groups[field] = group
+    if not groups.get('To') or sum(map(len, groups.values())) > 100:
+        raise ValueError()
+    if not subject.strip() or len(subject) > 200 or re.search(r'[\x00-\x1f\x7f]', subject):
         raise ValueError()
     mail = EmailMessage()
     mail['From'] = sender
-    mail['To'] = draft['to']
+    for field, values in groups.items():
+        mail[field] = ', '.join(values)
     mail['Subject'] = subject
     mail['Date'] = formatdate(localtime=True)
     mail['Message-ID'] = make_msgid(domain=sender.split('@')[1])
     mail.set_content(draft['body'], charset='utf-8', cte='base64')
+    html = draft.get('html', '')
+    files = draft.get('files', [])
+    if not isinstance(html, str) or not isinstance(files, list):
+        raise ValueError()
+    if html:
+        mail.add_alternative(html, subtype='html', charset='utf-8', cte='base64')
+        rich = mail.get_payload()[-1]
+    for part in files:
+        if not isinstance(part, dict) or not all(isinstance(part.get(k), str) for k in ('name', 'type', 'data')):
+            raise ValueError()
+        name, kind, cid = part['name'], part['type'], part.get('cid', '')
+        if (not name or re.search(r'[\x00-\x1f\x7f]', name)
+                or not re.fullmatch(r'[a-zA-Z0-9.+_-]+/[a-zA-Z0-9.+_-]+', kind)
+                or not isinstance(cid, str) or (cid and not re.fullmatch('[a-zA-Z0-9.-]+', cid))):
+            raise ValueError()
+        data = base64.b64decode(part['data'], validate=True)
+        major, sub = kind.split('/')
+        if cid and html:
+            rich.add_related(data, maintype=major, subtype=sub, cid=f'<{cid}>',
+                             filename=name, disposition='inline')
+        else:
+            mail.add_attachment(data, maintype=major, subtype=sub, filename=name)
     return mail
 
 
@@ -44,7 +80,13 @@ def deliver(sender, password, message=None):
     with closing(smtplib.SMTP_SSL(host, 465, timeout=12, context=ssl.create_default_context())) as smtp:
         smtp.login(sender, password)
         if message:
-            smtp.send_message(message, from_addr=sender, to_addrs=[str(message['To'])])
+            headers = [str(message[k]) for k in ('To', 'Cc', 'Bcc') if k in message]
+            targets = [addr for _, addr in getaddresses(headers)]
+            if 'Bcc' in message:
+                del message['Bcc']
+            refused = smtp.send_message(message, from_addr=sender, to_addrs=targets)
+            if isinstance(refused, dict) and refused:
+                return len(refused)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -84,13 +126,15 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, email=self.server.sender)
         try:
             size = int(self.headers.get('Content-Length', '0'))
-            if self.headers.get_content_type() != 'application/json' or not 0 < size <= 1024 * 1024:
-                return self.reply(413, error='请将邮件缩短至 1 MB 以内。')
+            if self.headers.get_content_type() != 'application/json' or not 0 < size <= 24 * 1024 * 1024:
+                return self.reply(413, error='请将邮件缩短至 24 MB 以内。')
             message = make_message(self.server.sender, json.loads(self.rfile.read(size)))
         except (ValueError, RecursionError):
             return self.reply(400, error='请检查收件人、主题和正文。')
         try:
-            deliver(self.server.sender, self.server.password, message)
+            refused = deliver(self.server.sender, self.server.password, message)
+            if refused:
+                return self.reply(422, error=f'部分邮件已发出，有 {refused} 个地址被拒绝，请先核对再决定是否重发。')
         except smtplib.SMTPAuthenticationError:
             return self.reply(502, error='邮箱授权失败。请更新授权码并重新启动发信助手。')
         except smtplib.SMTPRecipientsRefused:

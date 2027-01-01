@@ -1,0 +1,159 @@
+/* Phone & Contacts */
+.phone-app {
+  color: var(--text-primary);
+  background: var(--surface-window);
+  font-family: var(--font-family-system);
+  font-size: 14px;
+}
+.phone-app .people-pane { padding: 0 clamp(12px, 4cqi, 20px) 18px; }
+.people-tabs, .person-actions, .person-summary, .person-row, .people-bar, .people-filter,
+.people-filter label, .people-bar button, .dial-helpers, .dial-matches, .saved-places,
+.places-rail, .saved-place, .saved-place :is(button,a) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.people-tabs {
+  flex: none;
+  gap: 2px;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-window);
+  padding: 4px 6px;
+}
+.people-tabs button, .person-actions button {
+  flex: 1;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  border-radius: 13px;
+  min-height: 52px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+.people-tabs button[aria-pressed="true"] { color: var(--accent-blue); background: var(--surface-card-hover); font-weight: 600; }
+.people-tabs button:hover, .people-pane .person-row:hover, .person-info :is(button,a):hover, .people-tools button:hover,
+.dial-helpers button:hover, .saved-place :is(button,a):hover { background: var(--surface-card-hover); }
+.people-bar { justify-content: space-between; padding-block: 8px; }
+.people-bar h2 { font-size: 24px; margin-right: auto; letter-spacing: -.03em; }
+.people-bar button, .person-hero button, .people-tools button, .people-danger, .dialer-display button, .dial-helpers button {
+  color: var(--accent-blue);
+  min-height: 36px;
+  font-size: 14px;
+  font-weight: 550;
+}
+.people-bar .icon-btn, .person-row .icon-btn, .person-extra .icon-btn { width: 38px; height: 38px; border-radius: 50%; }
+.people-filter { justify-content: space-between; margin: 10px 0; color: var(--text-secondary); font-size: 13px; }
+.people-filter select { max-width: 78%; }
+.people-card { background: var(--surface-card); border-radius: 15px; margin: 10px 0; }
+.people-card > * + * { border-top: 1px solid var(--border-subtle); }
+.people-card > :first-child { border-top: 0; }
+.people-card > :first-child, .people-tools > button:first-of-type { border-radius: 15px 15px 0 0; }
+.people-card > :last-child { border-radius: 0 0 15px 15px; }
+.people-card > :only-child { border-radius: 15px; }
+.people-tools button, .person-info > * { display: block; width: 100%; padding: 12px 14px; text-align: left; }
+.person-row { width: 100%; min-width: 0; text-align: left; padding: 9px 12px; font-size: 14px; }
+.person-row strong, .person-row small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.person-row strong { font-size: 15px; font-weight: 550; }
+.person-row small, .person-row time, .person-info small { color: var(--text-muted); margin-top: 2px; font-size: 12px; }
+.person-row > svg { color: var(--text-secondary); flex: none; }
+.person-row > span:not(.person-avatar), .person-summary, .person-summary span:not(.person-avatar) { flex: 1; min-width: 0; text-align: left; }
+.person-row .icon-btn, .person-edit .icon-btn { color: var(--accent-blue); }
+.person-row .person-liked, .people-pane [aria-pressed="true"] svg { fill: var(--accent-red); color: var(--accent-red); }
+.person-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 550;
+  line-height: 1;
+  color: white;
+  background: linear-gradient(#929eaf, #59687d);
+}
+.person-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.person-hero { text-align: center; overflow-wrap: anywhere; }
+.person-hero .person-avatar { display: grid; margin: 0 auto 8px; width: 84px; font-size: 36px; }
+.person-hero p { color: var(--text-secondary); }
+.person-hero button { padding-inline: 8px; }
+.person-actions { margin-block: 15px; }
+.person-actions button { background: var(--surface-card); color: var(--accent-blue); }
+.person-actions button:hover { background: var(--surface-card-hover); }
+.person-info > * { overflow-wrap: anywhere; white-space: pre-wrap; font-size: 15px; }
+.person-info :is(button,a) { color: var(--accent-blue); text-decoration: none; }
+.person-info small { display: block; margin-bottom: 3px; }
+.people-tools .people-danger { color: var(--accent-red); }
+.people-bar .person-more { margin-left: auto; }
+.people-start {
+  display: grid;
+  justify-items: center;
+  margin: clamp(32px, 16cqh, 136px) auto 24px;
+  gap: 12px;
+  color: var(--text-secondary);
+}
+.people-start h3 { color: var(--text-primary); font-size: 18px; }
+.people-start .apple-btn { display: flex; gap: 5px; align-items: center; min-height: 44px; padding-inline: 18px; border-radius: 22px; }
+.person-duplicate .dialog-actions { flex-direction: column; align-items: stretch; }
+.person-duplicate .dialog-actions .apple-btn { min-height: 42px; }
+.person-duplicate p { overflow-wrap: anywhere; }
+.person-edit :is(label,.person-extra) { display: flex; align-items: center; min-height: 44px; gap: 6px; padding: 4px 10px; }
+.person-edit label span { flex: none; width: 4.5em; font-size: 13px; color: var(--text-secondary); }
+.person-edit :is(input:not([type="checkbox"]),textarea) {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  font-size: 14px;
+  border: 0;
+  border-radius: 6px;
+  padding-block: 6px;
+  background: transparent;
+}
+.person-edit textarea { resize: vertical; }
+.person-edit > .apple-btn { width: 100%; min-height: 40px; border-radius: 12px; }
+.phone-app .dialer { padding-block: 8px; gap: 9px; }
+.dialer > * { flex: none; }
+.phone-home .dialer-display { width: 100%; }
+.dialer-display input { text-align: center; font-size: inherit; font-weight: 400; width: 100%; min-width: 0; border: none; border-radius: 8px; background: transparent; }
+.dialer-display input::placeholder { font-size: clamp(17px, 6cqi, 22px); }
+.dialer-display small, .dialer-display button { display: block; min-height: 30px; line-height: 30px; margin-inline: auto; }
+.dial-matches { overflow-x: auto; }
+.dial-matches button { flex: none; }
+.dial-helpers { border-radius: 12px; background: var(--surface-card); gap: 2px; }
+.dial-helpers button { font-size: 13px; padding-inline: 14px; border-radius: 12px; }
+.phone-home .dialer-grid { grid-template-columns: repeat(3,clamp(45px, min(21cqi, 12cqh), 70px)); }
+.phone-home .dialer-grid button, .phone-home .dialer-actions button { touch-action: manipulation; -webkit-touch-callout: none; }
+.phone-home .dialer-grid button:active { background: var(--surface-input); }
+.phone-home .dialer-actions { gap: 38px; }
+.phone-home .dialer-actions button { width: 44px; height: 44px; border-radius: 50%; }
+.dial-qr .dialog-content > svg { display: block; width: min(215px, 72vw); margin: 0 auto 12px; border-radius: 12px; }
+.dial-qr p { text-align: center; overflow-wrap: anywhere; font-size: 13px; }
+.dial-qr .selectable-text { font-size: 18px; font-weight: 600; }
+
+/* Saved places */
+.saved-places {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-window);
+  min-width: 0;
+}
+.saved-places > a { text-decoration: none; border-radius: 18px; min-height: 34px; }
+.saved-places > button { color: var(--accent-blue); }
+.places-rail { min-width: 0; overflow-x: auto; scrollbar-width: thin; padding: 3px; }
+.saved-place { gap: 0; flex-shrink: 0; border-radius: 20px; background: var(--surface-card-hover); }
+.saved-place :is(a,button) { gap: 4px; padding-inline: 8px; min-height: 34px; border-radius: 18px; color: var(--accent-blue); }
+.saved-place button:first-child { color: var(--text-primary); padding-inline: 12px; }
+.saved-place span { max-width: 9em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.place-editor label { display: grid; grid-template-columns: 3em minmax(0,1fr); align-items: center; margin-bottom: 12px; }
+.place-editor p { font-size: 13px; color: var(--text-secondary); }
+@media (pointer:coarse) {
+  .people-pane :is(.apple-input, input:not([type="checkbox"]),textarea), .place-editor .apple-input { font-size: 16px; }
+  .people-pane :is(.apple-input,.icon-btn,.people-bar button,.person-hero button), .dial-helpers button, .saved-place :is(a,button) { min-height: 44px; }
+}
+@container split-window (max-width: 360px) {
+  .people-tabs button { font-size: 11px; }
+  .person-row { padding-inline: 8px; gap: 4px; }
+  .saved-places { padding: 4px 6px; gap: 4px; }
+}

@@ -1,7 +1,7 @@
 /**
  * Built-in Apps: CalendarApp (农历日历与待办), ClockApp (闹钟/世界时钟/秒表/计时器), WeatherApp (天气中心)
  */
-import { ref, computed, onMounted } from '../../vendor/vue.esm-browser.prod.js';
+import { ref, computed, onMounted, watch, nextTick } from '../../vendor/vue.esm-browser.prod.js';
 import { MacSymbol } from '../components/MacSymbol.js';
 import { WeatherSymbol } from '../components/Widgets.js';
 import { confirmAction } from '../components/Dialogs.js';
@@ -9,11 +9,15 @@ import { formatLiteLunar, ensureFullLunar, fullLunarReady } from '../data/lunar-
 import { getHolidayInfo, getYearHolidays, getAvailableHolidayYears } from '../data/holidays.js';
 import {
   state,
-  persistTodo,
   removeTodo,
   refreshLiveWeather,
   notify
 } from '../store/state.js';
+
+import { onIntent } from '../store/intent.js';
+import { daily, saveTodo, completeTodo, snooze, addTimer, remaining, nextAlarm } from '../store/daily.js';
+import { asDate, dateKey, occurs, addDays, categories, advances, repeats } from '../store/schedule.js';
+import { clothing, airLabel, refreshConditions, findCities } from '../store/weather-details.js';
 
 export const CalendarApp = {
   components: { MacSymbol },
@@ -23,14 +27,60 @@ export const CalendarApp = {
     const viewMonth = ref(state.now.getMonth()); // 0-11
     const selectedDate = ref(new Date(state.now.getFullYear(), state.now.getMonth(), state.now.getDate()));
     const scheduleYear = ref(2027);
-    const newTodoInput = ref('');
-    const newTodoRemind = ref(false);
+    const scope = ref('month');
+    const filter = ref('');
+    const titleInput = ref(null);
+    const selectedKey = computed(() => dateKey(selectedDate.value));
+    const blank = () => ({
+      title: '', date: dateKey(selectedDate.value), time: '09:00', remind: false,
+      advance: 0, repeat: 'none', category: '个人'
+    });
+    const draft = ref(blank());
+    const lunarBirthday = computed(() => draft.value.date ? formatLiteLunar(asDate(draft.value.date)).monthDay : '');
+    const visibleTodos = computed(() => state.todos.filter(t => (!filter.value || (t.category || '个人') === filter.value) &&
+      (navTab.value === 'todos' || !t.date || occurs(t, selectedDate.value) || t.next === selectedKey.value))
+      .sort((a,b) => Number(a.done) - Number(b.done) || ((a.next || a.date) + a.time).localeCompare((b.next || b.date) + b.time)));
+    const week = computed(() => Array.from({ length: 7 }, (_, index) => {
+      const day = addDays(selectedDate.value, index - selectedDate.value.getDay());
+      return buildCell(day, day.getMonth() !== viewMonth.value);
+    }));
+    const yearMonths = computed(() => Array.from({ length: 12 }, (_, month) => {
+      const start = new Date(viewYear.value, month, 1);
+      const days = new Date(viewYear.value, month + 1, 0).getDate();
+      return { month, days, weekday: start.getDay() };
+    }));
+    function choose(date) {
+      if (!date || isNaN(date.getTime())) return;
+      selectedDate.value = date;
+      viewMonth.value = date.getMonth();
+      viewYear.value = date.getFullYear();
+      if (holidayYears.includes(viewYear.value)) scheduleYear.value = viewYear.value;
+    }
+    watch(selectedKey, key => { if (!draft.value.id) draft.value.date = key; });
+    function editTodo(todo) {
+      draft.value = { ...blank(), ...todo, date: dateKey(asDate(todo.date)) };
+      nextTick(() => titleInput.value?.focus());
+    }
+    onIntent('calendar', intent => {
+      if (intent.action === 'show') { navTab.value = 'todos'; filter.value = ''; return; }
+      if (!['birthday', 'new'].includes(intent.action)) return;
+      navTab.value = 'todos';
+      if (intent.date) choose(asDate(intent.date));
+      const linked = intent.id && state.todos.find(t => t.contactId === intent.id);
+      if (linked) return editTodo(linked);
+      draft.value = { ...blank(), title: intent.title || '' };
+      if (intent.action === 'birthday') Object.assign(draft.value, {
+        title: intent.name + '的生日', category: '生日', repeat: intent.lunar ? 'lunar' : 'yearly',
+        remind: true, advance: 1440
+      });
+      nextTick(() => titleInput.value?.focus());
+    });
     const holidayYears = getAvailableHolidayYears();
     onMounted(() => { ensureFullLunar(); });
 
     const sidebarHolidays = computed(() => getYearHolidays(scheduleYear.value));
 
-    const todoDateSet = computed(() => new Set(state.todos.filter(t => !t.done && t.date).map(t => t.date)));
+    const pending = computed(() => state.todos.filter(t => !t.done && t.date));
 
     function buildCell(dt, isOutside) {
       const hasFull = fullLunarReady.value && !!window.Lunar;
@@ -73,7 +123,8 @@ export const CalendarApp = {
         m === selectedDate.value.getMonth() &&
         y === selectedDate.value.getFullYear();
       const isWeekend = weekday === 0 || weekday === 6;
-      const hasTodo = todoDateSet.value.has(dt.toLocaleDateString('zh-CN'));
+      const event = pending.value.find(t => t.completedOn !== dateKey(dt) && occurs(t, dt));
+      const hasTodo = !!event;
 
       const ariaParts = [
         dt.toLocaleDateString('zh-CN'),
@@ -94,7 +145,7 @@ export const CalendarApp = {
         isSelected,
         isOutside,
         isWeekend,
-        hasTodo,
+        hasTodo, color: categories[event?.category],
         ariaLabel: ariaParts.join(' ')
       };
     }
@@ -168,10 +219,13 @@ export const CalendarApp = {
     }
 
     function shiftMonth(delta) {
-      const d = new Date(viewYear.value, viewMonth.value + delta, 1);
-      viewYear.value = d.getFullYear();
-      viewMonth.value = d.getMonth();
-      if (holidayYears.includes(viewYear.value)) scheduleYear.value = viewYear.value;
+      if (scope.value === 'day' || scope.value === 'week') {
+        choose(addDays(selectedDate.value, delta * (scope.value === 'day' ? 1 : 7)));
+      } else {
+        const m = viewMonth.value + (scope.value === 'year' ? 12 : 1) * delta;
+        const last = new Date(viewYear.value, m + 1, 0).getDate();
+        choose(new Date(viewYear.value, m, Math.min(last, selectedDate.value.getDate())));
+      }
     }
 
     function jumpToday() {
@@ -182,6 +236,7 @@ export const CalendarApp = {
     }
 
     function jumpToHoliday(h) {
+      scope.value = 'month';
       navTab.value = 'month';
       scheduleYear.value = h.year;
       viewYear.value = h.year;
@@ -198,24 +253,13 @@ export const CalendarApp = {
     }
 
     async function createTodo() {
-      const title = newTodoInput.value.trim();
-      if (!title) return;
-      const item = {
-        id: 'td-' + Date.now(),
-        title,
-        done: false,
-        remind: newTodoRemind.value,
-        date: selectedDate.value.toLocaleDateString('zh-CN')
-      };
-      state.todos.unshift(item);
-      await persistTodo(item);
-      newTodoInput.value = '';
-      notify('已添加日程待办', title);
-    }
-
-    async function toggleDone(td) {
-      td.done = !td.done;
-      await persistTodo(td);
+      const item = { ...draft.value, title: draft.value.title.trim() };
+      if (!item.title || !item.date) return;
+      if (!await saveTodo(item)) return;
+      choose(asDate(item.date));
+      draft.value = blank();
+      filter.value = '';
+      notify(item.id ? '待办已更新' : '已添加日程待办', item.title);
     }
 
     async function delTodo({ id, title }) {
@@ -227,6 +271,7 @@ export const CalendarApp = {
       })) return;
       const idx = state.todos.findIndex((t) => t.id === id);
       if (idx !== -1) state.todos.splice(idx, 1);
+      if (draft.value.id === id) draft.value = blank();
       await removeTodo(id);
     }
 
@@ -240,8 +285,8 @@ export const CalendarApp = {
       holidayYears,
       sidebarHolidays,
       monthHolidayStats,
-      newTodoInput,
-      newTodoRemind,
+      scope, filter, draft, titleInput, selectedKey, visibleTodos, week, yearMonths, choose, asDate,
+      categories, repeats, advances, editTodo, blank, lunarBirthday, snooze,
       monthCells,
       selectedLunarDetail,
       selectCell,
@@ -250,7 +295,7 @@ export const CalendarApp = {
       jumpToHoliday,
       isHolidayActive,
       createTodo,
-      toggleDone,
+      toggleDone: completeTodo,
       delTodo
     };
   },
@@ -270,6 +315,7 @@ export const CalendarApp = {
           <small class="cal-nav-count">{{ state.todos.length }}</small>
         </button>
 
+        <div class="cal-holiday-strip">
         <div class="cal-sidebar-head">
           <span class="sidebar-group-title">法定节假日</span>
           <div class="cal-year-switch" role="group" aria-label="节假日年份">
@@ -299,10 +345,19 @@ export const CalendarApp = {
           </span>
           <span class="cal-days-pill">休 {{ h.daysCount }}天</span>
         </button>
+        </div>
       </aside>
 
       <main class="app-main-pane">
         <template v-if="navTab === 'month'">
+          <div class="daily-flex cal-scope">
+            <div class="pill-tabs" role="group" aria-label="日历视图">
+              <button v-for="(name,key) in {day:'日',week:'周',month:'月',year:'年'}" :key="key"
+                :class="{active:scope===key}" :aria-pressed="scope===key" @click="scope=key">{{ name }}</button>
+            </div>
+            <input type="date" class="apple-input" aria-label="跳转日期" :value="selectedKey"
+              @change="choose(asDate($event.target.value))" />
+          </div>
           <div class="calendar-toolbar">
             <div class="cal-heading-group">
               <strong class="cal-ym-heading">{{ viewYear }}年<span>{{ viewMonth + 1 }}月</span></strong>
@@ -322,10 +377,16 @@ export const CalendarApp = {
             </div>
           </div>
 
-          <div class="calendar-grid">
+          <div v-if="scope === 'year'" class="year-months">
+            <button v-for="m in yearMonths" :key="m.month" @click="choose(new Date(viewYear, m.month, 1)); scope='month'">
+              <strong>{{m.month+1}} 月</strong>
+              <span v-for="d in m.days" :key="d" :style="d === 1 ? {gridColumn:m.weekday+1}:null">{{ d }}</span>
+            </button>
+          </div>
+          <div v-else-if="scope !== 'day'" class="calendar-grid">
             <span v-for="(w, wi) in ['日','一','二','三','四','五','六']" :key="w" class="cal-weekday-head" :class="{ 'is-weekend': wi === 0 || wi === 6 }">{{ w }}</span>
             <button
-              v-for="cell in monthCells"
+              v-for="cell in scope==='week' ? week : monthCells"
               :key="cell.key"
               type="button"
               class="calendar-date"
@@ -344,7 +405,7 @@ export const CalendarApp = {
               <i v-if="cell.holiday" class="cal-corner-badge" :class="'is-' + cell.holiday.kind" aria-hidden="true">{{ cell.holiday.badge }}</i>
               <span class="cal-day-num">{{ cell.isOutside && cell.day === 1 ? cell.monthNum + '/1' : cell.day }}</span>
               <small :class="{ festival: cell.isFest, 'solar-term': cell.isTerm }" :title="cell.sub">{{ cell.sub }}</small>
-              <i v-if="cell.hasTodo" class="cal-todo-dot" aria-hidden="true"></i>
+              <i v-if="cell.hasTodo" class="cal-todo-dot" :style="{background:cell.color}" aria-hidden="true"></i>
             </button>
           </div>
         </template>
@@ -372,24 +433,54 @@ export const CalendarApp = {
         </div>
 
         <div class="glass-panel-card">
-          <strong>待办与提醒清单</strong>
-          <form @submit.prevent="createTodo" class="calendar-create">
-            <input v-model="newTodoInput" class="apple-input" aria-label="待办事项" placeholder="添加待办事项…" required />
-            <button type="button" class="apple-btn" :class="{ secondary: !newTodoRemind }"
-              :aria-pressed="newTodoRemind" @click="newTodoRemind = !newTodoRemind">
-              <MacSymbol name="bell" /> {{ newTodoRemind ? '已设提醒' : '提醒' }}
+          <div class="daily-flex">
+            <strong>{{ navTab==='month' ? '当日事项' : '全部待办' }}</strong>
+            <select class="apple-input" aria-label="按分类筛选" v-model="filter">
+              <option value="">全部分类</option>
+              <option v-for="(_,name) in categories" :key="name">{{name}}</option>
+            </select>
+          </div>
+          <form @submit.prevent="createTodo" class="calendar-create daily-editor">
+            <input ref="titleInput" v-model="draft.title" class="apple-input" aria-label="待办事项"
+              placeholder="添加待办事项…" :readonly="!!draft.contactId" required />
+            <button type="button" class="apple-btn" :class="{ secondary: !draft.remind }"
+              :aria-pressed="draft.remind" @click="draft.remind = !draft.remind">
+              <MacSymbol name="bell" /> {{ draft.remind ? '已设提醒' : '提醒' }}
             </button>
-            <button type="submit" class="apple-btn" :disabled="!newTodoInput.trim()"><MacSymbol name="plus" /> 新建</button>
+            <button type="submit" class="apple-btn" :disabled="!draft.title.trim()">{{ draft.id ? '保存' : '新建' }}</button>
+            <button v-if="draft.id" type="button" class="apple-btn secondary" @click="draft=blank()">取消</button>
+            <div class="daily-fields">
+              <input type="date" required class="apple-input" aria-label="待办日期" v-model="draft.date" :readonly="!!draft.contactId"/>
+              <input type="time" required class="apple-input" aria-label="待办时间" v-model="draft.time"/>
+              <select class="apple-input" aria-label="重复周期" v-model="draft.repeat" :disabled="!!draft.contactId">
+                <option v-for="(name,key) in repeats" :value="key" :key="key">{{name}}</option>
+              </select>
+              <select class="apple-input" aria-label="待办分类" v-model="draft.category" :style="{borderLeft:'5px solid '+categories[draft.category]}">
+                <option v-for="(_,name) in categories" :key="name">{{name}}</option>
+              </select>
+              <select v-if="draft.remind" class="apple-input" aria-label="提前提醒" v-model.number="draft.advance">
+                <option v-for="(name,key) in advances" :value="key" :key="key">{{name}}</option>
+              </select>
+            </div>
+            <small v-if="draft.repeat==='lunar'">选择出生当天的公历日期，每年农历{{ lunarBirthday }}提醒。</small>
+            <small v-if="draft.remind">页面打开时提醒，错过后在下次打开时补报。</small>
           </form>
-          <div v-if="!state.todos.length" class="media-empty">新建的待办事项会同步到桌面「日历」小组件</div>
-          <div v-for="td in state.todos" :key="td.id" class="setting-row todo-row">
+          <div v-if="!visibleTodos.length" class="media-empty">暂无待办事项</div>
+          <div v-for="td in visibleTodos" :key="td.id" class="setting-row todo-row daily-item">
             <label>
-              <input type="checkbox" :checked="td.done" @change="toggleDone(td)" />
-              <MacSymbol v-if="td.remind" name="bell" />
-              <span :class="{ done: td.done }">{{ td.title }}</span>
-              <time>{{ td.date }}</time>
+              <input type="checkbox" :checked="td.done || (navTab==='month' && td.completedOn===selectedKey)"
+                @change="toggleDone(td, navTab==='month' ? selectedKey : undefined)" :aria-label="'完成 '+td.title" />
+              <i :style="{background:categories[td.category || '个人']}"></i>
+              <span :class="{ done: td.done || (navTab==='month' && td.completedOn===selectedKey) }">{{ td.title }}
+                <time>{{ navTab==='month' ? selectedKey : td.next || td.date }} {{ td.time }} · {{td.category || '个人'}} {{td.repeat && td.repeat!=='none'? repeats[td.repeat]:''}}
+                  <template v-if="td.remind"> · {{advances[td.advance || 0]}}</template>
+                  <template v-if="td.snoozedUntil && !td.lastAlert"> · 已延迟</template>
+                </time>
+              </span>
             </label>
-            <button class="icon-btn media-delete" title="删除待办事项" :aria-label="'删除 ' + td.title" @click="delTodo(td)">
+            <button v-if="td.remind && !td.done && td.lastAlert" class="apple-btn secondary" @click="snooze(td)">延迟 10 分钟</button>
+            <button class="icon-btn" :aria-label="'编辑 '+td.title" @click="editTodo(td)"><MacSymbol name="compose" /></button>
+            <button v-if="!td.contactId" class="icon-btn media-delete" title="删除待办事项" :aria-label="'删除 ' + td.title" @click="delTodo(td)">
               <MacSymbol name="trash" />
             </button>
           </div>
@@ -407,25 +498,23 @@ export const ClockApp = {
     const newAlarmLabel = ref('工作提醒');
     const timerMinsInput = ref(5);
 
-    const worldCities = computed(() => {
-      const utc = state.now.getTime() + state.now.getTimezoneOffset() * 60000;
-      const list = [
-        { city: '北京 / 厦门', offset: 8, diff: '本地时间' },
-        { city: '东京', offset: 9, diff: '早 1 小时' },
-        { city: '悉尼', offset: 11, diff: '早 3 小时' },
-        { city: '伦敦', offset: 0, diff: '晚 8 小时' },
-        { city: '巴黎', offset: 1, diff: '晚 7 小时' },
-        { city: '纽约', offset: -5, diff: '晚 13 小时' }
-      ];
-      return list.map((c) => {
-        const dt = new Date(utc + c.offset * 3600000);
-        return {
-          ...c,
-          time: `${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}:${String(dt.getSeconds()).padStart(2, '0')}`
-        };
-      });
-    });
-
+    const zones = {
+      '北京 / 厦门': 'Asia/Shanghai', 东京: 'Asia/Tokyo', 首尔: 'Asia/Seoul', 新加坡: 'Asia/Singapore',
+      悉尼: 'Australia/Sydney', 伦敦: 'Europe/London', 巴黎: 'Europe/Paris', 纽约: 'America/New_York',
+      旧金山: 'America/Los_Angeles', 芝加哥: 'America/Chicago', 多伦多: 'America/Toronto', 迪拜: 'Asia/Dubai',
+      曼谷: 'Asia/Bangkok', 柏林: 'Europe/Berlin', 新德里: 'Asia/Kolkata', 奥克兰: 'Pacific/Auckland'
+    };
+    const formatters = new Map();
+    const worldCities = computed(() => daily.world.map(city => {
+      if (!formatters.has(city)) formatters.set(city, new Intl.DateTimeFormat('zh-CN', {
+        timeZone: zones[city], hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit',
+        month: 'numeric', day: 'numeric', weekday: 'short', timeZoneName: 'shortOffset'
+      }));
+      const parts = formatters.get(city).formatToParts(state.now);
+      const get = key => parts.find(p => p.type === key)?.value;
+      return { city, time: ['hour','minute','second'].map(get).join(':'),
+        diff: get('month') + '月' + get('day') + '日 ' + get('weekday') + ' · ' + get('timeZoneName') };
+    }));
     const swFormatted = computed(() => {
       const ms = state.stopwatch.elapsedMs;
       const mins = String(Math.floor(ms / 60000)).padStart(2, '0');
@@ -447,7 +536,7 @@ export const ClockApp = {
         id: 'al-' + Date.now(),
         time: newAlarmTime.value,
         label: newAlarmLabel.value || '闹钟',
-        enabled: true
+        enabled: true, nextAt: nextAlarm(newAlarmTime.value)
       });
       notify('已添加闹钟', `${newAlarmTime.value} · ${newAlarmLabel.value}`);
     }
@@ -487,8 +576,45 @@ export const ClockApp = {
       state.timer.running = true;
     }
 
+    function changeAlarm(alarm) {
+      alarm.enabled = !alarm.enabled;
+      if (alarm.enabled) alarm.nextAt = nextAlarm(alarm.time);
+    }
+    const customLabel = ref('');
+    const customSeconds = ref(0);
+    const workMinutes = ref(25);
+    const restMinutes = ref(5);
+    const focusTimer = computed(() => daily.timers.find(t => t.phase));
+    const timers = computed(() => daily.timers.filter(t => !t.phase));
+    function startFocus(phase) {
+      if (focusTimer.value) removeTimer(focusTimer.value);
+      const work = phase === 'work';
+      addTimer((work ? workMinutes.value : restMinutes.value) * 60, work ? '番茄专注' : '短休息', phase);
+    }
+    function createTimer() {
+      const duration = timerMinsInput.value * 60 + Number(customSeconds.value);
+      addTimer(duration, customLabel.value.trim() || '计时器 ' + (timers.value.length + 1));
+      customLabel.value = '';
+    }
+    function timerText(timer) {
+      const sec = timer.end ? Math.max(0, Math.ceil((timer.end - state.now.getTime()) / 1000)) : timer.left;
+      return [Math.floor(sec / 3600), Math.floor(sec / 60) % 60, sec % 60].map(n => String(n).padStart(2,'0')).join(':');
+    }
+    function toggleTimer(timer) {
+      if (timer.end) { timer.left = remaining(timer); timer.end = 0; }
+      else timer.end = Date.now() + 1000 * (timer.left || timer.seconds);
+    }
+    function removeTimer(timer) { daily.timers = daily.timers.filter(t => t !== timer); }
+    onIntent('clock', ({ action, seconds }) => {
+      if (action === 'focus') tab.value = 'focus';
+      if (action === 'timer') {
+        tab.value = 'timer';
+        if (seconds > 0) addTimer(Number(seconds), '快捷计时');
+      }
+    });
     return {
-      state,
+      state, daily, zones, changeAlarm, timers, customLabel, customSeconds, createTimer,
+      workMinutes, restMinutes, focusTimer, startFocus, timerText, toggleTimer, removeTimer, dateKey,
       tab,
       newAlarmTime,
       newAlarmLabel,
@@ -506,14 +632,25 @@ export const ClockApp = {
   template: `
     <div class="app-main-pane clock-app">
       <div class="pill-tabs" role="group" aria-label="时钟功能">
-        <button v-for="(label, id) in { world: '世界时钟', alarm: '闹钟', stopwatch: '秒表', timer: '计时器' }"
+        <button v-for="(label, id) in { world: '世界时钟', alarm: '闹钟', stopwatch: '秒表', timer: '计时器', focus: '番茄钟' }"
           :key="id" :class="{ active: tab === id }" :aria-pressed="tab === id" @click="tab = id">{{ label }}</button>
       </div>
 
+      <div v-if="tab==='world'" class="daily-flex">
+        <strong>世界时钟</strong>
+        <select class="apple-input" aria-label="添加世界时钟" @change="daily.world.push($event.target.value); $event.target.value=''">
+          <option value="" disabled selected>＋ 添加城市</option>
+          <option v-for="(_,city) in zones" :key="city" :disabled="daily.world.includes(city)">{{ city }}</option>
+        </select>
+      </div>
       <div v-if="tab === 'world'" class="world-cities">
         <div v-for="c in worldCities" :key="c.city" class="glass-panel-card">
           <div>{{ c.diff }}</div>
-          <strong>{{ c.city }}</strong>
+          <div class="daily-flex"><strong>{{ c.city }}</strong>
+            <button class="icon-btn" :aria-label="'移除时钟 '+c.city" @click="daily.world=daily.world.filter(name=>name!==c.city)">
+              <MacSymbol name="minus"/>
+            </button>
+          </div>
           <time>{{ c.time }}</time>
         </div>
       </div>
@@ -531,7 +668,7 @@ export const ClockApp = {
             <div>{{ al.label }}</div>
           </div>
           <button class="apple-switch" :class="{ on: al.enabled }" role="switch"
-            :aria-label="al.time + ' ' + al.label" :aria-checked="al.enabled" @click="al.enabled = !al.enabled"></button>
+            :aria-label="al.time + ' ' + al.label" :aria-checked="al.enabled" @click="changeAlarm(al)"></button>
           <button class="icon-btn media-delete" title="删除闹钟" :aria-label="'删除 ' + al.label" @click="deleteAlarm(al)">
             <MacSymbol name="trash" />
           </button>
@@ -553,20 +690,46 @@ export const ClockApp = {
         </div>
       </div>
 
+      <div v-else-if="tab==='focus'" class="glass-panel-card clock-counter daily-focus">
+        <strong>今日已完成 {{ daily.focusDay === dateKey(state.now) ? daily.focusCount : 0 }} 次专注</strong>
+        <div class="daily-focus-ring" :class="{rest:focusTimer?.phase==='rest'}">
+          <span>{{focusTimer?.label || '准备专注'}}</span>
+          <time>{{ focusTimer ? timerText(focusTimer).slice(workMinutes >= 60 ? 0 : 3) : workMinutes + ':00' }}</time>
+        </div>
+        <form v-if="!focusTimer || (!focusTimer.end && !focusTimer.left)" class="clock-controls"
+          @submit.prevent="startFocus(focusTimer?.phase==='work' ? 'rest' : 'work')">
+          <label>专注 <input v-model.number="workMinutes" class="apple-input" type="number" required min="1" max="90" /> 分钟</label>
+          <label>休息 <input v-model.number="restMinutes" class="apple-input" type="number" required min="1" max="30" /> 分钟</label>
+          <button class="apple-btn">{{focusTimer?.phase==='work' ? '开始休息' : '开始专注'}}</button>
+        </form>
+        <div v-if="focusTimer" class="clock-controls">
+          <button v-if="focusTimer.end || focusTimer.left" class="apple-btn" @click="toggleTimer(focusTimer)">{{focusTimer.end ? '暂停' : '继续'}}</button>
+          <button class="apple-btn secondary" @click="removeTimer(focusTimer)">结束</button>
+        </div>
+      </div>
       <div v-else class="glass-panel-card clock-counter">
         <time>{{ timerFormatted }}</time>
         <div class="clock-controls">
           <button v-for="m in [1, 5, 10, 25, 45]" :key="m" class="apple-btn secondary"
             @click="startPresetTimer(m)">{{ m }} 分钟</button>
         </div>
-        <form @submit.prevent="startPresetTimer(timerMinsInput)" class="clock-controls">
-          <input type="number" min="1" max="240" required v-model.number="timerMinsInput" class="apple-input" aria-label="计时分钟数" />
-          <button class="apple-btn" type="submit">开始自定义计时</button>
+        <div class="clock-controls">
           <button type="button" class="apple-btn secondary" :disabled="!state.timer.remainSec"
-            @click="state.timer.running = !state.timer.running">
-            {{ state.timer.running ? '暂停' : '继续' }}
-          </button>
+            @click="state.timer.running = !state.timer.running">{{ state.timer.running ? '暂停' : '继续' }}</button>
+          <button class="apple-btn secondary" @click="state.timer.running=false; state.timer.remainSec=state.timer.totalSec">复位</button>
+        </div>
+        <form @submit.prevent="createTimer" class="clock-controls daily-timer-form">
+          <input v-model="customLabel" placeholder="计时器名称" aria-label="计时器名称" class="apple-input" maxlength="40"/>
+          <label><input type="number" min="0" max="1440" required v-model.number="timerMinsInput" class="apple-input" aria-label="计时分钟数" /> 分</label>
+          <label><input type="number" min="0" max="59" required v-model.number="customSeconds" class="apple-input" aria-label="计时秒数" /> 秒</label>
+          <button class="apple-btn" :disabled="!timerMinsInput && !customSeconds">添加计时器</button>
         </form>
+        <div v-for="t in timers" :key="t.id" class="setting-row daily-timer">
+          <strong>{{ t.label }}</strong>
+          <time>{{ timerText(t) }}</time>
+          <button class="apple-btn secondary" @click="toggleTimer(t)">{{ t.end ? '暂停' : t.left ? '继续' : '重新开始' }}</button>
+          <button class="icon-btn" :aria-label="'删除计时器 '+t.label" @click="removeTimer(t)"><MacSymbol name="trash" /></button>
+        </div>
       </div>
     </div>
   `
@@ -578,26 +741,70 @@ export const WeatherApp = {
     const cityData = computed(() => state.weather.cities[state.weather.currentCity] || state.weather.cities['厦门']);
     const night = computed(() => cityData.value.night ?? (state.now.getHours() < 6 || state.now.getHours() >= 18));
 
+    const query = ref('');
+    const results = ref([]);
+    const status = ref('');
+    const cityNames = computed(() => Object.keys(state.weather.cities).sort((a,b) =>
+      Number(daily.favorites.includes(b)) - Number(daily.favorites.includes(a))));
+    function toggleFavorite(city) {
+      if (daily.favorites.includes(city)) daily.favorites = daily.favorites.filter(c => c !== city);
+      else daily.favorites.push(city);
+    }
+    async function searchCities() {
+      const term = query.value.trim();
+      if (!term) return;
+      status.value = '正在查找…';
+      try {
+        results.value = await findCities(term);
+        status.value = results.value.length ? '' : '未找到城市';
+      } catch { status.value = '查询失败，请稍后重试'; }
+    }
+    function addCity(entry) {
+      if (!Object.hasOwn(state.weather.cities, entry.city)) {
+        const city = { ...entry, isExample: true, temp: '—', condition: '等待更新',
+          low: '—', high: '—', feelsLike: '—', wind: '', hourly: [], daily: [] };
+        state.weather.cities[city.city] = city;
+        daily.cities.push(entry);
+      }
+      query.value = status.value = '';
+      results.value = [];
+      selectCity(entry.city);
+    }
     function selectCity(name) {
       state.weather.currentCity = name;
       refreshLiveWeather();
+      refreshConditions(cityData.value, daily, true);
     }
-
-    return { state, cityData, selectCity, night };
+    onMounted(() => refreshConditions(cityData.value, daily));
+    return { state, daily, cityData, selectCity, night, query, results, status, cityNames, toggleFavorite,
+      searchCities, addCity, clothing, airLabel, refreshConditions };
   },
   template: `
     <div class="app-split-layout weather-app">
       <aside class="app-sidebar">
         <div class="sidebar-group-title">城市列表</div>
-        <button v-for="(info, name) in state.weather.cities" :key="name" class="sidebar-nav-btn"
+        <button v-for="name in cityNames" :key="name" class="sidebar-nav-btn"
           :class="{ active: state.weather.currentCity === name }" :aria-current="state.weather.currentCity === name"
           @click="selectCity(name)">
-          <MacSymbol name="location" /> {{ name }}
-          <strong>{{ info.isExample ? '—' : info.temp + '°' }}</strong>
+          <MacSymbol :name="daily.favorites.includes(name) ? 'heart' : 'location'" /> {{ name }}
+          <strong>{{ state.weather.cities[name].isExample ? '—' : state.weather.cities[name].temp + '°' }}</strong>
         </button>
       </aside>
 
       <main class="app-main-pane">
+        <form class="daily-weather-search" @submit.prevent="searchCities">
+          <input type="search" class="apple-input" v-model="query" aria-label="查找城市" placeholder="查找城市" required />
+          <button class="apple-btn secondary">搜索</button>
+          <button class="icon-btn" type="button" title="收藏城市" aria-label="收藏城市"
+            :aria-pressed="daily.favorites.includes(cityData.city)" @click="toggleFavorite(cityData.city)">
+            <MacSymbol name="heart" :size="19" />
+          </button>
+        </form>
+        <p v-if="status" class="daily-status">{{ status }}</p>
+        <div v-if="results.length" class="daily-fields">
+          <button v-for="city in results" :key="city.lat + ',' + city.lng" class="apple-btn secondary"
+            @click="addCity(city)">{{city.city}} · {{city.region}}</button>
+        </div>
         <div class="weather-summary">
           <div>
             <strong>{{ cityData.city }}</strong>
@@ -615,6 +822,22 @@ export const WeatherApp = {
           </div>
         </div>
 
+        <div class="glass-panel-card">
+          <div class="daily-flex"><strong>未来 6 小时降雨概率</strong>
+            <span>{{ cityData.rainChance == null ? '暂无数据' : cityData.rainChance + '%' }}</span>
+          </div>
+          <div class="daily-flex">
+            <span>降雨提醒 · 概率达到 60% 时提醒</span>
+            <button role="switch" class="apple-switch" :class="{on:daily.rain}" aria-label="降雨提醒" :aria-checked="daily.rain"
+              @click="daily.rain=!daily.rain; if(daily.rain) refreshConditions(cityData,daily)"></button>
+          </div>
+          <div class="daily-air">
+            <div><small>空气质量 · 美标 AQI</small><strong>{{ airLabel(cityData.aqi) }}</strong>
+              <span v-if="cityData.pm != null">PM2.5 · {{cityData.pm}} µg/m³</span></div>
+            <div><small>穿衣建议</small><strong>{{clothing(cityData)}}</strong></div>
+          </div>
+          <small class="daily-status">Open-Meteo · CAMS 空气质量预报</small>
+        </div>
         <div class="glass-panel-card">
           <strong>逐小时预报</strong>
           <div class="weather-hours">

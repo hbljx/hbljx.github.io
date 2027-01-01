@@ -22,13 +22,15 @@ function createChain(audio) {
     return band;
   }
   const low = filter('lowshelf', 180);
+  const warmth = filter('peaking', 400);
   const mid = filter('peaking', 1200);
+  const presence = filter('peaking', 3300);
   const high = filter('highshelf', 4800);
   const input = context.createGain();
-  input.connect(low).connect(mid).connect(high).connect(context.destination);
+  input.connect(low).connect(warmth).connect(mid).connect(presence).connect(high).connect(context.destination);
   const source = context.createMediaElementSource(audio);
   source.connect(input);
-  const chain = { source, input, low, mid, high };
+  const chain = { source, input, low, warmth, mid, presence, high };
   chains.set(audio, chain);
   return chain;
 }
@@ -52,7 +54,7 @@ export async function applyEqualizer(audio, eq) {
     const chain = chains.get(audio) || createChain(audio);
     const now = context.currentTime;
     let headroom = 0;
-    for (const name of ['low', 'mid', 'high']) {
+    for (const name of ['low', 'warmth', 'mid', 'presence', 'high']) {
       const gain = eq.enabled ? Math.max(-12, Math.min(12, Number(eq[name]) || 0)) : 0;
       chain[name].gain.setTargetAtTime(gain, now, 0.015);
       headroom = Math.max(headroom, gain);

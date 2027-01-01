@@ -11,7 +11,12 @@ import { MusicQueue } from './MusicQueue.js';
 import { MusicLyrics } from './MusicLyrics.js';
 import { MusicOptions } from './MusicOptions.js';
 import { MusicCatalog } from './MusicCatalog.js';
-import { confirmAction } from '../components/Dialogs.js';
+import { daily } from '../store/daily.js';
+import { onIntent } from '../store/intent.js';
+import { nextTitle } from '../store/music-queue.js';
+import { PrivateNote, renderNote, noteImage, exportMarkdown } from './NoteTools.js';
+import { storePut } from '../store/db.js';
+import { MacDialog, confirmAction } from '../components/Dialogs.js';
 import { loadLyrics } from '../data/music.js';
 
 let markedParser = null;
@@ -99,7 +104,7 @@ export const MusicApp = {
     onMounted(() => window.addEventListener('keydown', shortcuts));
     onBeforeUnmount(() => window.removeEventListener('keydown', shortcuts));
     return {
-      state, music, tabs, activeTab, pane, panel, tr, repeatText, fmtTime,
+      state, music, nextTitle, tabs, activeTab, pane, panel, tr, repeatText, fmtTime,
       currentLyricLine, togglePlayMusic, nextTrack, prevTrack, onImportLocalAudio, toggleLikeId,
       seekMusic, toggleShuffleMusic, cycleRepeat, toggleMute, showMini
     };
@@ -120,7 +125,7 @@ export const MusicApp = {
       </aside>
 
       <main ref="pane" class="app-main-pane">
-        <section class="music-player" aria-label="播放控制">
+        <section class="music-player" aria-label="播放控制" :style="{'--cover-tint': music.colors===false ? 'transparent' : tr?.coverColor1 || '#cb365b'}">
           <MusicArtwork class="music-cover" :track="tr" />
           <div class="music-now">
             <div class="media-title" :title="tr?.title">{{ tr?.title || '未在播放' }}</div>
@@ -157,7 +162,7 @@ export const MusicApp = {
                 :aria-label="state.music.playing ? '暂停' : '播放'" @click="togglePlayMusic()" :disabled="!tr">
                 <MacSymbol :name="state.music.playing ? 'pause' : 'play'" :size="21" />
               </button>
-              <button class="icon-btn" title="下一首" aria-label="下一首" @click="nextTrack" :disabled="!tr">
+              <button class="icon-btn" :title="nextTitle(music)" aria-label="下一首" @click="nextTrack" :disabled="!tr">
                 <MacSymbol name="fastForward" :size="22" />
               </button>
               <button class="icon-btn music-order" :title="'重复播放 · ' + repeatText"
@@ -196,6 +201,9 @@ export const MusicApp = {
               <MacSymbol :name="music.sleepUntil ? 'night' : 'options'" /><span>播放选项</span>
             </button>
           </div>
+          <button v-if="tr" class="li-next-title" @click="panel('queue')" aria-label="查看下一首和待播清单">
+            <MacSymbol name="queue" /><span>{{ nextTitle(music) }}</span>
+          </button>
         </section>
 
         <MusicCatalog v-show="activeTab === 'catalog'" @import-file="onImportLocalAudio" />
@@ -210,22 +218,126 @@ export const MusicApp = {
 };
 
 export const NotesApp = {
-  components: { MacSymbol },
+  components: { MacSymbol, MacDialog, PrivateNote },
   setup() {
     const search = ref('');
-    const selectedId = ref(state.notes[0]?.id || '');
+    const selectedId = ref('');
     const viewMode = ref('split');
-
+    const folder = ref('');
+    const dialog = ref('');
+    const input = ref('');
+    const caption = ref('');
+    const target = ref(null);
+    const imageBusy = ref(false);
+    async function insertImage(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      const note = currentNote.value;
+      if (!file || !note || imageBusy.value) return;
+      imageBusy.value = true;
+      try {
+        const data = await noteImage(file);
+        if (note.locked || note.deletedAt || note !== currentNote.value) return;
+        const id = 'img-' + Date.now().toString(36);
+        const label = file.name.replace(/\.[^.]+$/, '').replace(/[\[\]\\\r\n]/g, '') || '图片';
+        const ref = '\n\n![' + label + '](note-image:' + id + ')\n';
+        // Retain attachments during editing so undoing a Markdown deletion also
+        // restores its image. The entire map is removed with the note.
+        note.attachments ||= {};
+        note.attachments[id] = data;
+        note.content += ref;
+        if (!await saveCurrent()) {
+          delete note.attachments[id];
+          note.content = note.content.replace(ref, '');
+          return;
+        }
+        viewMode.value = 'split';
+      } catch {
+        notify('无法插入图片', '请选择可读取的 PNG、JPEG、WebP、GIF 或 AVIF 图片。', 'warn');
+      } finally {
+        imageBusy.value = false;
+      }
+    }
+    function insertTable() {
+      append('\n| 项目 | 数量 | 备注 |\n| --- | --- | --- |\n| 项目一 | 1 |  |\n| 项目二 | 2 |  |\n');
+      viewMode.value = 'split';
+    }
+    const folders = computed(() => [...new Set(state.notes.filter(n=>!n.deletedAt && n.folder).map(n=>n.folder))]);
     const filteredNotes = computed(() => {
       const q = search.value.trim().toLowerCase();
-      return state.notes.filter(
-        (n) => !q || n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q)
-      );
+      return state.notes.filter(n =>
+        (folder.value === '_trash' ? n.deletedAt : !n.deletedAt && (!folder.value || folder.value === n.folder)) &&
+        (!q || !n.locked && [n.title,n.content].join(' ').toLowerCase().includes(q)))
+        .sort((a,b) => Number(!!b.pinned)-Number(!!a.pinned) || (b.modified || Date.parse(b.updatedAt) || 0) - (a.modified || Date.parse(a.updatedAt) || 0));
     });
-
-    const currentNote = computed(() =>
-      state.notes.find((n) => n.id === selectedId.value) || state.notes[0] || null
-    );
+    const currentNote = computed(() => filteredNotes.value.find(n=>n.id===selectedId.value) || filteredNotes.value[0]);
+    watch(folder, () => { search.value = ''; });
+    function openTool(type) {
+      target.value = currentNote.value;
+      input.value = type === 'folder' ? target.value.folder || '' : type === 'chart' ? '一月, 12\n二月, 20\n三月, 16' : '';
+      caption.value = '';
+      dialog.value = type;
+    }
+    function append(text) {
+      const n = currentNote.value;
+      n.content += (n.content && !n.content.endsWith('\n') ? '\n' : '') + text;
+      if (viewMode.value === 'preview') viewMode.value = 'split';
+      saveCurrent();
+    }
+    function applyTool() {
+      const value = input.value.trim();
+      const note = target.value;
+      if (dialog.value === 'folder') {
+        if (value === '_trash') return;
+        note.folder = value;
+        saveCurrent();
+        folder.value = value;
+        selectedId.value = note.id;
+      } else if (dialog.value === 'link') {
+        if (!/^https?:\/\//i.test(value)) return;
+        append('[' + (caption.value.trim() || value).replace(/[\[\]]/g,'') + '](' + value.replace(/\)/g,'%29') + ')\n');
+      } else if (dialog.value === 'chart') {
+        if (!value.split('\n').every(row=>/^.+?[：:,，]\s*\d+(?:\.\d+)?\s*$/.test(row))) {
+          return notify('请每行填写名称和数值', '例如：一月, 12');
+        }
+        append('```chart\n'+value+'\n```\n');
+      }
+      dialog.value = '';
+    }
+    function toggleTask(e) {
+      if (!e.target.matches('input[type=checkbox]')) return;
+      const index = [...e.currentTarget.querySelectorAll('input[type=checkbox]')].indexOf(e.target);
+      let row = 0;
+      currentNote.value.content = currentNote.value.content.replace(/^(\s*[-*+] )\[[ xX]\]/gm, (match,prefix) =>
+        row++ === index ? prefix + (e.target.checked ? '[x]' : '[ ]') : match);
+      saveCurrent();
+    }
+    function exportNote(ext) {
+      const note = currentNote.value;
+      const text = ext === 'md' ? exportMarkdown(note) : plainText();
+      const url = URL.createObjectURL(new Blob([text],{type:ext === 'md' ? 'text/markdown;charset=utf-8':'text/plain;charset=utf-8'}));
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = (note.title || '笔记').replace(/[<>:"/\\|?*]/g,'-')+'.'+ext;
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }
+    function plainText() {
+      const template = document.createElement('template');
+      template.innerHTML = renderedHtml.value;
+      for (const el of template.content.querySelectorAll('a')) el.append(' ' + el.href);
+      for (const el of template.content.querySelectorAll('input')) el.replaceWith(el.checked?'☑ ':'☐ ');
+      for (const el of template.content.querySelectorAll('img')) el.replaceWith('[' + (el.alt || '图片') + ']');
+      return template.content.textContent;
+    }
+    function showNote(id) {
+      search.value = folder.value = '';
+      selectedId.value = id || '';
+    }
+    onIntent('notes', p => {
+      if (p.action === 'new') createNote(p);
+      if (p.action === 'show') showNote(p.id);
+    });
 
     const markedReady = ref(!!markedParser);
     onMounted(() => { ensureMarked(() => { markedReady.value = true; }); });
@@ -238,9 +350,9 @@ export const NotesApp = {
         return raw.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
       }
       try {
-        return markedParser.parse(raw);
+        return renderNote(markedParser, raw, currentNote.value.attachments);
       } catch {
-        return raw;
+        return raw.replaceAll('<','&lt;');
       }
     });
 
@@ -252,11 +364,13 @@ export const NotesApp = {
       return `${words} 个词 · ${chars} 个字符 · 阅读大约需 ${mins} 分钟`;
     });
 
-    async function createNote() {
+    async function createNote(payload = {}) {
+      if (folder.value === '_trash') folder.value = '';
       const n = {
         id: 'note-' + Date.now(),
-        title: '新建备忘录',
-        content: '# 新建备忘录\n\n在此输入 Markdown 笔记内容…',
+        title: payload.title || payload.body?.slice(0,30) || '新建备忘录',
+        content: [payload.body, payload.url].filter(Boolean).join('\n'),
+        folder: folder.value, modified: Date.now(),
         pinned: false,
         updatedAt: new Date().toLocaleString('zh-CN')
       };
@@ -269,24 +383,32 @@ export const NotesApp = {
 
     async function saveCurrent() {
       if (!currentNote.value) return;
+      currentNote.value.modified = Date.now();
       currentNote.value.updatedAt = new Date().toLocaleString('zh-CN');
-      await persistNote(currentNote.value);
+      const success = await storePut('notes', currentNote.value);
+      if (!success) notify('笔记未保存', '请检查浏览器存储空间，或先导出 Markdown 备份。', 'warn');
+      return success;
     }
 
     async function deleteCurrent() {
       if (!currentNote.value) return;
-      const { id, title } = currentNote.value;
-      if (!await confirmAction({
-        title: '删除备忘录？',
-        message: `“${title || '无标题笔记'}”将从本机永久删除。此操作无法撤销。`,
-        confirmLabel: '删除',
-        destructive: true
-      })) return;
-      await removeNote(id);
-      const idx = state.notes.findIndex((n) => n.id === id);
-      if (idx !== -1) state.notes.splice(idx, 1);
-      selectedId.value = state.notes[0]?.id || '';
-      notify('已删除笔记');
+      const note = currentNote.value;
+      if (!note.deletedAt) {
+        note.deletedAt = Date.now();
+        await persistNote(note);
+        notify('已移至最近删除', '', 'info', { label:'撤销', run:()=>restore(note) });
+        return;
+      }
+      if (!await confirmAction({title:'永久删除备忘录？',message:'此操作无法撤销。',confirmLabel:'永久删除',destructive:true})) return;
+      await removeNote(note.id);
+      state.notes = state.notes.filter(n=>n!==note);
+      if (daily.pinnedNote === note.id) daily.pinnedNote='';
+    }
+    function restore(note) {
+      if (!state.notes.includes(note)) return;
+      delete note.deletedAt;
+      persistNote(note);
+      showNote(note.id);
     }
 
     async function copyNoteText() {
@@ -301,13 +423,13 @@ export const NotesApp = {
 
     return {
       state,
-      search,
+      search, daily, folder, folders, target, dialog, input, caption, openTool, applyTool, append, toggleTask, exportNote, restore,
       selectedId,
       viewMode,
       filteredNotes,
       currentNote,
       renderedHtml,
-      wordStats,
+      wordStats, imageBusy, insertImage, insertTable,
       createNote,
       saveCurrent,
       deleteCurrent,
@@ -322,6 +444,11 @@ export const NotesApp = {
           <button class="icon-btn" @click="createNote" aria-label="新建笔记" title="新建笔记"><MacSymbol name="compose" :size="19" /></button>
         </div>
 
+        <select class="apple-input note-folder-filter" v-model="folder" aria-label="笔记文件夹">
+          <option value="">全部笔记</option>
+          <option v-for="name in folders" :key="name">{{ name }}</option>
+          <option value="_trash">最近删除</option>
+        </select>
         <div v-if="!filteredNotes.length" style="padding:20px 10px;text-align:center;color:var(--text-muted);font-size:12.5px;">
           暂无匹配的备忘录
         </div>
@@ -334,13 +461,25 @@ export const NotesApp = {
           :aria-current="currentNote?.id === n.id"
           @click="selectedId = n.id"
         >
-          <div style="font-weight:600;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ n.title || '无标题笔记' }}</div>
+          <div style="font-weight:600;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><MacSymbol v-if="n.pinned" name="bookmark" :size="13" /> {{ n.title || '无标题笔记' }}</div>
           <div style="font-size:11px;opacity:0.7;">{{ n.updatedAt }}</div>
         </button>
       </aside>
 
       <main class="app-main-pane notes-pane">
-        <template v-if="currentNote">
+        <div v-if="currentNote?.deletedAt" class="media-empty">
+          <MacSymbol name="trash" :size="36" />
+          <strong>{{currentNote.title || '无标题'}}</strong>
+          <button class="apple-btn" @click="restore(currentNote)">恢复笔记</button>
+          <button class="apple-btn secondary" @click="deleteCurrent">永久删除</button>
+        </div>
+        <div v-else-if="currentNote?.locked" class="media-empty">
+          <MacSymbol name="lock" :size="42" />
+          <strong>私人笔记</strong>
+          <button class="apple-btn" @click="openTool('lock')">解锁笔记</button>
+          <button class="apple-btn secondary" @click="deleteCurrent">移至最近删除</button>
+        </div>
+        <template v-else-if="currentNote">
           <div class="notes-toolbar">
             <input class="notes-title" v-model="currentNote.title" @input="saveCurrent"
               aria-label="笔记标题" placeholder="输入笔记标题…" />
@@ -352,10 +491,26 @@ export const NotesApp = {
             <button class="icon-btn" title="复制" aria-label="复制" @click="copyNoteText"><MacSymbol name="copy" /></button>
             <button class="icon-btn media-delete" title="删除" aria-label="删除" @click="deleteCurrent"><MacSymbol name="trash" /></button>
           </div>
+          <div class="note-actions">
+            <button :aria-pressed="!!currentNote.pinned" @click="currentNote.pinned=!currentNote.pinned; saveCurrent()"><MacSymbol name="bookmark" />{{ currentNote.pinned ? '取消置顶' : '置顶' }}</button>
+            <button title="移到文件夹" aria-label="移到文件夹" @click="openTool('folder')"><MacSymbol name="folder" />{{currentNote.folder || '文件夹'}}</button>
+            <button @click="append('- [ ] 待办事项')"><MacSymbol name="list" />待办</button>
+            <input ref="notePicker" type="file" hidden accept="image/png,image/jpeg,image/webp,image/gif,image/avif" @change="insertImage" />
+            <button aria-label="插入本机图片" title="插入本机图片" :disabled="imageBusy" @click="$refs.notePicker.click()"><MacSymbol name="photos" />图片</button>
+            <button aria-label="插入表格" title="插入可编辑的 Markdown 表格" @click="insertTable"><MacSymbol name="grid" />表格</button>
+            <button @click="openTool('chart')"><MacSymbol name="chart" />图表</button>
+            <button @click="openTool('link')"><MacSymbol name="connection" />链接</button>
+            <button :disabled="imageBusy" @click="openTool('lock')"><MacSymbol name="lock" />锁定</button>
+            <button :aria-pressed="daily.pinnedNote===currentNote.id" @click="daily.pinnedNote = daily.pinnedNote===currentNote.id ? '' : currentNote.id"><MacSymbol name="display" />桌面显示</button>
+            <button :aria-pressed="daily.noteTitleOnly" @click="daily.noteTitleOnly = !daily.noteTitleOnly" title="仅在桌面小组件中隐藏正文"><MacSymbol :name="daily.noteTitleOnly ? 'eyeOff' : 'eye'" />桌面只显示标题</button>
+            <select class="apple-input" aria-label="导出笔记" @change="exportNote($event.target.value); $event.target.value=''">
+              <option value="" disabled selected>导出</option><option value="md">Markdown</option><option value="txt">TXT</option>
+            </select>
+          </div>
           <div class="notes-body">
             <textarea v-if="viewMode !== 'preview'" v-model="currentNote.content" @input="saveCurrent"
               aria-label="笔记内容" placeholder="支持 Markdown 语法…"></textarea>
-            <div v-if="viewMode !== 'edit'" :key="currentNote.id" class="selectable-text" v-html="renderedHtml"></div>
+            <div v-if="viewMode !== 'edit'" :key="currentNote.id" class="selectable-text" @change="toggleTask" v-html="renderedHtml"></div>
           </div>
           <div class="notes-footer">
             <span>{{ wordStats }}</span>
@@ -368,6 +523,25 @@ export const NotesApp = {
           <button class="apple-btn" @click="createNote">新建备忘录</button>
         </div>
       </main>
+      <PrivateNote v-if="dialog==='lock'" :note="target" @close="dialog=''" />
+      <MacDialog v-else-if="dialog" :title="{chart:'插入图表',folder:'移到文件夹',link:'保存网页链接'}[dialog]" class="note-private" @dismiss="dialog=''">
+        <form @submit.prevent="applyTool">
+          <template v-if="dialog==='link'">
+            <input class="apple-input" v-model="caption" aria-label="链接标题" placeholder="链接标题"/>
+            <input class="apple-input" v-model="input" aria-label="网页地址" type="url" required pattern="https?://.+" placeholder="https://"/>
+          </template>
+          <template v-else-if="dialog==='folder'">
+            <input class="apple-input" list="note-folders" v-model.trim="input" aria-label="文件夹名称" placeholder="已有或新建文件夹，留空移出"/>
+            <datalist id="note-folders"><option v-for="name in folders" :key="name">{{name}}</option></datalist>
+          </template>
+          <template v-else>
+            <p class="dialog-message">每行填写名称和数值，用逗号分隔。</p>
+            <textarea class="apple-input" v-model="input" required aria-label="图表数据"></textarea>
+          </template>
+          <div class="dialog-actions"><button type="button" class="apple-btn secondary" @click="dialog=''">取消</button>
+            <button class="apple-btn">保存</button></div>
+        </form>
+      </MacDialog>
     </div>
   `
 };

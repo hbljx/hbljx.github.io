@@ -13,10 +13,14 @@ import {
   prevTrack,
   seekMusic,
   toggleLikeId,
-  persistTodo,
+
   removeTodo,
   notify
 } from '../store/state.js';
+import { daily, completeTodo, saveTodo, snooze } from '../store/daily.js';
+import { dateKey, advances } from '../store/schedule.js';
+import { launch } from '../store/intent.js';
+import { nextTitle } from '../store/music-queue.js';
 import { resolveIconSvg } from '../data/icons.js';
 import { buildCountdownMetrics } from '../data/countdown.js';
 import { formatLiteLunar } from '../data/lunar-lite.js';
@@ -50,7 +54,7 @@ export const MusicWidget = {
     return {
       state,
       tr,
-      musicIcon,
+      musicIcon, nextTitle,
       isLiked,
       formatSec,
       toggleLike,
@@ -97,7 +101,7 @@ export const MusicWidget = {
           <button class="wm-play" :title="state.music.playing ? '暂停' : '播放'" :disabled="!tr" @click="togglePlayMusic()">
             <MacSymbol :name="state.music.playing ? 'pause' : 'play'" :size="30" />
           </button>
-          <button class="wm-skip" title="下一首" :disabled="!tr" @click="nextTrack">
+          <button class="wm-skip" :title="nextTitle(state.music)" aria-label="下一首" :disabled="!tr" @click="nextTrack">
             <MacSymbol name="fastForward" :size="24" />
           </button>
           <MusicVolumeButton increase />
@@ -222,9 +226,14 @@ export const NotesWidget = {
   components: { MacSymbol },
   setup() {
     const icon = resolveIconSvg({ iconKey: 'notes' });
-    const note = computed(() => state.notes[0]);
+    const note = computed(() => {
+      const visible = state.notes.filter(n => !n.deletedAt && !n.locked);
+      return visible.find(n => n.id === daily.pinnedNote) ||
+        visible.sort((a,b) => Number(!!b.pinned) - Number(!!a.pinned) || (b.modified || 0) - (a.modified || 0))[0];
+    });
     const preview = computed(() => {
       const lines = (note.value?.content || '')
+        .replace(/!\[.*?\]\(note-image:[^)]+\)/g, '〔图片〕')
         .replace(/^#+\s*/gm, '')
         .replace(/[*_`~]/g, '')
         .replace(/^-\s*/gm, '• ')
@@ -234,10 +243,10 @@ export const NotesWidget = {
       if (lines[0] === note.value?.title) lines.shift();
       return lines.slice(0, 3).join('\n');
     });
-    return { state, icon, note, preview, openApp };
+    return { state, daily, icon, note, preview, launch };
   },
   template: `
-    <div class="widget-card widget-notes" @click="openApp('notes')">
+    <div class="widget-card widget-notes" @click="launch('notes',{action:'show',id:note?.id})">
       <div class="wn-small" v-html="icon" aria-hidden="true"></div>
       <div class="wn-header">
         <MacSymbol name="folder" :size="18" />备忘录
@@ -249,7 +258,7 @@ export const NotesWidget = {
       </div>
       <div v-if="note && !state.notesPrivacyMask" class="wn-body">
         <strong>{{ note.title || '无标题' }}</strong>
-        <p>{{ preview }}</p>
+        <p v-if="!daily.noteTitleOnly">{{ preview }}</p>
       </div>
       <div v-else class="wn-empty">
         <MacSymbol :name="note ? 'eyeOff' : 'compose'" :size="34" />
@@ -298,6 +307,9 @@ export const CalendarWidget = {
     const showQuickAdd = ref(false);
     const newTodoText = ref('');
     const newTodoRemind = ref(false);
+    const todoTime = ref('09:00');
+    const todoDate = ref(dateKey());
+    const advance = ref(0);
 
     // Only rebuild the month and lunar date when the local calendar day changes.
     const today = computed(() => new Date(state.now).setHours(0, 0, 0, 0));
@@ -335,23 +347,12 @@ export const CalendarWidget = {
     async function addQuickTodo() {
       const title = newTodoText.value.trim();
       if (!title) return;
-      const item = {
-        id: 'td-' + Date.now(),
-        title,
-        done: false,
-        remind: newTodoRemind.value,
-        date: new Date().toLocaleDateString('zh-CN')
-      };
-      state.todos.unshift(item);
-      await persistTodo(item);
+      if (!await saveTodo({ title, date: todoDate.value, time: todoTime.value, remind: newTodoRemind.value,
+        advance: advance.value, repeat: 'none', category:'个人' })) return;
+      todoTab.value = 'pending';
       newTodoText.value = '';
       showQuickAdd.value = false;
       notify('已新建待办', title);
-    }
-
-    async function toggleTodoDone(todo) {
-      todo.done = !todo.done;
-      await persistTodo(todo);
     }
 
     async function deleteWidgetTodo(id) {
@@ -370,17 +371,17 @@ export const CalendarWidget = {
       pendingCount,
       showQuickAdd,
       newTodoText,
-      newTodoRemind,
+      newTodoRemind, todoTime, todoDate, advance, advances, snooze,
       calMeta,
       filteredTodos,
       addQuickTodo,
-      toggleTodoDone,
+      toggleTodoDone: completeTodo,
       deleteWidgetTodo,
       openApp
     };
   },
   template: `
-    <div class="widget-card widget-calendar" @click="openApp('calendar')">
+    <div class="widget-card widget-calendar" :class="{ 'wcal-editing':showTodos && showQuickAdd && newTodoRemind }" @click="openApp('calendar')">
       <div class="wcal-left">
         <div class="wcal-weekday">
           <span>{{ calMeta.weekday }}</span>
@@ -426,13 +427,22 @@ export const CalendarWidget = {
             <button class="wcal-circle-btn" :aria-pressed="newTodoRemind" :class="{ active: newTodoRemind }" title="设提醒" @click="newTodoRemind = !newTodoRemind; showQuickAdd = true">
               <MacSymbol name="bell" :size="15" />
             </button>
-            <button class="wcal-circle-btn" title="新建待办" @click="showQuickAdd = !showQuickAdd"><MacSymbol name="plus" :size="14" /></button>
+            <button class="wcal-circle-btn" :title="showQuickAdd ? '取消新建' : '新建待办'" @click="showQuickAdd = !showQuickAdd">
+              <MacSymbol :name="showQuickAdd ? 'close' : 'plus'" :size="14" />
+            </button>
           </div>
         </div>
 
         <form v-if="showQuickAdd" class="wcal-quick-form" @submit.prevent="addQuickTodo">
           <input v-model="newTodoText" placeholder="新建待办" aria-label="待办内容" autofocus />
           <button type="submit">保存</button>
+          <template v-if="newTodoRemind">
+            <input type="date" aria-label="待办日期" required v-model="todoDate" />
+            <input type="time" aria-label="待办时间" required v-model="todoTime" />
+            <select v-model.number="advance" aria-label="提前提醒">
+              <option v-for="(label,key) in advances" :key="key" :value="key">{{label}}</option>
+            </select>
+          </template>
         </form>
 
         <div v-else-if="filteredTodos.length" class="wcal-todo-list">
@@ -441,7 +451,8 @@ export const CalendarWidget = {
               <input type="checkbox" :checked="td.done" @change="toggleTodoDone(td)" />
               <span :class="{ done: td.done }" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"><MacSymbol v-if="td.remind" name="bell" :size="11" /> {{ td.title }}</span>
             </label>
-            <button class="icon-btn" title="删除待办" @click="deleteWidgetTodo(td.id)"><MacSymbol name="close" :size="13" /></button>
+            <button v-if="td.lastAlert && !td.done" class="icon-btn" title="延迟 10 分钟" @click="snooze(td)"><MacSymbol name="clock"/></button>
+            <button v-if="!td.contactId" class="icon-btn" title="删除待办" @click="deleteWidgetTodo(td.id)"><MacSymbol name="close" :size="13" /></button>
           </div>
         </div>
 

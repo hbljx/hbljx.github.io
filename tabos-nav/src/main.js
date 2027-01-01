@@ -3,6 +3,7 @@
  */
 import { createApp, computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from '../vendor/vue.esm-browser.prod.js';
 import { handleSiteIconError } from './data/icons.js';
+import { startDaily } from './store/daily.js';
 import { finishLiquidBoot } from './boot.js';
 import { state, initTabOSStore, togglePlayMusic, activeWindow, setDesktopSuspended, syncClockHandsToDOM } from './store/state.js';
 import { PRESET_WALLPAPERS } from './data/defaults.js';
@@ -329,6 +330,7 @@ const App = {
       window.addEventListener('message', onParentMessage);
       small.addEventListener('change', resize);
       await initTabOSStore();
+      startDaily().catch(e => console.warn('日程加载失败',e));
       await nextTick();
       syncLiveWallpaperElement();
       finishLiquidBoot();

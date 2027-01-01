@@ -39,9 +39,8 @@ const directory = [
 
 export const PublicPhones = {
   components: { MacSymbol },
-  props: { tab: String, showHotlines: Boolean },
-  setup(props) {
-    const isPublic = ref(props.showHotlines);
+  emits: ['dial'],
+  setup() {
     const search = ref('');
     const groups = computed(() => {
       const q = search.value.trim();
@@ -49,16 +48,10 @@ export const PublicPhones = {
         label, entries: entries.filter(row => label.includes(q) || row.some(field => field.includes(q)))
       })).filter(group => group.entries.length);
     });
-    return { isPublic, search, groups };
+    return { search, groups };
   },
   template: `
-    <div class="phone-app">
-      <div class="pill-tabs" role="group" aria-label="电话视图">
-        <button :class="{ active: !isPublic }" :aria-pressed="!isPublic" @click="isPublic = false">{{ tab }}</button>
-        <button :class="{ active: isPublic }" :aria-pressed="isPublic" @click="isPublic = true">公益热线</button>
-      </div>
-      <slot v-if="!isPublic"></slot>
-      <main v-else class="app-main-pane public-phones">
+      <main class="app-main-pane public-phones">
       <label class="phone-search">
         <MacSymbol name="search" />
         <input v-model="search" type="search" aria-label="搜索公益热线" placeholder="搜索号码或服务"/>
@@ -71,7 +64,7 @@ export const PublicPhones = {
               <strong>{{ name }}</strong>
               <small>{{ detail }}</small>
             </div>
-            <a :href="'tel:' + number" :aria-label="'用系统电话拨打' + name + ' ' + number">
+            <a :href="'tel:' + number" @click="$emit('dial',number)" :aria-label="'用系统电话拨打' + name + ' ' + number">
               {{ number }} <MacSymbol name="phone" :size="17" />
             </a>
           </div>
@@ -89,6 +82,5 @@ export const PublicPhones = {
         </details>
       </footer>
       </main>
-    </div>
   `
 };

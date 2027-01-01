@@ -194,7 +194,7 @@ export const DynamicIsland = {
           <div class="di-overview-grid">
             <button class="di-ov-card" @click="openApp('notes'); state.islandMode='collapsed'">
               <div class="di-ov-title"><span><MacSymbol name="notes" />备忘录</span><span>{{ state.notes.length }} 项</span></div>
-              <div class="di-ov-sub">{{ state.notes[0]?.title || '暂无备忘录' }}</div>
+              <div class="di-ov-sub">{{ state.notes.find(n => !n.locked && !n.deletedAt)?.title || '暂无备忘录' }}</div>
             </button>
             <button class="di-ov-card" @click="openApp('calendar'); state.islandMode='collapsed'">
               <div class="di-ov-title"><span><MacSymbol name="calendar" />日历</span><span>待办 {{ state.todos.filter(t=>!t.done).length }}</span></div>

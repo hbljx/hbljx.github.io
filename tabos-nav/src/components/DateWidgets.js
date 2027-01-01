@@ -1,21 +1,71 @@
-import { computed } from '../../vendor/vue.esm-browser.prod.js';
+import { computed, ref } from '../../vendor/vue.esm-browser.prod.js';
 import { state, openApp } from '../store/state.js';
 import { getAvailableHolidayYears, getYearHolidays } from '../data/holidays.js';
-import { calendarDay, isoDay } from '../data/countdown.js';
+import { calendarDay, isoDay, buildCountdownMetrics } from '../data/countdown.js';
 import { defaultEvents, eventCoverIndex, eventCovers, eventStatus } from '../data/event-dates.js';
 
 const today = computed(() => calendarDay(state.now));
 
+const holidays = getAvailableHolidayYears().flatMap(getYearHolidays);
+const upcoming = computed(() => holidays
+  .filter(h => isoDay(h.year + '-' + h.endMd) >= today.value)
+  .slice(0, 3)
+  .map(h => {
+    const date = h.year + '-' + h.startMd;
+    return { ...h, date, days: isoDay(date) - today.value };
+  }));
+
+// A compact alternative to three separate date cards on the everyday home screen.
+export const UpcomingWidget = {
+  setup() {
+    const tab = ref('假期');
+    const items = computed(() => {
+      if (tab.value === '进度') {
+        return buildCountdownMetrics(state.now).items.map(m => ({
+          title: m.shortTitle, detail: m.progressLabel, value: '剩余 ' + m.percentText, app: 'countdown'
+        }));
+      }
+      if (tab.value === '倒计时') {
+        return (state.countdownEvents ?? defaultEvents)
+          .map((event, eventIndex) => ({ event, eventIndex, status: eventStatus(event, state.now) }))
+          .filter(({status}) => status && status.days >= 0 && (status.delta == null || status.delta > -60000))
+          .sort((a,b) => a.status.days - b.status.days || (a.status.delta ?? 0) - (b.status.delta ?? 0))
+          .slice(0,3)
+          .map(({event,eventIndex,status}) => ({
+            title: event.title, detail: status.date.replaceAll('-', '/'), value: status.label,
+            app: 'events', options: {eventIndex}
+          }));
+      }
+      return upcoming.value.map(h => ({
+        title: h.name, detail: h.startMd.replace('-', '/'),
+        value: h.days > 0 ? '还有 ' + h.days + ' 天' : h.days ? '休假中' : '今天', app: 'calendar'
+      }));
+    });
+    return {tab, items, openApp};
+  },
+  template: `
+    <section class="widget-card li-upcoming">
+      <div class="li-upcoming-head">
+        <strong>接下来</strong>
+        <div class="pill-tabs" role="group" aria-label="接下来">
+          <button v-for="label in ['假期','倒计时','进度']" :key="label" :class="{active:tab===label}"
+            :aria-pressed="tab===label" @click="tab=label">{{label}}</button>
+        </div>
+      </div>
+      <div class="li-upcoming-list">
+        <button v-for="(item,i) in items" :key="i" @click="openApp(item.app,item.options)">
+          <span>{{item.title}}</span><small>{{item.detail}}</small><b>{{item.value}}</b>
+        </button>
+        <button v-if="!items.length" @click="openApp(tab === '倒计时' ? 'events' : 'calendar')">
+          {{tab === '倒计时' ? '添加倒计时' : '查看日历'}}
+        </button>
+      </div>
+    </section>
+  `
+};
+
 export const HolidayWidget = {
   setup() {
-    const holidays = getAvailableHolidayYears().flatMap(getYearHolidays);
-    const upcoming = computed(() => holidays
-      .filter(h => isoDay(h.year + '-' + h.endMd) >= today.value)
-      .slice(0, 3)
-      .map(h => {
-        const date = h.year + '-' + h.startMd;
-        return { ...h, date, days: isoDay(date) - today.value };
-      }));
     return { upcoming, openApp };
   },
   template: `

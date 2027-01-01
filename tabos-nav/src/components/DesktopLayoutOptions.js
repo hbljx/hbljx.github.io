@@ -4,9 +4,31 @@ import { setDesktopMode, showHome } from './HeroClockSearch.js';
 // The quick display dialog and desktop settings edit the same saved preferences.
 export const DesktopLayoutOptions = {
   setup() {
-    return { state, setDesktopMode, showHome };
+    const presets = {简洁:[], 日常:['calendar','music','upcoming','weather','notes'], 办公:['calendar','notes','events'], 完整:null, 自定:null};
+    function applyPreset(name) {
+      if (!state.settings.homePreset || state.settings.homePreset==='自定') {
+        state.settings.personalWidgets=state.settings.homeWidgets || ['calendar','notes','holidays','events'];
+      }
+      showHome(name === '完整');
+      setDesktopMode('desktop');
+      state.settings.homePreset=name;
+      if (name==='自定') state.settings.homeWidgets=state.settings.personalWidgets;
+      else if (presets[name]) state.settings.homeWidgets=[...presets[name]];
+    }
+    function activePreset() {
+      if (state.settings.classicHome) return '完整';
+      const name = state.settings.homePreset;
+      return name && name !== '完整' ? name : '自定';
+    }
+    return { state, setDesktopMode, showHome, presets, applyPreset, activePreset };
   },
   template: `
+    <div class="setting-row">
+      <span>桌面预设<small>下次打开时沿用所选布局</small></span>
+      <div class="pill-tabs li-presets" role="group" aria-label="桌面预设">
+        <button v-for="(_,name) in presets" :key="name" :class="{active: activePreset()===name}" :aria-pressed="activePreset()===name" @click="applyPreset(name)">{{name}}</button>
+      </div>
+    </div>
     <div class="setting-row">
       <span>首页内容</span>
       <div class="pill-tabs" role="group" aria-label="首页内容">

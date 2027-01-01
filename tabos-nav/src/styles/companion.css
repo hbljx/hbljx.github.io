@@ -1,0 +1,148 @@
+.home-widget:has(.li-upcoming){grid-column:1/-1;flex-basis:100%;min-height:156px}
+.li-upcoming{display:flex;flex-direction:column;cursor:default;padding:10px clamp(10px,2vw,18px);background:var(--surface-window-solid);color:var(--text-primary)}
+.li-upcoming-head,.li-upcoming-list button{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.li-upcoming-head{font-size:16px;letter-spacing:-.03em}
+.li-upcoming .pill-tabs button{padding:5px 11px;font-size:13px;min-height:29px}
+.li-upcoming-list{display:grid;grid-auto-rows:1fr;min-height:0;flex:1;margin-top:4px}
+.li-upcoming-list button{font-size:14px;min-width:0;text-align:left;padding-inline:3px}
+.li-upcoming-list button+button{border-top:1px solid var(--border-subtle)}
+.li-upcoming-list span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:520}
+.li-upcoming-list small{font-size:12px;color:var(--text-secondary);margin-right:auto;white-space:nowrap}
+.li-upcoming-list b{font-size:14px;font-weight:600;color:var(--accent-blue);white-space:nowrap}
+.li-upcoming-list button:hover span{color:var(--accent-blue)}
+@media(max-width:550px){
+  .home-widget:has(.widget-music){flex-basis:100%;grid-column:1/-1}
+  .home-widget:has(.li-upcoming){min-height:178px}
+  .li-upcoming .pill-tabs button{padding-inline:9px;min-height:34px}
+}
+.li-backup{display:grid;gap:14px;max-width:660px}
+.li-backup .glass-panel-card{display:grid;gap:13px;min-width:0}
+.li-backup .li-row{flex-wrap:wrap;font-size:14px}
+.li-backup h3{font-size:16px}
+.li-backup .system-fields label{font-size:13px}
+.settings-layout .app-sidebar .li-pref-search{display:block;width:calc(100% - 10px);margin:4px 5px 8px;min-height:32px;min-width:0;border-radius:10px}
+.li-wall-item{min-width:0;position:relative}
+.li-wall-item .wallpaper-choice{width:100%}
+.li-fav-wall{position:absolute;top:6px;left:6px;display:grid;place-items:center;width:30px;height:30px;border:1px solid #ffffff50;background:#11182772;backdrop-filter:blur(9px);border-radius:50%;color:white}
+.li-fav-wall[aria-pressed=true]{color:#ff375f;background:#fff}
+.li-fav-wall[aria-pressed=true] svg{fill:currentColor}
+.li-wall-cycle{margin-bottom:14px}
+.li-wall-cycle .apple-input{max-width:70%}
+.li-clip-title{border:0;color:inherit;font:inherit;background:transparent;min-width:0}
+.li-clip-title:focus{background:var(--surface-input);border-radius:6px}
+.li-photo-controls{flex-wrap:wrap;justify-content:center;gap:15px}
+.photos-app .photo-preview>img{min-height:0}
+.calculator-app{grid-template-rows:auto minmax(88px,1fr) minmax(218px,4fr)}
+.calculator-app .li-calc-tabs{margin:auto}
+.calculator-app .calculator-readout{position:relative}
+.calculator-readout .text-action{position:absolute;top:0;left:0;font-size:12px}
+.calculator-readout div{padding-left:36px;min-height:18px}
+.calculator-app .li-calc-pane{grid-row:2/-1;align-self:stretch;display:flex;flex-direction:column;gap:15px;overflow:auto;padding:9px 5px}
+.calculator-app .li-calc-pane .li-row{border-bottom:1px solid var(--border-subtle);padding:8px 1px}
+.calculator-app .li-calc-pane strong{overflow-wrap:anywhere;flex:1;font-size:19px}
+.calculator-app .li-calc-pane .apple-input{min-height:36px}
+@media(max-width:760px){.settings-layout .app-sidebar .li-pref-search{flex:0 0 136px}}
+/* Native-sized controls on the desktop, larger rounded hit areas on phones. */
+.li-wall-cycle .setting-row small {display:block;margin-top:4px;line-height:1.4;color:var(--text-secondary);font-size:12px}
+.li-wall-cycle .setting-row>span{font-weight:550}
+.li-wall-cycle .setting-row>span small{font-weight:400}
+.li-album-name{width:100%}
+.li-album-list{margin-top:10px;max-height:33dvh;overflow:auto}
+.li-album-list button{white-space:normal;overflow-wrap:anywhere}
+.li-album-list svg{color:var(--accent-blue);flex:none}
+.li-album-list button svg+svg{margin-left:auto}
+.li-quick .menu-item{justify-content:flex-start;gap:5px;min-height:34px}
+.li-quick .menu-item>svg{opacity:.89}
+.li-quick .menu-item:is(:hover,:focus-visible){color:#fff;background:var(--action-blue)}
+.li-toolbar-hint{position:fixed;transform:translateX(-100%);pointer-events:none;z-index:20000;padding:7px 12px;border-radius:11px;color:var(--text-primary);font-size:13px;white-space:nowrap}
+.toolbar-actions button:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+.li-home-label{display:none}
+@media (min-width:1050px){
+  .is-wide .toolbar-actions .mobile-desktop-toggle:has(.li-home-label){display:inline-flex;gap:6px;align-items:center;padding-inline:14px;min-width:max-content;border-radius:24px}
+  .li-home-label{display:inline;font-weight:500;font-size:14px;white-space:nowrap}
+}
+.toast-stack{gap:7px;max-height:calc(100dvh - 120px)}
+.toast-stack .toast{gap:9px;padding:10px 11px 10px 13px;min-height:57px}
+.toast-stack .toast p{line-height:1.42}
+.toast-stack .toast .icon-btn{height:28px;width:28px}
+.toast-stack.is-expanded{overflow:auto;pointer-events:auto;overscroll-behavior:contain}
+.li-notice-symbol{display:grid;place-items:center;background:var(--action-blue);color:white;width:28px;height:28px;border-radius:8px;box-shadow:inset 0 1px 1px #fff4}
+.li-notice-symbol.warning{background:#da7100}
+.toast-stack .toast.has-options{grid-template-columns:auto minmax(0,1fr) auto}
+.toast.has-options .li-notice-symbol{background:var(--action-red)}
+.toast.has-options .li-notice-controls{display:flex;gap:6px;grid-row:2;grid-column:1/-1}
+.toast.has-options .toast-action{flex:1;min-height:31px;background:var(--surface-card-hover);border-radius:12px}
+.li-notice-toggle{justify-self:end;pointer-events:auto;color:var(--text-primary);font-size:12px;padding:6px 13px;border-radius:20px}
+@media(max-width:760px){
+  .li-batch .apple-btn,.li-site-list .text-action,.li-folder-tools .apple-btn{min-height:36px}
+  .li-site-list input[type=checkbox]{border-radius:50%;width:20px;height:20px}
+  .li-quick .menu-item{min-height:41px;font-size:15px}
+  .li-quick.menu-dropdown-glass{border-radius:20px}
+  .li-quick .menu-item{border-radius:13px}
+  .li-backup .apple-btn,.li-photo-controls .text-action{min-height:36px}
+  .li-backup .glass-panel-card{border-radius:17px}
+  .li-backup .apple-input,.li-clip-title,.li-batch select.apple-input{min-height:37px}
+  .li-backup .apple-btn{border-radius:18px}
+  .li-backup .li-row{gap:8px}
+  .li-backup h3{font-size:17px}
+  .li-pref-search{border-radius:18px}
+  .toast-stack{top:max(50px,env(safe-area-inset-top));bottom:auto;max-height:65dvh;right:50%;transform:translateX(50%);width:min(386px,100vw - 18px)}
+  .toast-stack .toast{border-radius:21px;padding:8px 11px;gap:7px}
+  .toast-stack .toast .icon-btn{width:32px;height:32px}
+  .toast-stack .toast p{font-size:13px}
+  .toast-stack .toast strong{font-size:14px}
+  .li-notice-toggle{min-height:34px;justify-self:center}
+  .toast-stack.is-expanded .li-notice-toggle{position:sticky;bottom:0}
+  .calculator-app .li-calc-pane .apple-input{min-height:40px}
+  .li-calc-tabs.pill-tabs button{min-height:32px;padding-inline:18px}
+  .settings-layout .li-backup .apple-input{font-size:16px}
+}
+/* Shared controls for the built-in utilities. Use the same glass and semantic colors as System Settings. */
+.li-row{display:flex;align-items:center;gap:9px;min-width:0}
+.li-row>.apple-input{min-width:0;flex:1}
+.li-row>button:not(.li-site-name){flex:none;white-space:nowrap}
+.li-hint,.li-site-name small,.li-backup small{display:block;color:var(--text-secondary);font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+.li-hint{margin:8px 0}
+.li-destructive.apple-btn{color:var(--accent-red)}
+.mac-dialog .setting-row:has(.li-presets) > span{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.mac-dialog .setting-row:has(.li-presets) small{font-size:12px;color:var(--text-secondary)}
+.li-presets.pill-tabs{flex-wrap:wrap}
+.li-presets.pill-tabs button{min-width:39px;padding-inline:8px}
+.search-engine-picker .pill-tabs.li-scope{grid-template-columns:1fr 1fr;margin-bottom:8px}
+.search-engine-toggle[aria-expanded=false] svg:first-child{transform:none}
+.li-match.has-pin{position:relative}
+.li-match.has-pin .search-result-row{padding-right:46px}
+.li-pin{display:grid;place-items:center;position:absolute;inset:0 0 0 auto;width:44px;color:var(--text-secondary);border-radius:11px}
+.li-pin[aria-pressed=true]{color:var(--accent-blue)}
+.li-pin[aria-pressed=true] svg{fill:currentColor}
+.li-match:has([aria-selected=true]) .li-pin{color:white}
+.li-match:has([aria-selected=true]) .li-pin[aria-pressed=true]{color:#ffdf75}
+.li-pin:hover,.li-pin:focus-visible{background:#8080802e}
+.li-folder-tools{margin:8px 0 14px}
+.li-bookmarks.mac-dialog{width:min(620px,96vw);max-width:96vw}
+.li-site-list{margin-block:12px;overflow:auto;max-height:min(47dvh,375px);background:var(--surface-card);border-radius:15px;padding:2px 12px}
+.li-site-list .li-row{padding:8px 0}
+.li-site-list .li-row+.li-row{border-top:1px solid var(--border-subtle)}
+.li-site-list input[type=checkbox],.li-backup input[type=checkbox]{accent-color:var(--action-blue);height:17px;width:17px;flex:none}
+.li-site-name{min-width:0;flex:1;text-align:left;font-size:14px;font-weight:550}
+.li-site-name,.li-site-name small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.li-bookicon{width:30px;flex:0 0 30px;aspect-ratio:1}
+.li-batch{flex-wrap:wrap}
+.li-batch select.apple-input{min-width:96px}
+.bookmark-form label.li-upload-icon{display:block;color:var(--accent-blue);cursor:pointer;font-size:13px}
+.li-upload-icon input[hidden]{display:none}
+.context-menu.menu-dropdown-glass{max-height:calc(100dvh - 16px);overflow-y:auto;overscroll-behavior:contain}
+.context-menu .menu-item>svg{margin-right:8px}
+.classic-grid .tile-caption{text-shadow:0 1px 3px #000b,0 0 6px #0008}
+html[data-glass-disabled=true] .classic-grid .tile-caption{background:#182236c9;border-radius:6px;padding:1px 4px}
+:where(.app-window,.mac-dialog,.context-menu,.dock-wrapper) :is(button,a,input,select,textarea):focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+@media(max-width:540px){
+  .li-presets.pill-tabs{display:grid;grid-template-columns:repeat(5,1fr);width:100%}
+  .setting-row:has(.li-presets){align-items:stretch;flex-direction:column}
+  .li-site-list{padding-inline:6px}
+  .li-site-list .li-row,.li-folder-tools{gap:5px}
+  .li-site-list .text-action{font-size:12px}
+  .li-bookicon{display:none}
+  .li-folder-tools .apple-btn,.li-batch .apple-btn{padding:7px 9px;font-size:12px}
+  .li-batch select.apple-input{flex-basis:100%}
+}

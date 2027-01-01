@@ -14,6 +14,7 @@ import {
 import { resolveIconSvg } from '../data/icons.js';
 import { resolveBookmarkIcons, resolveBookmarkIconForItem } from '../data/bookmark-icons.js';
 
+import { acceptDuplicate, pickIcon, snapshotDesktop, finishUndo } from '../store/bookmarks.js';
 import { ConfirmationDialog, MacDialog, bookmarkUrl } from './Dialogs.js';
 import { restoreDesktopMode } from './HeroClockSearch.js';
 import { DesktopLayoutOptions } from './DesktopLayoutOptions.js';
@@ -40,6 +41,12 @@ export const SystemOverlays = {
       document.querySelector('.menubar-control-center')?.focus({ preventScroll: true });
     }
 
+    const expandedNotices=ref(false);
+    const notifications=computed(()=>{
+      const count=expandedNotices.value ? state.toasts.length : state.isMobile ? 1 : 3;
+      return state.toasts.slice(-count).reverse();
+    });
+    watch(()=>state.toasts.length,n=>{if(n<2)expandedNotices.value=false;});
     function dismissToast(toast, runAction = false) {
       const index = state.toasts.indexOf(toast);
       if (index === -1) return;
@@ -82,9 +89,16 @@ export const SystemOverlays = {
     const candidates = ref([]);
     const selectedIcon = ref('');
     const probingIcon = ref(false);
+    async function uploadIcon(input) {
+      const url = bookmarkAddress.value;
+      try {
+        const image = await pickIcon(input);
+        if (image && bookmark.visible && url === bookmarkAddress.value) selectedIcon.value = image;
+      } catch (err) { notify('无法使用此图标',err.message,'warn'); }
+    }
 
     watch(bookmarkAddress, (url, _, onCleanup) => {
-      selectedIcon.value = '';
+      selectedIcon.value = bookmark.edit?.url === url && bookmark.edit?.iconUrl || '';
       candidates.value = [];
       probingIcon.value = !!url;
       if (!url) return;
@@ -94,7 +108,7 @@ export const SystemOverlays = {
         const icons = await resolveBookmarkIcons(url, controller.signal);
         if (controller.signal.aborted) return;
         candidates.value = icons;
-        selectedIcon.value = icons[0] || '';
+        if (!selectedIcon.value) selectedIcon.value = icons[0] || '';
         probingIcon.value = false;
       }, 280);
       onCleanup(() => {
@@ -105,6 +119,7 @@ export const SystemOverlays = {
 
     const iconStatus = computed(() => {
       if (!bookmarkAddress.value) return '输入网址后自动获取网站图标';
+      if (selectedIcon.value.startsWith('data:')) return '已选择自定义图标';
       if (probingIcon.value) return '正在获取网站图标…';
       if (selectedIcon.value) return '已获取网站图标';
       return '暂时无法获取网站图标，将显示地球图标';
@@ -131,6 +146,18 @@ export const SystemOverlays = {
       if (!canSubmit.value) return;
       const curPage = destination.value;
       let pendingIconItem = null;
+      if (m.mode==='bookmark' && !await acceptDuplicate(bookmarkAddress.value,m.edit)) return;
+      const undo = snapshotDesktop();
+      if (m.edit) {
+        const target=m.edit;
+        if (target.url!==bookmarkAddress.value) delete target.siteIcon;
+        Object.assign(target,{title, url:bookmarkAddress.value, userEdited:true, iconUrl:selectedIcon.value, iconSource:selectedIcon.value.startsWith('data:') ? 'upload' : 'site'});
+        m.visible=false;
+        m.edit=null;
+        await savePages();
+        finishUndo(undo,'已更新书签');
+        return;
+      }
 
       if (m.mode === 'folder') {
         const [w, h] = dimensions.value;
@@ -152,15 +179,15 @@ export const SystemOverlays = {
         };
         if (selectedIcon.value) {
           newItem.iconUrl = selectedIcon.value;
-          newItem.iconSource = 'site';
+          newItem.iconSource = selectedIcon.value.startsWith('data:') ? 'upload' : 'site';
         }
         curPage.items.push(newItem);
-        if (probingIcon.value) pendingIconItem = curPage.items.at(-1);
+        if (!selectedIcon.value && probingIcon.value) pendingIconItem = curPage.items.at(-1);
       }
       restoreDesktopMode();
       m.visible = false;
       await savePages();
-      notify('已添加到' + (curPage.id === 'home' ? '首页' : curPage.name), title);
+      finishUndo(undo,'已添加到' + (curPage.id === 'home' ? '首页' : curPage.name));
       if (pendingIconItem) {
         resolveBookmarkIconForItem(pendingIconItem, savePages);
       }
@@ -183,7 +210,7 @@ export const SystemOverlays = {
     }
 
     return {
-      state, bookmark, size, canSubmit, dismissGuide, controlCenter, closeControls, dismissToast,
+      state, bookmark, size, canSubmit, dismissGuide, controlCenter, closeControls, dismissToast, notifications, expandedNotices,
       modifier, toggleEditing, destinationName,
       resolveIconSvg,
       lockDialog,
@@ -193,7 +220,7 @@ export const SystemOverlays = {
       switchSiteStyle,
       lockTime,
       lockDate,
-      candidates, selectedIcon, probingIcon, iconStatus,
+      candidates, selectedIcon, probingIcon, iconStatus, uploadIcon,
       currentTrack,
       currentLyricLine,
       togglePlayMusic,
@@ -269,7 +296,7 @@ export const SystemOverlays = {
       <button class="icon-btn" title="关闭桌面歌词" @click="state.music.showDesktopLyrics = false"><MacSymbol name="close" /></button>
     </div>
 
-    <MacDialog v-if="bookmark.visible" :title="bookmark.mode === 'folder' ? '新建文件夹' : '添加书签'" @dismiss="bookmark.visible = false">
+    <MacDialog v-if="bookmark.visible" :title="bookmark.mode === 'folder' ? '新建文件夹' : bookmark.edit ? '编辑书签' : '添加书签'" @dismiss="bookmark.visible = false">
       <template #icon>
         <div v-if="bookmark.mode === 'bookmark' && selectedIcon" class="dialog-emblem dialog-emblem-img">
           <img :src="selectedIcon" alt="" referrerpolicy="no-referrer" @error="selectedIcon = ''" />
@@ -281,6 +308,7 @@ export const SystemOverlays = {
         <FolderSize v-if="bookmark.mode === 'folder'" v-model="size" custom />
         <template v-else>
           <label>网址<input v-model="bookmark.url" class="apple-input" inputmode="url" autocapitalize="off" spellcheck="false" placeholder="https://example.com" required /></label>
+          <label class="li-upload-icon"><input hidden type="file" accept="image/png,image/webp,image/jpeg,image/gif" @change="uploadIcon($event.target)"/><span>从设备选择图标…</span></label>
           <div class="bookmark-icon-status" role="status">
             <span class="icon-tier-text" :class="{ 'is-loading': probingIcon }">{{ iconStatus }}</span>
             <div v-if="candidates.length > 1" class="bookmark-icon-candidates" role="group" aria-label="可选网站图标">
@@ -295,7 +323,7 @@ export const SystemOverlays = {
         </template>
         <div class="dialog-actions">
           <button type="button" class="apple-btn secondary" @click="bookmark.visible = false">取消</button>
-          <button type="submit" class="apple-btn" :disabled="!canSubmit">{{ bookmark.mode === 'folder' ? '在' + destinationName + '创建' : '添加到' + destinationName }}</button>
+          <button type="submit" class="apple-btn" :disabled="!canSubmit">{{ bookmark.edit ? '保存更改' : bookmark.mode === 'folder' ? '在' + destinationName + '创建' : '添加到' + destinationName }}</button>
         </div>
       </form>
     </MacDialog>
@@ -349,13 +377,19 @@ export const SystemOverlays = {
       </div>
     </dialog>
 
-    <div class="toast-stack" aria-live="polite">
-      <div v-for="t in state.toasts" :key="t.id" class="menu-dropdown-glass toast" :class="{ 'has-action': t.action }">
-        <MacSymbol :name="t.type === 'success' ? 'check' : 'info'" :size="20" />
+    <div v-if="!state.isScreenLocked" class="toast-stack" :class="{ 'is-expanded': expandedNotices }" aria-live="polite">
+      <div v-for="t in notifications" :key="t.id" class="menu-dropdown-glass toast" :class="{ 'has-action': t.action, 'has-options': t.action?.secondary }">
+        <span class="li-notice-symbol" :class="{ warning:t.type==='warn' }">
+          <MacSymbol :name="t.action?.secondary ? 'calendar' : t.type === 'success' ? 'check' : 'info'" :size="17"/>
+        </span>
         <div><strong>{{ t.title }}</strong><p v-if="t.message">{{ t.message }}</p></div>
-        <button v-if="t.action" class="toast-action" @click.stop="dismissToast(t, true)">{{ t.action.label }}</button>
-        <button class="icon-btn" title="关闭通知" @click.stop="dismissToast(t)"><MacSymbol name="close" /></button>
+        <div v-if="t.action" class="li-notice-controls">
+          <button v-if="t.action.secondary" class="toast-action" @click.stop="dismissToast(t);t.action.secondary.run()">{{ t.action.secondary.label }}</button>
+          <button class="toast-action" @click.stop="dismissToast(t, true)">{{ t.action.label }}</button>
+        </div>
+        <button class="icon-btn" title="关闭通知" aria-label="关闭通知" @click.stop="dismissToast(t)"><MacSymbol name="close" /></button>
       </div>
+      <button v-if="state.toasts.length > (state.isMobile ? 1 : 3)" class="menu-dropdown-glass li-notice-toggle" :aria-expanded="expandedNotices" @click.stop="expandedNotices=!expandedNotices">{{expandedNotices?'收起通知':'查看全部 '+state.toasts.length+' 条通知'}}</button>
     </div>
   `
 };

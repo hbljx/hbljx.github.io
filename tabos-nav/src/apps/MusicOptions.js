@@ -3,13 +3,13 @@ import { MacSymbol } from '../components/MacSymbol.js';
 import { currentTrack, setSleepTimer, state } from '../store/state.js';
 import { canEqualize } from '../store/music-sound.js';
 
-const bands = { low: '低音', mid: '中音', high: '高音' };
+const bands = { low: '低音', warmth: '中低音', mid: '中音', presence: '中高音', high: '高音' };
 const presets = {
-  '平直': { low: 0, mid: 0, high: 0 },
-  '低音增强': { low: 6, mid: 0, high: 0 },
-  '人声突出': { low: -2, mid: 4, high: 1 },
-  '高音增强': { low: 0, mid: 0, high: 5 },
-  '摇滚': { low: 5, mid: -2, high: 4 }
+  '平直': { low: 0, warmth: 0, mid: 0, presence: 0, high: 0 },
+  '低音增强': { low: 6, warmth: 3, mid: 0, presence: 0, high: 0 },
+  '人声突出': { low: -2, warmth: 1, mid: 4, presence: 3, high: 1 },
+  '高音增强': { low: 0, warmth: 0, mid: 0, presence: 2, high: 5 },
+  '摇滚': { low: 5, warmth: 2, mid: -2, presence: 2, high: 4 }
 };
 
 export const MusicOptions = {
@@ -67,6 +67,18 @@ export const MusicOptions = {
               {{ speed === 1 ? '1× 正常' : speed + '×' }}
             </option>
           </select>
+        </label>
+        <div class="mo-row" v-for="(label,key) in {resume:'记住每首歌的进度',colors:'跟随封面颜色',skipFailed:'播放失败时跳过'}" :key="key">
+          <span class="mo-label">{{label}}</span>
+          <button class="apple-switch" role="switch" :aria-label="label" :aria-checked="music[key]" :class="{on:music[key]}" @click="music[key]=!music[key]"></button>
+        </div>
+        <label class="mo-row mo-fade">
+          <span class="mo-label"><MacSymbol name="sound" :size="18" />曲首淡入与曲尾淡出</span>
+          <span class="mo-range">
+            <input type="range" v-slider min="0" max="12" v-model.number="music.edgeSeconds"
+              aria-label="曲首淡入与曲尾淡出" :aria-valuetext="music.edgeSeconds ? music.edgeSeconds + ' 秒' : '关闭'" />
+            <span>{{ music.edgeSeconds ? music.edgeSeconds + ' 秒' : '关闭' }}</span>
+          </span>
         </label>
         <label class="mo-row mo-fade">
           <span class="mo-label"><MacSymbol name="music" :size="18" />交叉渐入渐出</span>

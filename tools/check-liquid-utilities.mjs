@@ -220,9 +220,10 @@ try {
     const mail = name => button('.mail-app .app-sidebar', name).click();
     const box = size => button('.mail-folder-grid', '归档' + size);
     await click('.classic-grid .app-icon-box[aria-label="邮箱"]');
+    await mail('使用示例');
     await page.locator('.mail-reader').waitFor();
     assert.equal(await page.locator('.mail-move').count(), 0);
-    await shot('mail-inbox');
+    await shot('mail-examples');
     await mail('所有文件夹');
     assert.equal(await button('.mail-app', '新建文件夹').count(), 0);
 
@@ -341,7 +342,7 @@ try {
     for (const size of sizes) await checkSpan(box(size), size);
     assert.equal(await button('.mail-app', '新建文件夹').count(), 0);
     await shot('mail-folders');
-    await mail('收件箱');
+    await mail('使用示例');
     const subject = await page.locator('.mail-reader h3').innerText();
     await page.getByLabel('移动邮件', { exact: true }).selectOption({ label: '归档4x2' });
     await mail('所有文件夹');
@@ -369,7 +370,7 @@ try {
     await box('4x2').click();
     await button('.mail-folder-bar', '删除文件夹').click();
     await button('.confirm-dialog', '删除').click();
-    await mail('收件箱');
+    await mail('使用示例');
     assert.equal(await page.locator('.mail-reader h3').innerText(), subject);
     assert.deepEqual(errors, []);
     await page.close();

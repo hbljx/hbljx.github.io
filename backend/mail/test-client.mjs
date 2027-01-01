@@ -15,7 +15,9 @@ test('system handoff encodes every field, including query delimiters', () => {
   assert.equal(decodeURIComponent(url.pathname), draft.to);
   assert.equal(url.searchParams.get('subject'), draft.subject);
   assert.equal(url.searchParams.get('body'), draft.body.replace('\n', '\r\n'));
-  assert.throws(() => validateDraft({ ...draft, to: 'a@example.com,b@example.com' }));
+  assert.doesNotThrow(() => validateDraft({ ...draft, to: 'a@example.com,b@example.com' }));
+  assert.throws(() => validateDraft({ ...draft, cc: 'a@example.com,not-an-address' }));
+  assert.throws(() => validateDraft({ ...draft, bcc: 'a@example.com\r\nCc: other@example.org' }));
   assert.throws(() => validateDraft({ ...draft, subject: 'hello\r\nBcc: other@example.com' }));
 });
 
@@ -55,4 +57,21 @@ test('missing acknowledgement, expired login and network failure do not count as
   mock.mock.mockImplementation(async () => { throw new Error('offline'); });
   await assert.rejects(sendMail('smtp', account, draft), /无法确认/);
   assert.equal(mock.mock.callCount(), 4);
+});
+
+test('multi-recipient handoff and rich MIME with inline and normal attachments', async t => {
+  const data = { ...draft, to: 'a@example.com;b@example.com', cc: 'cc@example.com', bcc: 'hidden@example.com',
+    html: '<b>正文</b><img src="cid:test-1">',
+    files: [{ name: '图片.png', cid: 'test-1', type: 'image/png', data: 'AA==' }, { name: 'note.txt', type: 'text/plain', data: 'Qm9keQ==' }] };
+  const url = new URL(systemMailUrl(data));
+  assert.equal(url.pathname, 'a@example.com,b@example.com');
+  assert.equal(url.searchParams.get('cc'), data.cc);
+  assert.equal(url.searchParams.get('bcc'), data.bcc);
+  const mock = t.mock.method(globalThis, 'fetch', async () => Response.json({ id: '123' }));
+  await sendMail('gmail', account, data);
+  const mime = Buffer.from(JSON.parse(mock.mock.calls[0].arguments[1].body).raw, 'base64url').toString();
+  for (const expected of ['Cc: cc@example.com', 'Bcc: hidden@example.com', 'multipart/mixed', 'multipart/related',
+    'multipart/alternative', 'Content-ID: <test-1>', "filename*=UTF-8''note.txt", 'Qm9keQ==']) {
+    assert(mime.includes(expected), expected);
+  }
 });

@@ -109,6 +109,7 @@ export function syncDirectory(pages, sites, knownIds, reorderSections = false) {
   for (const page of pages) {
     if (page.id === 'home' && page.name === '主页面') page.name = '首页';
     page.items = page.items.filter((item) => {
+      if (item.userEdited) { pending.delete(item.id); return true; }
       if (!item.id.startsWith('pixel-')) return true;
       const site = sites.get(item.id);
       if (!site) return false;

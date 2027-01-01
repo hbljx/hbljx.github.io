@@ -1,5 +1,7 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from '../../vendor/vue.esm-browser.prod.js';
-import { state, openApp, focusWindow, minimizeWindow, moveItemToTrash, notify, APP_META } from '../store/state.js';
+import { appCommands } from './appCommands.js';
+import { entries, editBookmark } from '../store/bookmarks.js';
+import { state, closeWindow, openApp, focusWindow, minimizeWindow, moveItemToTrash, notify, APP_META } from '../store/state.js';
 import { resolveIconSvg } from '../data/icons.js';
 import { showHome } from './HeroClockSearch.js';
 import { MacSymbol } from './MacSymbol.js';
@@ -25,12 +27,25 @@ export const BottomDock = {
 
     // Persist only references. Moving a site across pages or changing its name
     // or URL updates the Dock automatically. A missing site stays hidden.
-    const sites = computed(() => new Map(state.pages.flatMap(page => page.items)
+    const sites = computed(() => new Map(entries().map(r=>r.item)
       .filter(item => item.kind === 'link' && item.id && /^https?:\/\//i.test(item.url))
       .map(item => [item.id, item])));
     const bookmarks = computed(() => {
       const ids = Array.isArray(state.settings.dockBookmarks) ? state.settings.dockBookmarks : [];
       return [...new Set(ids)].map(id => sites.value.get(id)).filter(Boolean);
+    });
+    const selectedApp = computed(()=>[...pinned,...rightItems.value].find(item=>'app-'+item.appId===menuId.value));
+    const commands = computed(()=>{
+      const item=selectedApp.value;
+      if (!item) return [];
+      const win=state.windows.find(w=>w.appId===item.appId);
+      const actions = item.appId === 'home' ? [
+        ['显示完整桌面', () => { clickDockApp(item); showHome(true); }],
+        ['显示与网格…', () => state.displayGridModal = true]
+      ] : appCommands(item.appId);
+      const list = [[win ? '显示窗口' : '打开'+item.title, () => clickDockApp(item)], ...actions];
+      if (win) list.push(['关闭窗口',()=>closeWindow(win.id)]);
+      return list;
     });
     const selectedSite = computed(() => bookmarks.value.find(item => item.id === menuId.value));
     const rightItems = computed(() => state.windows
@@ -122,7 +137,8 @@ export const BottomDock = {
       } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault();
         const items = menu.value.querySelectorAll('.menu-item');
-        items[e.target === items[0] ? 1 : 0].focus();
+        const i=Array.from(items).indexOf(e.target);
+        items[(i+items.length+(e.key==='ArrowUp'? -1:1))%items.length]?.focus();
       }
     }
 
@@ -228,7 +244,7 @@ export const BottomDock = {
     return {
       state, dockRef, compact, pinned, rightItems, trashIconHtml, bookmarks, resolveIconSvg,
       isRunning, clickDockApp, openTrash, onDockMove, resetDock, dockKeys,
-      onDragOver, dropItem, dropping, openBookmarkMenu, menuId, menuLeft, menu, selectedSite, menuKeys, unpin
+      onDragOver, dropItem, dropping, openBookmarkMenu, menuId, menuLeft, menu, selectedSite, menuKeys, unpin, selectedApp, commands, editBookmark
     };
   },
   template: `
@@ -242,7 +258,8 @@ export const BottomDock = {
           <button v-for="item in group" :key="item.appId"
             class="dock-item" :data-dock-app="item.appId"
             :aria-label="item.title + (isRunning(item.appId) ? '，已打开' : '')"
-            :title="compact ? item.title : null" @click="clickDockApp(item)">
+            aria-haspopup="menu" :aria-expanded="menuId==='app-'+item.appId"
+            @contextmenu.stop.prevent="openBookmarkMenu($event.currentTarget,{id:'app-'+item.appId})" :title="compact ? item.title : null" @click="clickDockApp(item)">
             <span class="dock-tooltip">{{ item.title }}</span>
             <span v-if="item.appId === 'home'" class="dock-icon-inner dock-home-mark" aria-hidden="true"><MacSymbol name="apple" /></span>
             <div v-else class="dock-icon-inner" v-html="item.iconHtml"></div>
@@ -270,10 +287,14 @@ export const BottomDock = {
         </button>
       </div>
       <span v-if="dropping" class="dock-drop-hint menu-dropdown-glass" role="status">松开以固定网址</span>
-      <div v-if="selectedSite" ref="menu" class="dock-pin-menu menu-dropdown-glass"
+      <div v-if="selectedApp" ref="menu" class="dock-pin-menu menu-dropdown-glass" role="menu" :aria-label="selectedApp.title" :style="{left:menuLeft+'px'}" @keydown.stop="menuKeys">
+        <button v-for="cmd in commands" :key="cmd[0]" class="menu-item" role="menuitem" @click="menuId='';cmd[1]()">{{cmd[0]}}</button>
+      </div>
+      <div v-else-if="selectedSite" ref="menu" class="dock-pin-menu menu-dropdown-glass"
         role="menu" :aria-label="selectedSite.title" :style="{ left: menuLeft + 'px' }" @keydown.stop="menuKeys">
         <a class="menu-item" role="menuitem" :href="selectedSite.url" target="_blank" rel="noopener noreferrer"
           @click="menuId = ''">在新标签页打开</a>
+        <button class="menu-item" role="menuitem" @click="editBookmark(selectedSite);menuId=''">编辑书签…</button>
         <button class="menu-item" role="menuitem" @click="unpin(selectedSite)">从程序坞移除</button>
       </div>
     </nav>

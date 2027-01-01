@@ -1,0 +1,209 @@
+/* Calendar, clock, weather and Notes share the system materials and tint. */
+:is(.calendar-app, .weather-app, .clock-app, .notes-app) {
+  font-family: var(--font-family-system);
+  font-size: 14px;
+  --daily-panel: color-mix(in srgb, var(--surface-card) 75%, transparent);
+}
+:is(.calendar-app, .weather-app, .clock-app, .notes-app) .glass-panel-card { border-radius: 18px; }
+:is(.calendar-app, .weather-app, .clock-app, .notes-app) .apple-input { border-radius: 10px; min-height: 35px; }
+:is(.calendar-app, .weather-app, .clock-app, .notes-app) .apple-btn { border-radius: 16px; min-height: 33px; }
+:is(.calendar-app, .weather-app, .clock-app, .notes-app, .wcal-quick-form) option {
+  background: var(--surface-window-solid);
+  color: var(--text-primary);
+}
+.daily-flex, .daily-weather-search, .daily-fields, .note-actions, .note-actions button {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.daily-flex { justify-content: space-between; margin-bottom: 12px; }
+.daily-fields { width: 100%; }
+.daily-fields .apple-btn { white-space: normal; text-align: left; }
+.cal-scope .pill-tabs button { min-width: 42px; }
+.year-months {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.year-months button {
+  display: grid;
+  gap: 4px 2px;
+  grid-template-columns: repeat(7,1fr);
+  align-content: start;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--daily-panel);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.year-months button:hover { background: var(--surface-card-hover); }
+.year-months strong { grid-column: 1/-1; text-align: left; font-size: 15px; color: var(--cal-red); }
+.daily-editor .daily-fields :is(input,select) { flex: 1 1 115px; }
+.daily-editor .daily-fields input[type=date] { flex-basis: 140px; }
+.daily-editor small, .daily-status, .daily-air small, .daily-air span { color: var(--text-secondary); font-size: 12px; }
+.daily-item i { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+.daily-item time { display: block; margin-top: 4px; line-height: 1.5; white-space: normal; }
+.daily-item.todo-row > label { flex: 1 1 135px; }
+.daily-item.todo-row { gap: 6px; flex-wrap: wrap; }
+.wcal-quick-form { flex-wrap: wrap; overflow-y: auto; }
+.wcal-editing .wcal-left { display: none; }
+.wcal-editing .wcal-right { grid-column: 1 / -1; padding-inline: 4cqw; }
+.wcal-editing .wcal-quick-form {
+  display: grid;
+  grid-template-columns: 1.3fr .94fr 1fr;
+  gap: 5px;
+  margin: 0;
+}
+.wcal-editing .wcal-quick-form > input:first-child { grid-column: span 2; }
+.wcal-editing .wcal-quick-form :is(input,select) { width:100%; }
+.wcal-editing .wcal-quick-form :is(input[type=date],input[type=time],select) { font-size: clamp(10px,3.9cqw,13px); }
+.wcal-editing .wcal-toolbar { margin-bottom: 5px; }
+.cal-holiday-strip { display: contents; }
+.wcal-quick-form > input:first-child { flex: 1 1 70px; }
+.wcal-quick-form :is(input[type=time],input[type=date],select) {
+  flex: 1 1 85px;
+  padding: 2px;
+  font-size: 12px;
+  border-radius: 8px;
+  min-height: 28px;
+  min-width: 0;
+  color: var(--text-primary);
+  background: var(--surface-input);
+  border: 1px solid var(--border-subtle);
+}
+.clock-app .pill-tabs { max-width: 100%; flex-wrap: wrap; justify-content: center; }
+.clock-app .world-cities { grid-template-columns: repeat(auto-fit, minmax(min(100%, 154px), 1fr)); }
+.world-cities .daily-flex { margin: 0; color: var(--text-primary); }
+.daily-focus-ring {
+  display: grid;
+  place-content: center;
+  width: min(92%, 232px);
+  margin: 22px auto;
+  aspect-ratio: 1;
+  border: 7px solid var(--accent-orange);
+  border-radius: 50%;
+  color: var(--text-secondary);
+}
+.daily-focus-ring.rest { border-color: var(--accent-green); }
+.daily-focus .daily-focus-ring time { color: var(--text-primary); font-size: clamp(26px, 7.5cqi, 42px); }
+.daily-timer-form { padding-block: 12px; border-top: 1px solid var(--border-subtle); }
+.daily-timer-form input:first-child:not([type=number]) { width: 124px; }
+.daily-timer { text-align: left; gap: 8px; flex-wrap: wrap; }
+.daily-timer strong { flex: 1; min-width: 75px; overflow-wrap:anywhere; }
+.clock-counter .daily-timer time { font-size: 22px; }
+.daily-weather-search { margin-bottom: 12px; }
+.daily-weather-search input { flex: 1; }
+.daily-weather-search button[aria-pressed=true] { color: var(--accent-red); }
+.daily-weather-search button[aria-pressed=true] svg { fill:currentColor; }
+.weather-app .daily-fields { margin-bottom: 12px; }
+.daily-air { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 130px),1fr)); gap: 10px; margin-block: 12px; }
+.daily-air > div { padding: 12px; border-radius: 14px; background: var(--surface-input); }
+.daily-air strong { display:block; line-height:1.5; margin-top: 4px; font-size:15px; }
+.notes-app { --note-gold: #ffd05b; }
+html[data-theme="light"] .notes-app { --note-gold: #9b5a06; }
+.note-folder-filter { flex: none; width: 100%; }
+.notes-app .sidebar-nav-btn svg { color: var(--note-gold); }
+.note-actions { gap: 5px; }
+.note-actions button {
+  gap: 4px;
+  border-radius: 10px;
+  min-height: 32px;
+  max-width: 100%;
+  padding: 4px 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.note-actions button:hover, .note-actions button[aria-pressed=true] { background: var(--surface-card-hover); color: var(--note-gold); }
+.note-actions select { max-width: 72px; }
+.note-chart { display: grid; gap: 10px; padding: 12px; background: var(--surface-input); border-radius: 10px; }
+.note-chart > div { display:grid; grid-template-columns: 4em minmax(0,1fr) 3em; align-items:center; gap:8px; }
+.note-chart i { height:12px; background:var(--accent-blue); border-radius:6px; }
+.notes-body li:has(input[type=checkbox]) { list-style: none; }
+.notes-body li input[type=checkbox] { margin-inline-end: 5px; vertical-align:middle; }
+.note-private .apple-input { width:100%; margin-block:6px; }
+.note-private textarea { height: min(270px, 36dvh); resize: vertical; }
+.note-private .dialog-actions { flex-wrap:wrap; }
+.note-private [role=alert] { color:var(--accent-red); }
+.notes-body .selectable-text img, .note-private-images img {
+  display:block;
+  max-width:100%;
+  max-height:360px;
+  border-radius:12px;
+  object-fit:contain;
+  margin-block:8px;
+}
+.notes-body .selectable-text table { width:100%; border-collapse:collapse; font-size:13px; }
+.notes-body .selectable-text :is(td,th) { padding:6px 8px; border:1px solid var(--border-subtle); text-align:start; }
+.notes-body .selectable-text th { background:var(--surface-input); font-weight:600; }
+@container split-window (max-width: 700px) {
+  .calendar-app .app-sidebar {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    gap: 4px;
+    padding: 6px 10px;
+    overflow: visible;
+  }
+  .calendar-app .app-sidebar > .sidebar-nav-btn {
+    width:100%;
+    justify-content:center;
+    font-size:13px;
+    min-height:35px;
+    padding:5px 8px;
+    border-radius:10px;
+  }
+  .cal-nav-count { margin-left:0; }
+  .cal-holiday-strip {
+    grid-column:1/-1;
+    display:flex;
+    align-items:center;
+    gap:5px;
+    overflow-x:auto;
+    scrollbar-width:none;
+    padding: 2px;
+  }
+  .cal-holiday-strip .cal-sidebar-head { margin-top:0; padding:0; flex:none; }
+  .cal-holiday-strip .cal-year-switch, .cal-holiday-strip .cal-year-switch button {
+    background:none;
+    box-shadow:none;
+    border:0;
+    color:var(--text-secondary);
+    padding:0 2px;
+    font-size:12px;
+  }
+  .cal-year-switch button::after { content: ' 假期'; }
+  .cal-holiday-strip .sidebar-nav-btn { min-height:29px; padding:3px 10px; border-radius:20px; }
+  .cal-holiday-strip .sidebar-nav-btn:not(.active) { background:var(--surface-card); }
+  .cal-holiday-strip :is(.cal-nav-tile,.cal-days-pill,.cal-holiday-meta small) { display:none; }
+  .calendar-toolbar {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:center;
+    gap:6px;
+  }
+  .cal-heading-group { display:contents; }
+  .calendar-stepper { grid-row:1; grid-column:2; }
+  .cal-legend { grid-column:1/-1; grid-row:2; }
+  .cal-detail-titles { flex-basis:165px; }
+  .notes-app .app-sidebar { padding-inline:10px; }
+  .notes-app .note-folder-filter { width:116px; }
+  .note-actions { flex-wrap: nowrap; overflow-x:auto; padding: 3px; }
+  .note-actions > * { flex: none; white-space: nowrap; }
+  .notes-body { min-height:280px; }
+  .year-months { gap:6px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .year-months button { font-size:10px; padding:6px; }
+  .daily-editor .daily-fields :is(input,select) { flex-basis: 100px; padding-inline: 5px; }
+}
+@container split-window (max-width: 384px) {
+  .cal-scope { display:grid; grid-template-columns:minmax(0,1fr) 132px; }
+  .cal-scope .pill-tabs { flex-wrap:nowrap; }
+  .cal-scope .pill-tabs button { min-width:0; flex:1; padding-inline:6px; }
+  .calendar-app .cal-scope input.apple-input { padding-inline:6px; font-size:14px; }
+  .calendar-date { min-height:49px; }
+}
+@media (pointer:coarse) {
+  :is(.calendar-app, .weather-app, .clock-app, .notes-app) :is(.apple-btn,.apple-input,.icon-btn,.note-actions button) { min-height: 40px; }
+  :is(.calendar-app, .weather-app, .clock-app, .notes-app) input.apple-input { font-size:16px; }
+}

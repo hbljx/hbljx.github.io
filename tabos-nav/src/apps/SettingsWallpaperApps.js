@@ -10,6 +10,7 @@ import {
   isAutoApiWallpaper,
   refreshAutoWallpaper
 } from '../store/state.js';
+import { BackupPanel } from './BackupPanel.js';
 import { AboutDevice } from './AboutDevice.js';
 import { PRESET_WALLPAPERS } from '../data/defaults.js';
 import { MacSymbol } from '../components/MacSymbol.js';
@@ -17,6 +18,7 @@ import { DesktopLayoutOptions } from '../components/DesktopLayoutOptions.js';
 import { confirmAction } from '../components/Dialogs.js';
 
 function switchAutoFeed(targetId, feedKey) {
+  state.settings.dayNight=false;
   const alreadyActive = !state.settings.customWallpaperUrl && state.settings.wallpaperId === targetId;
   state.settings.customWallpaperUrl = '';
   state.settings.wallpaperId = targetId;
@@ -33,6 +35,7 @@ const buildSections = mobile => [
     ['font', mobile ? '字体与外观' : '字体与指针', 'text', '#727783']
   ] },
   { label: '通用', items: [
+    ['backup','账号与备份','cloud','#0879df'],
     ['sound', '声音', 'sound', '#e34666'],
     ['wlan', '网络状态', 'globe', '#0878e5'],
     ['guide', mobile ? '系统使用指南' : '桌面使用指南', 'book', '#7857cf'],
@@ -57,6 +60,7 @@ const WallpaperGallery = {
       return wp.category;
     }
     function applyWallpaper(wp) {
+      state.settings.dayNight=false;
       const alreadyActive = !state.settings.customWallpaperUrl && state.settings.wallpaperId === wp.id;
       state.settings.customWallpaperUrl = '';
       state.settings.wallpaperId = wp.id;
@@ -74,11 +78,16 @@ const WallpaperGallery = {
       if (wp.fallbackUrl && event.target.src !== wp.fallbackUrl) event.target.src = wp.fallbackUrl;
       else event.target.hidden = true;
     }
-    return { state, previewSrc, badgeLabel, applyWallpaper, fallback };
+    function favorite(id){
+      const current=state.settings.wallpaperFavorites || [];
+      state.settings.wallpaperFavorites=current.includes(id)?current.filter(x=>x!==id):[...current,id];
+    }
+    return { state, previewSrc, badgeLabel, applyWallpaper, fallback,favorite };
   },
   template: `
     <div class="wallpaper-gallery" :class="{ compact }">
-      <button v-for="wp in images" :key="wp.id" class="wallpaper-choice"
+      <div v-for="wp in images" :key="wp.id" class="li-wall-item">
+      <button class="wallpaper-choice"
         :aria-pressed="!state.settings.customWallpaperUrl && state.settings.wallpaperId === wp.id"
         @click="applyWallpaper(wp)">
         <span class="wallpaper-preview">
@@ -91,12 +100,14 @@ const WallpaperGallery = {
           <small v-if="!compact">{{ badgeLabel(wp) }}</small>
         </span>
       </button>
+      <button class="li-fav-wall" :aria-label="'收藏壁纸 '+wp.title" :aria-pressed="!!state.settings.wallpaperFavorites?.includes(wp.id)" @click="favorite(wp.id)"><MacSymbol name="heart" :size="17"/></button>
+      </div>
     </div>
   `
 };
 
 export const SettingsApp = {
-  components: { MacSymbol, WallpaperGallery, AboutDevice, DesktopLayoutOptions },
+  components: { MacSymbol, WallpaperGallery, AboutDevice, DesktopLayoutOptions,BackupPanel },
   setup() {
     const tab = computed({
       get: () => state.settingsInitialTab || 'display',
@@ -148,7 +159,14 @@ export const SettingsApp = {
       notify('桌面布局已恢复', '已还原默认工作区和桌面图标');
     }
 
-    const sections = computed(() => buildSections(state.isMobile));
+    const search=ref('');
+    const sections=computed(()=>buildSections(state.isMobile));
+    const filteredSections=computed(()=>{
+      const q=search.value.toLowerCase().trim();
+      const extra={display:'深色 夜间 模式 对比度 液态玻璃 性能 窗口 动画 模糊 透明度 亮度 颜色',desktop:'首页 网格 预设 日常 办公 图标 常用 时间 小组件',wallpaper:'背景 随机 轮换 白天 夜晚',backup:'WebDAV 云端 同步 恢复 导出 账号',font:'字号 指针 鼠标',sound:'音效 音量',about:'重置 版本 存储 权限'};
+      return sections.value.map(g=>({...g,items:g.items.filter(([id,label])=>
+        (id+' '+label+' '+(extra[id]||'')).toLowerCase().includes(q))})).filter(g=>g.items.length);
+    });
     return {
       state,
       tab,
@@ -157,7 +175,7 @@ export const SettingsApp = {
       contrast: computed(() => state.settings.highContrast || state.appearance.increasedContrast),
       opaque: computed(() => state.settings.glassDisabled || state.appearance.reducedTransparency),
       PRESET_WALLPAPERS,
-      sections,
+      sections, search,filteredSections,
       sectionTitle: computed(() => sections.value.flatMap(group => group.items).find(([id]) => id === tab.value)?.[1]),
       preview: computed(() => {
         if (state.settings.customWallpaperUrl) return state.settings.customWallpaperUrl;
@@ -182,7 +200,9 @@ export const SettingsApp = {
           <span class="system-avatar" aria-hidden="true"><MacSymbol name="apple" :size="23" /></span>
           <span><strong>{{ state.user.username }}</strong><small>{{ state.isMobile ? '移动主屏' : '本地桌面' }}</small></span>
         </button>
-        <template v-for="group in sections" :key="group.label + '-' + (state.isMobile ? 'm' : tab)">
+        <input type="search" class="apple-input li-pref-search" v-model="search" placeholder="搜索设置" aria-label="搜索设置" @keydown.enter="filteredSections[0] && (filteredSections[0].items[0][0]==='guide' ? state.showOobeGuide=true : tab=filteredSections[0].items[0][0])" />
+        <small class="li-hint" v-if="!filteredSections.length">找不到匹配的设置</small>
+        <template v-for="group in filteredSections" :key="group.label + '-' + (state.isMobile ? 'm' : tab)">
           <div class="sidebar-group-title">{{ group.label }}</div>
           <button v-for="[id, label, icon, tint] in group.items" :key="id"
             class="sidebar-nav-btn" :class="{ active: tab === id }" :aria-current="tab === id ? 'page' : null"
@@ -199,6 +219,7 @@ export const SettingsApp = {
         <AboutDevice v-if="tab === 'about'" :preview="preview" @reset="resetDefaultDesktop" />
 
         <!-- 2. 显示与亮度 (5 Sub-Tabs: 常用 / 窗口 / 桌面 / 玻璃 / 性能) -->
+        <BackupPanel v-else-if="tab === 'backup'"/>
         <template v-else-if="tab === 'display'">
           <div class="pill-tabs display-tabs" role="group" aria-label="显示选项">
             <button :class="{ active: displaySubTab === 'general' }" :aria-pressed="displaySubTab === 'general'" @click="displaySubTab = 'general'">常用</button>
@@ -450,9 +471,9 @@ export const WallpaperApp = {
     const cat = ref('全部');
     const customUrlInput = ref('');
 
-    const categories = ['全部', '风景', '美女', '分区', '双屏', '动漫', '萌宠', '游戏'];
+    const categories = ['全部','个人收藏', '风景', '美女', '分区', '双屏', '动漫', '萌宠', '游戏'];
     const filtered = computed(() =>
-      PRESET_WALLPAPERS.filter((w) => cat.value === '全部' || w.category === cat.value)
+      PRESET_WALLPAPERS.filter(w=>cat.value==='个人收藏'?state.settings.wallpaperFavorites?.includes(w.id):cat.value==='全部'||w.category===cat.value)
     );
 
     const fileInput = ref(null);
@@ -460,6 +481,7 @@ export const WallpaperApp = {
     function applyUrl() {
       const u = customUrlInput.value.trim();
       if (!u) return;
+      state.settings.dayNight=false;
       state.settings.customWallpaperUrl = u;
       notify('已应用自定义壁纸直链');
     }
@@ -471,6 +493,7 @@ export const WallpaperApp = {
       const reader = new FileReader();
       reader.onerror = () => notify('壁纸读取失败', '请选择其他图片后重试', 'warn');
       reader.onload = () => {
+        state.settings.dayNight=false;
         state.settings.customWallpaperUrl = reader.result;
         notify('本地高清壁纸已应用', f.name);
       };
@@ -479,7 +502,13 @@ export const WallpaperApp = {
 
     return {
       state,
-      cat,
+      cat,PRESET_WALLPAPERS,
+      enableDayNight() {
+        const s=state.settings;
+        s.dayWallpaper ||= PRESET_WALLPAPERS[0].id;
+        s.nightWallpaper ||= PRESET_WALLPAPERS[1].id;
+        s.dayNight=!s.dayNight;
+      },
       categories,
       filtered,
       customUrlInput,
@@ -551,6 +580,15 @@ export const WallpaperApp = {
           <input v-model="customUrlInput" class="apple-input" aria-label="壁纸图片地址" placeholder="粘贴图片地址…" />
           <button type="submit" class="apple-btn" :disabled="!customUrlInput.trim()">应用直链</button>
         </form>
+        <section class="glass-panel-card li-wall-cycle">
+          <div class="setting-row"><span>日夜壁纸<small>每天 7 点切换到白天，19 点切换到夜晚</small></span><button class="apple-switch" :class="{on:state.settings.dayNight}" role="switch" aria-label="日夜壁纸" :aria-checked="!!state.settings.dayNight" @click="enableDayNight"></button></div>
+          <template v-if="state.settings.dayNight">
+            <label v-for="(label,key) in {dayWallpaper:'白天',nightWallpaper:'夜晚'}" :key="key" class="setting-row">{{label}}
+              <select class="apple-input" v-model="state.settings[key]"><option v-for="wp in PRESET_WALLPAPERS" :key="wp.id" :value="wp.id">{{wp.title}}</option></select>
+            </label>
+          </template>
+        </section>
+        <p v-if="!filtered.length" class="li-hint">点击壁纸左上角的爱心即可收藏。</p>
         <WallpaperGallery :images="filtered" />
       </main>
     </div>

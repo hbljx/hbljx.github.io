@@ -4,31 +4,58 @@ const GMAIL_SEND = 'https://www.googleapis.com/auth/gmail.send';
 const LOCAL_MAIL = 'http://127.0.0.1:8681';
 const UNCERTAIN = '无法确认发送结果。请先检查发件邮箱，再决定是否重试。';
 
-export function validateDraft({ to, subject }) {
-  if (to.length > 254 || !/^[a-z0-9!#$%&'*+/=?^_`{|}~.-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(to)
-    || /(^\.|\.\.|\.@|@[-.]|-(?:\.|$)|\.-)/.test(to)) {
-    throw new Error('请输入一个有效的收件人邮箱地址。');
-  }
+export function addresses(value = '') {
+  if (/[\x00-\x1f\x7f]/.test(value)) throw new Error('邮箱地址不能包含换行或控制字符。');
+  return value.split(/[，,;；]/).map(v => v.trim()).filter(Boolean);
+}
+
+function validAddress(addr) {
+  return addr.length <= 254 && /^[a-z0-9!#$%&'*+/=?^_\x60{|}~.-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(addr)
+    && !/(^\.|\.\.|\.@|@[-.]|-(?:\.|$)|\.-)/.test(addr);
+}
+
+export function validateDraft({ to, cc, bcc, subject, files = [] }) {
+  const recipients = addresses(to);
+  const all = [...recipients, ...addresses(cc), ...addresses(bcc)];
+  if (!recipients.length || !all.every(validAddress)) throw new Error('请检查收件人、抄送和密送地址，多个地址用逗号分隔。');
+  if (all.length > 100) throw new Error('每封邮件最多支持 100 位收件人。');
   if (!subject.trim() || subject.length > 200 || /[\x00-\x1f\x7f]/.test(subject)) {
     throw new Error('请输入有效的邮件主题，最多 200 个字符。');
   }
+  let size = 0;
+  for (const file of files) {
+    if (!file.name || /[\x00-\x1f\x7f]/.test(file.name) || !/^[\w.+-]+\/[\w.+-]+$/.test(file.type)
+      || !/^[a-zA-Z0-9+/]*={0,2}$/.test(file.data) || (file.cid && !/^[a-zA-Z0-9.-]+$/.test(file.cid))) {
+      throw new Error('请检查附件名称和内容。');
+    }
+    size += file.data.length;
+  }
+  if (size > 20 * 1024 * 1024) throw new Error('附件总大小不能超过 15 MB。');
 }
 
-export function systemMailUrl({ to, subject, body }) {
-  const address = to.split('@').map(encodeURIComponent).join('@');
-  return `mailto:${address}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replace(/\r?\n/g, '\r\n'))}`;
+function carbonCopy({ cc, bcc }) {
+  return ['cc', 'bcc'].map((name, i) => {
+    const list = addresses([cc, bcc][i]);
+    return list.length ? '&' + name + '=' + encodeURIComponent(list.join(',')) : '';
+  }).join('');
+}
+
+export function systemMailUrl(draft) {
+  const address = addresses(draft.to).map(a => a.split('@').map(encodeURIComponent).join('@')).join(',');
+  return 'mailto:' + address + '?subject=' + encodeURIComponent(draft.subject) + carbonCopy(draft)
+    + '&body=' + encodeURIComponent(draft.body.replace(/\r?\n/g, '\r\n'));
 }
 
 // A compose link prepares a draft. Only the mailbox can confirm delivery.
-export function webmailUrl(method, { to, subject, body }) {
+export function webmailUrl(method, draft) {
   const base = {
     gmailWeb: 'https://mail.google.com/mail/?view=cm&fs=1&',
     outlook: 'https://outlook.live.com/mail/0/deeplink/compose?'
   }[method];
   if (!base) throw new Error('请重新选择发件方式。');
   const title = method === 'gmailWeb' ? 'su' : 'subject';
-  return base + 'to=' + encodeURIComponent(to) + '&' + title + '=' + encodeURIComponent(subject)
-    + '&body=' + encodeURIComponent(body.replace(/\r?\n/g, '\r\n'));
+  return base + 'to=' + encodeURIComponent(addresses(draft.to).join(',')) + carbonCopy(draft)
+    + '&' + title + '=' + encodeURIComponent(draft.subject) + '&body=' + encodeURIComponent(draft.body.replace(/\r?\n/g, '\r\n'));
 }
 
 function base64(text) {
@@ -40,19 +67,47 @@ function base64(text) {
   return btoa(binary);
 }
 
-function mimeMessage({ from, to, subject, body }) {
-  // Split on whole code points so each RFC 2047 encoded-word stays below 75 bytes.
-  const title = subject.match(/.{1,11}/gsu).map(part => `=?UTF-8?B?${base64(part)}?=`).join('\r\n ');
+const fold = data => data.replace(/.{76}/g, '$&\r\n');
+function mimeText(type, text) {
+  return ['Content-Type: text/' + type + '; charset=utf-8', 'Content-Transfer-Encoding: base64', '',
+    fold(base64(text.replace(/\r?\n/g, '\r\n')))].join('\r\n');
+}
+
+function multipart(type, parts) {
+  const boundary = 'tabos_' + crypto.randomUUID();
+  return ['Content-Type: multipart/' + type + '; boundary="' + boundary + '"', '',
+    ...parts.map(part => '--' + boundary + '\r\n' + part), '--' + boundary + '--'].join('\r\n');
+}
+
+function mimeFile(file) {
+  const name = encodeURIComponent(file.name).replace(/['()*]/g, c => '%' + c.charCodeAt(0).toString(16));
+  return ['Content-Type: ' + file.type, 'Content-Transfer-Encoding: base64',
+    ...(file.cid ? ['Content-ID: <' + file.cid + '>'] : []),
+    'Content-Disposition: ' + (file.cid ? 'inline' : 'attachment') + "; filename*=UTF-8''" + name,
+    '', fold(file.data)].join('\r\n');
+}
+
+function mimeMessage({ from, to, cc, bcc, subject, body, html, files = [] }) {
+  if (!validAddress(from)) throw new Error('请重新验证发件地址。');
+  const title = subject.match(/.{1,11}/gsu).map(part => '=?UTF-8?B?' + base64(part) + '?=').join('\r\n ');
+  const plain = mimeText('plain', body);
+  let content = plain;
+  if (html) {
+    let rich = mimeText('html', html);
+    const images = files.filter(f => f.cid);
+    if (images.length) rich = multipart('related', [rich, ...images.map(mimeFile)]);
+    content = multipart('alternative', [plain, rich]);
+  }
+  const attachments = files.filter(f => !f.cid || !html);
+  if (attachments.length) content = multipart('mixed', [content, ...attachments.map(mimeFile)]);
   return [
-    `From: ${from}`,
-    `To: ${to}`,
-    `Subject: ${title}`,
-    `Date: ${new Date().toUTCString().replace('GMT', '+0000')}`,
-    'MIME-Version: 1.0',
-    'Content-Type: text/plain; charset=utf-8',
-    'Content-Transfer-Encoding: base64',
-    '',
-    base64(body.replace(/\r?\n/g, '\r\n')).replace(/.{76}/g, '$&\r\n')
+    'From: ' + from,
+    'To: ' + addresses(to).join(',\r\n '),
+    ...(cc ? ['Cc: ' + addresses(cc).join(',\r\n ')] : []),
+    ...(bcc ? ['Bcc: ' + addresses(bcc).join(',\r\n ')] : []),
+    'Subject: ' + title,
+    'Date: ' + new Date().toUTCString().replace('GMT', '+0000'),
+    'MIME-Version: 1.0', content
   ].join('\r\n');
 }
 
@@ -110,7 +165,8 @@ export function loadGoogleIdentity() {
 
 // Invoke from a click, after loading the SDK, so the account chooser is not
 // treated as an unsolicited popup. Signing in never triggers a send.
-export async function connectGoogle(clientId) {
+export async function connectGoogle(clientId, sync = false) {
+  const permission = sync ? 'https://www.googleapis.com/auth/gmail.modify' : GMAIL_SEND;
   if (!/^[a-z0-9-]+\.apps\.googleusercontent\.com$/i.test(clientId)) {
     throw new Error('请输入 Google 的 Web 应用客户端 ID。');
   }
@@ -118,12 +174,12 @@ export async function connectGoogle(clientId) {
     const timer = setTimeout(() => reject(new Error('登录超时，请重新登录。')), 180000);
     const client = window.google.accounts.oauth2.initTokenClient({
       client_id: clientId,
-      scope: 'https://www.googleapis.com/auth/userinfo.email ' + GMAIL_SEND,
+      scope: 'https://www.googleapis.com/auth/userinfo.email ' + permission,
       include_granted_scopes: false,
       callback(response) {
         clearTimeout(timer);
-        if (response.access_token && response.scope?.split(' ').includes(GMAIL_SEND)) resolve(response);
-        else reject(new Error('未获得 Gmail 发信权限。请重新登录并授权。'));
+        if (response.access_token && response.scope?.split(' ').includes(permission)) resolve(response);
+        else reject(new Error(sync ? '未获得 Gmail 同步权限。' : '未获得 Gmail 发信权限。请重新登录并授权。'));
       },
       error_callback(error) {
         clearTimeout(timer);

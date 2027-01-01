@@ -96,6 +96,7 @@ export function findLocalKnownIcon(rawUrl) {
 }
 
 export function bookmarkIconSources(item) {
+  if (item.iconSource === 'upload' && /^data:image\/png;base64,[\w+/]+=*$/.test(item.iconUrl)) return [item.iconUrl];
   const url = siteUrl(item.url);
   if (!url) return [];
   const local = knownIcons.get(hostKey(url));

@@ -62,14 +62,20 @@ export async function restoreMusic(m, notify) {
   if (saved) {
     m.likedIds = available(saved.likedIds);
     m.historyIds = available(saved.historyIds);
-    m.playlists = saved.playlists.map(list => ({ ...list, ids: available(list.ids) }));
+    m.playlists = (saved.playlists || []).map(list => ({ ...list, ids: available(list.ids) }));
     m.repeat = ['all','one'].includes(saved.repeat) ? saved.repeat : 'off';
     m.shuffle = !!saved.shuffle;
     m.autoplay = !!saved.autoplay;
     m.fadeSeconds = Math.max(0, Math.min(12, Number(saved.fadeSeconds) || 0));
+    m.resume = saved.resume !== false;
+    m.colors = saved.colors !== false;
+    m.skipFailed = saved.skipFailed !== false;
+    m.edgeSeconds = Math.max(0, Math.min(12, Number(saved.edgeSeconds) || 0));
+    if (m.resume) m.progress = Object.fromEntries(Object.entries(saved.progress || {}).filter(([id,t]) =>
+      ids.has(id) && Number.isFinite(t) && t > 0));
     m.rate = Math.max(.5, Math.min(2, Number(saved.rate) || 1));
     if (saved.eq) Object.assign(m.eq, saved.eq);
-    for (const { id, lyrics } of saved.lyrics) {
+    for (const { id, lyrics } of saved.lyrics || []) {
       const song = m.tracks.find(t => t.id === id);
       if (song) Object.assign(song, { customLyrics: true, lyrics });
     }
@@ -80,7 +86,7 @@ export async function restoreMusic(m, notify) {
       m.order = order;
       m.original = available(saved.original);
       m.cursor = available(saved.order.slice(0, saved.cursor)).length;
-      m.currentTime = Math.max(0, Number(saved.time) || 0);
+      m.currentTime = m.resume ? Math.max(0, Number(saved.time) || 0) : 0;
     } else {
       setOrder(m, [...ids], 0, m.shuffle);
     }
@@ -89,6 +95,7 @@ export async function restoreMusic(m, notify) {
   const snapshot = () => ({
     likedIds: m.likedIds, historyIds: m.historyIds, playlists: m.playlists,
     shuffle: m.shuffle, repeat: m.repeat, autoplay: m.autoplay, rate: m.rate,
+    resume:m.resume, colors:m.colors, edgeSeconds:m.edgeSeconds, skipFailed:m.skipFailed, progress:m.progress,
     fadeSeconds: m.fadeSeconds, eq: m.eq, order: m.order, original: m.original,
     cursor: m.cursor, current: m.order[m.cursor],
     online: m.tracks.filter(t => t.isOnline).map(({ id, title, artist, duration, pageUrl, artwork }) =>

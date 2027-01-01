@@ -1,0 +1,101 @@
+.finder-app .app-main-pane {
+  background: var(--surface-window);
+  font-family: var(--font-family-system);
+  color: var(--text-primary);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.finder-app .app-sidebar .sidebar-nav-btn { min-height: 39px; }
+.finder-app .sidebar-nav-btn:not(.active) svg { color: var(--accent-blue); }
+.finder-app .finder-toolbar { gap: 8px; }
+.finder-app .finder-toolbar h3 { margin-right: auto; font-size: 21px; }
+.finder-app .finder-toolbar .apple-input { height: 35px; border-radius: 10px; }
+.finder-app .apple-btn { min-height: 34px; border-radius: 10px; }
+.finder-app .finder-row { padding-block: 7px; }
+.finder-app .finder-row .icon-btn { width: 34px; height: 34px; border-radius: 50%; }
+.finder-file .productivity-symbol { flex-shrink: 0; }
+.finder-favorite[aria-pressed="true"] svg { fill: var(--accent-red); color: var(--accent-red); }
+.finder-filter, .finder-batch, .finder-retention {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.finder-filter { padding-inline: 10px; background: var(--surface-input); border-radius: 11px; }
+.finder-filter:focus-within { outline: 3px solid var(--focus-ring); }
+.finder-filter input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  font-size: 14px;
+  color: var(--text-primary);
+  border: 0;
+  background: transparent;
+  outline: none;
+}
+.finder-retention { justify-content: space-between; }
+.finder-batch { flex-wrap: wrap; gap: 4px; }
+.finder-batch span { margin-right: auto; }
+.finder-batch button { border-radius: 9px; padding: 6px 8px; color: var(--accent-blue); font-size: 13px; }
+.finder-batch button:hover { background: var(--surface-card-hover); }
+.finder-batch .finder-remove { color: var(--accent-red); }
+.finder-open { display: flex; flex-direction: column; min-height: 100%; }
+.finder-open > p, .finder-open small { font-size: 13px; color: var(--text-muted); }
+.finder-open .finder-preview, .finder-media {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 180px;
+}
+.finder-open .finder-preview .apple-input {
+  margin: 0;
+  flex: 1;
+  min-height: 160px;
+  padding: 16px;
+  border-radius: 14px;
+  font: 14px/1.6 var(--font-family-mono);
+  resize: vertical;
+}
+.finder-media { margin-top: 14px; justify-content: center; align-items: center; }
+.finder-media :is(video,img,audio) { max-width: 100%; max-height: 58vh; border-radius: 10px; }
+
+@container split-window (max-width: 700px) {
+  .finder-app { flex-direction: column-reverse; }
+  html[data-window-style] .finder-app .app-sidebar {
+    display: grid;
+    grid-template-columns: repeat(5,minmax(0,1fr));
+    width: 100%;
+    border: 0;
+    border-top: 1px solid var(--border-subtle);
+    padding: 5px 3px 8px;
+    margin: 0;
+    border-radius: 0;
+    gap: 2px;
+  }
+  .finder-app .sidebar-nav-btn {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    padding: 7px 0;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+  .finder-app .sidebar-nav-btn.active { color: var(--accent-blue); background: var(--surface-card-hover); }
+  .finder-app .sidebar-nav-btn small { display: none; }
+  .finder-app .app-main-pane { padding: 12px; }
+}
+@container split-window (max-width: 420px) {
+  .finder-app .apple-btn { padding-inline: 9px; }
+  .finder-app .finder-toolbar h3 { font-size: 18px; }
+  .finder-app .finder-row { padding-inline: 6px; }
+  .finder-app .finder-row, .finder-app .finder-toolbar { gap: 5px; }
+}
+@media (pointer: coarse) {
+  .finder-app .finder-row .icon-btn, .finder-app .apple-btn, .finder-batch button,
+  .finder-filter input, .finder-app .apple-input { min-height: 44px; }
+  .finder-app .finder-row .icon-btn { width: 40px; }
+  .finder-filter input, .finder-app .apple-input, .finder-open .finder-preview .apple-input { font-size: 16px; }
+}

@@ -31,7 +31,17 @@
 }
 
 .music-app .sidebar-nav-btn small { display: none; }
-.music-app .music-player { padding-bottom: 8px; margin-bottom: 20px; }
+.music-player .li-next-title{display:none}
+@container split-window (max-width:700px){
+  .music-player .li-next-title{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;width:100%;grid-column:1/-1;min-height:34px;padding:4px 10px;border-radius:12px;background:var(--music-control);color:var(--text-secondary);font-size:12px}
+  .music-player .li-next-title span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .music-player .li-next-title svg{color:var(--music-tint);flex:none}
+}
+.music-app .music-player {
+  padding-bottom: 8px;
+  margin-bottom: 20px;
+  background: linear-gradient(125deg, color-mix(in srgb, var(--cover-tint) 20%, transparent), transparent 78%), var(--music-panel);
+}
 .music-order { color: var(--text-secondary); }
 .music-actions {
   grid-area: actions;

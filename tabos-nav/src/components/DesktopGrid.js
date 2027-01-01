@@ -1,4 +1,7 @@
-import { ref, watch, nextTick, onBeforeUnmount } from '../../vendor/vue.esm-browser.prod.js';
+import { launch } from '../store/intent.js';
+import { appCommands } from './appCommands.js';
+import { useBookmarks, acceptDuplicate, snapshotDesktop, finishUndo, undoDesktop, undoLabel } from '../store/bookmarks.js';
+import { ref, reactive, computed, watch, nextTick, onBeforeUnmount } from '../../vendor/vue.esm-browser.prod.js';
 import {
   state,
   openApp,
@@ -14,7 +17,7 @@ import { resolveBookmarkIconForItem } from '../data/bookmark-icons.js';
 import { DIRECTORY_WORKSPACES } from '../data/defaults.js';
 import { useNavigation } from './useNavigation.js';
 import { fullscreen, toggleFullscreen } from './fullscreen.js';
-import { HolidayWidget, CountdownWidget as EventWidget } from './DateWidgets.js';
+import { HolidayWidget, UpcomingWidget, CountdownWidget as EventWidget } from './DateWidgets.js';
 import { HeroClockSearch, setDesktopMode } from './HeroClockSearch.js';
 import {
   MusicWidget,
@@ -49,17 +52,89 @@ export const DesktopGrid = {
   props: { mobile: Boolean },
   setup(props) {
     const nav = useNavigation(props);
+    const manager=reactive(useBookmarks());
+    const folderQuery=ref('');
+    const folderItems=computed(()=>(state.activeFolder?.children || []).filter(i=>(i.title+' '+i.url).toLowerCase().includes(folderQuery.value.trim().toLowerCase())));
+    const quickActions=[
+      ['globe','添加网址书签',()=>openAddModal('bookmark')],
+      ['folder','新建文件夹',()=>openAddModal('folder')],
+      ['grid','添加小组件',()=>{state.settings.classicHome=false; state.currentPageId='home'; nav.restoreDesktopMode(); nav.editHome('widgets');}],
+      ['notes','新建备忘录',()=>launch('notes',{action:'new'})],
+      ['calendar','新建日程',()=>launch('calendar',{action:'new'})],
+      ['mail','写邮件',()=>launch('mail',{action:'compose'})],
+      ['person','添加联系人',()=>launch('contacts',{action:'new'})],
+      ['book','管理书签',()=>manager.manage()]
+    ];
+    // Holding a toolbar icon on a touch screen shows its label without activating it.
+    const hint = ref(null);
+    let hintTimer, heldButton;
+    function hideHint() {
+      clearTimeout(hintTimer);
+      hint.value = null;
+    }
+    function showHint(event) {
+      const el = event.target.closest('button[title]');
+      const touch = event.pointerType === 'touch';
+      if (!el || (!touch && !el.matches(':focus-visible'))) return;
+      hideHint();
+      hintTimer = setTimeout(() => {
+        if (!el.isConnected) return;
+        const rect = el.getBoundingClientRect();
+        hint.value = { text:el.title, x:Math.min(innerWidth-9, Math.max(198, rect.right)), y:rect.bottom+6 };
+        if (touch) heldButton = el;
+        hintTimer = setTimeout(hideHint, 2200);
+      }, touch ? 450 : 120);
+    }
+    function guardToolbar(e) {
+      if (e.type === 'pointerdown') {
+        heldButton = null;
+        if (e.pointerType === 'touch') showHint(e);
+        return;
+      }
+      if (heldButton && heldButton.contains(e.target) && e.detail) {
+        e.preventDefault();
+        e.stopPropagation();
+      } else hideHint();
+      heldButton = null;
+    }
+    function releaseHint() { if (!heldButton) hideHint(); }
+    onBeforeUnmount(hideHint);
+
+    function quickMenu(e){
+      const b=e.currentTarget.getBoundingClientRect();
+      Object.assign(state.contextMenu,{visible:true,x:b.right-210,y:b.bottom+7,targetType:'quick',targetItem:null});
+    }
+    function saveToNote(item){
+      state.contextMenu.visible = false;
+      launch('notes', { action:'new', title:item.title, url:item.url });
+    }
+    function sortGrid(){
+      const undo=snapshotDesktop();
+      const list=nav.currentPage.value.items;
+      list.sort((a,b)=>Number(b.kind==='widget')-Number(a.kind==='widget') || a.title.localeCompare(b.title,'zh-CN'));
+      state.contextMenu.visible=false;
+      savePages();
+      finishUndo(undo,'已按名称排序');
+    }
+    function refreshDesktop(){
+      state.contextMenu.visible=false;
+      state.now=new Date();
+      prepareWorkspaceIcons(nav.currentPage.value);
+      nav.selectPage(state.currentPageId);
+      notify('已刷新桌面');
+    }
     const { currentPage, classic, pinned } = nav;
     const draggingId = ref(null);
     const dropTarget = ref('');
     const moveMenu = ref(false);
     const shortcutMenu = ref(false);
     const widgetComponents = {
-      holidays: HolidayWidget, events: EventWidget,
+      holidays: HolidayWidget, events: EventWidget, upcoming: UpcomingWidget,
       music: MusicWidget, weather: WeatherWidget, clock: ClockWidget, notes: NotesWidget,
       countdown: CountdownWidget, calendar: CalendarWidget, calculator: CalculatorWidget
     };
     const contextPanel = ref(null);
+    const commands = computed(() => appCommands(state.contextMenu.targetItem?.appId));
     watch([contextPanel, moveMenu, () => state.contextMenu.x, () => state.contextMenu.y, () => state.contextMenu.targetItem], () => {
       const panel = contextPanel.value;
       if (!panel) return;
@@ -72,6 +147,7 @@ export const DesktopGrid = {
     const showFolderAdd = ref(false);
     const folderTitle = ref(null);
     watch(() => state.activeFolder, () => {
+      folderQuery.value='';
       showFolderAdd.value = false;
       folderNewTitle.value = '';
       folderNewUrl.value = 'https://';
@@ -145,6 +221,7 @@ export const DesktopGrid = {
       const fromIdx = list.findIndex(i => i.id === id);
       const toIdx = list.findIndex(i => i.id === targetItem.id);
       if (fromIdx < 0 || toIdx < 0) return;
+      const undo=snapshotDesktop();
       const [moved] = list.splice(fromIdx, 1);
       if (currentPage.value.id !== 'home' && targetItem.sectionId && moved.sectionId !== targetItem.sectionId) {
         moved.sectionId = targetItem.sectionId;
@@ -152,6 +229,7 @@ export const DesktopGrid = {
         moved.sectionOrder = targetItem.sectionOrder;
       }
       list.splice(toIdx, 0, moved);
+      finishUndo(undo,'已调整位置');
       await savePages();
     }
 
@@ -159,7 +237,7 @@ export const DesktopGrid = {
       e.preventDefault();
       e.stopPropagation();
       moveMenu.value = false;
-      shortcutMenu.value = isShortcut(item);
+      shortcutMenu.value = isShortcut(item) || (!classic.value && item.kind === 'widget');
       state.activeTopMenu = null;
       state.islandMode = 'collapsed';
       state.showControlCenter = false;
@@ -295,18 +373,19 @@ export const DesktopGrid = {
       const list = currentPage.value.items;
       const idx = list.findIndex((i) => i.id === item.id);
       if (idx === -1) return;
+      const undo=snapshotDesktop();
       const [removed] = list.splice(idx, 1);
       const dest = state.pages.find((p) => p.id === destPageId);
       if (dest) dest.items.push(removed);
       await savePages();
-      notify('已移动图标', `「${item.title}」已移至 ${dest?.name}`);
+      finishUndo(undo,'已移至'+dest.name);
     }
 
     async function addBookmarkToActiveFolder() {
       const folder = state.activeFolder;
       const title = folderNewTitle.value.trim();
       const url = bookmarkUrl(folderNewUrl.value);
-      if (!folder || !title || !url) return;
+      if (!folder || !title || !url || !await acceptDuplicate(url)) return;
       folder.children = folder.children || [];
       const newChild = {
         id: 'fc-' + Date.now(),
@@ -331,9 +410,9 @@ export const DesktopGrid = {
 
     return {
       state,
-      ...nav, workspaceTabs, sectionSymbols, itemDetail, widgetComponents, setDesktopMode,
-      tileProps, linkProps,
-      moveMenu, shortcutMenu, contextOpen, contextKeys, toggleMinimal,
+      ...nav, manager, quickMenu, quickActions, saveToNote, folderQuery,folderItems,sortGrid,refreshDesktop,undoDesktop,undoLabel, workspaceTabs, sectionSymbols, itemDetail, widgetComponents, setDesktopMode,
+      tileProps, linkProps, hint, showHint, hideHint, guardToolbar, releaseHint,
+      moveMenu, shortcutMenu, contextOpen, contextKeys, toggleMinimal, commands, onTileContextMenu, beginTouch, dragTouch, finishTouch, guardTap,
       showFolderAdd,
       folderNewTitle,
       folderNewUrl,
@@ -387,16 +466,18 @@ export const DesktopGrid = {
           <header class="nav-toolbar" @focusin="resetSwipe">
             <h1>{{ frame.classic ? (mobile ? 'Li+ 导航' : '完整桌面') : frame.page.id === 'home' ? '首页' : frame.page.name }}</h1>
             <HeroClockSearch :preview="!!frame.shift" />
-            <div class="toolbar-actions">
+            <div class="toolbar-actions" @focusin="showHint" @focusout="hideHint" @keydown.esc="hideHint"
+              @pointerdown="guardToolbar" @pointercancel="hideHint" @pointerup="releaseHint" @click.capture="guardToolbar"
+              @contextmenu="$event.pointerType==='touch' && $event.preventDefault()">
               <button v-if="state.editJiggleMode" class="apple-btn done-edit" @click="state.editJiggleMode=false">完成</button>
               <template v-else>
-                <button class="mobile-desktop-toggle" :aria-label="frame.classic ? '返回常用网站' : '打开完整桌面'" @click="toggleHome">
+                <button class="mobile-desktop-toggle" :title="frame.classic ? '常用网站' : '完整桌面'" :aria-label="frame.classic ? '返回常用网站' : '打开完整桌面'" @click="toggleHome">
                   <MacSymbol :name="frame.classic ? 'home' : 'display'" :size="21" />
-                  <span v-if="mobile && !frame.wide">桌面</span>
+                  <span v-if="mobile && !frame.wide">桌面</span><span v-else-if="!mobile && frame.classic" class="li-home-label">常用网站</span>
                 </button>
                 <button :title="showCards ? '切换到图标视图' : '切换到列表视图'" :aria-label="showCards ? '切换到图标视图' : '切换到列表视图'"
                   @click="setDesktopMode(showCards ? 'desktop' : 'tabs')"><MacSymbol :name="showCards ? 'grid' : 'rows'" :size="20" /></button>
-                <button aria-label="添加书签" title="添加书签" @click="openAddModal('bookmark')"><MacSymbol name="plus" :size="21" /></button>
+                <button aria-label="添加书签" aria-haspopup="menu" title="添加书签、文件夹或应用内容" @click.stop="quickMenu"><MacSymbol name="plus" :size="21" /></button>
               </template>
             </div>
           </header>
@@ -483,10 +564,12 @@ export const DesktopGrid = {
                 <button v-if="!view.sections.length" class="apple-btn" @click="openAddModal('bookmark')">
                   <MacSymbol name="plus" :size="15" />添加书签
                 </button>
-                <section v-if="view.page.id === 'home'" class="directory-section">
+                <section v-if="view.page.id === 'home' && state.settings.homePreset !== '简洁'" class="directory-section">
                   <h2 class="directory-section-title">小组件<button class="text-action" @click="editHome('widgets')">自定</button></h2>
                   <div class="home-widgets">
                     <div v-for="item in widgets" :key="item.id" class="home-widget" tabindex="0" :aria-label="item.title"
+                      @contextmenu="onTileContextMenu($event,item)" @pointerdown="!state.editJiggleMode && beginTouch($event,item)"
+                      @pointermove="dragTouch" @pointerup="finishTouch" @pointercancel="finishTouch" @click.capture="guardTap"
                       @keydown.enter.space.self.prevent="openApp(item.appId || item.widgetType)">
                       <component :is="widgetComponents[item.widgetType]" />
                     </div>
@@ -507,7 +590,7 @@ export const DesktopGrid = {
           :aria-pressed="editor === 'sites' ? pinned.includes(item.id) : widgetTypes.includes(item.widgetType)"
           @click="editor === 'sites' ? toggleShortcut(item) : toggleWidget(item.widgetType)">
           <span class="option-icon" v-html="resolveIconSvg(item)"></span>
-          <span>{{ item.title }}</span><MacSymbol name="check" :size="18" />
+          <span>{{ item.title }}<small v-if="folderNames.has(item.id)"> · {{folderNames.get(item.id)}}</small></span><MacSymbol name="check" :size="18" />
         </button>
         <p v-if="editor === 'sites' && !editorSites.length">没有匹配的网站</p>
       </div>
@@ -534,6 +617,7 @@ export const DesktopGrid = {
         </button>
         <button class="icon-btn" title="关闭文件夹" autofocus @click="state.activeFolder = null"><MacSymbol name="close" /></button>
       </div>
+      <div class="li-row li-folder-tools"><input type="search" v-model="folderQuery" class="apple-input" placeholder="在文件夹内查找" aria-label="在文件夹内查找"/><button class="apple-btn secondary" @click="manager.manage(state.activeFolder)">管理</button><button class="apple-btn" :disabled="!state.activeFolder.children?.length" @click="manager.manage(state.activeFolder,true)">成组打开</button></div>
       <form v-if="showFolderAdd" class="folder-add-form" @submit.prevent="addBookmarkToActiveFolder" @keydown.esc.stop.prevent="showFolderAdd = false">
         <input ref="folderTitle" class="apple-input" v-model="folderNewTitle" aria-label="网站名称" placeholder="网站名称" required />
         <input class="apple-input" v-model="folderNewUrl" inputmode="url" aria-label="网址" placeholder="https://example.com" required />
@@ -541,26 +625,68 @@ export const DesktopGrid = {
       </form>
       <div v-if="state.activeFolder.children?.length" class="folder-children-grid"
         :class="{ 'four-items': state.activeFolder.children.length === 4 }">
-        <button v-for="child in state.activeFolder.children" :key="child.id" class="folder-child-item"
+        <button v-for="child in folderItems" :key="child.id" class="folder-child-item"
           :title="child.title" @click="onFolderChildClick(child)">
           <span class="folder-child-icon" v-html="resolveIconSvg(child)"></span>
           <span class="folder-child-label">{{ child.title }}</span>
         </button>
       </div>
       <p v-else class="folder-empty">此文件夹为空</p>
+      <p v-if="folderQuery && !folderItems.length" class="folder-empty">没有匹配的书签</p>
     </MacDialog>
 
+    <MacDialog v-if="manager.target" class="li-bookmarks" title="管理书签" @dismiss="manager.close">
+      <div class="li-row">
+        <input v-model="manager.query" class="apple-input" type="search" placeholder="名称、网址或文件夹" aria-label="筛选书签" autofocus />
+        <button class="apple-btn secondary" :disabled="!manager.rows.length" @click="manager.toggleAll">{{ manager.chosen.length===manager.rows.length && manager.rows.length?'取消全选':'全选' }}</button>
+      </div>
+      <div class="li-site-list">
+        <div v-for="r in manager.rows" :key="r.item.id" class="li-row">
+          <input type="checkbox" v-model="manager.selected" :value="r.item.id" :aria-label="'选择'+r.item.title"/>
+          <span class="li-bookicon" v-html="resolveIconSvg(r.item)"></span>
+          <button class="li-site-name" :title="r.item.url" @click="manager.close();manager.editBookmark(r.item)">{{r.item.title}}<small>{{r.parent?.title || r.page.name}} · {{r.item.url}}</small>
+            <small v-if="manager.statuses[r.item.id]">{{manager.statuses[r.item.id]}}</small></button>
+          <button class="text-action" @click="manager.close();manager.editBookmark(r.item)">编辑</button>
+          <button class="text-action" @click="toggleShortcut(r.item)" :aria-pressed="pinned.includes(r.item.id)">{{pinned.includes(r.item.id)?'取消常用':'设为常用'}}</button>
+        </div>
+        <p v-if="!manager.rows.length" class="li-hint">没有可管理的网址</p>
+      </div>
+      <div class="li-row li-batch">
+        <select v-model="manager.destination" class="apple-input" aria-label="移动到">
+          <option value="">移动到…</option><option v-for="p in state.pages" :key="p.id" :value="p.id">{{p.name}}</option>
+          <optgroup label="文件夹"><option v-for="f in manager.folders" :value="f.folder.id" :key="f.folder.id">{{f.folder.title}}</option></optgroup>
+        </select>
+        <button class="apple-btn secondary" :disabled="!manager.destination || !manager.chosen.length" @click="manager.change(false)">移动</button>
+        <button class="apple-btn secondary" :disabled="!manager.chosen.length && !manager.checking" @click="manager.checking ? manager.cancelChecks() : manager.check()">{{manager.checking?'停止检查':'检查网址'}}</button>
+        <button class="apple-btn secondary li-destructive" :disabled="!manager.chosen.length" @click="manager.change(true)">移入废纸篓</button>
+      </div>
+      <div class="dialog-actions">
+        <button class="apple-btn secondary" @click="manager.close">完成</button>
+        <button class="apple-btn" :disabled="!manager.chosen.length" @click="manager.openGroup">{{manager.chosen.length ? '打开 '+manager.chosen.length+' 个网站' : '打开所选'}}</button>
+      </div>
+    </MacDialog>
     <!-- Keep the menu outside the scrolling desktop and above open windows. -->
     <Teleport to="body">
+    <span v-if="hint" class="li-toolbar-hint menu-dropdown-glass" role="tooltip" :style="{left: hint.x+'px', top: hint.y+'px'}">{{hint.text}}</span>
     <div
       v-if="state.contextMenu.visible"
-      ref="contextPanel" class="context-menu menu-dropdown-glass"
+      ref="contextPanel" class="context-menu menu-dropdown-glass" :class="{ 'li-quick': state.contextMenu.targetType==='quick' }"
       :style="{ left: state.contextMenu.x + 'px', top: state.contextMenu.y + 'px' }"
       @click.stop @contextmenu.prevent @keydown="contextKeys"
     >
+      <template v-if="state.contextMenu.targetType==='quick'">
+        <template v-for="(q,i) in quickActions" :key="q[1]">
+          <div class="menu-divider" v-if="i===3 || i===7"></div>
+          <button class="menu-item" @click="state.contextMenu.visible=false; q[2]()"><MacSymbol :name="q[0]" :size="17" /><span>{{q[1]}}</span></button>
+        </template>
+      </template>
       <!-- Empty Wallpaper Context Menu -->
       <template v-if="state.contextMenu.targetType === 'desktop'">
         <button class="menu-item" @click="state.contextMenu.visible=false; openApp('files')"><span>打开访达</span></button>
+        <button v-if="undoLabel" class="menu-item" @click="undoDesktop">撤销 · {{undoLabel}}</button>
+        <button class="menu-item" @click="refreshDesktop">刷新桌面</button>
+        <button class="menu-item" @click="manager.manage()">管理书签…</button>
+        <button class="menu-item" @click="state.contextMenu.visible=false;quickActions[2][2]()">添加小组件…</button>
         <button class="menu-item" @click="openAddModal('bookmark')"><span>添加网址书签…</span></button>
         <button class="menu-item" @click="openAddModal('folder')"><span>新建文件夹…</span></button>
         <div class="menu-divider"></div>
@@ -573,6 +699,7 @@ export const DesktopGrid = {
         <button class="menu-item" @click="state.contextMenu.visible=false; state.editJiggleMode=!state.editJiggleMode">
           <span>{{ state.editJiggleMode ? '完成图标整理' : '整理图标' }}</span>
         </button>
+        <button class="menu-item" @click="sortGrid">按名称排序</button>
         <button class="menu-item" @click="toggleMinimal()">
           <span>{{ state.settings.desktopMode === 'minimal' ? '退出简洁模式' : '简洁模式' }}</span>
         </button>
@@ -585,7 +712,18 @@ export const DesktopGrid = {
         </div>
 
         <button class="menu-item" @click="contextOpen"><span>{{ state.contextMenu.targetItem.url ? '在新标签页打开' : '打开' }}</span></button>
+        <template v-if="commands.length">
+          <div class="menu-divider"></div>
+          <button v-for="cmd in commands" :key="cmd[0]" class="menu-item" @click="state.contextMenu.visible=false; cmd[1]()">{{cmd[0]}}</button>
+          <div class="menu-divider" v-if="!shortcutMenu && (state.contextMenu.targetItem.kind!=='widget' || showCards)"></div>
+        </template>
+        <template v-if="state.contextMenu.targetItem.kind==='folder'">
+          <button class="menu-item" @click="manager.manage(state.contextMenu.targetItem,true)">打开选中的网站…</button>
+          <button class="menu-item" @click="manager.manage(state.contextMenu.targetItem)">管理文件夹书签…</button>
+        </template>
         <template v-if="state.contextMenu.targetItem.url">
+          <button class="menu-item" @click="manager.editBookmark(state.contextMenu.targetItem)">编辑书签…</button>
+          <button class="menu-item" @click="saveToNote(state.contextMenu.targetItem)">存入备忘录</button>
           <button class="menu-item" @click="copyAddress(state.contextMenu.targetItem)">复制链接</button>
           <button class="menu-item" @click="toggleShortcut(state.contextMenu.targetItem)">
             {{ pinned.includes(state.contextMenu.targetItem.id) ? '从常用网站移除' : '添加到常用网站' }}
@@ -609,7 +747,8 @@ export const DesktopGrid = {
           </template>
         </template>
         <div class="menu-divider"></div>
-        <button class="menu-item" @click="state.contextMenu.visible=false; state.editJiggleMode=!state.editJiggleMode">
+        <button v-if="shortcutMenu && state.contextMenu.targetItem.kind==='widget'" class="menu-item" @click="state.contextMenu.visible=false;editHome('widgets')">自定小组件…</button>
+        <button v-else class="menu-item" @click="state.contextMenu.visible=false; state.editJiggleMode=!state.editJiggleMode">
           {{ state.editJiggleMode ? '完成图标整理' : '整理图标' }}
         </button>
         <button v-if="!shortcutMenu && state.contextMenu.targetItem.appId !== 'settings'" class="menu-item is-destructive"

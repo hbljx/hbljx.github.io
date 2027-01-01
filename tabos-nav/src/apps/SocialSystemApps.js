@@ -8,15 +8,13 @@ import {
   openApp,
   focusWindow,
   closeWindow,
-  playDtmfTone,
   savePages,
   notify
 } from '../store/state.js';
-import { storePut, storeDelete } from '../store/db.js';
 import { STORE_CATALOG } from '../data/defaults.js';
 import { buildCountdownMetrics, formatDuration } from '../data/countdown.js';
 import { formatLiteLunar } from '../data/lunar-lite.js';
-import { PublicPhones } from '../components/PublicPhones.js';
+import { Places } from './Places.js';
 import { resolveIconSvg } from '../data/icons.js';
 import { MacSymbol } from '../components/MacSymbol.js';
 import { confirmAction } from '../components/Dialogs.js';
@@ -285,115 +283,8 @@ export const MessagesApp = {
   `
 };
 
-export const PhoneApp = {
-  components: { MacSymbol, PublicPhones },
-  setup() {
-    const num = ref('');
-    const freqs = [697, 770, 852, 941];
-
-    function dialKey(k, i) {
-      num.value += k;
-      playDtmfTone(freqs[i % freqs.length]);
-    }
-
-    const dialUrl = computed(() => num.value ? 'tel:' + encodeURIComponent(num.value) : null);
-    return { num, dialUrl, dialKey, openApp };
-  },
-  template: `
-    <PublicPhones tab="拨号键盘" show-hotlines>
-    <div class="dialer">
-      <div class="dialer-display" role="status">
-        <div>{{ num || '输入号码' }}</div>
-        <small>使用系统电话拨打</small>
-      </div>
-      <div class="dialer-grid">
-        <button
-          v-for="(k, idx) in ['1','2','3','4','5','6','7','8','9','*','0','#']"
-          :key="k" @click="dialKey(k, idx)"
-        >
-          {{ k }}
-          <small aria-hidden="true">{{ ['', 'ABC', 'DEF', 'GHI', 'JKL', 'MNO', 'PQRS', 'TUV', 'WXYZ', '', '+', ''][idx] }}</small>
-        </button>
-      </div>
-      <div class="dialer-actions">
-        <button class="apple-btn secondary" @click="openApp('contacts')">通讯录</button>
-        <a class="dialer-call" :href="dialUrl" :aria-disabled="!num" aria-label="拨打电话">
-          <MacSymbol name="phone" :size="24" />
-        </a>
-        <button class="icon-btn" aria-label="删除上一位" :disabled="!num" @click="num = num.slice(0, -1)">
-          <MacSymbol name="backspace" :size="21" />
-        </button>
-      </div>
-    </div>
-    </PublicPhones>
-  `
-};
-
-export const ContactsApp = {
-  components: { MacSymbol, PublicPhones },
-  setup() {
-    const name = ref('');
-    const phone = ref('');
-    const email = ref('');
-
-    async function addContact() {
-      if (!name.value.trim()) return;
-      const c = {
-        id: 'ct-' + Date.now(),
-        name: name.value.trim(),
-        phone: phone.value.trim() || '未填写',
-        email: email.value.trim() || '未填写',
-        tag: '个人'
-      };
-      state.contacts.unshift(c);
-      await storePut('contacts', c);
-      name.value = ''; phone.value = ''; email.value = '';
-      notify('已保存联系人', c.name);
-    }
-
-    async function delContact({ id, name }) {
-      if (!await confirmAction({
-        title: '删除联系人？',
-        message: `将从通讯录中移除「${name}」及其联系方式，此操作无法撤销。`,
-        confirmLabel: '删除', destructive: true
-      })) return;
-      const idx = state.contacts.findIndex((c) => c.id === id);
-      if (idx !== -1) state.contacts.splice(idx, 1);
-      await storeDelete('contacts', id);
-    }
-
-    return { state, name, phone, email, addContact, delContact };
-  },
-  template: `
-    <PublicPhones tab="我的联系人">
-    <div class="app-main-pane contacts-app">
-      <form @submit.prevent="addContact" class="glass-panel-card system-fields">
-        <strong>新建联系人</strong>
-        <input v-model="name" class="apple-input" aria-label="姓名" placeholder="姓名" required />
-        <input v-model="phone" class="apple-input" aria-label="电话号码" type="tel" placeholder="电话号码" />
-        <input v-model="email" class="apple-input" aria-label="电子邮箱" type="email" placeholder="电子邮箱" />
-        <button type="submit" class="apple-btn" :disabled="!name.trim()">
-          <MacSymbol name="plus" :size="15" />添加到通讯录
-        </button>
-      </form>
-      <section v-if="state.contacts.length" class="glass-panel-card">
-        <div v-for="c in state.contacts" :key="c.id" class="contact">
-          <span class="system-avatar" aria-hidden="true">{{ c.name[0] }}</span>
-          <div class="selectable-text">
-            <strong>{{ c.name }}</strong>
-            <small>{{ c.phone }}</small>
-            <small>{{ c.email }}</small>
-          </div>
-          <button class="icon-btn" :aria-label="'删除联系人 ' + c.name" title="删除" @click="delContact(c)">
-            <MacSymbol name="trash" />
-          </button>
-        </div>
-      </section>
-      <p v-else class="system-empty">暂无联系人</p>
-    </div>
-    </PublicPhones>
-  `
-};
+export { PhoneApp } from './Phone.js';
+export { ContactsApp } from './Contacts.js';
 
 let leafletLoadPromise = null;
 function ensureLeaflet() {
@@ -423,7 +314,7 @@ function ensureLeaflet() {
 }
 
 export const MapsApp = {
-  components: { MacSymbol },
+  components: { MacSymbol, Places },
   setup() {
     const mapEl = ref(null);
     const searchQuery = ref('');
@@ -556,7 +447,7 @@ export const MapsApp = {
       marker = null;
     });
 
-    return { mapEl, searchQuery, presets, flyTo, searchPlace, amapUrl, mapError, retryMap, canRetry };
+    return { mapEl, searchQuery, selectedPlace, presets, flyTo, searchPlace, amapUrl, mapError, retryMap, canRetry };
   },
   template: `
     <div class="maps-app">
@@ -572,6 +463,7 @@ export const MapsApp = {
           <a class="apple-btn secondary" :href="amapUrl" target="_blank" rel="noopener noreferrer">高德地图 ↗</a>
         </div>
       </div>
+      <Places :address="searchQuery.trim() || selectedPlace" @search="searchQuery=$event; searchPlace()" />
       <div v-if="mapError" class="map-error" role="status">
         <span>地图暂时无法加载</span>
         <button v-if="canRetry" class="apple-btn secondary" @click="retryMap"><MacSymbol name="refresh" :size="14" />重试</button>

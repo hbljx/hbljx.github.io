@@ -1,3 +1,4 @@
+import { nextTitle } from '../store/music-queue.js';
 import { computed, onBeforeUnmount, onMounted, ref } from '../../vendor/vue.esm-browser.prod.js';
 import { MacSymbol } from './MacSymbol.js';
 import { MusicArtwork } from './MusicArtwork.js';
@@ -59,7 +60,7 @@ export const MiniPlayer = {
     }
 
     return {
-      state, track, liked, expand, nextTrack, prevTrack, seekMusic, togglePlayMusic, toggleLikeId,
+      state, track, liked, expand, nextTitle, nextTrack, prevTrack, seekMusic, togglePlayMusic, toggleLikeId,
       bounds, panel, position, startDrag, move, stopDrag: () => { drag = null; }, timeLabel
     };
   },
@@ -102,7 +103,7 @@ export const MiniPlayer = {
             :aria-label="state.music.playing ? '暂停' : '播放'" @click="togglePlayMusic()" :disabled="!track">
             <MacSymbol :name="state.music.playing ? 'pause' : 'play'" :size="18" />
           </button>
-          <button class="icon-btn" title="下一首" aria-label="下一首" :disabled="!track" @click="nextTrack">
+          <button class="icon-btn" :title="nextTitle(state.music)" aria-label="下一首" :disabled="!track" @click="nextTrack">
             <MacSymbol name="fastForward" :size="20" />
           </button>
           <button class="icon-btn" title="桌面歌词" aria-label="桌面歌词" :aria-pressed="state.music.showDesktopLyrics"

@@ -1,11 +1,10 @@
 // Keep home shortcuts as references. Removing a shortcut never deletes its source bookmark.
 import { computed, nextTick, ref, watch, onBeforeUnmount } from '../../vendor/vue.esm-browser.prod.js';
+import { entries, pinned, toggleShortcut } from '../store/bookmarks.js';
 import { state, notify } from '../store/state.js';
 import { groupPageItems } from '../data/workspaces.js';
 import { restoreDesktopMode } from './HeroClockSearch.js';
 
-const defaults = ['1rg9kkr', '38puz2', '1iulbtu', '129j19k', '1dx2srv', 'lnv6jj', '1sx4z1e', '1kbacf0']
-  .map(id => 'pixel-site-' + id);
 const widgetDefaults = ['calendar', 'notes', 'holidays', 'events'];
 
 export function useNavigation(props) {
@@ -19,10 +18,12 @@ export function useNavigation(props) {
   }
   const classic = computed(() => pageLayout(currentPage.value.id) === 'classic');
   const showCards = computed(() => state.settings.desktopMode === 'tabs');
-  const pinned = computed(() => state.settings.homeShortcuts || defaults);
-  const allSites = computed(() => new Map(state.pages.flatMap(p =>
-    p.items.filter(i => i.kind === 'link').map(i => [i.id, i]))));
-  const homeWidgets = computed(() => home.value.items.filter(i => i.kind === 'widget'));
+  const allSites = computed(() => new Map(entries().map(({item})=>[item.id,item])));
+  const folderNames = computed(()=>new Map(entries().filter(e=>e.parent).map(e=>[e.item.id,e.parent.title])));
+  const homeWidgets = computed(() => [
+    ...home.value.items.filter(i => i.kind === 'widget'),
+    { id:'w-upcoming', kind:'widget', widgetType:'upcoming', appId:'calendar', iconKey:'calendar', title:'接下来' }
+  ]);
   const widgetTypes = computed(() => state.settings.homeWidgets || widgetDefaults);
   const widgets = computed(() => widgetTypes.value.map(type =>
     homeWidgets.value.find(w => w.widgetType === type)).filter(Boolean));
@@ -30,13 +31,17 @@ export function useNavigation(props) {
   const filter = ref('');
   const editorSites = computed(() => {
     const q = filter.value.trim().toLowerCase();
-    return [...allSites.value.values()].filter(i => (i.title + ' ' + i.url).toLowerCase().includes(q));
+    return [...allSites.value.values()].filter(i => (i.title + ' ' + i.url + ' ' + (folderNames.value.get(i.id)||'')).toLowerCase().includes(q));
   });
   const homeSections = computed(() => {
     const sections = [{ id: 'favorites', title: '常用网站', items: pinned.value.map(id => allSites.value.get(id)).filter(Boolean) }];
+    if (state.settings.homePreset === '办公') {
+      const apps = home.value.items.filter(item => ['mail','office','files','contacts','calculator'].includes(item.appId) && item.kind==='app');
+      sections.unshift({id:'office',title:'办公应用',items:apps});
+    }
     const mine = home.value.items.filter(i => (i.kind === 'link' || i.kind === 'folder') &&
       !['a-youtube', 'f-misc'].includes(i.id) && !pinned.value.includes(i.id));
-    if (mine.length) sections.push({ id: 'saved', title: '我的书签', items: mine });
+    if (mine.length && state.settings.homePreset !== '简洁') sections.push({ id: 'saved', title: '我的书签', items: mine });
     return sections;
   });
 
@@ -44,13 +49,9 @@ export function useNavigation(props) {
     filter.value = '';
     editor.value = name;
   }
-  function toggleShortcut(item) {
-    const ids = pinned.value;
-    state.settings.homeShortcuts = ids.includes(item.id) ? ids.filter(id => id !== item.id) : ids.concat(item.id);
-    state.contextMenu.visible = false;
-  }
   function toggleWidget(type) {
     const ids = widgetTypes.value;
+    state.settings.homePreset = '自定';
     state.settings.homeWidgets = ids.includes(type) ? ids.filter(id => id !== type) : ids.concat(type);
   }
   function selectPage(id) {
@@ -227,7 +228,7 @@ export function useNavigation(props) {
   });
   onBeforeUnmount(resetSwipe);
   return { currentPage, classic, minimal, showCards, pinned, homeWidgets, widgetTypes, widgets, editor,
-    editorSites, filter, editHome, toggleShortcut, toggleWidget, selectPage, toggleHome, copyAddress,
+    editorSites, folderNames, filter, editHome, toggleShortcut, toggleWidget, selectPage, toggleHome, copyAddress,
     viewport, framesInView, slideStyle, rememberScroll, layoutKey, restorePosition, settling,
     tabPreview, startTabGesture, moveTabGesture, finishTabGesture, activateTab,
     dragPage, releasePage, resetSwipe, restoreDesktopMode };

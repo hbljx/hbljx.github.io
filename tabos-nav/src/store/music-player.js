@@ -10,7 +10,8 @@ export function musicState() {
     tracks: [], order: [], original: [], cursor: 0, shuffle: false, repeat: 'off', autoplay: false,
     playing: false, streamStatus: '', currentTime: 0, likedIds: [], historyIds: [], playlists: [],
     showDesktopLyrics: false, mini: false, rate: 1, fadeSeconds: 0, sleepUntil: 0,
-    eq: { enabled: false, low: 0, mid: 0, high: 0 }
+    resume: true, progress: {}, colors: true, skipFailed: true, edgeSeconds: 0,
+    eq: { enabled: false, low: 0, warmth: 0, mid: 0, presence: 0, high: 0 }
   };
 }
 
@@ -25,9 +26,40 @@ export function createMusicPlayer(state, notify) {
 
   let audio, fading, fadeTimer, sleepTimer;
   let generation = 0, blend = 1, lastVolume = 80;
+  const skipped = new Set();
+  let edgeTimer;
+  function edgeGain() {
+    if (!audio || !m.edgeSeconds || fading) return 1;
+    const length = m.edgeSeconds * m.rate;
+    const left = Number.isFinite(audio.duration) ? audio.duration - audio.currentTime : Infinity;
+    const willBlend = m.fadeSeconds && m.sleepUntil !== -1 && m.repeat !== 'one' &&
+      (m.cursor < m.order.length - 1 || m.repeat === 'all' || m.autoplay);
+    return Math.max(0, Math.min(1, audio.currentTime / length, willBlend ? 1 : left / length));
+  }
+  function adjustEdges() {
+    clearInterval(edgeTimer);
+    applyVolume();
+    if (!audio || !m.edgeSeconds || audio.paused || fading) return;
+    if (edgeGain() < 1) edgeTimer = setInterval(() => {
+      applyVolume();
+      if (audio?.paused || edgeGain() >= 1) clearInterval(edgeTimer);
+    }, 40);
+  }
+  function remember(finished = false) {
+    const track = currentTrack();
+    if (!track) return;
+    const seconds = audio?.currentSrc === track.audioUrl ? audio.currentTime : m.currentTime;
+    if (finished || !m.resume || seconds < .1 || (track.duration && seconds >= track.duration - 1)) {
+      delete m.progress[track.id];
+    } else m.progress[track.id] = seconds;
+  }
+  function resumeTime() {
+    const track = currentTrack();
+    return m.resume && track ? Number(m.progress[track.id]) || 0 : 0;
+  }
   function applyVolume() {
     const volume = state.settings.soundVolume / 100;
-    if (audio) audio.volume = volume * blend;
+    if (audio) audio.volume = volume * blend * edgeGain();
     if (fading) fading.volume = volume * (1 - blend);
   }
   function toggleMute() {
@@ -72,9 +104,20 @@ export function createMusicPlayer(state, notify) {
     }, minutes * 60000);
   }
 
-  function failed(track) {
+  function failed(track, blocked = false) {
     finishFade();
+    clearInterval(edgeTimer);
     m.playing = false;
+    generation++;
+    skipped.add(track.id);
+    const next = m.order.findIndex((id, i) => i > m.cursor && !skipped.has(id));
+    if (!blocked && m.skipFailed && next >= 0) {
+      m.cursor = next;
+      m.currentTime = resumeTime();
+      notify('播放失败，已跳过', track.title, 'warn');
+      play(true);
+      return;
+    }
     m.streamStatus = '无法播放，请重试或换一首';
     notify('无法播放', track.title, 'warn');
   }
@@ -88,6 +131,7 @@ export function createMusicPlayer(state, notify) {
     el.addEventListener('timeupdate', () => {
       if (!active()) return;
       m.currentTime = el.currentTime;
+      if (m.edgeSeconds) adjustEdges();
       if (!m.fadeSeconds || fading || m.sleepUntil === -1 || m.repeat === 'one' ||
           !m.playing || el.paused || el.seeking || !Number.isFinite(el.duration)) return;
       const remaining = el.duration - el.currentTime;
@@ -118,6 +162,8 @@ export function createMusicPlayer(state, notify) {
     if (!track) return notify('暂无可播放歌曲', '请稍后再试，或导入本地歌曲');
     finishFade();
     const request = ++generation;
+    clearInterval(edgeTimer);
+    if (!automatic) skipped.clear();
     if (crossfade) {
       fading = audio;
       audio = null;
@@ -140,13 +186,14 @@ export function createMusicPlayer(state, notify) {
     el.play().then(() => {
       if (request !== generation || !m.playing) return;
       if (fading) startFade();
+      else adjustEdges();
       if (!automatic) m.showDesktopLyrics = true;
       if (m.historyIds[0] !== track.id) {
         m.historyIds = [track.id, ...m.historyIds.filter(id => id !== track.id)].slice(0, 100);
       }
       updateMediaSession(track);
     }).catch(error => {
-      if (request === generation && m.playing && error.name !== 'AbortError') failed(track);
+      if (request === generation && m.playing && error.name !== 'AbortError') failed(track, error.name === 'NotAllowedError');
     });
   }
 
@@ -154,6 +201,8 @@ export function createMusicPlayer(state, notify) {
     const shouldPlay = typeof forceState === 'boolean' ? forceState : !m.playing;
     if (shouldPlay) return play();
     generation++;
+    clearInterval(edgeTimer);
+    remember();
     finishFade();
     audio?.pause();
     m.streamStatus = '';
@@ -161,8 +210,9 @@ export function createMusicPlayer(state, notify) {
   }
   function playList(tracks, startIndex = 0, shuffle = m.shuffle) {
     if (!tracks[startIndex]) return;
+    remember();
     setOrder(m, tracks.map(t => t.id), startIndex, shuffle);
-    m.currentTime = 0;
+    m.currentTime = resumeTime();
     play();
   }
   function selectTrack(index) {
@@ -181,13 +231,15 @@ export function createMusicPlayer(state, notify) {
   }
   function playQueueIndex(index) {
     if (!m.order[index]) return;
+    remember();
     m.cursor = index;
-    m.currentTime = 0;
+    m.currentTime = resumeTime();
     play();
   }
   function advanceTrack(automatic = false, crossfade = false) {
     if (!m.order.length) return;
     const sleep = automatic && m.sleepUntil === -1;
+    remember(automatic);
     if (sleep || !advance(m, automatic)) {
       if (crossfade) return;
       if (sleep) setSleepTimer(0);
@@ -195,7 +247,7 @@ export function createMusicPlayer(state, notify) {
       m.currentTime = 0;
       return;
     }
-    m.currentTime = 0;
+    m.currentTime = resumeTime();
     play(automatic, crossfade);
   }
   const nextTrack = () => advanceTrack();
@@ -257,6 +309,7 @@ export function createMusicPlayer(state, notify) {
     if (m.cursor >= m.order.length) m.cursor = 0;
     m.likedIds = without(m.likedIds);
     m.historyIds = without(m.historyIds);
+    delete m.progress[id];
     for (const list of m.playlists) list.ids = without(list.ids);
     URL.revokeObjectURL(track.audioUrl);
     notify('已移出资料库', track.title);
@@ -285,6 +338,8 @@ export function createMusicPlayer(state, notify) {
     });
     watch(() => state.settings.soundVolume, applyVolume);
     watch(() => m.rate, value => { if (audio) audio.playbackRate = value; });
+    watch(() => m.edgeSeconds, adjustEdges);
+    watch(() => m.resume, enabled => { if (!enabled) m.progress = {}; });
     watch(() => m.eq, () => { if (audio) applyEqualizer(audio, m.eq); }, { deep: true });
     return restoreMusic(m, notify);
   }

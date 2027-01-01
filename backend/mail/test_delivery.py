@@ -46,7 +46,7 @@ class MailTest(unittest.TestCase):
         self.smtp.assert_not_called()
 
     def test_envelope(self):
-        self.draft.update({'from': 'spoof@example.com', 'cc': 'cc@example.com', 'host': 'other.example.com'})
+        self.draft.update({'from': 'spoof@example.com', 'host': 'other.example.com'})
         self.assertEqual(self.post(), (200, {'accepted': True}))
         self.assertEqual(self.smtp.call_args.args, ('smtp.qq.com', 465))
         self.assertEqual(self.smtp.call_args.kwargs['context'].verify_mode, ssl.CERT_REQUIRED)
@@ -58,6 +58,22 @@ class MailTest(unittest.TestCase):
         self.assertIsNone(message['Cc'])
         self.assertEqual(message.get_content().strip(), self.draft['body'])
         self.assertEqual(message['Subject'], self.draft['subject'])
+
+    def test_recipients_and_attachments(self):
+        self.draft.update({'cc': 'other@demo.org', 'bcc': 'private@demo.org',
+                           'html': '<b>Hi</b><img src="cid:pic">',
+                           'files': [{'name': 'sample.txt', 'type': 'text/plain', 'data': 'YWJj'},
+                                     {'name': 'pic.png', 'type': 'image/png', 'data': 'AA==', 'cid': 'pic'}]})
+        self.assertEqual(self.post(), (200, {'accepted': True}))
+        call = self.smtp.return_value.send_message.call_args
+        self.assertEqual(call.kwargs['to_addrs'], ['a+test@example.com', 'other@demo.org', 'private@demo.org'])
+        self.assertEqual(call.args[0]['Cc'], 'other@demo.org')
+        self.assertIsNone(call.args[0]['Bcc'])
+        self.assertEqual(call.args[0].get_content_type(), 'multipart/mixed')
+        self.assertIn('Content-ID: <pic>', call.args[0].as_string())
+        self.draft['cc'] = 'bad@example.com\r\nBcc: more@example.com'
+        self.assertEqual(self.post()[0], 400)
+        self.smtp.return_value.send_message.assert_called_once()
 
     def test_errors(self):
         transport = self.smtp.return_value
