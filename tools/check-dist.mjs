@@ -239,7 +239,8 @@ try {
       assert(!labels.some(label => ['游戏', '排行榜', '影视TV', '钱包'].includes(label)));
       const countdownTitles = ['本周倒计时', '本月倒计时', '今年倒计时'];
       await frame.locator('.widget-events .date-widget-row').last().click();
-      const events = frame.getByRole('dialog', { name: '倒计时', exact: true });
+      const events = frame.locator('.app-window[data-app="events"]');
+      assert.equal(await events.locator('.win-traffic-lights .tl-btn').count(), 3);
       assert.equal(await events.getByLabel('事件名称 2').inputValue(), '线下高级面审');
       await events.locator('.event-preview img').evaluate(img => img.decode());
       await events.getByRole('button', { name: '取消' }).click();

@@ -328,6 +328,9 @@ try {
     });
     await eventEditor.waitFor();
     assert(await eventEditor.evaluate(el => el.scrollWidth <= el.clientWidth));
+    if (!mobile) {
+      assert.equal(await page.locator('.app-window[data-app="events"] .win-traffic-lights .tl-btn').count(), 3);
+    }
     await shot('events');
     assert.equal(await previewCover(), initialCovers[1]);
     await eventAction('晨曦');
@@ -335,10 +338,10 @@ try {
     assert.notEqual(newCover, initialCovers[1]);
     await button('.event-editor', '添加倒计时').click();
     assert(await button('.event-editor', '保存').isDisabled());
-    await dialog.getByLabel('事件名称 3').fill('测试');
-    await dialog.getByLabel('目标日期 3').fill('2026-12-27');
+    await eventEditor.getByLabel('事件名称 3').fill('测试');
+    await eventEditor.getByLabel('目标日期 3').fill('2026-12-27');
     await eventAction('每月');
-    await dialog.getByLabel('备注').fill('会议室');
+    await eventEditor.getByLabel('备注').fill('会议室');
     await eventAction('湖畔');
     const savedCovers = [initialCovers[0], newCover, await previewCover()];
     await eventAction('保存');
@@ -348,10 +351,10 @@ try {
     assert.equal(await eventEditor.getByLabel('备注').inputValue(), '会议室');
     assert.equal(await button('.event-editor', '每月').getAttribute('aria-pressed'), 'true');
     await eventAction('上移');
-    assert.equal(await dialog.getByLabel('事件名称 2').inputValue(), '测试');
+    assert.equal(await eventEditor.getByLabel('事件名称 2').inputValue(), '测试');
     assert.equal(await previewCover(), savedCovers[2]);
     await eventEditor.getByRole('switch', { name: '指定时间' }).click();
-    await dialog.getByLabel('目标时间').fill('16:00');
+    await eventEditor.getByLabel('目标时间').fill('16:00');
     assert.match(await eventEditor.locator('.event-number b').textContent(), /^0[34]:\d\d:\d\d$/);
     await eventAction('删除倒计时');
     await button('.confirm-dialog', '删除').click();
