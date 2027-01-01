@@ -37,7 +37,7 @@ import {
   currentTrack,
   currentLyricLine,
   togglePlayMusic,
-  activeWindow, minimizeWindow, importMusic, toggleLikeId, toggleShuffleMusic, cycleRepeat, toggleMute,
+  activeWindow, importMusic, toggleLikeId, toggleShuffleMusic, cycleRepeat, toggleMute,
   nextTrack,
   prevTrack,
   seekMusic,
@@ -85,11 +85,6 @@ export const MusicApp = {
       activeTab.value = 'local';
       e.target.value = '';
     }
-    function showMini() {
-      const win = state.windows.find(w => w.appId === 'music');
-      if (win) minimizeWindow(win.id);
-      music.mini = true;
-    }
     function shortcuts(e) {
       if (activeWindow.value?.appId !== 'music' || e.defaultPrevented || e.isComposing ||
           e.metaKey || e.ctrlKey || e.altKey || state.isScreenLocked || state.showControlCenter ||
@@ -106,7 +101,7 @@ export const MusicApp = {
     return {
       state, music, nextTitle, tabs, activeTab, pane, panel, tr, repeatText, fmtTime,
       currentLyricLine, togglePlayMusic, nextTrack, prevTrack, onImportLocalAudio, toggleLikeId,
-      seekMusic, toggleShuffleMusic, cycleRepeat, toggleMute, showMini
+      seekMusic, toggleShuffleMusic, cycleRepeat, toggleMute
     };
   },
   template: `
@@ -193,9 +188,6 @@ export const MusicApp = {
               <MacSymbol name="queue" /><span>待播清单</span>
             </button>
             <LyricsPosition expanded-label />
-            <button title="迷你播放器" aria-label="迷你播放器" @click="showMini">
-              <MacSymbol name="mini" /><span>迷你播放</span>
-            </button>
             <button title="播放选项" aria-label="播放选项" :aria-pressed="activeTab === 'options'" @click="panel('options')">
               <MacSymbol :name="music.sleepUntil ? 'night' : 'options'" /><span>播放选项</span>
             </button>

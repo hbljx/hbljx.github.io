@@ -4,8 +4,10 @@ import { platforms } from '../../../navigation/music-chksz.js';
 export { officialPage } from '../../../navigation/music-chksz.js';
 
 export const providers = {
-  audius: { title: 'Audius', stream: true },
-  ...platforms
+  qq: platforms.qq,
+  kugou: platforms.kugou,
+  netease: platforms.netease,
+  audius: { title: 'Audius', stream: true }
 };
 
 // Only a public origin belongs here. Never pass credentials or a query from config.

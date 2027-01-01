@@ -205,16 +205,15 @@ async function check(page, width) {
   await button(player, '播放').waitFor();
   await button(options, '开始定时').click();
   await button(options, '取消定时').click();
-  await button(player, '迷你播放器').click();
-  const mini = page.locator('.music-mini-player');
-  await mini.waitFor();
-  await button(mini, '上一首').click();
+  assert.equal(await button(player, '迷你播放器').count(), 0);
+  await button(app, '在线找歌').click();
+  const platforms = app.getByRole('group', { name: '音乐平台' }).getByRole('button');
+  assert.deepEqual(await platforms.allInnerTexts(), ['QQ 音乐', '酷狗音乐', '网易云音乐', 'Audius']);
+  await button(player, '上一首').click();
   await playing();
-  await setPosition(mini, '右侧竖排');
+  await setPosition(player, '右侧竖排');
   await page.locator('.desktop-lyrics[data-position="right"]').waitFor();
-  await button(mini, '暂停').click();
-  await button(mini, '展开音乐播放器').click();
-  await player.waitFor();
+  await button(player, '暂停').click();
   assert.equal(await title(), titles[0]);
   await page.waitForTimeout(350);
   await page.reload();
@@ -229,7 +228,7 @@ async function check(page, width) {
   assert.equal(await library.locator('.media-title').first().textContent(), titles.at(-1));
   assert(await app.locator('.app-main-pane').evaluate(el => el.scrollWidth <= el.clientWidth + 1));
   assert.deepEqual(errors, []);
-  console.log('PASS lyrics, EQ, timer, mini player, persistence and layout', width);
+  console.log('PASS lyrics, EQ, timer, music platforms, persistence and layout', width);
 }
 try {
   for (const width of [1280, 360]) {
