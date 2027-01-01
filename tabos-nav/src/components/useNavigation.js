@@ -10,6 +10,12 @@ const widgetDefaults = ['calendar', 'notes', 'holidays', 'events'];
 export function useNavigation(props) {
   const currentPage = computed(() => state.pages.find(p => p.id === state.currentPageId) || state.pages[0]);
   const home = computed(() => state.pages.find(p => p.id === 'home'));
+  // Keep the saved page intact. Reordering, uploads and backups still use its original items.
+  const homePanes = computed(() => [
+    { id: 'widgets', label: '面板', items: home.value.items.filter(item => item.kind === 'widget') },
+    { id: 'apps', label: '应用', items: home.value.items.filter(item => item.kind !== 'widget') }
+  ].filter(pane => pane.items.length));
+  const activePane = computed(() => homePanes.value.find(pane => pane.id === state.homePane) || homePanes.value[0]);
   const minimal = computed(() => state.settings.desktopMode === 'minimal');
   function pageLayout(id, incoming = false) {
     // Preview each directory at its saved size, regardless of gesture direction.
@@ -57,8 +63,9 @@ export function useNavigation(props) {
   function selectPage(id) {
     if (side.value) resetSwipe();
     restoreDesktopMode();
+    if (id === 'home') state.homePane = 'widgets';
     if (id === state.currentPageId) {
-      viewport.value?.querySelector('.workspace-page')?.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' });
+      nextTick(() => viewport.value?.querySelector('.workspace-page:not([inert])')?.scrollTo({ top: 0, behavior: reduced() ? 'auto' : 'smooth' }));
     }
     state.currentPageId = id;
   }
@@ -143,10 +150,17 @@ export function useNavigation(props) {
         frame = { key, page, wide, classic: layout === 'classic', shift, views: [] };
         frames.push(frame);
       }
-      frame.views.push({
-        page, layout, shift: shift - frame.shift,
-        sections: page.id === 'home' ? homeSections.value : groupPageItems(page)
-      });
+      if (layout === 'classic') {
+        // Mount both panes to retain scroll offsets and unfinished widget edits.
+        for (const pane of homePanes.value) {
+          frame.views.push({ page, layout, pane, shift: shift - frame.shift });
+        }
+      } else {
+        frame.views.push({
+          page, layout, shift: shift - frame.shift,
+          sections: page.id === 'home' ? homeSections.value : groupPageItems(page)
+        });
+      }
     }
     return frames;
   });
@@ -157,8 +171,8 @@ export function useNavigation(props) {
     return { transform: vertical.value ? `translate3d(0,${position}px,0)` : `translate3d(${position}px,0,0)` };
   }
   function rememberScroll(e) { positions.set(e.currentTarget.dataset.layout, e.currentTarget.scrollTop); }
-  function layoutKey(id, layout) {
-    return [id, layout, state.settings.desktopMode].join('/');
+  function layoutKey(view) {
+    return [view.page.id, view.pane?.id || view.layout, state.settings.desktopMode].join('/');
   }
   function restorePosition(el) { if (el) el.scrollTop = positions.get(el.dataset.layout) || 0; }
   let swipeId = 0;
@@ -214,6 +228,7 @@ export function useNavigation(props) {
     if (state.settings.desktopMode === 'minimal') state.editJiggleMode = false;
   });
   watch(() => state.currentPageId, () => { restoreDesktopMode(); });
+  watch(classic, () => { state.homePane = 'widgets'; });
   // The dialog can also close via Cancel or Escape. Only reveal a newly added item.
   let previousLastId;
   watch(() => state.addBookmarkModal.visible, open => {
@@ -222,12 +237,13 @@ export function useNavigation(props) {
       previousLastId = last?.id;
       restoreDesktopMode();
     } else if (last && last.id !== previousLastId && /^(bm-|f-custom-)\d+$/.test(last.id)) {
+      if (classic.value) state.homePane = 'apps';
       nextTick(() => viewport.value?.querySelector('[data-item-id="' + last.id + '"]')
         ?.scrollIntoView({ block: 'nearest' }));
     }
   });
   onBeforeUnmount(resetSwipe);
-  return { currentPage, classic, minimal, showCards, pinned, homeWidgets, widgetTypes, widgets, editor,
+  return { currentPage, classic, minimal, showCards, pinned, homePanes, activePane, homeWidgets, widgetTypes, widgets, editor,
     editorSites, folderNames, filter, editHome, toggleShortcut, toggleWidget, selectPage, toggleHome, copyAddress,
     viewport, framesInView, slideStyle, rememberScroll, layoutKey, restorePosition, settling,
     tabPreview, startTabGesture, moveTabGesture, finishTabGesture, activateTab,

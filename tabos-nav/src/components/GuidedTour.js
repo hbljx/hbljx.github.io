@@ -139,6 +139,7 @@ export const GuidedTour = {
           closeBlockingDialogs();
           showHome(true);
           setDesktopMode('desktop');
+          if (!state.isMobile && !state.settings.showDock) nextTick(() => { state.homePane = 'apps'; });
         },
         runFallback: () => {}
       }

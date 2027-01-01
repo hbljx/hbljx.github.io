@@ -50,6 +50,7 @@ export const state = reactive({
   /* Workspace Pages & Desktop Modes */
   pages: defaultPages(),
   currentPageId: 'home',
+  homePane: 'widgets',
   editJiggleMode: false,
   notesPrivacyMask: false,
   calculatorDisplay: '0',
@@ -63,6 +64,7 @@ export const state = reactive({
   settings: {
     theme: 'auto',                // 'auto' | 'dark' | 'light'
     classicHome: true,            // Full desktop with apps and widgets
+    desktopLyricsPosition: 'island',
     desktopMode: 'desktop',       // 'desktop' | 'tabs' | 'minimal'
     subpageLayout: 'glass',       // 'glass' | 'wide' for all directory navigation
     subpageLayoutMigrated: true,
@@ -510,6 +512,14 @@ export const {
   playOnlineTrack, queueTrack, playQueueIndex, nextTrack, prevTrack, seekMusic, toggleLikeId,
   toggleShuffleMusic, cycleRepeat, setSleepTimer, toggleMute, importMusic, saveLocalTrack, removeLocalTrack
 } = createMusicPlayer(state, notify);
+
+// The island and the three floating placements always follow the same transport.
+export const desktopLyricsPosition = computed(() =>
+  state.music.playing && currentTrack() && !state.isScreenLocked ? state.settings.desktopLyricsPosition : 'off');
+export const desktopLyric = computed(() => {
+  const track = currentTrack();
+  return (track?.lyrics?.length && currentLyricLine().trim()) || track?.title || '正在播放';
+});
 
 export function playDtmfTone(freq = 697) {
   try {

@@ -9,7 +9,7 @@ export function musicState() {
   return {
     tracks: [], order: [], original: [], cursor: 0, shuffle: false, repeat: 'off', autoplay: false,
     playing: false, streamStatus: '', currentTime: 0, likedIds: [], historyIds: [], playlists: [],
-    showDesktopLyrics: false, mini: false, rate: 1, fadeSeconds: 0, sleepUntil: 0,
+    mini: false, rate: 1, fadeSeconds: 0, sleepUntil: 0,
     resume: true, progress: {}, colors: true, skipFailed: true, edgeSeconds: 0,
     eq: { enabled: false, low: 0, warmth: 0, mid: 0, presence: 0, high: 0 }
   };
@@ -187,7 +187,6 @@ export function createMusicPlayer(state, notify) {
       if (request !== generation || !m.playing) return;
       if (fading) startFade();
       else adjustEdges();
-      if (!automatic) m.showDesktopLyrics = true;
       if (m.historyIds[0] !== track.id) {
         m.historyIds = [track.id, ...m.historyIds.filter(id => id !== track.id)].slice(0, 100);
       }
@@ -333,8 +332,8 @@ export function createMusicPlayer(state, notify) {
   }
 
   function initMusic() {
-    watch([currentTrack, () => m.playing, () => m.showDesktopLyrics], ([track, playing, lyrics]) => {
-      if (track && (playing || lyrics)) loadLyrics(track);
+    watch([currentTrack, () => m.playing], ([track, playing]) => {
+      if (track && playing) loadLyrics(track);
     });
     watch(() => state.settings.soundVolume, applyVolume);
     watch(() => m.rate, value => { if (audio) audio.playbackRate = value; });

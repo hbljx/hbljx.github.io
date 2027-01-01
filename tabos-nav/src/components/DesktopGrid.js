@@ -179,6 +179,13 @@ export const DesktopGrid = {
       }
       const w = item.w || 1;
       const h = item.h || 1;
+      if (item.kind === 'widget') {
+        return {
+          '--widget-w': w, '--widget-h': h,
+          gridColumn: 'span var(--panel-w, var(--widget-w))',
+          gridRow: 'span var(--panel-h, var(--widget-h))'
+        };
+      }
       return {
         gridColumn: `span ${w}`,
         gridRow: `span ${h}`
@@ -294,12 +301,13 @@ export const DesktopGrid = {
     function tileProps(item) {
       return {
         'data-item-id': item.id,
+        'data-widget': item.widgetType,
+        'data-size': item.kind === 'widget' ? (item.w || 1) + 'x' + (item.h || 1) : null,
         title: item.title,
         draggable: !state.settings.lockDesktop,
         class: {
           'app-tile': item.kind === 'app',
           'folder-tile': item.kind === 'folder',
-          'calendar-tile': item.widgetType === 'calendar' && item.w >= 3 && item.h >= 2,
           'is-jiggling': state.editJiggleMode,
           'is-dragging': draggingId.value === item.id,
           'is-target': dropTarget.value === item.id && draggingId.value !== item.id
@@ -490,11 +498,12 @@ export const DesktopGrid = {
               @click="selectPage(page.id)">{{ page.name }}</button>
           </nav>
           <div class="workspace-viewport">
-            <div v-for="view in frame.views" :key="layoutKey(view.page.id, view.layout)" class="workspace-page"
-              :class="view.layout + '-page'" :style="slideStyle(view.shift, false)"
-              :inert="!!view.shift" :data-layout="layoutKey(view.page.id, view.layout)" @scroll="rememberScroll" @vue:mounted="restorePosition($event.el)">
+            <div v-for="view in frame.views" :key="layoutKey(view)" class="workspace-page"
+              :class="[view.layout + '-page', { 'is-away': view.pane && view.pane !== activePane }]" :style="slideStyle(view.shift, false)"
+              :data-pane="view.pane?.id" :aria-label="view.pane?.label"
+              :inert="!!view.shift || !!view.pane && view.pane !== activePane" :data-layout="layoutKey(view)" @scroll="rememberScroll" @vue:mounted="restorePosition($event.el)">
               <div v-if="view.layout === 'classic'" :class="showCards ? 'tabs-mode-grid classic-list' : 'desk-grid classic-grid'">
-                <div v-for="item in view.page.items" :key="item.id" class="desk-tile" v-bind="tileProps(item)"
+                <div v-for="item in view.pane.items" :key="item.id" class="desk-tile" v-bind="tileProps(item)"
                   :style="showCards ? null : tileGridStyle(item)"
                   :tabindex="!showCards && item.kind === 'widget' ? 0 : null"
                   :aria-label="!showCards && item.kind === 'widget' ? item.title : null"
@@ -581,6 +590,12 @@ export const DesktopGrid = {
               </div>
             </div>
           </div>
+          <nav v-if="frame.classic && homePanes.length > 1" class="home-pager" aria-label="桌面分页">
+            <button type="button" v-for="pane in homePanes" :key="pane.id" :data-home-pane="pane.id"
+              :aria-current="activePane === pane ? 'page' : null" @click="state.homePane = pane.id">
+              {{ pane.label }}
+            </button>
+          </nav>
         </div>
       </div>
     </div>

@@ -70,6 +70,7 @@ export const HolidayWidget = {
   },
   template: `
     <div class="widget-card widget-holidays" @click="openApp('calendar')" title="查看放假和调休安排">
+      <img class="widget-landscape" src="../assets/wallpapers/scenery-5.webp" alt="" draggable="false" />
       <div class="date-widget-list">
         <div v-for="h in upcoming" :key="h.id" class="date-widget-row" :title="h.summary">
           <div class="date-widget-info">

@@ -101,7 +101,14 @@ try {
       const frame = page.frameLocator('#liquid-shell iframe.liquid-frame');
       await frame.locator('.tabos-root .desktop-workspace').waitFor();
       assert.equal((await frame.locator('.menubar-app-name').textContent()).trim(), 'Li+ 导航');
-      await frame.locator('.classic-grid').waitFor();
+      const panels = frame.locator('.classic-page[data-pane="widgets"]');
+      const apps = frame.locator('.classic-page[data-pane="apps"]');
+      const showApps = frame.locator('[data-home-pane="apps"]');
+      const showPanels = frame.locator('[data-home-pane="widgets"]');
+      await panels.waitFor();
+      assert.equal(await panels.locator('.desk-tile:not([data-widget])').count(), 0);
+      assert.equal(await apps.locator('[data-widget]').count(), 0);
+      assert(await apps.isHidden());
       // Test the parent page's shortcut before the first click inside the iframe.
       await page.keyboard.press('Control+k');
       const search = frame.getByRole('combobox', { name: '搜索应用、网站或输入网址' });
@@ -197,7 +204,8 @@ try {
       await frame.getByText('壁纸已更新', { exact: true }).waitFor();
       assert.notEqual(await wallpaper.getAttribute('style'), first);
       await frame.locator('.workspace-tabs .desktop-toggle').click();
-      await frame.locator('.classic-grid').waitFor();
+      await panels.waitFor();
+      await showApps.click();
       await frame.locator('.desk-tile[title="联系人"] .app-icon-box').click();
       await frame.locator('.contacts-app').getByText('暂无联系人').waitFor();
       await frame.locator('.app-window[data-app="contacts"] .tl-close').click();
@@ -216,6 +224,8 @@ try {
       assert.deepEqual(await folder.locator('.folder-child-label').allTextContents(),
         ['LinuxDo', 'V2EX', '今日热榜', '448刷步数']);
       await folder.getByRole('button', { name: '关闭文件夹' }).click();
+      assert.equal(await frame.getByRole('link', { name: 'YouTube' }).getAttribute('href'), 'https://www.youtube.com/');
+      await showPanels.click();
       assert(!labels.some(label => ['游戏', '排行榜', '影视TV', '钱包'].includes(label)));
       const countdownTitles = ['本周倒计时', '本月倒计时', '今年倒计时'];
       await frame.locator('.widget-events .date-widget-row').last().click();
@@ -224,6 +234,9 @@ try {
       await events.locator('.event-preview img').evaluate(img => img.decode());
       await events.getByRole('button', { name: '取消' }).click();
       assert.deepEqual(await frame.locator('.widget-countdown .wcd-title').allTextContents(), countdownTitles);
+      const landscapes = panels.locator('.widget-landscape');
+      assert.equal(await landscapes.count(), 2);
+      await landscapes.evaluateAll(images => Promise.all(images.map(img => img.decode())));
       const ringColors = parent => parent.locator('circle[stroke-dasharray]').evaluateAll(
         rings => rings.map(ring => getComputedStyle(ring).stroke));
       const widgetColors = await ringColors(frame.locator('.wcd-rings'));
@@ -232,7 +245,8 @@ try {
       const calendar = frame.locator('.widget-calendar');
       assert(await calendar.evaluate(el => {
         const day = el.querySelector('.wcal-grid span:last-child');
-        return el.clientHeight >= 200 && day.clientHeight >= 21 && parseFloat(getComputedStyle(day).fontSize) >= 13;
+        return el.querySelector('.wcal-left .wcal-ym') && el.clientWidth >= 400 && el.clientHeight < 210
+          && day.clientHeight >= 21 && parseFloat(getComputedStyle(day).fontSize) >= 15;
       }), 'Leave space for six rows of legible dates on the full desktop');
       assert.equal(await calendar.locator('[aria-current="date"]').textContent(), await calendar.locator('.wcal-day').textContent());
       await calendar.getByTitle('新建待办').click();
@@ -256,13 +270,13 @@ try {
       await countdownWin.getByText('今年已过', { exact: true }).waitFor();
       assert.match(await countdownWin.getByRole('timer').innerText(), /^242 天 \d\d:\d\d:\d\d$/);
       await countdownWin.locator('.tl-close').click();
-      assert.equal(await frame.getByRole('link', { name: 'YouTube' }).getAttribute('href'), 'https://www.youtube.com/');
       const grid = await frame.locator('.workspace-viewport').boundingBox();
       const dock = await dockBar.boundingBox();
       assert(grid.y + grid.height + 12 <= dock.y, 'Keep the desktop clear of the dock');
       const { tracks } = JSON.parse(readFileSync(resolve(root, 'navigation/music-playlist.json')));
       await frame.locator('.wm-title').filter({ hasText: tracks[0].title }).waitFor();
       await frame.locator('.widget-music').getByRole('slider', { name: '播放进度' }).waitFor();
+      await showApps.click();
       await frame.locator('.desk-tile[title="锁屏"] .app-icon-box').click();
       const clock = frame.locator('dialog[open] time.lock-time');
       assert.match(await clock.getAttribute('datetime'), /^\d{2}:\d{2}:\d{2}$/);
@@ -270,20 +284,15 @@ try {
       assert(await wallpaper.isVisible() && await frame.locator('.desktop-workspace').isHidden());
       const lockedImage = await wallpaper.getAttribute('style');
       await page.clock.fastForward(config.wallpaper.intervalMinutes * 60000 + 1000);
-      await frame.locator('.wallpaper-layer').evaluate((el, before) => new Promise(resolve => {
-        if (el.getAttribute('style') !== before) return resolve();
-        const observer = new MutationObserver(() => {
-          if (el.getAttribute('style') === before) return;
-          observer.disconnect();
-          resolve();
-        });
-        observer.observe(el, { attributes: true, attributeFilter: ['style'] });
-      }), lockedImage);
+      await page.waitForFunction(before => {
+        const layer = document.querySelector('iframe.liquid-frame').contentDocument.querySelector('.wallpaper-layer');
+        return layer.style.backgroundImage.includes('blob:') && layer.getAttribute('style') !== before;
+      }, lockedImage, { timeout: 10000 });
       const rotatedImage = await wallpaper.getAttribute('style');
       assert.notEqual(rotatedImage, lockedImage);
       await frame.getByRole('button', { name: '解锁进入' }).click();
       assert.equal(await wallpaper.getAttribute('style'), rotatedImage);
-      await frame.locator('.classic-grid').getByRole('button', { name: '设置', exact: true }).click();
+      await apps.getByRole('button', { name: '设置', exact: true }).click();
       const settings = frame.locator('.app-window.is-active[data-app="settings"]');
       await settings.locator('.app-sidebar').getByText('践行').waitFor();
       await settings.locator('.app-main-pane').getByRole('heading', { name: '显示与亮度' }).waitFor();
@@ -337,25 +346,25 @@ try {
         await page.mouse.move(from, y);
         await page.mouse.down();
         await page.mouse.move(to, y, { steps: 5 });
-        const incoming = frame.locator('.workspace-page').nth(1);
+        const incoming = frame.locator('.workspace-page:not(.is-away)').nth(1);
         const preview = await incoming.boundingBox();
         await page.mouse.up();
         await selectedWorkspace.filter({ hasText: expected }).waitFor();
         await frame.getByRole('heading', { name: expected, exact: true, level: 1 }).waitFor();
         await incoming.waitFor({ state: 'detached' });
-        const settled = await frame.locator('.workspace-page').boundingBox();
+        const settled = await frame.locator('.workspace-page:not([inert])').boundingBox();
         assert.equal(preview.width, settled.width, 'Keep the preview at its final width throughout a swipe');
         assert.equal(preview.height, settled.height, 'Keep the preview at its final height throughout a swipe');
       };
       await frame.locator('.desktop-toggle').click();
-      const desktopWidth = (await frame.locator('.classic-page').boundingBox()).width;
+      const desktopWidth = (await panels.boundingBox()).width;
       assert(await sidebar.isHidden());
       const field = await frame.locator('.hero-search-container').boundingBox();
       const actions = await frame.locator('.toolbar-actions').boundingBox();
       assert(Math.abs(actions.y - field.y) < 4 && actions.x - field.x - field.width <= 16);
       const dots = frame.locator('.home-screen-dots');
       assert.equal(await dots.evaluate(el => getComputedStyle(el).opacity), '0');
-      assert(await frame.locator('.classic-page').evaluate(el => {
+      assert(await panels.evaluate(el => {
         el.scrollTop = 0;
         const wheel = deltaY => el.dispatchEvent(new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true }));
         if (!wheel(-120) || (el.scrollHeight > el.clientHeight && !wheel(120))) return false;
@@ -363,10 +372,24 @@ try {
         return true;
       }), 'Keep native scrolling within the desktop grid and at its top edge');
       await page.mouse.move(width / 2, 550);
-      await page.mouse.wheel(0, 120);
-      assert.equal(await dots.locator('i.is-current').count(), 0, 'One notch at the bottom must not hide the desktop');
-      for (const [delta, n] of [[120, 1], [120, 2], [120, 3], [-120, 2], [-120, 1]]) {
-        await page.mouse.wheel(0, delta);
+      // Deliver a pair in one browser turn. A slow software compositor may
+      // otherwise pause longer than the gesture timeout between two round trips.
+      const continueAtBottom = async pane => assert(await pane.evaluate(async el => {
+        el.scrollTop = el.scrollHeight;
+        const down = () => el.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true }));
+        down();
+        await Promise.resolve();
+        if (el.inert || el.closest('.on-wallpaper-screen')) return false;
+        down();
+        return true;
+      }), 'One notch at the bottom must not change the active screen');
+      await continueAtBottom(panels);
+      await apps.waitFor();
+      await page.waitForTimeout(420);
+      assert.equal(await showApps.getAttribute('aria-current'), 'page');
+      await continueAtBottom(apps);
+      for (const [delta, n] of [[0, 1], [120, 2], [120, 3], [-120, 2], [-120, 1]]) {
+        if (delta) await page.mouse.wheel(0, delta);
         await dots.locator('i.is-current:nth-child(' + n + ')').waitFor();
         const screen = frame.locator('.home-wallpaper-screen:not([inert])');
         await screen.evaluate(el => Promise.all(el.parentElement.getAnimations().map(a => a.finished)));
@@ -478,6 +501,7 @@ try {
       await settings.getByRole('button', { name: '返回，关闭设置' }).click();
       await sidebar.waitFor();
       await frame.getByRole('button', { name: '打开完整桌面' }).click();
+      await showApps.click();
       await pixelShortcut.click();
       await page.locator('html[data-site-style="craft"]:not(.style-transitioning) #flat-home').waitFor();
       assert.equal(new URL(page.url()).searchParams.get('style'), 'craft');

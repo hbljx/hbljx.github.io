@@ -5,7 +5,7 @@ import { confirmAction } from '../components/Dialogs.js';
 
 // Explicit allowlists keep passwords, AI services, contact details and mail off the backup path.
 const layoutKeys=['classicHome','desktopMode','homeShortcuts','homeWidgets','personalWidgets','homePreset','dockBookmarks','subpageLayout','showDock','lockDesktop','autoFillGrid','iconBgEnabled'];
-const appearanceKeys=['theme','fontStyle','windowStyle','liquidGlass','glassTint','glassDisabled','highContrast','colorMode','dockMagnification','reduceMotion','wallpaperId','wallpaperFavorites','dayWallpaper','nightWallpaper','dayNight','wallpaperBrightness','wallpaperBlur','clockStyle','hourCycle','windowOpacity','sidebarOpacity','windowBlur','sidebarBlur','dockBlur','searchBlur','folderBlur','glassSaturation','refractionStrength','glassHighlight','dockOpacity'];
+const appearanceKeys=['theme','fontStyle','windowStyle','liquidGlass','glassTint','glassDisabled','highContrast','colorMode','dockMagnification','reduceMotion','wallpaperId','wallpaperFavorites','dayWallpaper','nightWallpaper','dayNight','wallpaperBrightness','wallpaperBlur','clockStyle','hourCycle','windowOpacity','sidebarOpacity','windowBlur','sidebarBlur','dockBlur','searchBlur','folderBlur','glassSaturation','refractionStrength','glassHighlight','dockOpacity','desktopLyricsPosition'];
 const tiles=['id','title','kind','w','h','appId','iconKey','widgetType','folderStyle','url','iconSource','siteIcon','iconUrl','sectionId','sectionTitle','sectionOrder','siteOrder','pageId','userEdited','keywords'];
 const allowedApps = new Set(DEFAULT_PAGES.flatMap(p=>p.items).map(i=>i.appId).filter(Boolean));
 const allowedWidgets = new Set(DEFAULT_PAGES.flatMap(p=>p.items).map(i=>i.widgetType).filter(Boolean));
@@ -15,6 +15,7 @@ function pick(obj,keys) {
 }
 const arrays = new Set(['homeShortcuts','homeWidgets','personalWidgets','dockBookmarks','wallpaperFavorites']);
 const variants = {
+  desktopLyricsPosition:['island','left','right','bottom','off'],
   desktopMode:['desktop','tabs','minimal'], homePreset:['简洁','日常','办公','完整','自定'],
   subpageLayout:['glass','wide'], theme:['auto','dark','light'], windowStyle:['mac26','mac27'],
   liquidGlass:['refractive','standard'], colorMode:['standard','vivid','soft','natural'],

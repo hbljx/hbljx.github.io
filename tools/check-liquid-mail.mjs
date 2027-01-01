@@ -106,6 +106,7 @@ try {
     const write = () => page.locator('.mail-app .app-sidebar').getByRole('button', { name: '写邮件' }).click();
     const open = async () => {
       await page.locator('#liquid-boot').waitFor({ state: 'detached' });
+      await page.locator('[data-home-pane="apps"]').click();
       await page.locator('.classic-grid .app-icon-box[aria-label="邮箱"]').click();
       const portal = page.locator('.mail-app .mail-open-default');
       await portal.waitFor();

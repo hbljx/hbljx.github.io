@@ -4,25 +4,21 @@ import { state, toggleShuffleMusic } from '../store/state.js';
 
 const modes = {
   off: ['顺序播放', 'queue'], all: ['列表循环', 'repeat'], one: ['单曲循环', 'repeatOne'],
-  shuffle: ['随机播放', 'shuffle'], mix: ['随机循环', 'shuffle'], auto: ['自动连播', 'infinity']
+  shuffle: ['随机播放', 'shuffle', true], mix: ['随机循环', 'shuffle'], auto: ['自动连播', 'infinity', true]
 };
 
-export const MusicMode = {
+const placements = {
+  island: ['顶部灵动岛', 'island'], left: ['左侧竖排', 'panelLeft'],
+  right: ['右侧竖排', 'panelRight'], bottom: ['底部横排', 'panelBottom'],
+  off: ['关闭桌面歌词', 'eyeOff', true]
+};
+
+const MusicMenu = {
+  inheritAttrs: false,
   components: { MacSymbol },
-  setup() {
-    const music = state.music;
-    const mode = computed({
-      get() {
-        if (music.repeat === 'one') return 'one';
-        if (music.shuffle) return music.repeat === 'all' ? 'mix' : 'shuffle';
-        return music.autoplay && music.repeat === 'off' ? 'auto' : music.repeat;
-      },
-      set(value) {
-        if (music.shuffle !== (value === 'shuffle' || value === 'mix')) toggleShuffleMusic();
-        music.repeat = value === 'mix' || value === 'all' ? 'all' : value === 'one' ? 'one' : 'off';
-        music.autoplay = value === 'auto';
-      }
-    });
+  props: { label: String, heading: String, choices: Object, modelValue: String },
+  emits: ['update:modelValue'],
+  setup(props, { emit }) {
     const trigger = ref(null);
     const panel = ref(null);
     const expanded = ref(false);
@@ -49,7 +45,7 @@ export const MusicMode = {
       window.removeEventListener('resize', dismiss);
     }
     function choose(key) {
-      mode.value = key;
+      emit('update:modelValue', key);
       dismiss();
     }
     function menuKeys(e) {
@@ -63,27 +59,67 @@ export const MusicMode = {
       buttons[next].focus();
     }
     onBeforeUnmount(dismiss);
-    return { mode, modes, trigger, panel, expanded, show, dismiss, choose, menuKeys };
+    return { trigger, panel, expanded, show, dismiss, choose, menuKeys };
   },
   template: `
-    <button type="button" ref="trigger" class="music-mode" :class="{ 'is-on': mode !== 'off' }"
-      aria-label="播放模式" aria-haspopup="menu" :aria-expanded="expanded" :aria-description="modes[mode][0]"
-      :title="'播放模式 · ' + modes[mode][0]" @click.stop="show" @keydown.down.up.prevent.stop="show">
-      <MacSymbol :name="modes[mode][1]" :size="18" />
-      <span>{{ modes[mode][0] }}</span>
+    <button type="button" ref="trigger" v-bind="$attrs" :aria-label="label" aria-haspopup="menu"
+      :aria-expanded="expanded" :aria-description="choices[modelValue]?.[0]"
+      @click.stop="show" @keydown.down.up.prevent.stop="show">
+      <slot />
     </button>
     <Teleport to="body">
-      <dialog ref="panel" class="music-mode-panel menu-dropdown-glass" aria-label="播放模式"
-        @click.self="dismiss" @cancel.prevent="dismiss" @keydown.stop="menuKeys">
-        <div role="menu" aria-label="播放顺序">
-          <button v-for="(item, key) in modes" :key="key" type="button" role="menuitemradio"
-            :aria-checked="mode === key" :tabindex="mode === key ? 0 : -1" @click="choose(key)">
+      <dialog ref="panel" class="music-mode-panel menu-dropdown-glass" :aria-label="label"
+        @click.self="dismiss" @cancel.prevent="dismiss" @keydown.stop="menuKeys" @contextmenu.prevent>
+        <div role="menu" :aria-label="heading">
+          <button v-for="(item, key) in choices" :key="key" type="button" role="menuitemradio"
+            :class="{ 'starts-group': item[2] }" :aria-checked="modelValue === key"
+            :tabindex="modelValue === key ? 0 : -1" @click="choose(key)">
             <MacSymbol :name="item[1]" :size="18" />
             {{ item[0] }}
-            <MacSymbol v-if="mode === key" class="mode-check" name="check" :size="16" />
+            <MacSymbol v-if="modelValue === key" class="mode-check" name="check" :size="16" />
           </button>
         </div>
       </dialog>
     </Teleport>
+  `
+};
+
+export const MusicMode = {
+  components: { MacSymbol, MusicMenu },
+  setup() {
+    const music = state.music;
+    const mode = computed({
+      get() {
+        if (music.repeat === 'one') return 'one';
+        if (music.shuffle) return music.repeat === 'all' ? 'mix' : 'shuffle';
+        return music.autoplay && music.repeat === 'off' ? 'auto' : music.repeat;
+      },
+      set(value) {
+        if (music.shuffle !== (value === 'shuffle' || value === 'mix')) toggleShuffleMusic();
+        music.repeat = value === 'mix' || value === 'all' ? 'all' : value === 'one' ? 'one' : 'off';
+        music.autoplay = value === 'auto';
+      }
+    });
+    return { mode, modes };
+  },
+  template: `
+    <MusicMenu v-model="mode" :choices="modes" label="播放模式" heading="播放顺序"
+      class="music-mode" :class="{ 'is-on': mode !== 'off' }" :title="'播放模式 · ' + modes[mode][0]">
+      <MacSymbol :name="modes[mode][1]" :size="18" />
+      <span>{{ modes[mode][0] }}</span>
+    </MusicMenu>
+  `
+};
+
+export const LyricsPosition = {
+  components: { MusicMenu, MacSymbol },
+  props: { expandedLabel: Boolean },
+  setup() { return { state, placements }; },
+  template: `
+    <MusicMenu v-model="state.settings.desktopLyricsPosition" :choices="placements" label="桌面歌词"
+      heading="桌面歌词位置" title="桌面歌词" :aria-pressed="state.settings.desktopLyricsPosition !== 'off'">
+      <MacSymbol :name="expandedLabel ? 'display' : 'lyrics'" :size="expandedLabel ? 16 : 20" />
+      <span v-if="expandedLabel">桌面歌词</span>
+    </MusicMenu>
   `
 };

@@ -130,16 +130,25 @@ const App = {
       if (screen) document.querySelector('.home-wallpaper-screen:not([inert])')?.focus({ preventScroll: true });
     }, { flush: 'post' });
 
-    function isHomeScroll(vertical, step) {
-      return vertical && fullHome.value && (homeScreen.value > 0 || step > 0);
+    function currentHomePage() {
+      return grid.value.viewport?.querySelector('.classic-page:not([inert])');
     }
 
     function releasePage(step, vertical) {
-      if (!isHomeScroll(vertical, step)) {
+      if (!vertical || !grid.value?.classic) {
         grid.value?.releasePage(step, vertical);
         return;
       }
-      if (!step) return;
+      if (!step || !fullHome.value) return;
+      if (!homeScreen.value) {
+        const { homePanes, activePane } = grid.value;
+        const next = homePanes[homePanes.indexOf(activePane) + step];
+        if (next) {
+          state.homePane = next.id;
+          return;
+        }
+        if (step < 0) return;
+      }
       homeScreen.value = Math.max(0, Math.min(wallpaperScreens, homeScreen.value + step));
       clearTimeout(dotsTimer);
       showDots.value = homeScreen.value > 0;
@@ -212,9 +221,11 @@ const App = {
       touchScroll = null;
       if (e.touches.length !== 1 || !canSwipe(e)) return;
       const finger = e.touches[0];
+      const page = fullHome.value && !homeScreen.value && currentHomePage();
+      const target = page && !page.contains(e.target) ? page : e.target;
       touchScroll = {
         x: finger.clientX, y: finger.clientY,
-        up: !canScroll(e.target, -1), down: !canScroll(e.target, 1)
+        up: !canScroll(target, -1), down: !canScroll(target, 1)
       };
     }
     function endTouchScroll(e) {
@@ -259,7 +270,7 @@ const App = {
     }
 
     function onHomeWheel(e, amount) {
-      const page = grid.value.viewport?.querySelector('.classic-page');
+      const page = currentHomePage();
       if (!fullHome.value || !page || grid.value.settling) {
         wheelDistance = 0;
         return;
@@ -276,7 +287,7 @@ const App = {
           }
           return;
         }
-        if (amount < 0) { wheelDistance = 0; return; }
+        if (amount < 0 && grid.value.activePane === grid.value.homePanes[0]) { wheelDistance = 0; return; }
       }
       e.preventDefault();
       const step = Math.sign(amount);

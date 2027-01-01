@@ -37,6 +37,7 @@ export function restoreDesktopMode() {
 
 export function showHome(classic) {
   restoreDesktopMode();
+  state.homePane = 'widgets';
   state.settings.classicHome = classic;
   state.currentPageId = 'home';
 }

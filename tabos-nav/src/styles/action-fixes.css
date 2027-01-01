@@ -4,7 +4,45 @@
   justify-content: center;
   padding-inline: 16px;
 }
-.di-collapsed > :not(.di-activity-label) { flex: none; }
+.di-collapsed > :not(.di-activity-label,.lyric-strip) { flex: none; }
+.di-wrapper.has-lyric .di-shell:not(.is-expanded-box) {
+  background:#050509; border-radius:999px; margin-top:3px;
+  box-shadow:inset 0 .5px .5px #ffffff3b,0 4px 15px #08091245;
+}
+.di-wrapper.has-lyric .di-collapsed {
+  width:clamp(184px,calc(100vw - 766px),390px); height:34px; padding:0 13px 0 7px;
+  gap:10px; color:white; font:550 14px/1.4 var(--font-family-system);
+}
+.di-collapsed .music-artwork { width:23px; border-radius:50%; }
+.di-collapsed .lyric-strip { flex:1; }
+.has-lyric .di-playing-bars { align-items:center; height:18px; gap:2px; }
+.has-lyric .di-playing-bars span { background:#ff617e; width:2.5px; }
+.has-lyric .di-playing-bars span:nth-child(4) { animation-delay:-.2s; }
+.di-lyric-timer { color:#ffb349; font-size:12px; font-variant-numeric:tabular-nums; }
+.di-lyric-row { display:flex; align-items:center; gap:9px; font-size:14px; margin-bottom:12px; }
+.di-lyric-row .music-artwork { width:31px; border-radius:8px; }
+.di-lyric-row > span:not(.music-artwork) {
+  min-width:0; flex:1; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2;
+  overflow:hidden; overflow-wrap:anywhere;
+}
+.di-lyrics-picker {
+  flex:none; display:inline-flex; align-items:center; gap:6px; font-size:13px;
+  color:white; border-radius:18px; background:#ffffff20; padding:8px 11px;
+}
+.di-lyrics-picker:hover { background:#ffffff32; }
+@media (max-width:900px) {
+  .di-wrapper.has-lyric .di-collapsed { width:min(360px,calc(100vw - 450px)); }
+}
+@media (max-width:760px) {
+  .di-wrapper.has-lyric .di-shell:not(.is-expanded-box) { margin-top:0; }
+  .di-wrapper.has-lyric .di-collapsed {
+    width:min(338px,100vw - 200px); height:32px; padding-inline:6px 10px; gap:6px; font-size:13px;
+  }
+  .di-collapsed .music-artwork { width:21px; }
+}
+@media (max-width:360px) {
+  .di-wrapper.has-lyric .di-collapsed { width:calc(100vw - 164px); }
+}
 .di-activity-label {
   min-width: 0;
   overflow: hidden;

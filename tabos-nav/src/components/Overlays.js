@@ -4,7 +4,7 @@ import {
   openApp,
   switchSiteStyle,
   currentTrack,
-  currentLyricLine,
+  desktopLyricsPosition,
   togglePlayMusic,
   nextTrack,
   prevTrack,
@@ -20,6 +20,7 @@ import { restoreDesktopMode } from './HeroClockSearch.js';
 import { DesktopLayoutOptions } from './DesktopLayoutOptions.js';
 import { FolderSize, parseFolderSize } from './FolderSize.js';
 import { MacSymbol } from './MacSymbol.js';
+import { LyricLine } from './LyricLine.js';
 
 const GuidedTour = defineAsyncComponent(() =>
   import('./GuidedTour.js').then(mod => mod.GuidedTour)
@@ -27,7 +28,7 @@ const GuidedTour = defineAsyncComponent(() =>
 
 export const SystemOverlays = {
   components: {
-    MacDialog, ConfirmationDialog, MacSymbol, DesktopLayoutOptions, FolderSize, GuidedTour,
+    MacDialog, ConfirmationDialog, MacSymbol, DesktopLayoutOptions, FolderSize, GuidedTour, LyricLine,
     CountdownEditor: defineAsyncComponent(() => import('./CountdownEditor.js'))
   },
   setup() {
@@ -217,7 +218,7 @@ export const SystemOverlays = {
       lockDate,
       candidates, selectedIcon, probingIcon, iconStatus, uploadIcon,
       currentTrack,
-      currentLyricLine,
+      desktopLyricsPosition,
       togglePlayMusic,
       nextTrack,
       prevTrack,
@@ -285,10 +286,11 @@ export const SystemOverlays = {
       </div>
     </section>
 
-    <div v-if="state.music.showDesktopLyrics" class="desktop-lyrics menu-dropdown-glass" @click.stop>
-      <MacSymbol name="music" />
-      <span>{{ currentLyricLine() }}</span>
-      <button class="icon-btn" title="关闭桌面歌词" @click="state.music.showDesktopLyrics = false"><MacSymbol name="close" /></button>
+    <div v-if="['left','right','bottom'].includes(desktopLyricsPosition)" class="desktop-lyrics"
+      :data-position="desktopLyricsPosition" @click.stop>
+      <MacSymbol name="music" :size="16" />
+      <LyricLine />
+      <button class="icon-btn" title="关闭桌面歌词" @click="state.settings.desktopLyricsPosition = 'off'"><MacSymbol name="close" /></button>
     </div>
 
     <MacDialog v-if="bookmark.visible" :title="bookmark.mode === 'folder' ? '新建文件夹' : bookmark.edit ? '编辑书签' : '添加书签'" @dismiss="bookmark.visible = false">

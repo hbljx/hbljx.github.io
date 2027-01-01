@@ -2,12 +2,13 @@ import { nextTitle } from '../store/music-queue.js';
 import { computed, onBeforeUnmount, onMounted, ref } from '../../vendor/vue.esm-browser.prod.js';
 import { MacSymbol } from './MacSymbol.js';
 import { MusicArtwork } from './MusicArtwork.js';
+import { LyricsPosition } from './MusicMode.js';
 import {
-  state, currentTrack, nextTrack, prevTrack, seekMusic, togglePlayMusic, toggleLikeId, openApp
+  state, currentTrack, desktopLyricsPosition, nextTrack, prevTrack, seekMusic, togglePlayMusic, toggleLikeId, openApp
 } from '../store/state.js';
 
 export const MiniPlayer = {
-  components: { MacSymbol, MusicArtwork },
+  components: { MacSymbol, MusicArtwork, LyricsPosition },
   setup() {
     const track = computed(currentTrack);
     const liked = computed(() => state.music.likedIds.includes(track.value?.id));
@@ -60,12 +61,12 @@ export const MiniPlayer = {
     }
 
     return {
-      state, track, liked, expand, nextTitle, nextTrack, prevTrack, seekMusic, togglePlayMusic, toggleLikeId,
+      state, track, liked, expand, nextTitle, nextTrack, prevTrack, seekMusic, togglePlayMusic, toggleLikeId, desktopLyricsPosition,
       bounds, panel, position, startDrag, move, stopDrag: () => { drag = null; }, timeLabel
     };
   },
   template: `
-    <div class="music-mini-bounds" ref="bounds" :class="{ 'has-lyrics': state.music.showDesktopLyrics }">
+    <div class="music-mini-bounds" ref="bounds" :class="{ 'has-lyrics': desktopLyricsPosition === 'bottom' }">
       <aside class="music-mini-player menu-dropdown-glass" ref="panel" :style="position"
         aria-label="迷你播放器" @contextmenu.prevent.stop>
         <div class="music-mini-header">
@@ -106,10 +107,7 @@ export const MiniPlayer = {
           <button class="icon-btn" :title="nextTitle(state.music)" aria-label="下一首" :disabled="!track" @click="nextTrack">
             <MacSymbol name="fastForward" :size="20" />
           </button>
-          <button class="icon-btn" title="桌面歌词" aria-label="桌面歌词" :aria-pressed="state.music.showDesktopLyrics"
-            @click="state.music.showDesktopLyrics = !state.music.showDesktopLyrics">
-            <MacSymbol name="lyrics" :size="19" />
-          </button>
+          <LyricsPosition class="icon-btn" />
         </div>
       </aside>
     </div>

@@ -7,10 +7,26 @@
   box-shadow: inset 0 1px 1px #ffffff3b, inset 0 0 0 1px #ffffff12, var(--shadow-widget);
 }
 .widget-holidays {
-  background: rgba(10, 39, 94, .9);
-  -webkit-backdrop-filter: blur(var(--blur-folders-radius)) saturate(var(--liquid-saturation));
-  backdrop-filter: blur(var(--blur-folders-radius)) saturate(var(--liquid-saturation));
+  background: #192e46;
 }
+.widget-landscape {
+  position:absolute; inset:0; width:100%; height:100%;
+  object-fit:cover; pointer-events:none;
+}
+.widget-holidays .date-widget-list, .widget-countdown .wcd-content {
+  position:relative;
+  background:linear-gradient(145deg,#04162b80,#04172e59 36%,#00122fb3);
+  text-shadow:0 1px 3px #0007;
+  box-shadow:inset 0 1px 1px #ffffff52,inset 0 0 0 1px #ffffff24;
+  border-radius:inherit;
+}
+.widget-countdown .wcd-content {
+  background:linear-gradient(110deg,#0b102d38,#1011228a 52%,#0b1328da);
+}
+.widget-holidays .date-widget-info time, .widget-holidays .date-widget-value {
+  color:#ffffffe6;
+}
+html[data-high-contrast="true"] .widget-landscape { opacity:.35; }
 .widget-events { background: #041325; }
 .event-sky {
   position: absolute;

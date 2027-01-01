@@ -149,6 +149,25 @@ try {
     }
     await close('calculator');
 
+    // On an empty profile the address book still needs a working way back.
+    await click('[data-home-pane="apps"]');
+    await click('[data-item-id="a-phone"] .app-icon-box');
+    await button('.phone-home', '查看通讯录').click();
+    await page.locator('.phone-home').getByText('暂无联系人').waitFor();
+    for (const name of ['最近拨号', '常用收藏', '公益热线', '通讯录', '拨号键盘']) {
+      const tab = button('.phone-home .people-tabs', name);
+      await tab.click();
+      assert.equal(await tab.getAttribute('aria-pressed'), 'true');
+    }
+    await page.locator('.phone-home .dialer').waitFor();
+    await close('phone');
+    for (const [app, content] of [['camera', '.camera-viewfinder'], ['photos', '.photo-grid']]) {
+      await click('[data-item-id="a-' + app + '"] ' + (mobile ? '.app-icon-box' : '.tile-caption'));
+      await page.locator(content).waitFor();
+      await close(app);
+      assert.equal(await page.locator('[data-home-pane="apps"]').getAttribute('aria-current'), 'page');
+    }
+    await click('[data-home-pane="widgets"]');
     const dialog = page.locator('dialog[open]');
     const save = async (name, size) => {
       await dialog.getByPlaceholder('文件夹名称').fill(name);
@@ -260,7 +279,9 @@ try {
     const widgetOrder = await page.locator('.classic-grid .tile-caption').allTextContents();
     const notesIndex = widgetOrder.indexOf('备忘录');
     assert.deepEqual(widgetOrder.slice(notesIndex, notesIndex + 3), ['备忘录', '下一个假期', '倒计时']);
+    await click('[data-home-pane="apps"]');
     await checkRatio(folder('5x3'), '7x3');
+    await click('[data-home-pane="widgets"]');
     await click('.widget-calendar .wcal-day');
     await page.locator('.calendar-app .cal-ym-heading').filter({ hasText: '2026年2月' }).waitFor();
     assert.equal(await page.locator('.widget-calendar [data-holiday], .cal-corner-badge, .cal-legend, .cal-holiday-banner').count(), 0);
@@ -337,6 +358,7 @@ try {
     assert.equal(await page.locator('.widget-events strong').last().textContent(), '测试');
     assert.deepEqual(await widgetCovers(), savedCovers);
 
+    await click('[data-home-pane="apps"]');
     await click('.classic-grid .app-icon-box[aria-label="邮箱"]');
     await mail('所有文件夹');
     for (const size of sizes) await checkSpan(box(size), size);
@@ -351,14 +373,17 @@ try {
     await shot('mail-reader');
     await page.reload();
     await page.locator('#liquid-boot').waitFor({ state: 'detached' });
+    await click('[data-home-pane="apps"]');
     await folder('1x2').locator('.folder-mini-icon').waitFor();
     await checkRatio(folder('5x3'), '7x3');
+    await click('[data-home-pane="widgets"]');
     await page.locator('.widget-events strong').filter({ hasText: '测试' }).waitFor();
     assert.deepEqual(await widgetCovers(), savedCovers);
     await click('.widget-events .date-widget-row:last-child');
     assert.equal(await eventEditor.getByLabel('备注').inputValue(), '会议室');
     assert.equal(await button('.event-editor', '湖畔').getAttribute('aria-pressed'), 'true');
     await eventAction('取消');
+    await click('[data-home-pane="apps"]');
     await click('.classic-grid .app-icon-box[aria-label="邮箱"]');
     await mail('所有文件夹');
     for (const size of sizes) await checkSpan(box(size), size);

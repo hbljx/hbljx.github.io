@@ -1,7 +1,7 @@
 import { confirmAction } from './Dialogs.js';
 import { MacSymbol } from './MacSymbol.js';
 import { MusicVolumeButton } from './MusicVolumeButton.js';
-import { MusicMode } from './MusicMode.js';
+import { MusicMode, LyricsPosition } from './MusicMode.js';
 import { folderDimensions } from './FolderSize.js';
 import { ref, computed } from '../../vendor/vue.esm-browser.prod.js';
 import {
@@ -34,7 +34,7 @@ function formatSec(sec) {
 }
 
 export const MusicWidget = {
-  components: { MacSymbol, MusicVolumeButton, MusicMode },
+  components: { MacSymbol, MusicVolumeButton, MusicMode, LyricsPosition },
   setup() {
     const tr = computed(() => currentTrack());
     const musicIcon = resolveIconSvg({ iconKey: 'music' });
@@ -46,11 +46,6 @@ export const MusicWidget = {
       if (isLiked.value) notify('已加入我喜欢', tr.value.title);
     }
 
-    function toggleLyrics() {
-      state.music.showDesktopLyrics = !state.music.showDesktopLyrics;
-      notify('桌面歌词', state.music.showDesktopLyrics ? '已开启悬浮桌面歌词' : '已关闭桌面歌词');
-    }
-
     return {
       state,
       tr,
@@ -59,7 +54,6 @@ export const MusicWidget = {
       formatSec,
       toggleLike,
       seekMusic,
-      toggleLyrics,
       togglePlayMusic,
       nextTrack,
       prevTrack,
@@ -105,9 +99,7 @@ export const MusicWidget = {
             <MacSymbol name="fastForward" :size="24" />
           </button>
           <MusicVolumeButton increase />
-          <button class="wm-lyrics" title="桌面歌词" :aria-pressed="state.music.showDesktopLyrics" @click="toggleLyrics">
-            <MacSymbol name="lyrics" :size="21" />
-          </button>
+          <LyricsPosition class="wm-lyrics" />
         </div>
       </div>
     </div>
@@ -275,6 +267,7 @@ export const CountdownWidget = {
   },
   template: `
     <div class="widget-card widget-countdown" role="group" aria-label="时间倒计时" @click="openApp('countdown')">
+      <img class="widget-landscape" src="../assets/wallpapers/scenery-1.webp" alt="" draggable="false" />
       <div class="wcd-content">
         <svg class="wcd-rings" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="11" aria-hidden="true">
           <g v-for="(item, index) in metrics.items" :key="item.id" :data-countdown="item.id" transform="rotate(-90 50 50)">
@@ -383,6 +376,7 @@ export const CalendarWidget = {
   template: `
     <div class="widget-card widget-calendar" :class="{ 'wcal-editing':showTodos && showQuickAdd && newTodoRemind }" @click="openApp('calendar')">
       <div class="wcal-left">
+        <div class="wcal-ym">{{ calMeta.yearMonth }}</div>
         <div class="wcal-weekday">
           <span>{{ calMeta.weekday }}</span>
           <i v-if="calMeta.todayHoliday" class="wcal-today-tag" :class="'is-' + calMeta.todayHoliday.kind">{{ calMeta.todayHoliday.badge }}</i>
@@ -390,19 +384,18 @@ export const CalendarWidget = {
         <div class="wcal-day">{{ calMeta.day }}</div>
         <div class="wcal-lunar">{{ calMeta.todayHoliday?.festivalLabel || calMeta.lunar }}</div>
         <div class="wcal-weeknum">{{ calMeta.dayWeekCount }}</div>
-        <button class="wcal-toggle" :aria-expanded="showTodos" @click.stop="showTodos = !showTodos">
-          <MacSymbol :name="showTodos ? 'calendar' : 'list'" :size="15" />
-          {{ showTodos ? '月历' : '待办' }}<span v-if="!showTodos && pendingCount">{{ pendingCount }}</span>
-        </button>
-      </div>
-
-      <div v-if="!showTodos" class="wcal-month">
-        <div class="wcal-ym">
-          {{ calMeta.yearMonth }}
-          <button class="wcal-circle-btn" title="新建待办" @click.stop="showTodos = true; showQuickAdd = true">
+        <div class="wcal-shortcuts">
+          <button class="wcal-toggle" :aria-expanded="showTodos" @click.stop="showTodos = !showTodos">
+            <MacSymbol :name="showTodos ? 'calendar' : 'list'" :size="15" />
+            {{ showTodos ? '月历' : '待办' }}<span v-if="!showTodos && pendingCount">{{ pendingCount }}</span>
+          </button>
+          <button v-if="!showTodos" class="wcal-circle-btn" title="新建待办" @click.stop="showTodos = true; showQuickAdd = true">
             <MacSymbol name="plus" :size="16" />
           </button>
         </div>
+      </div>
+
+      <div v-if="!showTodos" class="wcal-month">
         <div class="wcal-grid">
           <span v-for="label in '日一二三四五六'" :key="label" class="wcal-label">{{ label }}</span>
           <span v-for="n in calMeta.firstWeekday" :key="'blank' + n"></span>

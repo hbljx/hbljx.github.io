@@ -19,7 +19,7 @@ async function check(page, width) {
     });
   });
   await page.goto(new URL('tabos-nav/index.html', site).href);
-  await page.locator('.classic-grid').waitFor();
+  await page.locator('[data-pane="widgets"] .classic-grid').waitFor();
   if (width > 700) {
     const menu = page.locator('.context-menu');
     for (const selector of ['.top-menubar', '.menubar-app-name', '.hero-clock-time', '.hero-clock-lunar', '.search-engine-toggle']) {
@@ -39,6 +39,14 @@ async function check(page, width) {
   const library = app.locator('.music-library');
   const title = () => player.locator('.media-title').textContent();
   const mode = button(player, '播放模式');
+  const island = page.locator('.di-collapsed .lyric-strip');
+  const setPosition = async (scope, name) => {
+    const trigger = button(scope, '桌面歌词');
+    await trigger.click();
+    const menu = page.getByRole('menu', { name: '桌面歌词位置' });
+    await menu.getByRole('menuitemradio', { name, exact: true }).click();
+    assert.equal(await trigger.getAttribute('aria-description'), name);
+  };
   const order = page.getByRole('menu', { name: '播放顺序' });
   const selectMode = async (name, trigger = mode) => {
     await trigger.click();
@@ -58,6 +66,11 @@ async function check(page, width) {
   await button(menu, '上一首').waitFor();
   await button(menu, '播放').click();
   await playing();
+  await island.waitFor();
+  assert.equal(await page.locator('.desktop-lyrics').count(), 0);
+  await setPosition(widget, '底部横排');
+  await page.locator('.desktop-lyrics[data-position="bottom"]').waitFor();
+  await setPosition(widget, '顶部灵动岛');
   await widget.locator('.wm-title').click({button:'right'});
   await button(menu, '暂停').click();
   assert(!await menu.isVisible());
@@ -118,7 +131,7 @@ async function check(page, width) {
   await button(library, '播放全部').click();
   await playing();
   await button(player, '暂停').click();
-  await button(player, '桌面歌词').click();
+  assert.equal(await island.count(), 0);
   await library.locator('.track-more').last().click();
   await button(library, '下一首播放').click();
   await button(player, '待播清单').click();
@@ -157,6 +170,24 @@ async function check(page, width) {
   });
   await app.locator('.music-lyric-line').filter({ hasText: 'Second line' }).click();
   assert.equal(await page.evaluate(() => playerAudio.currentTime), 8);
+  await button(player, '播放').click();
+  await playing();
+  await island.getByText('Second line', { exact: true }).waitFor();
+  await app.locator('.music-lyric-line').filter({ hasText: 'First line' }).click();
+  await island.getByText('First line', { exact: true }).waitFor();
+  await app.locator('.music-lyric-line').filter({ hasText: 'Second line' }).click();
+  await island.getByText('Second line', { exact: true }).waitFor();
+  for (const [position, name] of [['left','左侧竖排'], ['right','右侧竖排'], ['bottom','底部横排']]) {
+    await setPosition(player, name);
+    const strip = page.locator('.desktop-lyrics[data-position="' + position + '"] .lyric-strip');
+    assert.equal(await strip.innerText(), 'Second line');
+    assert.equal(await strip.evaluate(el => getComputedStyle(el).writingMode), position === 'bottom' ? 'horizontal-tb' : 'vertical-rl');
+    assert.equal(await island.count(), 0);
+  }
+  await page.getByTitle('关闭桌面歌词').click();
+  assert.equal(await page.locator('.lyric-strip').count(), 0);
+  await setPosition(player, '顶部灵动岛');
+  await button(player, '暂停').click();
   await button(player, '播放选项').click();
   const options = app.locator('.music-options');
   await options.getByLabel('播放速度').selectOption('1.25');
@@ -177,12 +208,15 @@ async function check(page, width) {
   await mini.waitFor();
   await button(mini, '上一首').click();
   await playing();
+  await setPosition(mini, '右侧竖排');
+  await page.locator('.desktop-lyrics[data-position="right"]').waitFor();
   await button(mini, '暂停').click();
   await button(mini, '展开音乐播放器').click();
   await player.waitFor();
   assert.equal(await title(), titles[0]);
   await page.waitForTimeout(350);
   await page.reload();
+  assert.equal(await button(widget, '桌面歌词').getAttribute('aria-description'), '右侧竖排');
   await button(widget, '打开音乐播放器').click();
   await library.locator('.music-track').first().waitFor();
   assert.equal(await mode.getAttribute('aria-description'), '单曲循环');

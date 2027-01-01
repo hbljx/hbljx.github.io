@@ -4,6 +4,8 @@ import {
   state,
   openApp,
   currentTrack,
+  desktopLyricsPosition,
+  desktopLyric,
   togglePlayMusic,
   isAutoApiWallpaper,
   refreshAutoWallpaper,
@@ -12,14 +14,18 @@ import {
 import { PRESET_WALLPAPERS } from '../data/defaults.js';
 
 import { MacSymbol } from './MacSymbol.js';
+import { MusicArtwork } from './MusicArtwork.js';
+import { LyricsPosition } from './MusicMode.js';
+import { LyricLine } from './LyricLine.js';
 
 export const DynamicIsland = {
-  components: { MacSymbol },
+  components: { MacSymbol, MusicArtwork, LyricsPosition, LyricLine },
   setup() {
     const assistantInput = ref(null);
     const island = ref(null);
     const assistantKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⇧⌘K' : 'Ctrl Shift K';
     const hasActivity = computed(() => state.timer.running || state.music.playing);
+    const hasLyric = computed(() => desktopLyricsPosition.value === 'island');
     // A new timer can be paused before its first tick; its full duration is still valid.
     const timerStarted = ref(state.timer.running);
     watch(() => state.timer.running, running => { if (running) timerStarted.value = true; });
@@ -143,7 +149,7 @@ export const DynamicIsland = {
       state,
       assistantInput, assistantKey, island, hasActivity, timerText, timerStarted, weatherObj,
       worldTimes,
-      currentTrack,
+      currentTrack, desktopLyric, hasLyric,
       onIslandLeftClick,
       onIslandRightClick,
       runAiQuickCommand,
@@ -153,23 +159,28 @@ export const DynamicIsland = {
     };
   },
   template: `
-    <div ref="island" class="di-wrapper" :class="{ 'is-idle': !hasActivity && state.islandMode === 'collapsed', 'is-ios-island': state.isMobile, 'is-active-pill': hasActivity }"
+    <div ref="island" class="di-wrapper" :class="{ 'is-idle': !hasActivity && state.islandMode === 'collapsed', 'is-ios-island': state.isMobile, 'is-active-pill': hasActivity, 'has-lyric': hasLyric }"
       @click.stop @keydown.esc.stop="!$event.isComposing && (state.islandMode = 'collapsed')">
       <div
         class="di-shell"
         :class="{ 'is-expanded-box': state.islandMode === 'overview' || state.islandMode === 'assistant' }"
         @contextmenu="onIslandRightClick"
       >
-        <!-- A timer takes precedence over the track title when both are active. -->
         <template v-if="state.islandMode === 'collapsed'">
-          <svg v-if="!state.isMobile" class="di-desk-shape" width="236.16" height="36" viewBox="-1 -2 236.16 36" aria-hidden="true">
+          <svg v-if="!state.isMobile && !hasLyric" class="di-desk-shape" width="236.16" height="36" viewBox="-1 -2 236.16 36" aria-hidden="true">
             <path d="M -1 -2 L -1 0 L 0 0 C 10.54 0 19.08 8.54 19.08 19.08 L 19.08 21.08 C 19.08 28.22 24.86 34 32 34 L 202.16 34 C 209.3 34 215.08 28.22 215.08 21.08 L 215.08 19.08 C 215.08 8.54 223.62 0 234.16 0 L 235.16 0 L 235.16 -2 Z" fill="#000"/>
           </svg>
           <button
             class="di-collapsed" :aria-expanded="state.islandMode !== 'collapsed'"
-            @click="onIslandLeftClick" :title="state.isMobile ? '灵动岛 · 点击展开系统总览' : '显示活动详情'"
+            @click="onIslandLeftClick" :title="hasLyric ? desktopLyric : state.isMobile ? '灵动岛 · 点击展开系统总览' : '显示活动详情'"
           >
-            <template v-if="hasActivity">
+            <template v-if="hasLyric">
+              <MusicArtwork :track="currentTrack()" />
+              <LyricLine />
+              <span v-if="state.timer.running" class="di-lyric-timer" :aria-label="'计时器 ' + timerText">{{ timerText }}</span>
+              <span v-else class="di-playing-bars" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+            </template>
+            <template v-else-if="hasActivity">
               <MacSymbol v-if="state.timer.running" name="clock" :size="15" />
               <MacSymbol v-else name="music" :size="15" />
               <span v-if="state.timer.running" class="di-activity-label">计时器 {{ timerText }}</span>
@@ -190,6 +201,11 @@ export const DynamicIsland = {
             <MacSymbol name="clock" :size="18" /> 计时器 {{ timerText }}
             <button @click="state.timer.running = !state.timer.running">{{ state.timer.running ? '暂停' : '继续' }}</button>
             <button @click="state.timer.running = false; state.timer.remainSec = 0">结束</button>
+          </div>
+          <div v-if="state.music.playing" class="di-lyric-row">
+            <MusicArtwork :track="currentTrack()" />
+            <span>{{ hasLyric ? desktopLyric : currentTrack()?.title }}</span>
+            <LyricsPosition class="di-lyrics-picker" expanded-label />
           </div>
           <div class="di-overview-grid">
             <button class="di-ov-card" @click="openApp('notes'); state.islandMode='collapsed'">

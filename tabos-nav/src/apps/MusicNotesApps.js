@@ -5,7 +5,7 @@ import { ref, computed, onMounted, onBeforeUnmount, watch } from '../../vendor/v
 import { MacSymbol } from '../components/MacSymbol.js';
 import { MusicArtwork } from '../components/MusicArtwork.js';
 import { MusicVolumeButton } from '../components/MusicVolumeButton.js';
-import { MusicMode } from '../components/MusicMode.js';
+import { MusicMode, LyricsPosition } from '../components/MusicMode.js';
 import { MusicLibrary } from './MusicLibrary.js';
 import { MusicQueue } from './MusicQueue.js';
 import { MusicLyrics } from './MusicLyrics.js';
@@ -53,7 +53,7 @@ function fmtTime(s) {
 
 export const MusicApp = {
   components: {
-    MacSymbol, MusicArtwork, MusicVolumeButton, MusicMode, MusicCatalog,
+    MacSymbol, MusicArtwork, MusicVolumeButton, MusicMode, LyricsPosition, MusicCatalog,
     MusicLibrary, MusicQueue, MusicLyrics, MusicOptions
   },
   setup() {
@@ -190,10 +190,7 @@ export const MusicApp = {
             <button title="待播清单" aria-label="待播清单" @click="panel('queue')" :aria-pressed="activeTab === 'queue'">
               <MacSymbol name="queue" /><span>待播清单</span>
             </button>
-            <button title="桌面歌词" aria-label="桌面歌词" :aria-pressed="music.showDesktopLyrics"
-              @click="music.showDesktopLyrics = !music.showDesktopLyrics">
-              <MacSymbol name="display" /><span>桌面歌词</span>
-            </button>
+            <LyricsPosition expanded-label />
             <button title="迷你播放器" aria-label="迷你播放器" @click="showMini">
               <MacSymbol name="mini" /><span>迷你播放</span>
             </button>

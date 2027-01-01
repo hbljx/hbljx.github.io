@@ -31,7 +31,7 @@ wav.writeUInt32LE(wav.length - 44, 40);
 
 async function checkDesktop(page, width, requests) {
   await page.goto(new URL('tabos-nav/index.html', site).href);
-  await page.locator('.classic-grid').waitFor();
+  await page.locator('[data-pane="widgets"] .classic-grid').waitFor();
   const app = page.locator('.music-app');
   const widget = page.locator('.widget-music');
   await widget.getByRole('button', { name: '降低音量', exact: true }).click();
@@ -50,8 +50,11 @@ async function checkDesktop(page, width, requests) {
   assert.equal(await volume.inputValue(), '75');
   assert(await player.locator('.music-controls').evaluate(el => el.scrollWidth <= el.clientWidth + 1),
     'Playback and volume controls must fit the window');
-  const lyrics = page.locator('.desktop-lyrics');
-  const closeLyrics = lyrics.getByTitle('关闭桌面歌词');
+  const lyrics = page.locator('.di-collapsed .lyric-strip');
+  const setLyrics = async name => {
+    await player.getByRole('button', { name: '桌面歌词' }).click();
+    await page.getByRole('menuitemradio', { name, exact: true }).click();
+  };
   assert.equal(await lyrics.isVisible(), false);
   await open.click();
   assert.equal(await catalog.getByRole('button', { name: 'Audius' }).getAttribute('aria-pressed'), 'true');
@@ -83,13 +86,15 @@ async function checkDesktop(page, width, requests) {
   assert.equal(await page.evaluate(() => playerAudio.volume), 1);
   await quieter.click();
   assert.equal(await page.evaluate(() => playerAudio.volume), 0.95);
-  await closeLyrics.click();
+  await setLyrics('关闭桌面歌词');
   await result.click();
   await page.waitForFunction(() => playerAudio.paused);
   assert.equal(await lyrics.isVisible(), false);
   const paused = await page.evaluate(() => playerAudio.currentTime);
   await player.getByRole('button', { name: '播放', exact: true }).click();
   await page.waitForFunction(time => !playerAudio.paused && playerAudio.currentTime > time, paused);
+  assert.equal(await lyrics.isVisible(), false, 'Resume must preserve the lyrics preference');
+  await setLyrics('顶部灵动岛');
   await lyrics.waitFor();
   await app.getByRole('button', { name: /唱片机/ }).click();
   assert.equal(await rows.count(), initial);
@@ -104,7 +109,7 @@ async function checkDesktop(page, width, requests) {
   await app.getByRole('button', { name: '全部歌曲' }).click();
   assert.equal(await rows.count(), initial + 1);
   assert.equal(await rows.filter({ hasText: track.title }).count(), 1);
-  await closeLyrics.click();
+  await setLyrics('关闭桌面歌词');
   await page.evaluate(() => { playerAudio.currentTime = playerAudio.duration - 0.2; });
   await page.waitForFunction(src => playerAudio.currentSrc !== src && !playerAudio.paused && playerAudio.currentTime > 0, stream);
   assert.equal(await lyrics.isVisible(), false, 'Automatic advance must respect manually closed lyrics');

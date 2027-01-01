@@ -34,8 +34,8 @@
   font-size: inherit;
   text-align: start;
 }
-.music-mode-panel button:is(:nth-child(4), :nth-child(6)) { margin-top: 9px; }
-.music-mode-panel button:is(:nth-child(4), :nth-child(6))::before {
+.music-mode-panel button.starts-group { margin-top: 9px; }
+.music-mode-panel button.starts-group::before {
   content: "";
   position: absolute;
   inset: -5px 10px auto;
@@ -135,6 +135,10 @@
 
 @container music-controls (max-width: 450px) {
   .music-transport { justify-content: space-between; }
+}
+@container music-controls (max-width: 245px) {
+  .music-controls .music-transport { column-gap: 0; }
+  .music-transport > .icon-btn { width: min(44px, 20cqi); min-width: 0; }
 }
 @container split-window (min-width: 701px) and (max-width: 900px) {
   .music-actions button:not(.music-mode) span { display: none; }
