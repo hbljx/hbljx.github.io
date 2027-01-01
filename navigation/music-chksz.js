@@ -104,6 +104,14 @@ function mediaUrl(value) {
   } catch { return ''; }
 }
 
+// A playlist or search result can have better cover information than the stream.
+export function catalogArtwork(values) {
+  if (!Array.isArray(values)) return [];
+  const urls = values.map(value => typeof value === 'string'
+    ? mediaUrl(value.replace(/^\/\//, 'https://').replace('{size}', '400')) : '').filter(Boolean);
+  return [...new Set(urls)].slice(0, 4);
+}
+
 function durationOf(source, item) {
   const value = item.interval ?? item.dt ?? item.duration ?? item.time;
   const match = /^(\d+):([0-5]\d)$/.exec(value);
@@ -125,12 +133,15 @@ function songInfo(source, item) {
   const id = String(item?.[platforms[source].field] ?? '');
   const name = label(item?.name || item?.title);
   if (!name || !validIds[source].test(id)) return null;
-  const cover = mediaUrl(item.picUrl || item.cover || item.al?.picUrl || item.album?.picUrl || item.pic);
+  const albumMid = item.albumMid || item.album?.mid;
+  const artwork = catalogArtwork([item.picUrl, item.cover, item.al?.picUrl, item.album?.picUrl, item.pic,
+    item.coverUrl, item.img, source === 'qq' && /^[a-z0-9]{1,64}$/i.test(albumMid || '')
+      ? 'https://y.gtimg.cn/music/photo_new/T002R300x300M000' + albumMid + '.jpg' : '']);
   const vip = isVip(item);
   return {
     id, name, singer: label(item.artists || item.singer || item.ar || item.artist || item.singerList),
     album: label(item.album || item.al), duration: durationOf(source, item),
-    vip, restricted: isRestricted(source, item), artwork: cover ? [cover] : []
+    vip, restricted: isRestricted(source, item), artwork
   };
 }
 
@@ -247,7 +258,7 @@ export async function resolveTrack(source, item, quality = '320k', signal) {
   const track = catalogTrack(source, {
     ...item, name: info.name, singer: info.singer || item.singer, album: info.album || item.album,
     duration: info.duration || item.duration, vip: info.vip || item.vip,
-    artwork: info.artwork.length ? info.artwork : item.artwork
+    artwork: catalogArtwork([...info.artwork, ...(item.artwork || [])])
   }, quality);
   const bitrate = typeof data.bitrate === 'number' && data.bitrate > 0 ? data.bitrate + 'kbps' : label(data.bitrate);
   return { ...track, audioUrl, rawLyrics: lyricText(data.lrc || data.lyric), format: label(data.format || data.level), bitrate };

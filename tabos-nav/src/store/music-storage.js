@@ -2,7 +2,7 @@ import { watch } from '../../vendor/vue.esm-browser.prod.js';
 import { openTabOSDB, kvGet, kvSet } from './db.js';
 import { loadMusicPlaylist } from '../data/music.js';
 import { setOrder } from './music-queue.js';
-import { catalogTrack, platforms } from '../../../navigation/music-chksz.js';
+import { catalogArtwork, catalogTrack, platforms } from '../../../navigation/music-chksz.js';
 
 const key = 'music_v1';
 const filePrefix = 'music_file:';
@@ -20,8 +20,9 @@ async function filesTransaction(mode, run) {
 
 export function saveAudioFile(track) {
   const { id, title, artist, album, catalogId, duration, file } = track;
+  const artwork = catalogArtwork(track.artwork);
   return filesTransaction('readwrite', store =>
-    store.put({ id, title, artist, album, catalogId, duration, file }, filePrefix + id));
+    store.put({ id, title, artist, album, catalogId, artwork, duration, file }, filePrefix + id));
 }
 
 export function deleteAudioFile(id) {
@@ -30,7 +31,7 @@ export function deleteAudioFile(id) {
 
 export function localTrack(metadata) {
   return {
-    ...metadata, isLocal: true, audioUrl: URL.createObjectURL(metadata.file),
+    ...metadata, isLocal: true, audioUrl: URL.createObjectURL(metadata.file), artwork: catalogArtwork(metadata.artwork),
     coverColor1: '#0f766e', coverColor2: '#14b8a6'
   };
 }
@@ -41,7 +42,7 @@ function restoreOnline(item) {
     const [, source, id] = match;
     try {
       return [catalogTrack(source, { id, name: item.title, singer: item.artist,
-        album: item.album, duration: item.duration }, item.quality || '320k')];
+        album: item.album, duration: item.duration, artwork: catalogArtwork(item.artwork) }, item.quality || '320k')];
     } catch { return []; }
   }
   if (!/^audius:[\w-]{1,64}$/.test(item?.id)) return [];
@@ -109,7 +110,8 @@ export async function restoreMusic(m, notify) {
     cursor: m.cursor, current: m.order[m.cursor],
     // Signed URLs and provider lyrics stay in memory. Resolve again only on playback.
     online: m.tracks.filter(t => t.isOnline).map(({ id, title, artist, duration, pageUrl, artwork, source, album, quality }) =>
-      platforms[source] ? { id, title, artist, album, duration, quality } : { id, title, artist, duration, pageUrl, artwork }),
+      platforms[source] ? { id, title, artist, album, duration, quality, artwork: catalogArtwork(artwork) }
+        : { id, title, artist, duration, pageUrl, artwork }),
     lyrics: m.tracks.filter(t => t.customLyrics && (!t.isLocal || t.saved))
       .map(({ id, lyrics }) => ({ id, lyrics }))
   });

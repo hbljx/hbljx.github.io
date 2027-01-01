@@ -66,7 +66,10 @@ function useIslandFeed(hasLyric, timerText) {
     rows.push({ id: 'period', icon: 'clock', label: period.title, value: '还剩 ' + period.days + ' 天' });
     return rows;
   });
-  const item = computed(() => items.value.find(row => row.id === active.value) || items.value[0]);
+  // Keep real lyrics visible across entire verses. Title-only tracks still rotate.
+  const followLyrics = computed(() => hasLyric.value && !!currentTrack()?.lyrics?.length);
+  const item = computed(() => followLyrics.value ? items.value[0]
+    : items.value.find(row => row.id === active.value) || items.value[0]);
   const value = computed(() => {
     const row = item.value;
     if (row.id === 'timer') return timerText.value;
@@ -85,11 +88,15 @@ function useIslandFeed(hasLyric, timerText) {
     active.value = id;
     elapsed = 0;
   }
-  watch([() => state.music.playing, hasLyric], ([playing]) => { if (playing) show('music'); });
+  watch([() => state.music.playing, hasLyric, currentTrack], ([playing]) => {
+    if (playing) show('music');
+    else if (state.timer.running) show('timer');
+    else if (active.value === 'music') show(timers.value[0]?.id || 'weather');
+  }, { immediate: true });
   watch(() => state.timer.running, running => { if (running) show('timer'); });
   watch(() => timers.value[0]?.id, id => { if (id) show(id); });
   watch(desktopTick, () => {
-    if (state.islandMode !== 'collapsed') return;
+    if (state.islandMode !== 'collapsed' || followLyrics.value) return;
     if (++elapsed < secondsPerItem) return;
     const rows = items.value;
     const index = rows.indexOf(item.value);

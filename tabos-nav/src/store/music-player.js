@@ -1,6 +1,6 @@
 import { watch } from '../../vendor/vue.esm-browser.prod.js';
 import { indexAt } from '../../../navigation/music-lyrics.js';
-import { resolveTrack } from '../../../navigation/music-chksz.js';
+import { catalogArtwork, resolveTrack } from '../../../navigation/music-chksz.js';
 import { loadLyrics, syncOnlineLyrics } from '../data/music.js';
 import { advance, editQueue, setOrder, toggleShuffle } from './music-queue.js';
 import { restoreMusic, saveAudioFile, deleteAudioFile, localTrack } from './music-storage.js';
@@ -190,7 +190,7 @@ export function createMusicPlayer(state, notify) {
       resolving = new AbortController();
       try {
         const fresh = await resolveTrack(track.source, { id: track.songId, name: track.title,
-          singer: track.artist, album: track.album, duration: track.duration }, track.quality, resolving.signal);
+          singer: track.artist, album: track.album, duration: track.duration, artwork: track.artwork }, track.quality, resolving.signal);
         if (request !== generation) return;
         Object.assign(track, fresh);
         loadLyrics(track);
@@ -270,6 +270,10 @@ export function createMusicPlayer(state, notify) {
   }
   function playOnlineTrack(track) {
     const existing = m.tracks.find(t => t.id === track.id);
+    if (existing && track.songId && existing !== track) {
+      track.artwork = catalogArtwork([...(track.artwork || []), ...(existing.artwork || [])]);
+      existing.artwork = track.artwork;
+    }
     if (existing && currentTrack()?.id === track.id) {
       if (existing.audioUrl === track.audioUrl && existing.quality === track.quality) return togglePlayMusic();
       Object.assign(existing, track);
@@ -290,12 +294,12 @@ export function createMusicPlayer(state, notify) {
       }
       if (track.songId) {
         const sameQuality = existing.quality === track.quality && existing.audioUrl;
+        const artwork = catalogArtwork([...(track.artwork || []), ...(existing.artwork || [])]);
         Object.assign(existing, sameQuality
           ? { title: track.title, artist: track.artist, album: track.album,
               duration: existing.duration || track.duration,
-              artwork: track.artwork?.length ? track.artwork : existing.artwork,
-              pageUrl: track.pageUrl }
-          : { ...track, audioUrl: '', format: '' });
+              artwork, pageUrl: track.pageUrl }
+          : { ...track, artwork, audioUrl: '', format: '' });
       } else {
         Object.assign(existing, track);
       }
@@ -354,7 +358,7 @@ export function createMusicPlayer(state, notify) {
     const added = files.map(file => localTrack({
       id: 'tr-local-' + Date.now() + '-' + Math.random().toString(36).slice(2),
       file, title: song?.name || file.name.replace(/\.[^.]+$/, ''), artist: song?.singer || '本地音频',
-      album: song?.album || '本地音乐库', catalogId: song?.catalogId, duration: 0
+      album: song?.album || '本地音乐库', catalogId: song?.catalogId, artwork: song?.artwork, duration: 0
     }));
     m.tracks.unshift(...added);
     playList(m.tracks.filter(t => t.isLocal));
@@ -396,6 +400,7 @@ export function createMusicPlayer(state, notify) {
     delete m.progress[id];
     for (const list of m.playlists) list.ids = without(list.ids);
     URL.revokeObjectURL(track.audioUrl);
+    if (track.coverUrl) URL.revokeObjectURL(track.coverUrl);
     notify('已移出资料库', track.title);
   }
 
@@ -417,6 +422,16 @@ export function createMusicPlayer(state, notify) {
   }
 
   function initMusic() {
+    // Read local artwork on first selection, including files restored from IndexedDB.
+    watch(currentTrack, async track => {
+      if (!track?.file || track.coverChecked) return;
+      track.coverChecked = true;
+      const { embeddedCover } = await import('../data/music-cover.js');
+      const picture = await embeddedCover(track.file);
+      if (!picture || !m.tracks.includes(track)) return;
+      track.coverUrl = URL.createObjectURL(picture);
+      track.artwork = [track.coverUrl, ...track.artwork];
+    });
     watch([currentTrack, () => m.playing], ([track, playing]) => {
       if (track && playing) loadLyrics(track);
     });

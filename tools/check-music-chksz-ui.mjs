@@ -121,6 +121,7 @@ try {
         return route.fulfill({ status: json.code, headers: { 'Access-Control-Allow-Origin': '*' }, json });
       }
       if (url.href.includes(key)) errors.push('Credential sent to wrong host');
+      if (url.href === 'https://y.gtimg.cn/cover.jpg') return route.fulfill({ path: root + 'music/yizhi-hunshu.jpg' });
       if (samples.some(sample => url.origin + url.pathname === sample.url)) {
         streams.push(url.href);
         return route.fulfill({ contentType: 'audio/wav', body: url.searchParams.get('seq') === '1' ? shortWav : wav });
@@ -224,6 +225,12 @@ try {
         !playerAudio.paused && playerAudio.currentTime > 0, samples[1].url);
       await app.locator('.music-player').getByRole('button', { name: '完整歌词' }).click();
       await app.locator('.lyric-word-badge').waitFor();
+      // The QQ detail has artwork, but the resolution response has only the stream.
+      for (const selector of ['.wm-cover', '.music-player .music-cover', '.di-collapsed .music-artwork']) {
+        const image = page.locator(selector + ' img').first();
+        assert.equal(await image.evaluate(async img => { await img.decode(); return img.currentSrc; }),
+          'https://y.gtimg.cn/cover.jpg');
+      }
       await app.locator('.music-lyric-trans').filter({ hasText: 'The azure sky' }).waitFor();
       await app.getByRole('button', { name: '在线找歌' }).click();
       await mode.selectOption('keyword');
@@ -240,6 +247,7 @@ try {
     await button('清除').click();
     await password.waitFor();
     await open('Audius');
+    await app.locator('.music-player .music-cover img[src="https://y.gtimg.cn/cover.jpg"]').waitFor();
     assert(requests.every(url => url.searchParams.get('apikey') === key));
     assert.deepEqual(errors, []);
     await page.close();

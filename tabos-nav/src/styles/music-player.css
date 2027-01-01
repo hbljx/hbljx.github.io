@@ -1,3 +1,10 @@
+.wm-cover .music-artwork {
+  width: 100%;
+  border-radius: 22%;
+  background: none;
+  box-shadow: none;
+}
+.wm-cover .music-artwork > span { display: block; height: 100%; }
 .music-mode {
   position: relative;
   display: inline-flex;

@@ -23,6 +23,7 @@ export async function loadMusicPlaylist() {
       album: title || '唱片机歌单',
       duration: track.duration || 0,
       audioUrl: new URL(src, site).href,
+      artwork: track.cover ? [new URL(track.cover, site).href] : [],
       lyricUrl: new URL(track.lrc?.trim() || src.replace(/\.[^.]+$/, '.lrc'), site).href,
       coverColor1,
       coverColor2

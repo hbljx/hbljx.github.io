@@ -1,6 +1,7 @@
 import { confirmAction } from './Dialogs.js';
 import { MacSymbol } from './MacSymbol.js';
 import { MusicVolumeButton } from './MusicVolumeButton.js';
+import { MusicArtwork } from './MusicArtwork.js';
 import { MusicMode, LyricsPosition } from './MusicMode.js';
 import { folderDimensions } from './FolderSize.js';
 import { ref, computed } from '../../vendor/vue.esm-browser.prod.js';
@@ -36,7 +37,7 @@ function formatSec(sec) {
 }
 
 export const MusicWidget = {
-  components: { MacSymbol, MusicVolumeButton, MusicMode, LyricsPosition },
+  components: { MacSymbol, MusicArtwork, MusicVolumeButton, MusicMode, LyricsPosition },
   setup() {
     const tr = computed(() => currentTrack());
     const musicIcon = resolveIconSvg({ iconKey: 'music' });
@@ -66,7 +67,9 @@ export const MusicWidget = {
     <div class="widget-card widget-music" @click="openApp('music')">
       <div class="wm-inner">
         <div class="wm-top">
-          <span class="wm-cover" v-html="musicIcon" aria-hidden="true"></span>
+          <span class="wm-cover">
+            <MusicArtwork :track="tr"><span v-html="musicIcon"></span></MusicArtwork>
+          </span>
           <div class="wm-meta">
             <div class="wm-title">{{ tr?.title || '唱片机歌单' }}</div>
             <div class="wm-artist">{{ tr?.artist }}</div>

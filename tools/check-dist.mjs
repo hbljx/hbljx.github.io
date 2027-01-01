@@ -18,7 +18,7 @@ for (const [feed, count] of Object.entries(config.wallpaper.gallerySize)) {
   }
 }
 for (const track of JSON.parse(readFileSync(resolve(root, 'navigation/music-playlist.json'))).tracks) {
-  for (const path of [track.src, track.lrc].filter(Boolean)) assert(existsSync(resolve(root, path)), path);
+  for (const path of [track.src, track.lrc, track.cover].filter(Boolean)) assert(existsSync(resolve(root, path)), path);
 }
 
 const args = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
