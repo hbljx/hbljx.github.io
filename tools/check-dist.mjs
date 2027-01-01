@@ -245,6 +245,8 @@ try {
       await events.locator('.event-preview img').evaluate(img => img.decode());
       await events.getByRole('button', { name: '取消' }).click();
       assert.deepEqual(await frame.locator('.widget-countdown .wcd-title').allTextContents(), countdownTitles);
+      assert.deepEqual(await panels.locator('.widget-stocks .wst-name').allTextContents(),
+        ['纳斯达克 100', '标普 500', '上证指数']);
       const landscapes = panels.locator('.widget-landscape');
       assert.equal(await landscapes.count(), 2);
       await landscapes.evaluateAll(images => Promise.all(images.map(img => img.decode())));
@@ -477,7 +479,9 @@ try {
       await swipe(1050, 750, workspaces[0]);
       await swipe(750, 1050, '首页');
       const pixel = JSON.parse(readFileSync(resolve(root, 'navigation/data.json')));
-      const shared = [...pixel.quickLinks, ...pixel.groups.flatMap(group => group.items)];
+      const shared = [...pixel.quickLinks, ...pixel.groups.flatMap(group => group.items)]
+        .filter(site => site.id !== 'site-1srv3xf')
+        .concat({ name: 'SLUM', url: 'https://open-slum.org/' });
       const sharedLinks = [];
       for (const name of workspaces) {
         await sidebar.getByRole('button', { name, exact: true }).click();

@@ -225,18 +225,18 @@ try {
 
     assert.deepEqual(
       await widget.locator('.wst-name').allTextContents(),
-      ['纳斯达克 100', '标普 500', '上证指数']
+      ['纳斯达克 100', '标普 500']
     );
     assert.deepEqual(
       await widget.locator('.wst-price').allTextContents(),
-      ['27,264.36', '7,265.61', '3,610.97']
+      ['27,264.36', '7,265.61']
     );
     assert.deepEqual(
       await widget.locator('.wst-list .wst-badge').allTextContents(),
-      ['−1.06%', '−0.90%', '+0.76%']
+      ['−1.06%', '−0.90%']
     );
-    assert.equal(await widget.locator('.wst-list path.stk-curve').count(), 3);
-    assert.match((await widget.locator('.wst-status').textContent()).trim(), /已休市/);
+    assert.equal(await widget.locator('.wst-list path.stk-curve').count(), 2);
+    assert.equal((await widget.locator('.wst-status').textContent()).trim(), '美股已休市');
 
     // Check first-screen alignment and overflow.
     const box = await widget.boundingBox();
@@ -251,6 +251,23 @@ try {
       assert.ok(Math.abs(box.width - musicBox.width) < 2, 'Stocks spans all 4 mobile columns');
     }
 
+    await widget.scrollIntoViewIfNeeded();
+    const rows = await widget.locator('.wst-row').evaluateAll(items => items.map(item => {
+      const { top, bottom, height } = item.getBoundingClientRect();
+      const { top: start, bottom: end } = item.closest('.widget-stocks').getBoundingClientRect();
+      const meta = item.querySelector('.wst-meta');
+      const chart = item.querySelector('.wst-chart').getBoundingClientRect();
+      const price = item.querySelector('.wst-price').getBoundingClientRect();
+      return {
+        height, top, bottom, right: price.right,
+        fits: top >= start && bottom <= end && meta.scrollWidth <= meta.clientWidth &&
+          chart.width > 0 && chart.right < price.left
+      };
+    }));
+    assert.ok(rows.every(row => row.fits), 'Names, charts and prices fit within each row');
+    assert.ok(rows[0].bottom <= rows[1].top && Math.abs(rows[0].height - rows[1].height) < 1);
+    assert.ok(Math.abs(rows[0].right - rows[1].right) < 1, 'Prices are right aligned');
+
     await page.screenshot({
       path: resolve(checkDir, `stocks-mock-${width}.png`),
       animations: 'disabled'
@@ -262,12 +279,24 @@ try {
     await page.waitForTimeout(50);
     assert.equal(ulistCalls.length, 1, 'Closed markets must not poll every 5 minutes');
 
+    const win = page.locator('.app-window[data-app="stocks"]');
+    const title = win.locator('.stocks-title-line h3');
+    await widget.locator('.wst-row[data-symbol="spx"]').click();
+    await title.filter({ hasText: '标普 500' }).waitFor();
+    assert.deepEqual(await win.locator('.stocks-side-top strong').allTextContents(),
+      ['纳斯达克 100', '标普 500', '上证指数']);
+    await win.locator('.stocks-side-row').filter({ hasText: '上证指数' }).click();
+    await title.filter({ hasText: '上证指数' }).waitFor();
+    await win.locator('.stocks-big-price').filter({ hasText: '3,610.97' }).waitFor();
+
     if (!mobile) {
       // Jump to Monday 09:30 Shanghai open: only CN ('1.000001') refreshes, US stays quiet!
       step = 1;
       await page.clock.setSystemTime(new Date('2027-01-04T09:30:10+08:00'));
       await page.clock.fastForward(60 * 1000);
-      await widget.locator('.wst-price').filter({ hasText: '3,618.97' }).waitFor();
+      await win.locator('.stocks-big-price').filter({ hasText: '3,618.97' }).waitFor();
+      assert.equal((await widget.locator('.wst-status').textContent()).trim(), '美股已休市');
+      assert.equal(await widget.locator('.wst-row[data-symbol="sse"]').count(), 0);
       assert.equal(ulistCalls.at(-1), '1.000001', 'Only Shanghai refreshes during Shanghai hours');
       const countAtOpen = ulistCalls.length;
 
@@ -279,27 +308,28 @@ try {
 
       // Advance 1 more minute (total 5 min): Shanghai refreshes again!
       await page.clock.fastForward(60 * 1000 + 200);
-      await widget.locator('.wst-price').filter({ hasText: '3,626.97' }).waitFor();
+      await win.locator('.stocks-big-price').filter({ hasText: '3,626.97' }).waitFor();
       assert.equal(ulistCalls.at(-1), '1.000001');
 
-      // Test clicking an index row opens StocksApp and Tencent fallback works on manual refresh.
+      // Tencent fallback works on manual refresh in the three-index window.
       failEastmoney = true;
-      await widget.locator('.wst-row[data-symbol="sse"]').click();
-      const win = page.locator('.app-window[data-app="stocks"]');
-      await win.locator('.stocks-title-line h3').filter({ hasText: '上证指数' }).waitFor();
       await win.getByRole('button', { name: '刷新行情' }).click();
       await win.locator('.stocks-big-price').filter({ hasText: '3,620.00' }).waitFor();
       await win.locator('.stocks-source-label').filter({ hasText: '腾讯行情' }).waitFor();
 
       // Test color scheme toggle (红涨绿跌 <-> 绿涨红跌)
-      assert.equal(await widget.locator('.wst-row[data-symbol="sse"] .wst-badge').getAttribute('data-tone'), 'red');
+      const badge = widget.locator('.wst-row[data-symbol="ndx"] .wst-badge');
+      assert.equal(await badge.getAttribute('data-tone'), 'green');
       await win.getByRole('button', { name: '绿涨红跌' }).click();
-      assert.equal(await widget.locator('.wst-row[data-symbol="sse"] .wst-badge').getAttribute('data-tone'), 'green');
+      assert.equal(await badge.getAttribute('data-tone'), 'red');
       await win.getByRole('button', { name: '红涨绿跌' }).click();
       await page.screenshot({
         path: resolve(checkDir, 'stocks-window-1366.png'),
         animations: 'disabled'
       });
+      await win.locator('.tl-close').click();
+      await widget.locator('.wst-row[data-symbol="ndx"]').click();
+      await title.filter({ hasText: '纳斯达克 100' }).waitFor();
       await win.locator('.tl-close').click();
     }
 

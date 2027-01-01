@@ -46,7 +46,7 @@ const META = {
     themeDark: '#101a2d',
   },
   liquid: {
-    title: 'Mac OS · 液态玻璃导航',
+    title: 'Li+ OS',
     themeLight: '#0f172a',
     themeDark: '#0f172a',
   },

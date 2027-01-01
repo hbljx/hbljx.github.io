@@ -4,14 +4,12 @@ import { buildSparklineGeometry } from '../data/stocks-feed.js';
 import {
   STOCK_INDICES,
   stocksState,
-  stocksRefreshing,
-  stocksHasData,
-  stocksAllFailed,
   buildStockRow,
-  refreshStocks,
-  overallMarketStatus
+  refreshStocks
 } from '../store/stocks.js';
 import { MacSymbol } from './MacSymbol.js';
+
+const widgetIndices = STOCK_INDICES.filter(({ id }) => id === 'ndx' || id === 'spx');
 
 export const StockSparkline = {
   props: {
@@ -56,53 +54,31 @@ export const StockSparkline = {
 export const StocksWidget = {
   components: { StockSparkline, MacSymbol },
   setup() {
-    const rows = computed(() => STOCK_INDICES.map(def => buildStockRow(def, state.now)));
-    const status = computed(() => overallMarketStatus(state.now));
-    const lead = computed(() => rows.value[0]);
+    const rows = computed(() => widgetIndices.map(def => buildStockRow(def, state.now)));
+    const market = stocksState.markets.us;
+    const loading = computed(() => market.refreshing && !rows.value.some(row => row.ready));
 
     const statusTooltip = computed(() => {
-      const parts = ['每 5 分钟自动更新（休市暂停）'];
-      if (stocksState.source) parts.unshift(stocksState.source);
-      if (stocksState.updatedAt) parts.splice(1, 0, stocksState.updatedAt + ' 更新');
+      const parts = [...new Set(rows.value.map(row => row.source).filter(Boolean))];
+      if (market.lastFetchedAt && !market.error) {
+        const time = new Date(market.lastFetchedAt).toLocaleTimeString('zh-CN', {
+          hour: '2-digit', minute: '2-digit', hour12: false
+        });
+        parts.push(time + ' 更新');
+      }
+      parts.push('美股交易时段每 5 分钟自动更新');
       return parts.join(' · ');
     });
 
-    function openIndex(id) {
-      stocksState.selectedId = id;
-      openApp('stocks', { symbolId: id });
-    }
-
     function retry() {
-      refreshStocks({ manual: true });
+      refreshStocks({ manual: true, markets: ['us'] });
     }
 
-    return {
-      rows,
-      lead,
-      status,
-      statusTooltip,
-      stocksState,
-      stocksRefreshing,
-      stocksHasData,
-      stocksAllFailed,
-      openApp,
-      openIndex,
-      retry
-    };
+    return { rows, market, loading, statusTooltip, openApp, retry };
   },
   template: `
     <div class="widget-card widget-stocks" role="group" aria-label="股市"
       :title="statusTooltip" @click="openApp('stocks')">
-      <div class="wst-small" aria-hidden="true">
-        <svg class="wst-mini-glyph" viewBox="0 0 24 24" fill="none">
-          <path d="M2 17.5 6.2 14l3.2 2.4 4.8-7.2 3.1 3.3L22 6.5" stroke="#64d2ff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
-          <line x1="14.2" y1="3" x2="14.2" y2="21" stroke="#5ac8fa" stroke-width="1.3" stroke-opacity=".75"/>
-          <circle cx="14.2" cy="9.2" r="2.2" fill="#64d2ff" stroke="#fff" stroke-width="1"/>
-        </svg>
-        <strong class="wst-small-code">{{ lead.shortTitle }}</strong>
-        <span class="wst-badge" :data-tone="lead.tone">{{ lead.pctText }}</span>
-      </div>
-
       <header class="wst-head">
         <span class="wst-brand">
           <svg class="wst-app-mark" viewBox="0 0 24 24" aria-hidden="true">
@@ -117,13 +93,13 @@ export const StocksWidget = {
           <strong>股市</strong>
         </span>
 
-        <button v-if="stocksAllFailed && !stocksRefreshing" type="button" class="wst-retry"
+        <button v-if="market.error && !market.refreshing" type="button" class="wst-retry"
           aria-label="重新加载股市行情" @click.stop="retry">
           <MacSymbol name="refresh" :size="12" />点按重试
         </button>
-        <span v-else class="wst-status" :class="{ 'is-open': status.open }">
+        <span v-else class="wst-status" :class="{ 'is-open': rows[0].sessionOpen && !loading }">
           <i class="wst-dot" aria-hidden="true"></i>
-          {{ stocksRefreshing && !stocksHasData ? '正在更新' : status.label }}
+          {{ loading ? '正在更新' : '美股' + rows[0].sessionLabel }}
         </span>
       </header>
 
@@ -131,10 +107,10 @@ export const StocksWidget = {
         <button v-for="item in rows" :key="item.id" type="button" class="wst-row"
           :data-symbol="item.id"
           :aria-label="item.title + '，' + (item.ready ? '最新点位 ' + item.priceText + '，涨跌幅 ' + item.pctText : '暂无行情')"
-          @click.stop="openIndex(item.id)">
+          @click.stop="openApp('stocks', { symbolId: item.id })">
           <span class="wst-meta">
             <span class="wst-name">{{ item.title }}</span>
-            <span class="wst-sub">{{ item.symbol }}<template v-if="item.ready"> · {{ item.changeText }}</template></span>
+            <span class="wst-sub">{{ item.symbol }}<span v-if="item.ready" class="wst-change"> · {{ item.changeText }}</span></span>
           </span>
           <span class="wst-chart">
             <StockSparkline :points="item.points" :prev-close="item.prevClose"

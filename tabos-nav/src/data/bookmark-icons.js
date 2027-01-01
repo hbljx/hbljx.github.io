@@ -44,6 +44,7 @@ const siteFiles = {
   '51pptmoban.com': 'workspace-51pptmoban.png',
   'ypppt.com': 'workspace-ypppt.png',
   'ucdrs.superlib.net': 'workspace-ucdrs.png',
+  'open-slum.org': 'workspace-open-slum.png',
   'wondercv.com': 'workspace-wondercv.png',
   'gequbao.com': 'workspace-gequbao.png',
   'ping0.cc': 'workspace-ping0.png',

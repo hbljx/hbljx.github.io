@@ -21,6 +21,7 @@ import { getHolidayInfo } from '../data/holidays.js';
 import { formatLiteLunar } from '../data/lunar-lite.js';
 import { daily } from '../store/daily.js';
 import { asDate, dateKey } from '../store/schedule.js';
+import { STOCK_INDICES, buildStockRow } from '../store/stocks.js';
 
 import { MacSymbol } from './MacSymbol.js';
 import { MusicArtwork } from './MusicArtwork.js';
@@ -51,6 +52,14 @@ function useIslandFeed(hasLyric, timerText) {
     }
 
     rows.push({ id: 'weather', icon: 'cloud', label: currentWeather.value.city, value: weatherSummary.value });
+    for (const def of STOCK_INDICES) {
+      const stock = buildStockRow(def, state.now);
+      if (!stock.sessionOpen || !stock.ready || !Number.isFinite(stock.changePct)) continue;
+      rows.push({
+        id: 'stock-' + stock.id, icon: 'chart', tone: stock.tone,
+        label: stock.shortTitle, price: stock.priceText, value: stock.pctText
+      });
+    }
     for (const { event, eventIndex, status } of events.value) {
       rows.push({ id: 'event-' + eventIndex, icon: 'flag', label: event.title, value: status.label });
     }
@@ -80,7 +89,8 @@ function useIslandFeed(hasLyric, timerText) {
     return row.value;
   });
   const showLyric = computed(() => item.value.id === 'music' && hasLyric.value);
-  const description = computed(() => showLyric.value ? desktopLyric.value : [item.value.label, value.value].filter(Boolean).join(' '));
+  const description = computed(() => showLyric.value ? desktopLyric.value
+    : [item.value.label, item.value.price, value.value].filter(Boolean).join(' '));
 
   // Switch on a new activity, never on a lyric change or a timer's next second.
   let elapsed = 0;
@@ -257,14 +267,16 @@ export const DynamicIsland = {
             class="di-collapsed" :aria-expanded="state.islandMode !== 'collapsed'"
             @click="onIslandLeftClick" :title="description + ' · 点击展开总览'" :aria-label="'灵动岛，' + description + '，点击展开总览'"
           >
-            <span class="di-item" :key="item.id" :data-activity="item.id" :data-icon="item.icon">
+            <span class="di-item" :key="item.id" :data-activity="item.id" :data-icon="item.icon" :data-tone="item.tone">
               <template v-if="showLyric">
                 <MusicArtwork :track="currentTrack()" />
                 <LyricLine />
               </template>
               <template v-else>
                 <MacSymbol :name="item.icon" :size="15" />
-                <span class="di-activity-label"><span>{{ item.label }}</span></span>
+                <span class="di-activity-label">
+                  <span>{{ item.label }}<span v-if="item.price" class="di-price">{{ item.price }}</span></span>
+                </span>
                 <span v-if="value" class="di-value">{{ value }}</span>
               </template>
               <template v-if="item.id === 'music'">

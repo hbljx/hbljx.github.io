@@ -37,8 +37,13 @@ function readDirectory(base) {
     .filter((category) => category.id !== 'common')
     .flatMap((category) => category.sections);
 
+  // Keep these changes local to the liquid desktop, including on saved layouts.
+  sections.push({ id: 'library', items: [
+    { id: 'open-slum', name: 'SLUM', url: 'https://open-slum.org/' }
+  ] });
   for (const section of sections) {
     for (const site of section.items) {
+      if (site.id === 'site-1srv3xf') continue; // 密钥博客
       const meta = resolveWorkspaceSection(section, site);
       const id = 'pixel-' + site.id;
       if (sites.has(id)) continue;

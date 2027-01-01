@@ -318,7 +318,6 @@ export function syncSettingsToDOM() {
   html.setAttribute('data-color-mode', s.colorMode);
   html.setAttribute('data-cursor', s.cursorStyle);
   html.setAttribute('data-reduce-motion', String(s.reduceMotion || appearance.reducedMotion));
-  document.title = 'Li+ · 液态玻璃导航';
 
   const fontMap = {
     system: 'var(--font-family-system)',

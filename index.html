@@ -59,7 +59,7 @@
   }
   // Start downloads before CSS or the body can block discovery. Execute after parsing.
   const isWorld = document.documentElement.classList.contains('world-mode');
-  const homeEntry = isWorld ? './navigation/world-entry.js' : './navigation/home.bundle.js?v=4caac08201d2';
+  const homeEntry = isWorld ? './navigation/world-entry.js' : './navigation/home.bundle.js?v=1c151a66c763';
   let worldStyles, heroImage;
   if (location.protocol !== 'file:') {
     const modules = [homeEntry];
@@ -114,6 +114,7 @@
     const craftAnchor = /^#(home$|about-us$|scene-|category-)/.test(location.hash);
     document.documentElement.dataset.siteStyle = ['business', 'craft', 'liquid'].includes(requestedStyle)
       ? requestedStyle : craftAnchor ? 'craft' : 'liquid';
+    if (document.documentElement.dataset.siteStyle === 'liquid') document.title = 'Li+ OS';
     let bizTheme;
     try { bizTheme = localStorage.getItem('li-biz-theme'); } catch {}
     document.documentElement.dataset.bizTheme = bizTheme === 'dark' ? 'dark' : 'light';
@@ -289,7 +290,7 @@
       shell.id = 'liquid-shell';
       const frame = document.createElement('iframe');
       frame.className = 'liquid-frame';
-      frame.title = 'Mac OS · 液态玻璃导航';
+      frame.title = 'Li+ OS';
       frame.allow = 'autoplay; clipboard-read; clipboard-write; fullscreen';
       window.addEventListener('message', function onReady(e) {
         if (e.origin === location.origin && e.source === frame.contentWindow && e.data?.type === 'li-tabos-ready') {

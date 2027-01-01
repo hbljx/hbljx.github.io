@@ -596,7 +596,7 @@ html[data-high-contrast="true"] .widget-calendar {
   height: 100%;
   font-variant-numeric: tabular-nums;
 }
-.wcal-grid > :is(:nth-child(7n+1), :nth-child(7n)):not(.wcal-label) { color: var(--calendar-muted); }
+.wcal-grid > :is(:nth-child(7n+1), :nth-child(7n)):not(.wcal-label, [aria-current]) { color: var(--calendar-muted); }
 .wcal-grid > span[data-holiday="off"]:not([aria-current]) {
   color: var(--calendar-muted);
 }

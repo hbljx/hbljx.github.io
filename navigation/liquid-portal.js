@@ -59,7 +59,7 @@ function ensureShell() {
   shell.id = 'liquid-shell';
   frame = document.createElement('iframe');
   frame.className = 'liquid-frame';
-  frame.title = 'Mac OS · 液态玻璃导航';
+  frame.title = 'Li+ OS';
   frame.setAttribute('allow', 'autoplay; clipboard-read; clipboard-write; fullscreen');
   bindFrameReady();
   frame.src = TABOS_ENTRY;
