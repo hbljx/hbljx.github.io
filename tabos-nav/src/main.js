@@ -12,6 +12,7 @@ import { TopMenuBar } from './components/TopMenuBar.js';
 import { fullscreen, toggleFullscreen } from './components/fullscreen.js';
 import { DynamicIsland } from './components/DynamicIsland.js';
 import { DesktopGrid } from './components/DesktopGrid.js';
+import { FollowCodes } from './components/FollowCodes.js';
 import { BottomDock } from './components/BottomDock.js';
 import { WindowManager } from './components/WindowManager.js';
 import { SystemOverlays } from './components/Overlays.js';
@@ -22,6 +23,7 @@ const App = {
     TopMenuBar,
     DynamicIsland,
     DesktopGrid,
+    FollowCodes,
     BottomDock,
     WindowManager,
     MiniPlayer,
@@ -165,7 +167,7 @@ const App = {
       return !covered.value && !state.isScreenLocked && !state.editJiggleMode && !state.activeFolder &&
         e.target.closest('.desktop-workspace, .wallpaper-layer, .home-track') &&
         !state.showOobeGuide && !state.contextMenu.visible && state.settings.desktopMode !== 'minimal' &&
-        !e.target.closest('.context-menu, .hero-search-container, .workspace-tabs, button:not(.app-icon-box,.tab-mode-card), input, textarea, select, a:not(.app-icon-box,.tab-mode-card)');
+        !e.target.closest('.follow-preview, .context-menu, .hero-search-container, .workspace-tabs, button:not(.app-icon-box,.tab-mode-card,.follow-card), input, textarea, select, a:not(.app-icon-box,.tab-mode-card)');
     }
 
     function startSwipe(e) {
@@ -466,11 +468,14 @@ const App = {
           @focusin="resetHomeScreens">
           <DesktopGrid ref="grid" :mobile="mobile" />
         </main>
-        <!-- Transparent screens share the live wallpaper, including custom and animated backgrounds. -->
+        <!-- Keep the live wallpaper behind all screens. Load the codes one screen before arrival. -->
         <template v-if="fullHome">
           <div v-for="n in wallpaperScreens" :key="n" class="home-wallpaper-screen" tabindex="-1"
+            :class="{ 'follow-screen': n === wallpaperScreens }"
             :style="{ top: n * 100 + '%' }" :inert="homeScreen !== n"
-            :aria-label="'壁纸 ' + n + ' / ' + wallpaperScreens" role="region"></div>
+            :aria-label="n === wallpaperScreens ? '关注我' : '壁纸 ' + n + ' / ' + (wallpaperScreens - 1)" role="region">
+            <FollowCodes v-if="n === wallpaperScreens && homeScreen >= n - 1" />
+          </div>
         </template>
       </div>
       <div v-if="fullHome" class="home-screen-dots" :class="{ 'is-visible': showDots }" aria-hidden="true">
