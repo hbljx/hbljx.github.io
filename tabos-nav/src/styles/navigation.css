@@ -349,13 +349,21 @@ html:is([data-glass-disabled="true"],[data-high-contrast="true"]) .home-pager {
    so a widget explicitly resized on the desktop keeps its chosen dimensions. */
 .classic-page[data-pane="widgets"] { container:panel-page / size; }
 .classic-page[data-pane="widgets"] .classic-grid {
-  --panel-height:clamp(156px,calc(48cqh - 24px - var(--grid-gap-y) / 2),188px);
+  /* Per row, reserve 20px for the caption and 8px for padding and clearance. */
+  --panel-height:clamp(156px,calc(50cqh - 28px - var(--grid-gap-y) / 2),188px);
   --grid-gap-x:clamp(12px,1.1vw,18px);
   max-width:1120px; width:min(1120px,94%);
   grid-template-columns:repeat(12,minmax(0,1fr));
   grid-auto-rows:calc((var(--panel-height) + 20px - var(--grid-gap-y)) / 2);
 }
 @media (min-width:1080px) {
+  /* Reserve space for two rows first, then share spare height above the clock,
+     above the panels and below them. The spacers collapse on short screens. */
+  .nav-frame:has(.classic-page) .nav-toolbar { flex:2 0 auto; align-content:end; }
+  .nav-frame:has(.classic-page) .workspace-viewport { flex:3 1 400px; }
+  .classic-page[data-pane="widgets"]:has(.classic-grid)::before { content:""; flex:2; }
+  .classic-page[data-pane="widgets"]:has(.classic-grid)::after { content:""; flex:1; }
+
   .classic-page[data-pane="apps"] .classic-grid {
     --grid-cols:10; --grid-gap-x:clamp(14px,1.65vw,28px);
     --cell-size:clamp(72px,7.4vw,96px); --grid-gap-y:clamp(18px,3vh,36px);

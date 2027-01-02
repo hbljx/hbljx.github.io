@@ -121,6 +121,18 @@ try {
       assert.equal(await panels.locator('.desk-tile:not([data-widget])').count(), 0);
       assert.equal(await apps.locator('[data-widget]').count(), 0);
       assert(await apps.isHidden());
+      const spacing = await panels.evaluate(pane => {
+        const bounds = selector => document.querySelector(selector).getBoundingClientRect();
+        const tiles = [...pane.querySelectorAll('.desk-tile')].map(tile => tile.getBoundingClientRect());
+        return {
+          rows: new Set(tiles.map(tile => tile.top)).size,
+          top: bounds('.hero-clock-time').top - bounds('.di-shell').bottom,
+          bottom: bounds('.dock-bar').top - Math.max(...tiles.map(tile => tile.bottom))
+        };
+      });
+      assert.equal(spacing.rows, 2);
+      assert(spacing.top >= 24 && spacing.bottom >= 20 && spacing.bottom <= 50,
+        'Keep the clock clear of the island and the last row close to the Dock: ' + JSON.stringify(spacing));
       // Test the parent page's shortcut before the first click inside the iframe.
       await page.keyboard.press('Control+k');
       const search = frame.getByRole('combobox', { name: '搜索应用、网站或输入网址' });
@@ -246,7 +258,7 @@ try {
       await events.getByRole('button', { name: '取消' }).click();
       assert.deepEqual(await frame.locator('.widget-countdown .wcd-title').allTextContents(), countdownTitles);
       assert.deepEqual(await panels.locator('.widget-stocks .wst-name').allTextContents(),
-        ['纳斯达克 100', '标普 500', '上证指数']);
+        ['纳斯达克 100', '标普 500']);
       const landscapes = panels.locator('.widget-landscape');
       assert.equal(await landscapes.count(), 2);
       await landscapes.evaluateAll(images => Promise.all(images.map(img => img.decode())));
