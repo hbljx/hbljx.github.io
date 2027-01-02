@@ -397,6 +397,15 @@ try {
       const field = await frame.locator('.hero-search-container').boundingBox();
       const actions = await frame.locator('.toolbar-actions').boundingBox();
       assert(Math.abs(actions.y - field.y) < 4 && actions.x - field.x - field.width <= 16);
+      const contentBox = await frame.locator('.workspace-viewport').boundingBox();
+      const fixedControls = frame.locator('.top-menubar, .di-shell, .hero-clock-time, .hero-clock-lunar, .hero-search-container, .toolbar-actions, .dock-bar');
+      const homePositions = () => fixedControls.evaluateAll(controls => controls.map(el => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return [x, y, width, height, getComputedStyle(el).visibility];
+      }));
+      const firstPositions = await homePositions();
+      assert.equal(firstPositions.length, 7);
+      assert(firstPositions.every(([, , w, h, visibility]) => w && h && visibility === 'visible'));
       const dots = frame.locator('.home-screen-dots');
       assert.equal(await dots.evaluate(el => getComputedStyle(el).opacity), '0');
       assert(await panels.evaluate(el => {
@@ -431,12 +440,18 @@ try {
         await dots.locator('i.is-current:nth-child(' + (n + 1) + ')').waitFor();
         const screen = frame.locator('.home-wallpaper-screen:not([inert])');
         await screen.evaluate(el => Promise.all(el.parentElement.getAnimations().map(a => a.finished)));
-        assert.deepEqual(await screen.boundingBox(), { x: 0, y: 0, width, height: 844 });
+        assert.deepEqual(await screen.boundingBox(), contentBox);
         assert(await wallpaper.isVisible());
-        assert(await frame.locator('.top-menubar').isHidden());
+        assert.deepEqual(await homePositions(), firstPositions, 'Keep the desktop controls fixed across home screens');
+        assert(await panels.isHidden() && await apps.isHidden());
+        if (n === 3) {
+          await search.focus();
+          assert.equal(await screen.locator('.follow-card').count(), 4, 'Search must not reset the last screen');
+          await search.press('Escape');
+        }
       }
       await page.mouse.wheel(0, -120);
-      await frame.locator('.top-menubar').waitFor();
+      await apps.waitFor();
       await dots.locator('i.is-current:first-child').waitFor();
       await showPanels();
       await dots.waitFor({ state: 'hidden' });

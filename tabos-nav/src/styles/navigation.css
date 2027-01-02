@@ -7,19 +7,18 @@ html[data-glass-disabled="true"] .top-menubar {
   background:rgba(18,22,30,.94);
 }
 .desktop-workspace { padding:12px 16px; overflow:hidden; }
-.workspace-layer:not(.home-track) { display:contents; }
 .home-track {
-  position:absolute; inset:0; z-index:10;
-  touch-action:pan-y pinch-zoom;
+  position:absolute; inset:0;
+  pointer-events:none;
   transform:translateY(calc(-100% * var(--home-screen)));
-  transition:transform .38s cubic-bezier(.22,.8,.25,1);
+  transition:transform .34s cubic-bezier(.24,.8,.25,1);
 }
-.home-wallpaper-screen { position:absolute; inset-inline:0; height:100%; }
-/* The full-screen focus target moves through the viewport during page changes. */
+.home-wallpaper-screen {
+  position:absolute; inset-inline:0; height:100%;
+  overflow:hidden auto; overscroll-behavior:contain;
+}
+.home-wallpaper-screen:not([inert]) { pointer-events:auto; }
 .home-wallpaper-screen:focus { outline:none; }
-.on-wallpaper-screen > :is(.top-menubar,.di-wrapper,.dock-wrapper,.ios-home-indicator,.toast-stack,.music-mini-bounds,.desktop-lyrics) {
-  visibility:hidden;
-}
 .home-screen-dots {
   position:absolute; z-index:11; top:50%; left:max(16px,calc(env(safe-area-inset-left) + 10px));
   transform:translateY(-50%); pointer-events:none;
@@ -327,7 +326,8 @@ html[data-theme="light"] .home-widget .widget-notes .wn-header { background:#fff
   translate:0 100%; visibility:hidden; pointer-events:none;
   transition:translate .34s cubic-bezier(.24,.8,.25,1),visibility 0s .34s;
 }
-.classic-page.is-away[data-pane="widgets"] { translate:0 -100%; }
+.classic-page.is-away[data-pane="widgets"],
+.on-wallpaper-screen .classic-page.is-away { translate:0 -100%; }
 .classic-page > * { flex:none; }
 .home-pager {
   flex:none; align-self:center; display:flex; position:relative;

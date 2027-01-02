@@ -111,7 +111,9 @@ const App = {
 
     // Only the full desktop gets extra screens. Favorites also has the id "home".
     const fullHome = computed(() => state.currentPageId === 'home' && grid.value?.classic && !grid.value.minimal &&
-      !activeWindow.value && !state.isScreenLocked && !state.editJiggleMode && state.islandMode === 'collapsed');
+      !state.isScreenLocked && !state.editJiggleMode);
+    // Opening the island or a window pauses paging without losing the current screen.
+    const canPageHome = computed(() => fullHome.value && !activeWindow.value && state.islandMode === 'collapsed');
     const wallpaperScreens = 3;
     const homeScreen = ref(0);
     // Skip the first pane. The remaining panes and wallpaper screens share one indicator.
@@ -136,13 +138,15 @@ const App = {
       showDots.value = false;
     }
     watch(fullHome, resetHomeScreens);
+    watch(() => state.homePane, () => {
+      if (homeScreen.value) resetHomeScreens();
+    });
     watch(homeScreen, screen => {
-      // Keep keyboard focus in the embedded desktop and out of the offscreen search field.
-      if (screen) document.querySelector('.home-wallpaper-screen:not([inert])')?.focus({ preventScroll: true });
+      if (screen && !document.activeElement?.closest('.nav-toolbar')) currentHomePage()?.focus({ preventScroll: true });
     }, { flush: 'post' });
 
     function currentHomePage() {
-      return grid.value.viewport?.querySelector('.classic-page:not([inert])');
+      return grid.value.viewport?.querySelector('.classic-page:not([inert]), .home-wallpaper-screen:not([inert])');
     }
 
     function releasePage(step, vertical) {
@@ -150,7 +154,7 @@ const App = {
         grid.value?.releasePage(step, vertical);
         return;
       }
-      if (!step || !fullHome.value) return;
+      if (!step || !canPageHome.value) return;
       const { homePanes, activePane } = grid.value;
       const next = !homeScreen.value && homePanes[homePanes.indexOf(activePane) + step];
       if (next) {
@@ -216,7 +220,7 @@ const App = {
     }
 
     function canScroll(target, delta) {
-      const page = target.closest('.workspace-page, .workspace-tabs');
+      const page = target.closest('.workspace-page, .workspace-tabs, .home-wallpaper-screen');
       for (let el = target; page && el !== page.parentElement; el = el.parentElement) {
         if (el.scrollHeight <= el.clientHeight + 1 || !/auto|scroll/.test(getComputedStyle(el).overflowY)) continue;
         if (delta < 0 ? el.scrollTop > 1 : el.scrollTop + el.clientHeight < el.scrollHeight - 1) return true;
@@ -229,7 +233,7 @@ const App = {
       touchScroll = null;
       if (e.touches.length !== 1 || !canSwipe(e)) return;
       const finger = e.touches[0];
-      const page = fullHome.value && !homeScreen.value && currentHomePage();
+      const page = canPageHome.value && currentHomePage();
       const target = page && !page.contains(e.target) ? page : e.target;
       touchScroll = {
         x: finger.clientX, y: finger.clientY,
@@ -279,23 +283,23 @@ const App = {
 
     function onHomeWheel(e, amount) {
       const page = currentHomePage();
-      if (!fullHome.value || !page || grid.value.settling) {
+      if (!canPageHome.value || !page || grid.value.settling) {
         wheelDistance = 0;
         return;
       }
-      if (!homeScreen.value) {
-        // A wheel over the clock or the margins still belongs to the actual grid.
-        // Inside it, let the browser scroll the innermost scrollable widget first.
-        const inside = page.contains(e.target);
-        if (canScroll(inside ? e.target : page, amount)) {
-          wheelDistance = 0;
-          if (!inside) {
-            e.preventDefault();
-            page.scrollBy(0, amount);
-          }
-          return;
+      // A wheel over the clock or the margins still belongs to the visible page.
+      const inside = page.contains(e.target);
+      if (canScroll(inside ? e.target : page, amount)) {
+        wheelDistance = 0;
+        if (!inside) {
+          e.preventDefault();
+          page.scrollBy(0, amount);
         }
-        if (amount < 0 && grid.value.activePane === grid.value.homePanes[0]) { wheelDistance = 0; return; }
+        return;
+      }
+      if (!homeScreen.value && amount < 0 && grid.value.activePane === grid.value.homePanes[0]) {
+        wheelDistance = 0;
+        return;
       }
       e.preventDefault();
       const step = Math.sign(amount);
@@ -356,7 +360,10 @@ const App = {
     function onGlobalKeydown(e) {
       if (e.defaultPrevented || e.isComposing || document.querySelector('dialog[open]')) return;
       if (e.key === 'Escape') {
-        if (homeScreen.value && !state.contextMenu.visible) { resetHomeScreens(); return; }
+        if (homeScreen.value && canPageHome.value && !state.contextMenu.visible && !state.activeTopMenu && !state.showControlCenter) {
+          resetHomeScreens();
+          return;
+        }
         // Some embedded views deliver Escape to the document instead of
         // handling it at browser level. Native exits also fire fullscreenchange.
         if (fullscreen.value) toggleFullscreen();
@@ -463,21 +470,19 @@ const App = {
       <TopMenuBar />
       <DynamicIsland />
 
-      <div class="workspace-layer" :class="{ 'home-track': fullHome }" :style="{ '--home-screen': homeScreen }">
-        <main :inert="covered" class="desktop-workspace" :class="{ 'has-dock': state.settings.showDock }"
-          @focusin="resetHomeScreens">
-          <DesktopGrid ref="grid" :mobile="mobile" />
-        </main>
-        <!-- Keep the live wallpaper behind all screens. Load the codes one screen before arrival. -->
-        <template v-if="fullHome">
-          <div v-for="n in wallpaperScreens" :key="n" class="home-wallpaper-screen" tabindex="-1"
-            :class="{ 'follow-screen': n === wallpaperScreens }"
-            :style="{ top: n * 100 + '%' }" :inert="homeScreen !== n"
-            :aria-label="n === wallpaperScreens ? '账号矩阵' : '壁纸 ' + n + ' / ' + (wallpaperScreens - 1)" role="region">
-            <FollowCodes v-if="n === wallpaperScreens && homeScreen >= n - 1" />
+      <main :inert="covered" class="desktop-workspace" :class="{ 'has-dock': state.settings.showDock }">
+        <DesktopGrid ref="grid" :mobile="mobile" :extra-screen="homeScreen > 0">
+          <!-- Slide only the contents below the shared clock and search toolbar. -->
+          <div v-if="fullHome" class="home-track" :style="{ '--home-screen': homeScreen }">
+            <div v-for="n in wallpaperScreens" :key="n" class="home-wallpaper-screen" tabindex="-1"
+              :class="{ 'follow-screen': n === wallpaperScreens }"
+              :style="{ top: n * 100 + '%' }" :inert="homeScreen !== n"
+              :aria-label="n === wallpaperScreens ? '账号矩阵' : '壁纸 ' + n + ' / ' + (wallpaperScreens - 1)" role="region">
+              <FollowCodes v-if="n === wallpaperScreens && homeScreen >= n - 1" />
+            </div>
           </div>
-        </template>
-      </div>
+        </DesktopGrid>
+      </main>
       <div v-if="fullHome" class="home-screen-dots" :class="{ 'is-visible': showDots }" aria-hidden="true">
         <i v-for="n in homeDots.count" :key="n" :class="{ 'is-current': n === homeDots.current }"></i>
       </div>

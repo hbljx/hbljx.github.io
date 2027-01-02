@@ -51,7 +51,7 @@ export const DesktopGrid = {
   components: {
     MacDialog, MacSymbol, HeroClockSearch, FolderWidget, FolderSize
   },
-  props: { mobile: Boolean },
+  props: { mobile: Boolean, extraScreen: Boolean },
   setup(props) {
     const nav = useNavigation(props);
     const manager=reactive(useBookmarks());
@@ -506,9 +506,9 @@ export const DesktopGrid = {
           </nav>
           <div class="workspace-viewport">
             <div v-for="view in frame.views" :key="layoutKey(view)" class="workspace-page"
-              :class="[view.layout + '-page', { 'is-away': view.pane && view.pane !== activePane }]" :style="slideStyle(view.shift, false)"
+              :class="[view.layout + '-page', { 'is-away': view.pane && (extraScreen || view.pane !== activePane) }]" :style="slideStyle(view.shift, false)"
               :data-pane="view.pane?.id" :aria-label="view.pane?.label"
-              :inert="!!view.shift || !!view.pane && view.pane !== activePane" :data-layout="layoutKey(view)" @scroll="rememberScroll" @vue:mounted="restorePosition($event.el)">
+              :inert="!!view.shift || !!view.pane && (extraScreen || view.pane !== activePane)" :data-layout="layoutKey(view)" @scroll="rememberScroll" @vue:mounted="restorePosition($event.el)">
               <div v-if="view.layout === 'classic'" :class="showCards ? 'tabs-mode-grid classic-list' : 'desk-grid classic-grid'">
                 <div v-for="item in view.pane.items" :key="item.id" class="desk-tile" v-bind="tileProps(item)"
                   :style="showCards ? null : tileGridStyle(item)"
@@ -596,6 +596,7 @@ export const DesktopGrid = {
                 </section>
               </div>
             </div>
+            <slot v-if="frame.classic && !frame.shift" />
           </div>
         </div>
       </div>

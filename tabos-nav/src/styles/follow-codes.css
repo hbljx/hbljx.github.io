@@ -1,13 +1,10 @@
-/* Start at the left edge of the last screen's content area. */
+/* Flow from the top of the shared content area, below the search toolbar. */
 .follow-grid {
   --code-size: 56px;
   --slot-width: 76px;
-  position: absolute;
-  top: 33%;
-  inset-inline: 0;
-  transform: translateY(-50%);
-  width: min(74%, 1440px);
+  width: min(74vw, 1440px);
   margin-inline: auto;
+  padding-block: clamp(10px, 2vh, 24px);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, var(--slot-width)));
   justify-content: start;
@@ -15,9 +12,9 @@
   pointer-events: none;
 }
 .follow-heading {
-  position: absolute;
-  inset-inline-start: calc((var(--slot-width) - var(--code-size)) / 2);
-  bottom: calc(100% + clamp(12px, 2vh, 18px));
+  grid-column: 1 / -1;
+  margin-inline-start: calc((var(--slot-width) - var(--code-size)) / 2);
+  margin-bottom: clamp(12px, 2vh, 18px);
   font: 600 clamp(19px, 1.5vw, 24px) / 1.25 var(--font-family-system);
   letter-spacing: -.02em;
   color: #fff;
