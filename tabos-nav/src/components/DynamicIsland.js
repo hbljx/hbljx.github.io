@@ -9,6 +9,8 @@ import {
   currentTrack,
   desktopLyricsPosition,
   desktopLyric,
+  prevTrack,
+  nextTrack,
   togglePlayMusic,
   isAutoApiWallpaper,
   refreshAutoWallpaper,
@@ -20,6 +22,7 @@ import { upcomingEvents } from '../data/event-dates.js';
 import { getHolidayInfo } from '../data/holidays.js';
 import { formatLiteLunar } from '../data/lunar-lite.js';
 import { daily } from '../store/daily.js';
+import { nextTitle } from '../store/music-queue.js';
 import { asDate, dateKey } from '../store/schedule.js';
 import { STOCK_INDICES, buildStockRow } from '../store/stocks.js';
 
@@ -125,6 +128,12 @@ export const DynamicIsland = {
     const assistantKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⇧⌘K' : 'Ctrl Shift K';
     const hasActivity = computed(() => state.timer.running || state.music.playing);
     const hasLyric = computed(() => desktopLyricsPosition.value === 'island');
+    // Keep the current song available after pause, but hide an unplayed queue.
+    const overviewTrack = ref(null);
+    watch([currentTrack, () => state.music.playing], ([track, playing]) => {
+      if (playing) overviewTrack.value = track;
+      else if (track !== overviewTrack.value) overviewTrack.value = null;
+    }, { immediate: true });
     // A new timer can be paused before its first tick; its full duration is still valid.
     const timerStarted = ref(state.timer.running);
     watch(() => state.timer.running, running => { if (running) timerStarted.value = true; });
@@ -245,13 +254,13 @@ export const DynamicIsland = {
       ...useIslandFeed(hasLyric, timerText),
       assistantInput, assistantKey, island, hasActivity, timerText, timerStarted, currentWeather, weatherSummary,
       worldTimes,
-      currentTrack, desktopLyric, hasLyric,
+      currentTrack, overviewTrack, desktopLyric, hasLyric,
       onIslandLeftClick,
       onIslandRightClick,
       runAiQuickCommand,
       submitAiIslandCommand,
       openApp,
-      togglePlayMusic
+      prevTrack, togglePlayMusic, nextTrack, nextTitle
     };
   },
   template: `
@@ -298,9 +307,23 @@ export const DynamicIsland = {
             <button @click="state.timer.running = !state.timer.running">{{ state.timer.running ? '暂停' : '继续' }}</button>
             <button @click="state.timer.running = false; state.timer.remainSec = 0">结束</button>
           </div>
-          <div v-if="state.music.playing" class="di-lyric-row">
-            <MusicArtwork :track="currentTrack()" />
-            <span>{{ hasLyric ? desktopLyric : currentTrack()?.title }}</span>
+          <div v-if="overviewTrack" class="di-lyric-row">
+            <div class="di-track-info">
+              <MusicArtwork :track="overviewTrack" />
+              <span class="di-track-text">{{ hasLyric ? desktopLyric : overviewTrack.title }}</span>
+            </div>
+            <div class="di-music-controls" role="group" aria-label="音乐播放控制">
+              <button class="icon-btn" title="上一首" aria-label="上一首" @click="prevTrack">
+                <MacSymbol name="rewind" :size="19" />
+              </button>
+              <button class="icon-btn di-play" :title="state.music.playing ? '暂停' : '播放'"
+                :aria-label="state.music.playing ? '暂停' : '播放'" @click="togglePlayMusic()">
+                <MacSymbol :name="state.music.playing ? 'pause' : 'play'" :size="19" />
+              </button>
+              <button class="icon-btn" :title="nextTitle(state.music)" aria-label="下一首" @click="nextTrack">
+                <MacSymbol name="fastForward" :size="19" />
+              </button>
+            </div>
             <LyricsPosition class="di-lyrics-picker" expanded-label />
           </div>
           <div class="di-overview-grid">

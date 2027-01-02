@@ -175,10 +175,20 @@ try {
       const checkGlassSearch = async () => {
         assert(await frame.locator('.nav-frame:not([inert]) .nav-toolbar h1').evaluate(el =>
           getComputedStyle(el).clipPath === 'inset(50%)'), 'Keep page names out of the search toolbar');
-        const clock = await desktopClock.boundingBox();
+        const toolbar = await frame.locator('.nav-frame:not([inert]) .nav-toolbar').boundingBox();
         const field = await frame.locator('.hero-search-pill').boundingBox();
-        assert(Math.abs(clock.x + clock.width / 2 - field.x - field.width / 2) < 1,
-          'Center the glass field under the clock');
+        assert(Math.abs(toolbar.x + toolbar.width / 2 - field.x - field.width / 2) < 1,
+          'Center the glass search field in the content pane');
+        if (await frame.locator('.glass-page:not([inert])').count()) {
+          assert(await frame.locator('.hero-clock-wrap').isHidden());
+          const panel = await frame.locator('.nav-frame:not([inert])').boundingBox();
+          const island = await frame.locator('.di-shell').boundingBox();
+          assert(panel.y - island.y - island.height >= 16, 'Keep the glass panel clear of the island');
+          const icon = await frame.locator('.glass-page .directory-icon').first().boundingBox();
+          assert(Math.abs(field.y - toolbar.y - icon.height) < 1, 'Leave one site icon above search');
+        } else {
+          assert(await desktopClock.isVisible(), 'Keep the clock on the favorites homepage');
+        }
       };
       await selectedWorkspace.filter({ hasText: '首页' }).waitFor();
       await checkGlassSearch();
@@ -439,7 +449,7 @@ try {
       await page.mouse.move(640, wheelY);
       for (const [name, delta] of wheelRoute) {
         await page.mouse.wheel(0, delta);
-        const glass = frame.locator('.glass-page:not([inert])');
+        const glass = frame.locator('.nav-frame:not([inert]) .glass-page:not([inert])');
         await glass.getByRole('region', { name, exact: true }).waitFor();
         assert((await glass.boundingBox()).width < desktopWidth);
         assert(await sidebar.isVisible());
@@ -509,6 +519,7 @@ try {
       }
       assert.deepEqual(sharedLinks.sort(), shared.map(site => [site.name, new URL(site.url).href]).sort());
       await page.setViewportSize({ width, height: 600 });
+      await checkGlassSearch();
       assert(await frame.locator('.workspace-tabs').evaluate(tabs => tabs.scrollHeight <= tabs.clientHeight),
         'Keep the last category and layout settings visible on shorter screens');
       // Check the compact layout in the same embedded desktop and retain its saved bookmarks.

@@ -147,7 +147,8 @@ export function useNavigation(props) {
     for (const [index, page] of list.entries()) {
       const layout = pageLayout(page.id, !!index);
       const wide = layout === 'classic' || layout === 'wide';
-      const key = wide && !props.mobile ? layout : 'directory';
+      // Glass categories have a shorter toolbar than the favorites homepage.
+      const key = props.mobile && layout !== 'glass' ? 'directory' : layout;
       const shift = index ? side.value : 0;
       let frame = frames.at(-1);
       if (frame?.key !== key) {
