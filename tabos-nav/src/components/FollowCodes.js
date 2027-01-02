@@ -32,8 +32,8 @@ export const FollowCodes = {
     return { accounts, selected: shallowRef(null) };
   },
   template: `
-    <div class="follow-grid liquid-glass">
-      <button v-for="item in accounts" :key="item.id" class="follow-card"
+    <div class="follow-grid">
+      <button v-for="item in accounts" :key="item.id" class="follow-card liquid-glass"
         :aria-label="'放大' + item.platform + '「' + item.name + '」二维码'" aria-haspopup="dialog"
         :title="'点按放大 · ' + item.name" @click="selected = item">
         <CodeImage :account="item" />
