@@ -21,7 +21,7 @@ const CodeImage = {
   template: `
     <span class="follow-code" :class="'code-' + account.id">
       <img :src="account.src" :alt="account.platform + '二维码'"
-        loading="lazy" decoding="async" draggable="false" />
+        draggable="false" />
     </span>
   `
 };
@@ -32,15 +32,18 @@ export const FollowCodes = {
     return { accounts, selected: shallowRef(null) };
   },
   template: `
-    <div class="follow-grid">
-      <h2 class="follow-heading">账号矩阵</h2>
+    <section class="contact-panel liquid-glass follow-grid" aria-labelledby="follow-title">
+      <h2 id="follow-title" class="contact-heading">
+        <span class="contact-icon code-icon"><MacSymbol name="grid" :size="18" /></span>
+        账号矩阵
+      </h2>
       <button v-for="item in accounts" :key="item.id" class="follow-card"
         :aria-label="'放大' + item.platform + '「' + item.name + '」二维码'" aria-haspopup="dialog"
         :title="'点按放大 · ' + item.name" @click="selected = item">
         <CodeImage :account="item" />
-        <span class="tile-caption">{{ item.platform }}</span>
+        <span class="contact-caption">{{ item.platform }}</span>
       </button>
-    </div>
+    </section>
     <MacDialog v-if="selected" class="follow-preview" :title="selected.platform" @dismiss="selected = null">
       <button class="icon-btn follow-close" autofocus aria-label="关闭预览" @click="selected = null">
         <MacSymbol name="close" />

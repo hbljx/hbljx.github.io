@@ -211,9 +211,14 @@ export const TopMenuBar = {
         !e.target.closest?.('input, textarea, select, [contenteditable]');
       if ((!modified && !slash) || (document.querySelector('dialog[open]') && !searchOpen.value)) return;
       e.preventDefault();
-      if (searchOpen.value) document.getElementById('spotlight-search')?.select();
-      else if (modified && e.shiftKey) toggleAiIsland();
-      else focusSearch();
+      if (modified && e.shiftKey) {
+        searchOpen.value = false;
+        toggleAiIsland();
+      } else if (searchOpen.value) {
+        document.getElementById('spotlight-search')?.select();
+      } else {
+        focusSearch();
+      }
     }
     onMounted(() => {
       syncFullscreen();
@@ -312,7 +317,7 @@ export const TopMenuBar = {
           </svg>
         </button>
 
-        <button class="menubar-btn" @click="toggleAiIsland" :title="'快捷助手 (' + assistantKey + ')'" :aria-expanded="state.islandMode === 'assistant'">
+        <button class="menubar-btn menubar-ai-btn" :class="{ 'is-active': state.islandMode === 'assistant' }" @click="toggleAiIsland" :title="'快捷助手 (' + assistantKey + ')'" :aria-label="'快捷助手 (' + assistantKey + ')'" :aria-expanded="state.islandMode === 'assistant'">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"/>
             <path d="M20 2v4"/><path d="M22 4h-4"/><circle cx="4" cy="20" r="2"/>

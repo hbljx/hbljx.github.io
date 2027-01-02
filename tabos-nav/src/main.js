@@ -1,7 +1,7 @@
 /**
  * Mac OS desktop entry
  */
-import { createApp, computed, nextTick, onMounted, onBeforeUnmount, ref, watch } from '../vendor/vue.esm-browser.prod.js';
+import { createApp, computed, defineAsyncComponent, nextTick, onMounted, onBeforeUnmount, ref, watch } from '../vendor/vue.esm-browser.prod.js';
 import { handleSiteIconError } from './data/icons.js';
 import { startDaily } from './store/daily.js';
 import { finishLiquidBoot } from './boot.js';
@@ -12,7 +12,6 @@ import { TopMenuBar } from './components/TopMenuBar.js';
 import { fullscreen, toggleFullscreen } from './components/fullscreen.js';
 import { DynamicIsland } from './components/DynamicIsland.js';
 import { DesktopGrid } from './components/DesktopGrid.js';
-import { FollowCodes } from './components/FollowCodes.js';
 import { BottomDock } from './components/BottomDock.js';
 import { WindowManager } from './components/WindowManager.js';
 import { SystemOverlays } from './components/Overlays.js';
@@ -23,7 +22,7 @@ const App = {
     TopMenuBar,
     DynamicIsland,
     DesktopGrid,
-    FollowCodes,
+    ContactScreen: defineAsyncComponent(() => import('./components/ContactScreen.js')),
     BottomDock,
     WindowManager,
     MiniPlayer,
@@ -136,6 +135,12 @@ const App = {
       clearTimeout(dotsTimer);
       homeScreen.value = 0;
       showDots.value = false;
+    }
+    async function returnToDesktop() {
+      resetHomeScreens();
+      state.homePane = grid.value.homePanes[0]?.id || 'widgets';
+      await nextTick();
+      currentHomePage()?.scrollTo(0, 0);
     }
     watch(fullHome, resetHomeScreens);
     watch(() => state.homePane, () => {
@@ -428,7 +433,7 @@ const App = {
     return {
       state, wallpaperLayerEl, activeWallpaper, wallpaperStyle, handleSiteIconError, onGlobalClick, onRootContextMenu,
       grid, mobile, covered, startSwipe, moveSwipe, endSwipe, startTouchScroll, endTouchScroll, onWorkspaceClick, onWorkspaceWheel,
-      fullHome, wallpaperScreens, homeScreen, homeDots, showDots, resetHomeScreens,
+      fullHome, wallpaperScreens, homeScreen, homeDots, showDots, resetHomeScreens, returnToDesktop,
       wallpaperViewer, openWallpaperViewer
     };
   },
@@ -477,8 +482,9 @@ const App = {
             <div v-for="n in wallpaperScreens" :key="n" class="home-wallpaper-screen" tabindex="-1"
               :class="{ 'follow-screen': n === wallpaperScreens }"
               :style="{ top: n * 100 + '%' }" :inert="homeScreen !== n"
-              :aria-label="n === wallpaperScreens ? '账号矩阵' : '壁纸 ' + n + ' / ' + (wallpaperScreens - 1)" role="region">
-              <FollowCodes v-if="n === wallpaperScreens && homeScreen >= n - 1" />
+              :aria-label="n === wallpaperScreens ? '名片、留言与网站风格' : '壁纸 ' + n + ' / ' + (wallpaperScreens - 1)" role="region">
+              <ContactScreen v-if="n === wallpaperScreens && homeScreen >= n - 1"
+                :active="homeScreen === n" @home="returnToDesktop" />
             </div>
           </div>
         </DesktopGrid>

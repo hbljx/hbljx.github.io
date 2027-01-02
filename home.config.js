@@ -4,6 +4,8 @@ export default {
   start: {weather:'auto', time:'auto'},
   portal: {directory: [new URL('./navigation/portal-worlds.json', import.meta.url).href]},
   mailbox: {endpoint:'', email:'', turnstileSitekey:''},
+  // Public message wall URL (see backend/wall). Empty keeps all messages in this browser.
+  wallEndpoint: '',
   // Optional public OAuth client ID for one-click Gmail sign-in. Never put secrets here.
   gmailClientId: '',
   // Public wallpaper settings. Direct image APIs in feeds are loaded client-side with bundled gallery fallback.

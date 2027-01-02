@@ -1,0 +1,15 @@
+{
+  "name": "li-message-wall",
+  "main": "worker.js",
+  "compatibility_date": "2026-05-15",
+  "workers_dev": true,
+  "vars": { "SITE": "https://hbljx.github.io" },
+  "durable_objects": {
+    "bindings": [{ "name": "WALL", "class_name": "MessageWall" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MessageWall"] }],
+  "ratelimits": [
+    { "name": "WALL_LIMIT", "namespace_id": "28716", "simple": { "limit": 5, "period": 60 } }
+  ],
+  "observability": { "enabled": false }
+}

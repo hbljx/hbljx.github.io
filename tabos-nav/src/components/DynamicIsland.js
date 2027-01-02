@@ -11,12 +11,8 @@ import {
   desktopLyric,
   prevTrack,
   nextTrack,
-  togglePlayMusic,
-  isAutoApiWallpaper,
-  refreshAutoWallpaper,
-  notify
+  togglePlayMusic
 } from '../store/state.js';
-import { PRESET_WALLPAPERS } from '../data/defaults.js';
 import { buildCountdownMetrics } from '../data/countdown.js';
 import { upcomingEvents } from '../data/event-dates.js';
 import { getHolidayInfo } from '../data/holidays.js';
@@ -30,6 +26,7 @@ import { MacSymbol } from './MacSymbol.js';
 import { MusicArtwork } from './MusicArtwork.js';
 import { LyricsPosition } from './MusicMode.js';
 import { LyricLine } from './LyricLine.js';
+import { AppleIntelligencePanel } from './AppleIntelligencePanel.js';
 
 const secondsPerItem = 5;
 function formatTimer(seconds) {
@@ -121,10 +118,10 @@ function useIslandFeed(hasLyric, timerText) {
 }
 
 export const DynamicIsland = {
-  components: { MacSymbol, MusicArtwork, LyricsPosition, LyricLine },
+  components: { MacSymbol, MusicArtwork, LyricsPosition, LyricLine, AppleIntelligencePanel },
   setup() {
-    const assistantInput = ref(null);
     const island = ref(null);
+    const aiEnergized = ref(false);
     const assistantKey = /Mac|iPhone|iPad/.test(navigator.platform) ? '⇧⌘K' : 'Ctrl Shift K';
     const hasActivity = computed(() => state.timer.running || state.music.playing);
     const hasLyric = computed(() => desktopLyricsPosition.value === 'island');
@@ -141,7 +138,7 @@ export const DynamicIsland = {
     let invoker;
     watch(() => state.islandMode, (mode, oldMode) => {
       if (oldMode === 'collapsed') invoker = document.activeElement;
-      if (mode === 'assistant') assistantInput.value?.focus({ preventScroll: true });
+      if (mode !== 'assistant') aiEnergized.value = false;
       if (mode === 'overview') island.value?.querySelector('.di-overview .icon-btn')?.focus({ preventScroll: true });
       if (mode === 'collapsed' && document.activeElement === document.body && invoker?.isConnected) {
         invoker.focus({ preventScroll: true });
@@ -166,109 +163,34 @@ export const DynamicIsland = {
     }
 
     function onIslandRightClick(e) {
-      if (e.target.closest('input, textarea')) return;
+      if (state.islandMode === 'assistant' || e.target.closest('input, textarea')) return;
       closeMenus();
       e.preventDefault();
       state.islandMode = state.islandMode === 'overview' ? 'collapsed' : 'overview';
     }
 
-    function runAiQuickCommand(cmdText) {
-      state.islandAssistantInput = cmdText;
-      submitAiIslandCommand();
-    }
-
-    function submitAiIslandCommand() {
-      const q = (state.islandAssistantInput || '').trim();
-      if (!q) return;
-
-      if (q.includes('壁纸') && /怎么|如何|怎样|哪里|帮助/.test(q)) {
-        state.islandAssistantReply = '打开“壁纸”，点选图片即可更换。也可以选择“上传本地壁纸”。';
-      } else if (q.includes('暂停') || q.includes('停止播放')) {
-        togglePlayMusic(false);
-        state.islandAssistantReply = '已暂停音乐播放。';
-      } else if (q.includes('播放') || q.includes('放歌') || q.includes('音乐')) {
-        const tr = currentTrack();
-        if (tr) {
-          togglePlayMusic(true);
-          state.islandAssistantReply = `正在播放《${tr.title}》${tr.artist ? ' · ' + tr.artist : ''}`;
-        } else {
-          state.islandAssistantReply = '歌单中暂无可播放的歌曲。';
-        }
-      } else if (q.includes('本周') || q.includes('本月') || q.includes('今年') || q.includes('时间倒计时')) {
-        openApp('countdown');
-        state.islandAssistantReply = '已为你打开本周、本月与今年倒计时。';
-      } else if (q.includes('计时') || q.includes('倒计时')) {
-        const m = q.match(/(\d+)/);
-        const mins = m ? Number(m[1]) : 5;
-        if (mins < 1 || mins > 240) {
-          state.islandAssistantReply = '计时器支持 1 到 240 分钟。';
-          return;
-        }
-        state.timer.totalSec = mins * 60;
-        state.timer.remainSec = mins * 60;
-        state.timer.running = true;
-        state.islandAssistantReply = '已开始 ' + mins + ' 分钟倒计时。';
-        state.islandMode = 'collapsed';
-      } else if (q.includes('换壁纸') || q.includes('换一张') || q.includes('壁纸')) {
-        if ((q.includes('换一张') || q.includes('刷新')) && isAutoApiWallpaper()) {
-          refreshAutoWallpaper(null, { silent: false });
-          state.islandAssistantReply = `正在为你刷新「${isAutoApiWallpaper().title}」…`;
-        } else {
-          const curIdx = PRESET_WALLPAPERS.findIndex((w) => w.id === state.settings.wallpaperId);
-          const nextWp = PRESET_WALLPAPERS[(curIdx + 1) % PRESET_WALLPAPERS.length];
-          state.settings.customWallpaperUrl = '';
-          state.settings.wallpaperId = nextWp.id;
-          state.islandAssistantReply = `已为你切换壁纸至「${nextWp.title}」，也可在壁纸应用中挑选更多。`;
-        }
-      } else if (q.includes('浅色') || q.includes('亮色')) {
-        state.settings.theme = 'light';
-        state.islandAssistantReply = '已切换为浅色液态玻璃外观。';
-      } else if (q.includes('深色') || q.includes('暗色')) {
-        state.settings.theme = 'dark';
-        state.islandAssistantReply = '已切换为深色液态玻璃外观。';
-      } else if (q.includes('日历')) {
-        openApp('calendar');
-        state.islandAssistantReply = '已为你打开日历与待办中心。';
-      } else if (q.includes('设置')) {
-        openApp('settings');
-        state.islandAssistantReply = '已打开系统设置。';
-      } else if (q.includes('备忘录') || q.includes('笔记')) {
-        openApp('notes');
-        state.islandAssistantReply = '已打开备忘录。';
-      } else if (q.includes('股市') || q.includes('股票') || q.includes('纳斯达克') || q.includes('标普') || q.includes('上证')) {
-        openApp('stocks');
-        state.islandAssistantReply = '已为你打开股市面板与指数行情。';
-      } else if (q.includes('计算器')) {
-        openApp('calculator');
-        state.islandAssistantReply = '已打开计算器。';
-      } else {
-        openApp('ai');
-        state.islandAssistantReply = '已打开 AI 助手。请在助手中输入问题。';
-        notify('AI 助手', state.islandAssistantReply);
-      }
-      state.islandAssistantInput = '';
-    }
-
     return {
       state,
       ...useIslandFeed(hasLyric, timerText),
-      assistantInput, assistantKey, island, hasActivity, timerText, timerStarted, currentWeather, weatherSummary,
+      aiEnergized, assistantKey, island, hasActivity, timerText, timerStarted, currentWeather, weatherSummary,
       worldTimes,
       currentTrack, overviewTrack, desktopLyric, hasLyric,
       onIslandLeftClick,
       onIslandRightClick,
-      runAiQuickCommand,
-      submitAiIslandCommand,
       openApp,
       prevTrack, togglePlayMusic, nextTrack, nextTitle
     };
   },
   template: `
-    <div ref="island" class="di-wrapper" :class="{ 'is-ios-island': state.isMobile, 'is-active-pill': hasActivity, 'has-lyric': hasLyric }"
+    <div v-if="state.islandMode === 'assistant'" class="ai-screen-aura" :class="{ 'is-energized': aiEnergized }" aria-hidden="true"></div>
+    <div ref="island" class="di-wrapper" :class="{ 'is-ios-island': state.isMobile, 'is-active-pill': hasActivity, 'has-lyric': hasLyric, 'is-assistant-open': state.islandMode === 'assistant' }"
       @click.stop @keydown.esc.stop="!$event.isComposing && (state.islandMode = 'collapsed')">
       <div
         class="di-shell"
-        :class="{ 'is-expanded-box': state.islandMode === 'overview' || state.islandMode === 'assistant' }"
+        :class="{
+          'is-expanded-box': state.islandMode === 'overview' || state.islandMode === 'assistant',
+          'is-ai-assistant': state.islandMode === 'assistant'
+        }"
         @contextmenu="onIslandRightClick"
       >
         <template v-if="state.islandMode === 'collapsed'">
@@ -335,9 +257,9 @@ export const DynamicIsland = {
               <div class="di-ov-title"><span><MacSymbol name="calendar" />日历</span><span>待办 {{ pending }}</span></div>
               <div class="di-ov-sub">{{ state.now.toLocaleDateString('zh-CN', { month: 'long', day: 'numeric', weekday: 'long' }) }}</div>
             </button>
-            <button class="di-ov-card" @click="state.islandMode='assistant'">
+            <button class="di-ov-card di-ov-ai" @click="state.islandMode='assistant'">
               <div class="di-ov-title"><span><MacSymbol name="sparkles" />快捷助手</span><span>{{ state.isMobile ? 'AI 指令' : assistantKey }}</span></div>
-              <div class="di-ov-sub">打开应用、播放音乐、计时</div>
+              <div class="di-ov-sub">Apple Intelligence · 指令与问答</div>
             </button>
             <button class="di-ov-card" @click="openApp('weather'); state.islandMode='collapsed'">
               <div class="di-ov-title"><span><MacSymbol name="cloud" />{{ currentWeather.city }}</span><span>{{ weatherSummary }}</span></div>
@@ -357,35 +279,12 @@ export const DynamicIsland = {
           </div>
         </div>
 
-        <!-- Mode 3: AI Assistant Command Island (620px) -->
-        <div v-else-if="state.islandMode === 'assistant'" class="di-assistant">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <div style="display:flex;align-items:center;gap:8px;">
-              <span style="font-weight:700;font-size:13.5px;color:#c4b5fd;">快捷助手</span>
-              <span v-if="!state.isMobile" style="font-size:11px;padding:1px 6px;border-radius:5px;background:rgba(255,255,255,0.12);color:rgba(255,255,255,0.7);">{{ assistantKey }}</span>
-            </div>
-            <button class="icon-btn" title="关闭" @click="state.islandMode='collapsed'"><MacSymbol name="close" /></button>
-          </div>
-          <div style="font-size:12px;color:rgba(255,255,255,0.68);margin-bottom:10px;">
-            {{ state.islandAssistantReply || '试试打开日历、启动计时器或切换外观。' }}
-          </div>
-          <form @submit.prevent="submitAiIslandCommand" style="display:flex;gap:8px;margin-bottom:10px;">
-            <input
-              ref="assistantInput" v-model="state.islandAssistantInput"
-              placeholder="播放音乐 / 开一个 5 分钟计时器 / 换壁纸…"
-              class="apple-input" aria-label="快捷指令"
-            />
-            <button type="submit" class="apple-btn" :disabled="!state.islandAssistantInput.trim()">执行</button>
-          </form>
-          <div style="display:flex;flex-wrap:wrap;gap:6px;">
-            <button
-              v-for="chip in ['打开日历', '计时 5 分钟', '怎么换壁纸', state.appearance?.dark ? '切换浅色模式' : '切换深色模式']"
-              :key="chip"
-              @click="runAiQuickCommand(chip)"
-              class="di-chip"
-            >{{ chip }}</button>
-          </div>
-        </div>
+        <!-- Mode 3: Apple Intelligence Flowing-Light Quick Assistant -->
+        <AppleIntelligencePanel
+          v-else-if="state.islandMode === 'assistant'"
+          @close="state.islandMode = 'collapsed'"
+          @activity="aiEnergized = $event"
+        />
       </div>
 
     </div>
