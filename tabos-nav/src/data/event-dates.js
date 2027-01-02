@@ -5,13 +5,15 @@ export const defaultEvents = [
   { title: '线下高级面审', date: '2027-11-30' }
 ];
 
-// Saved events store the index in this list, not the wallpaper file number.
+export const defaultEventCover = { name: '挑灯夜读', url: '../assets/ui/widgets/events-study.webp' };
+
+// Append new choices so indices in saved events and backups stay valid.
 export const eventCovers = ['雪山', '湖畔', '星空', '山谷', '秋日', '晨曦'].map((name, i) => ({
   name, url: '../assets/wallpapers/scenery-' + [1, 5, 2, 4, 3, 6][i] + '.webp'
-}));
+})).concat(defaultEventCover);
 
-export function eventCoverIndex(index, cover) {
-  return Number.isInteger(cover) && eventCovers[cover] ? cover : index % eventCovers.length;
+export function eventCoverIndex(cover) {
+  return Number.isInteger(cover) && eventCovers[cover] ? cover : eventCovers.indexOf(defaultEventCover);
 }
 
 const DAY = 86400000;

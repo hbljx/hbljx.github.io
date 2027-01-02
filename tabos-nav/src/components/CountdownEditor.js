@@ -2,7 +2,7 @@ import { computed, nextTick, onMounted, ref, watch } from '../../vendor/vue.esm-
 import { state, closeWindow, notify } from '../store/state.js';
 import { kvSet } from '../store/db.js';
 import { calendarDay, formatDuration } from '../data/countdown.js';
-import { dayISO, defaultEvents, eventCoverIndex, eventCovers, eventStatus } from '../data/event-dates.js';
+import { dayISO, defaultEvents, eventCoverIndex, eventCovers, eventStatus, defaultEventCover } from '../data/event-dates.js';
 import { confirmAction } from './Dialogs.js';
 import { MacSymbol } from './MacSymbol.js';
 
@@ -10,8 +10,8 @@ const repeats = { none: '不重复', weekly: '每周', monthly: '每月', yearly
 const dayFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'full', timeZone: 'UTC' });
 
 function makeDraft(events) {
-  return events.map((event, index) => ({
-    repeat: 'none', time: null, note: '', ...event, cover: eventCoverIndex(index, event.cover)
+  return events.map(event => ({
+    repeat: 'none', time: null, note: '', ...event, cover: eventCoverIndex(event.cover)
   }));
 }
 
@@ -72,7 +72,7 @@ export default {
     async function add() {
       draft.value.push({
         title: '', date: dayISO(calendarDay(state.now) + 1), time: null,
-        repeat: 'none', note: '', cover: eventCoverIndex(draft.value.length)
+        repeat: 'none', note: '', cover: eventCoverIndex()
       });
       await select(draft.value.length - 1);
       nameField.value?.focus();
@@ -123,7 +123,7 @@ export default {
 
     return {
       draft, active, index, statuses, current, remaining, saving, invalid, list, details, nameField,
-      covers: eventCovers, repeats, dayFormat, select, move, add, remove, restore, save,
+      covers: eventCovers, defaultEventCover, repeats, dayFormat, select, move, add, remove, restore, save,
       cancel() { if (!saving.value) closeSelf(); }
     };
   },
@@ -163,7 +163,7 @@ export default {
 
       <div v-if="active" ref="details" class="event-details">
         <section class="event-preview" aria-label="倒计时预览">
-          <img :src="covers[active.cover].url" alt="" draggable="false" />
+          <img :src="covers[active.cover].url" :class="{ 'event-study': covers[active.cover] === defaultEventCover }" alt="" draggable="false" />
           <div class="event-preview-head">
             <h3>{{ active.title.trim() || '新倒计时' }}</h3>
             <span class="event-badge">{{ active.repeat === 'none' ? '目标日' : repeats[active.repeat] + '重复' }}</span>

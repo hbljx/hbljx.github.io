@@ -276,7 +276,7 @@ export const CountdownWidget = {
   },
   template: `
     <div class="widget-card widget-countdown" role="group" aria-label="时间倒计时" @click="openApp('countdown')">
-      <img class="widget-landscape" src="../assets/wallpapers/scenery-1.webp" alt="" draggable="false" />
+      <img class="widget-landscape" src="../assets/ui/widgets/countdown-forest.webp" alt="" draggable="false" loading="lazy" />
       <div class="wcd-content">
         <svg class="wcd-rings" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="11" aria-hidden="true">
           <g v-for="(item, index) in metrics.items" :key="item.id" :data-countdown="item.id" transform="rotate(-90 50 50)">

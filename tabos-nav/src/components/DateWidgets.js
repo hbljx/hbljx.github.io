@@ -2,7 +2,7 @@ import { computed, ref } from '../../vendor/vue.esm-browser.prod.js';
 import { state, openApp } from '../store/state.js';
 import { getAvailableHolidayYears, getYearHolidays } from '../data/holidays.js';
 import { calendarDay, isoDay, buildCountdownMetrics } from '../data/countdown.js';
-import { defaultEvents, eventCoverIndex, eventCovers, eventStatus, upcomingEvents } from '../data/event-dates.js';
+import { defaultEvents, eventCoverIndex, eventCovers, eventStatus, defaultEventCover, upcomingEvents } from '../data/event-dates.js';
 
 const today = computed(() => calendarDay(state.now));
 
@@ -67,7 +67,7 @@ export const HolidayWidget = {
   },
   template: `
     <div class="widget-card widget-holidays" @click="openApp('calendar')" title="查看放假和调休安排">
-      <img class="widget-landscape" src="../assets/wallpapers/scenery-5.webp" alt="" draggable="false" />
+      <img class="widget-landscape" src="../assets/ui/widgets/holidays-orbit.webp" alt="" draggable="false" loading="lazy" />
       <div class="date-widget-list">
         <div v-for="h in upcoming" :key="h.id" class="date-widget-row" :title="h.summary">
           <div class="date-widget-info">
@@ -85,19 +85,21 @@ export const HolidayWidget = {
 
 export const CountdownWidget = {
   setup() {
-    const rows = computed(() => (state.countdownEvents ?? defaultEvents).slice(0, 3).map((event, i) => ({
-      ...event, ...eventStatus(event, state.now), coverUrl: eventCovers[eventCoverIndex(i, event.cover)].url
+    const rows = computed(() => (state.countdownEvents ?? defaultEvents).slice(0, 3).map(event => ({
+      ...event, ...eventStatus(event, state.now), cover: eventCovers[eventCoverIndex(event.cover)]
     })));
-    return { rows, openApp };
+    // Share the study scene across rows unless an event has a custom cover.
+    const sharedCover = computed(() => rows.value.every(row => row.cover === defaultEventCover));
+    return { rows, sharedCover, defaultEventCover, openApp };
   },
   template: `
     <div class="widget-card widget-events" @click="openApp('events')" title="编辑倒计时">
-      <img v-if="!rows.length" class="event-sky" src="../assets/scenes/hero-05-orbit.webp" alt="" draggable="false" />
+      <img v-if="sharedCover" class="event-sky event-study" :src="defaultEventCover.url" alt="" draggable="false" loading="lazy" />
       <div class="date-widget-list">
         <div v-for="(row, i) in rows" :key="i" class="date-widget-row"
           @click.stop="openApp('events', { eventIndex: i })"
           :title="[row.title, row.date, row.time, row.note].filter(Boolean).join(' · ')">
-          <img class="event-sky" :src="row.coverUrl" alt="" draggable="false" />
+          <img v-if="!sharedCover" class="event-sky" :src="row.cover.url" alt="" draggable="false" loading="lazy" />
           <div class="date-widget-info">
             <strong>{{ row.title }}</strong>
             <time :datetime="row.date">{{ row.date.replaceAll('-', '/') }}</time>

@@ -172,7 +172,7 @@ const allowedEventRepeats = new Set(['none', 'weekly', 'monthly', 'yearly']);
 function filterCountdownEvents(input) {
   if (input === null) return null;
   if (!Array.isArray(input) || input.length > 500) invalid();
-  return input.map((raw, index) => {
+  return input.map(raw => {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) invalid();
     const title = typeof raw.title === 'string' ? raw.title.trim() : '';
     if (!title || title.length > 64) invalid();
@@ -183,7 +183,7 @@ function filterCountdownEvents(input) {
     if (!allowedEventRepeats.has(repeat)) invalid();
     const note = raw.note == null ? '' : typeof raw.note === 'string' ? raw.note.trim() : null;
     if (note === null || note.length > 200) invalid();
-    const cover = raw.cover === undefined ? eventCoverIndex(index) : raw.cover;
+    const cover = raw.cover === undefined ? eventCoverIndex() : raw.cover;
     if (!Number.isInteger(cover) || cover < 0 || cover >= eventCovers.length) invalid();
     return { title, date: raw.date, time, repeat, note, cover };
   });

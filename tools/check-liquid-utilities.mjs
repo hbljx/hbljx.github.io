@@ -351,10 +351,19 @@ try {
     await click('.di-collapsed');
     await button('.di-activity-row', '结束').click();
     await click('.di-overview [title="收起"]');
-    const widgetCovers = () => page.locator('.widget-events .date-widget-row img').evaluateAll(images =>
-      Promise.all(images.map(async img => { await img.decode(); return img.currentSrc; })));
-    const initialCovers = await widgetCovers();
-    assert.equal(initialCovers.length, 2);
+    const widgetCovers = async () => {
+      await page.locator('.widget-events').scrollIntoViewIfNeeded();
+      return page.locator('.widget-events img').evaluateAll(images =>
+        Promise.all(images.map(async img => { await img.decode(); return img.currentSrc; })));
+    };
+    const studyCover = site + '/assets/ui/widgets/events-study.webp';
+    assert.deepEqual(await widgetCovers(), [studyCover]);
+    for (const [widget, file] of [['countdown', 'countdown-forest'], ['holidays', 'holidays-orbit']]) {
+      const image = page.locator('.widget-' + widget + ' .widget-landscape');
+      await image.scrollIntoViewIfNeeded();
+      assert.equal(await image.evaluate(async img => { await img.decode(); return img.currentSrc; }),
+        site + '/assets/ui/widgets/' + file + '.webp');
+    }
     await click('.widget-events .date-widget-row:last-child');
     const eventEditor = page.locator('.event-editor');
     const eventAction = name => button('.event-editor', name).click();
@@ -368,10 +377,11 @@ try {
       assert.equal(await page.locator('.app-window[data-app="events"] .win-traffic-lights .tl-btn').count(), 3);
     }
     await shot('events');
-    assert.equal(await previewCover(), initialCovers[1]);
+    assert.equal(await previewCover(), studyCover);
+    assert.equal(await button('.event-editor', '挑灯夜读').getAttribute('aria-pressed'), 'true');
     await eventAction('晨曦');
     const newCover = await previewCover();
-    assert.notEqual(newCover, initialCovers[1]);
+    assert.notEqual(newCover, studyCover);
     await button('.event-editor', '添加倒计时').click();
     assert(await button('.event-editor', '保存').isDisabled());
     await eventEditor.getByLabel('事件名称 3').fill('测试');
@@ -379,7 +389,7 @@ try {
     await eventAction('每月');
     await eventEditor.getByLabel('备注').fill('会议室');
     await eventAction('湖畔');
-    const savedCovers = [initialCovers[0], newCover, await previewCover()];
+    const savedCovers = [studyCover, newCover, await previewCover()];
     await eventAction('保存');
     await page.locator('.widget-events .date-widget-today').filter({ hasText: '今天' }).waitFor();
     assert.deepEqual(await widgetCovers(), savedCovers);

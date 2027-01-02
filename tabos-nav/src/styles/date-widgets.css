@@ -13,21 +13,23 @@
   position:absolute; inset:0; width:100%; height:100%;
   object-fit:cover; pointer-events:none;
 }
-.widget-holidays .date-widget-list, .widget-countdown .wcd-content {
+.widget-holidays .date-widget-list, .widget-countdown .wcd-content, .event-study + .date-widget-list {
   position:relative;
-  background:linear-gradient(145deg,#04162b80,#04172e59 36%,#00122fb3);
-  text-shadow:0 1px 3px #0007;
+  text-shadow:0 1px 3px #000a;
   box-shadow:inset 0 1px 1px #ffffff52,inset 0 0 0 1px #ffffff24;
   border-radius:inherit;
 }
+.widget-holidays .date-widget-list {
+  background:linear-gradient(90deg,#0708219c,transparent 43%,transparent 58%,#07082194);
+}
 .widget-countdown .wcd-content {
-  background:linear-gradient(110deg,#0b102d38,#1011228a 52%,#0b1328da);
+  background:linear-gradient(90deg,#031c1d4d,transparent 48%,#001918a6 62%,#011514ce);
 }
 .widget-holidays .date-widget-info time, .widget-holidays .date-widget-value {
   color:#ffffffe6;
 }
 html[data-high-contrast="true"] .widget-landscape { opacity:.35; }
-.widget-events { background: #041325; }
+.widget-events { background: #25151a; }
 .event-sky {
   position: absolute;
   inset: 0;
@@ -94,6 +96,20 @@ html[data-high-contrast="true"] .widget-landscape { opacity:.35; }
   isolation: isolate;
   padding-inline: 7cqw;
 }
+.event-study { opacity: 1; }
+.event-study + .date-widget-list {
+  background: linear-gradient(#1b060ebf, #24090f52 24%, transparent 40%, transparent 57%, #1b060ead 82%);
+  text-shadow: 0 1px 4px #170408;
+}
+.event-study + .date-widget-list .date-widget-row:first-child:nth-last-child(2) { padding-bottom: 12cqh; }
+.event-study + .date-widget-list .date-widget-row:nth-child(2):last-child { padding-top: 12cqh; }
+.event-study + .date-widget-list:has(.date-widget-row:nth-child(3)) {
+  background: linear-gradient(90deg, #1b060e75, #1b060e38 55%, #1b060e99);
+}
+.event-study + .date-widget-list :is(.date-widget-row, .date-widget-empty):only-child {
+  align-self: end;
+  padding-block: 0 10cqh;
+}
 .date-widget-row .event-sky { z-index: -1; }
 .widget-events .date-widget-info strong {
   display: -webkit-box;
@@ -104,7 +120,7 @@ html[data-high-contrast="true"] .widget-landscape { opacity:.35; }
   font-size: clamp(11px, 7.8cqw, 16px);
   font-weight: 600;
 }
-.widget-events .date-widget-info time { font-size: clamp(10px, 6.5cqw, 14px); }
+.widget-events .date-widget-info time { color: #ffffffe0; font-size: clamp(10px, 6.5cqw, 14px); }
 .widget-events .date-widget-value { color: white; }
 .widget-events .date-widget-value small { display: block; text-align: end; font-size: 11px; }
 .widget-events .date-widget-today { max-width: 45%; text-align: right; }
@@ -346,6 +362,16 @@ html[data-theme="light"] .event-editor {
   object-fit: cover;
   z-index: -1;
 }
+/* Keep the desk and the reader together in the wide editor preview. */
+.event-preview:has(.event-study) { background: #311710; }
+.event-study + .event-preview-head { justify-content: flex-start; }
+.event-preview img.event-study {
+  inset: -23% 0 auto auto;
+  width: auto;
+  height: 154%;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 18%);
+  mask-image: linear-gradient(to right, transparent, #000 18%);
+}
 .event-preview::before {
   content: '';
   background:
@@ -426,7 +452,8 @@ html[data-theme="light"] .event-editor {
 .event-section-head small { font-size: 12px; font-weight: 500; }
 .event-covers {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 10px;
   margin: 0 2px 4px;
 }
