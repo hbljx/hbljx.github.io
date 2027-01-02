@@ -139,26 +139,25 @@ try {
     const mode = catalog.getByRole('combobox', { name: '查询方式' });
     const fits = async stage => assert(await catalog.evaluate(el => el.scrollWidth <= el.clientWidth + 1),
       stage + ' must fit at ' + width);
-    async function open(provider) {
+    async function open() {
       await page.goto(site + '/tabos-nav/index.html');
       await page.locator('[data-pane="widgets"] .classic-grid').waitFor();
       await page.getByRole('button', { name: '打开音乐播放器' }).click();
       await app.getByRole('button', { name: '在线找歌' }).click();
-      assert.equal(await button(provider).getAttribute('aria-pressed'), 'true');
+      assert.equal(await button('QQ 音乐').getAttribute('aria-pressed'), 'true');
     }
     async function search(value) {
       await field.fill(value);
       await field.press('Enter');
     }
-    await open('Audius');
-    await button('网易云音乐').click();
+    await open();
     await password.waitFor();
     await fits('Key form');
     await password.fill(key);
     await button('保存密钥').click();
     await catalog.locator('details:not([open])').waitFor();
     assert.equal(await password.inputValue(), '');
-    await open('网易云音乐');
+    await open();
     await search(key);
     await catalog.getByRole('status').filter({ hasText: '密钥设置' }).waitFor();
     assert.equal(requests.length, 0);
@@ -246,7 +245,7 @@ try {
     await fits('Clear key controls');
     await button('清除').click();
     await password.waitFor();
-    await open('Audius');
+    await open();
     await app.locator('.music-player .music-cover img[src="https://y.gtimg.cn/cover.jpg"]').waitFor();
     assert(requests.every(url => url.searchParams.get('apikey') === key));
     assert.deepEqual(errors, []);

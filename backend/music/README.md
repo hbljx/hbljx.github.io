@@ -34,7 +34,7 @@ npm run check:dist
 
 ## 免费在线曲库
 
-网站默认通过 [Audius 公开 API](https://docs.audius.co/api/) 搜索和播放，直接发布 GitHub Pages 就能使用，无需密钥或额外部署 Worker。
+液璃桌面的「在线找歌」默认选中 QQ 音乐。切换到 Audius 后，可通过 [Audius 公开 API](https://docs.audius.co/api/) 搜索和播放，无需密钥或额外部署 Worker。
 
 - 在液璃桌面打开「音乐 → 在线找歌 → Audius」，输入歌名、音乐人或风格，也可以点击「钢琴」「Jazz」等建议词。点选搜索结果即可播放，再点一次可暂停或继续。已选歌曲会加入「全部歌曲」。
 - 在像素导航中点开音乐图标，展开歌单，点击「找歌」。点选歌曲即可加入当前歌单并播放。

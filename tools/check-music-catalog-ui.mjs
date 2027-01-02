@@ -82,6 +82,9 @@ try {
     const catalog = app.locator('.music-catalog');
     const field = catalog.getByRole('searchbox');
     const mode = catalog.getByRole('combobox', { name: '查询方式' });
+    const platforms = catalog.getByRole('group', { name: '音乐平台' });
+    assert.deepEqual(await platforms.getByRole('button', { pressed: true }).allInnerTexts(), ['QQ 音乐']);
+    await platforms.getByRole('button', { name: 'Audius' }).click();
     assert.equal(await mode.count(), 0);
     assert.deepEqual(searches, []);
     await catalog.getByRole('button', { name: '钢琴' }).click();

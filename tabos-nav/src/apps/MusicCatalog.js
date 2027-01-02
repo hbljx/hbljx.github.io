@@ -41,7 +41,7 @@ export const MusicCatalog = {
     const configured = ref(hasMusicKey());
     const keyForm = ref(null);
     const keyInput = ref(null);
-    const source = ref(configured.value ? 'netease' : 'audius');
+    const source = ref('qq');
     const provider = computed(() => providers[source.value]);
     const streaming = computed(() => !!provider.value.stream);
     const direct = computed(() => !streaming.value && configured.value);

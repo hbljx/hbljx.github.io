@@ -57,6 +57,7 @@ async function checkDesktop(page, width, requests) {
   };
   assert.equal(await lyrics.isVisible(), false);
   await open.click();
+  await catalog.getByRole('button', { name: 'Audius' }).click();
   assert.equal(await catalog.getByRole('button', { name: 'Audius' }).getAttribute('aria-pressed'), 'true');
   const input = catalog.getByRole('searchbox');
   await input.fill('钢琴');
