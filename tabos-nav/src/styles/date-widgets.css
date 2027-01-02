@@ -23,7 +23,7 @@
   background:linear-gradient(90deg,#0708219c,transparent 43%,transparent 58%,#07082194);
 }
 .widget-countdown .wcd-content {
-  background:linear-gradient(90deg,#031c1d4d,transparent 48%,#001918a6 62%,#011514ce);
+  background:linear-gradient(100deg,rgba(8,18,22,.36) 0%,rgba(8,18,22,.14) 43%,rgba(8,18,22,.6) 63%,rgba(8,18,22,.78) 100%);
 }
 .widget-holidays .date-widget-info time, .widget-holidays .date-widget-value {
   color:#ffffffe6;

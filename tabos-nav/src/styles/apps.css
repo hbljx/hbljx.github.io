@@ -366,37 +366,40 @@ html[data-glass-disabled="true"] .widget-calendar {
 }
 
 /* Shared by the widget, app and inline SVG icon.
-   Cool deep slate (#2a363b) forms the calm complementary base, while
-   warm analogous tones (#fecea8 -> #ff847c -> #e84a5f) step down in value. */
+   Apple HIG system palette: deep slate-pine base (#131c21) with
+   systemGreen (#30d158), systemCyan (#5ac8fa) and systemBlue (#2997ff). */
 .widget-countdown, .countdown-app, .countdown-icon {
-  --cd-bg: #2a363b;
-  --cd-week: #fecea8;
-  --cd-month: #ff847c;
-  --cd-year: #e84a5f;
+  --cd-bg: #131c21;
+  --cd-week: #30d158;
+  --cd-month: #5ac8fa;
+  --cd-year: #2997ff;
 }
 .widget-countdown {
-  color: rgba(255, 255, 255, 0.95);
+  color: rgba(255, 255, 255, 0.96);
   background: var(--cd-bg);
 }
 :is(.widget-countdown, .countdown-app) [data-countdown="week"] {
   --cd-accent: var(--cd-week);
-  --cd-on-accent: #2a363b;
+  --cd-on-accent: #08130c;
 }
 :is(.widget-countdown, .countdown-app) [data-countdown="month"] {
   --cd-accent: var(--cd-month);
-  --cd-on-accent: #2a363b;
+  --cd-on-accent: #08141c;
 }
 :is(.widget-countdown, .countdown-app) [data-countdown="year"] {
   --cd-accent: var(--cd-year);
   --cd-on-accent: #ffffff;
 }
-.widget-countdown [data-countdown] { color: var(--cd-accent); }
 .widget-countdown .wcd-rings {
-  filter: drop-shadow(0 2px 6px rgba(14, 20, 23, 0.34));
+  stroke-width: 9.6;
+  filter: drop-shadow(0 1.5px 4px rgba(3, 10, 14, 0.36));
+}
+.widget-countdown .wcd-rings [data-countdown] {
+  color: var(--cd-accent);
 }
 .widget-countdown .wcd-rings circle:not([stroke-dasharray]) {
-  stroke: color-mix(in srgb, var(--cd-accent) 62%, rgba(255, 255, 255, 0.92));
-  stroke-opacity: 0.2;
+  stroke: color-mix(in srgb, var(--cd-accent) 30%, rgba(255, 255, 255, 0.92));
+  stroke-opacity: 0.18;
 }
 .wcd-content {
   height: 100%;
@@ -415,34 +418,50 @@ html[data-glass-disabled="true"] .widget-calendar {
   flex-direction: column;
   justify-content: space-around;
 }
-.wcd-row { line-height: 1.15; white-space: nowrap; }
+.wcd-row { line-height: 1.18; white-space: nowrap; }
 .wcd-title {
-  display: block;
-  color: rgba(255, 255, 255, 0.93);
-  font-size: clamp(11px, min(5.3cqw, 9cqh), 17px);
-  font-weight: 550;
+  display: flex;
+  align-items: center;
+  gap: 0.42em;
+  color: rgba(255, 255, 255, 0.84);
+  font-size: clamp(10.5px, min(4.5cqw, 7.8cqh), 14px);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+.wcd-title::before {
+  content: "";
+  flex: none;
+  width: 0.48em;
+  height: 0.48em;
+  border-radius: 50%;
+  background: var(--cd-accent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 .wcd-stats {
   display: flex;
   align-items: baseline;
-  gap: .18em;
-  color: color-mix(in srgb, var(--cd-accent) 76%, rgba(255, 255, 255, 0.94));
-  font-size: clamp(10px, min(4.9cqw, 8.25cqh), 16px);
-  font-weight: 600;
+  gap: 0.16em;
+  margin-top: 1px;
+  color: rgba(255, 255, 255, 0.86);
+  font-size: clamp(10px, min(4.55cqw, 7.8cqh), 14.5px);
+  font-weight: 560;
 }
 .wcd-stats strong {
-  color: var(--cd-accent);
-  font-size: 1.56em;
-  font-weight: 650;
+  color: #ffffff;
+  font-size: 1.66em;
+  font-weight: 680;
+  letter-spacing: -0.035em;
+  margin-right: 0.04em;
 }
 .wcd-pct {
-  margin-left: .36em;
-  color: color-mix(in srgb, var(--cd-accent) 70%, rgba(255, 255, 255, 0.92));
+  margin-left: 0.4em;
+  color: color-mix(in srgb, var(--cd-accent) 28%, rgba(255, 255, 255, 0.84));
+  font-weight: 580;
 }
 @container (max-width: 195px) {
   .wcd-content { grid-template-columns: .92fr 1fr; }
   .wcd-pct { display: none; }
-  .wcd-title { font-size: 11px; }
+  .wcd-title { font-size: 11px; gap: 0.32em; }
 }
 @container (max-height: 115px) or (max-width: 126px) {
   .wcd-content { display: flex; justify-content: center; }
