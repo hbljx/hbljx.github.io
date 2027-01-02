@@ -473,7 +473,7 @@ const App = {
           <div v-for="n in wallpaperScreens" :key="n" class="home-wallpaper-screen" tabindex="-1"
             :class="{ 'follow-screen': n === wallpaperScreens }"
             :style="{ top: n * 100 + '%' }" :inert="homeScreen !== n"
-            :aria-label="n === wallpaperScreens ? '关注我' : '壁纸 ' + n + ' / ' + (wallpaperScreens - 1)" role="region">
+            :aria-label="n === wallpaperScreens ? '账号矩阵' : '壁纸 ' + n + ' / ' + (wallpaperScreens - 1)" role="region">
             <FollowCodes v-if="n === wallpaperScreens && homeScreen >= n - 1" />
           </div>
         </template>

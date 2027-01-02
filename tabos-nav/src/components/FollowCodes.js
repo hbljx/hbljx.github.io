@@ -6,7 +6,7 @@ const accounts = [
   { platform: '微信公众号', name: '践行', file: 'wechat.jpg' },
   { platform: '微信小程序', name: '翻页书斋', file: 'mini.jpg' },
   { platform: '微信视频号', name: '李践行', file: 'channels.jpg' },
-  { platform: '500px 摄影', name: '李践行', file: '500px.png' }
+  { platform: '500px摄影', name: '李践行', file: '500px.png' }
 ].map(({ platform, name, file }) => {
   const [id, extension] = file.split('.');
   return {
@@ -33,11 +33,12 @@ export const FollowCodes = {
   },
   template: `
     <div class="follow-grid">
-      <button v-for="item in accounts" :key="item.id" class="follow-card liquid-glass"
+      <h2 class="follow-heading">账号矩阵</h2>
+      <button v-for="item in accounts" :key="item.id" class="follow-card"
         :aria-label="'放大' + item.platform + '「' + item.name + '」二维码'" aria-haspopup="dialog"
         :title="'点按放大 · ' + item.name" @click="selected = item">
         <CodeImage :account="item" />
-        <span class="follow-label">{{ item.platform }}</span>
+        <span class="tile-caption">{{ item.platform }}</span>
       </button>
     </div>
     <MacDialog v-if="selected" class="follow-preview" :title="selected.platform" @dismiss="selected = null">
