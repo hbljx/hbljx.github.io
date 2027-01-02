@@ -15,6 +15,8 @@ html[data-glass-disabled="true"] .top-menubar {
   transition:transform .38s cubic-bezier(.22,.8,.25,1);
 }
 .home-wallpaper-screen { position:absolute; inset-inline:0; height:100%; }
+/* The full-screen focus target moves through the viewport during page changes. */
+.home-wallpaper-screen:focus { outline:none; }
 .on-wallpaper-screen > :is(.top-menubar,.di-wrapper,.dock-wrapper,.ios-home-indicator,.toast-stack,.music-mini-bounds,.desktop-lyrics) {
   visibility:hidden;
 }
