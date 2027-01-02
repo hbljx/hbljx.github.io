@@ -7,6 +7,10 @@ html[data-glass-disabled="true"] .top-menubar {
   background:rgba(18,22,30,.94);
 }
 .desktop-workspace { padding:12px 16px; overflow:hidden; }
+.home-track-slide {
+  position:absolute; inset:0;
+  pointer-events:none;
+}
 .home-track {
   position:absolute; inset:0;
   pointer-events:none;
@@ -16,6 +20,7 @@ html[data-glass-disabled="true"] .top-menubar {
 .home-wallpaper-screen {
   position:absolute; inset-inline:0; height:100%;
   overflow:hidden auto; overscroll-behavior:contain;
+  touch-action:pan-y pinch-zoom;
 }
 .home-wallpaper-screen:not([inert]) { pointer-events:auto; }
 .home-wallpaper-screen:focus { outline:none; }
@@ -145,7 +150,7 @@ html:not([data-reduce-motion="true"]) .toolbar-actions button:not(.done-edit):ac
 .toolbar-actions .done-edit { height:40px; border-radius:23px; }
 .workspace-viewport { position:relative; flex:1; min-height:0; overflow:clip; }
 .workspace-page { position:absolute; inset:0; overflow:hidden auto; overscroll-behavior:contain; }
-.workspace-grid.is-settling :is(.nav-frame,.workspace-page) { transition:transform .2s cubic-bezier(.22,.74,.29,1); }
+.workspace-grid.is-settling :is(.nav-frame,.workspace-page,.home-track-slide) { transition:transform .2s cubic-bezier(.22,.74,.29,1); }
 .nav-frame .directory-content {
   display:flex; flex-direction:column; align-items:stretch; flex-wrap:nowrap;
   min-height:0; overflow:visible; padding:10px var(--nav-padding) 28px;

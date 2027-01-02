@@ -211,7 +211,7 @@ export function useNavigation(props) {
     }
     if (side.value && viewport.value && !reduced()) {
       const id = swipeId;
-      const moving = viewport.value.querySelector(slideFrames.value ? '.nav-frame' : '.workspace-page');
+      const moving = viewport.value.querySelector(slideFrames.value ? '.nav-frame' : '.workspace-page:not(.is-away)');
       settling.value = true;
       offset.value = -step * distance.value;
       // A timeout can fire before the last painted frame, especially on a busy phone.

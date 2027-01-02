@@ -3,6 +3,7 @@
   position: fixed;
   inset: 0;
   margin: auto;
+  pointer-events: auto;
   width: min(400px, 100vw - 28px);
   max-width: none;
   max-height: calc(100% - 32px);

@@ -176,13 +176,13 @@ const App = {
       return !covered.value && !state.isScreenLocked && !state.editJiggleMode && !state.activeFolder &&
         e.target.closest('.desktop-workspace, .wallpaper-layer, .home-track') &&
         !state.showOobeGuide && !state.contextMenu.visible && state.settings.desktopMode !== 'minimal' &&
-        !e.target.closest('.follow-preview, .context-menu, .hero-search-container, .workspace-tabs, button:not(.app-icon-box,.tab-mode-card,.follow-card), input, textarea, select, a:not(.app-icon-box,.tab-mode-card)');
+        !e.target.closest('.follow-preview, .wall-emojis, .context-menu, .hero-search-container, .workspace-tabs, button:not(.app-icon-box,.tab-mode-card,.follow-screen button), input, textarea, select, a:not(.app-icon-box,.tab-mode-card,.follow-screen a)');
     }
 
     function startSwipe(e) {
       ignoreClick = false;
       swipe = null;
-      if (!e.isPrimary || e.button !== 0 || !canSwipe(e) || homeScreen.value) return;
+      if (!e.isPrimary || e.button !== 0 || !canSwipe(e)) return;
       // Leave mouse drags on icons and widgets to the desktop's native drag-and-drop.
       if (e.pointerType === 'mouse' && e.target.closest('.desk-tile, .widget-card')) return;
       swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, time: e.timeStamp };
@@ -199,11 +199,19 @@ const App = {
         if (Math.abs(dy) > Math.abs(dx) * 1.5) {
           // Native touch scrolling owns the vertical axis until touchend.
           // A mouse drag must not bypass the bottom of the home grid.
-          if (e.pointerType === 'touch' || grid.value?.classic) { swipe = null; return; }
+          if (e.pointerType === 'touch' || grid.value?.classic) {
+            if (e.target.hasPointerCapture?.(e.pointerId)) e.target.releasePointerCapture(e.pointerId);
+            swipe = null;
+            return;
+          }
           swipe.vertical = true;
         } else if (Math.abs(dx) < Math.abs(dy) * 1.5) return;
         if (state.contextMenu.visible) { swipe = null; return; }
         swipe.dragging = true;
+        if (!swipe.vertical && showDots.value) {
+          clearTimeout(dotsTimer);
+          showDots.value = false;
+        }
       }
       grid.value?.dragPage(swipe.vertical ? dy : dx, swipe.vertical);
     }
@@ -248,7 +256,7 @@ const App = {
     function endTouchScroll(e) {
       const start = touchScroll;
       touchScroll = null;
-      if (!start || e.touches.length || !canSwipe(e) || ignoreClick) return;
+      if (!start || e.touches.length || !canSwipe(e) || ignoreClick || swipe?.dragging || grid.value?.settling) return;
       const finger = e.changedTouches[0];
       const delta = start.y - finger.clientY;
       if (Math.abs(delta) < Math.max(swipeThreshold, 1.5 * Math.abs(start.x - finger.clientX))) return;
@@ -260,7 +268,7 @@ const App = {
 
     function isDesktopBackground(target) {
       return !!target.closest('.wallpaper-layer') || target.matches(
-        '.tabos-root, .home-track, .home-wallpaper-screen, .desktop-workspace, .workspace-grid, .is-wide .nav-toolbar, .nav-body, ' +
+        '.tabos-root, .home-track, .home-track-slide, .home-wallpaper-screen, .desktop-workspace, .workspace-grid, .is-wide .nav-toolbar, .nav-body, ' +
         '.workspace-viewport, .workspace-page, .desk-grid, .tabs-mode-grid, ' +
         '.directory-content, .directory-section, .home-widgets'
       );
@@ -288,7 +296,7 @@ const App = {
 
     function onHomeWheel(e, amount) {
       const page = currentHomePage();
-      if (!canPageHome.value || !page || grid.value.settling) {
+      if (!canPageHome.value || !page || grid.value.settling || swipe?.dragging) {
         wheelDistance = 0;
         return;
       }
@@ -339,7 +347,6 @@ const App = {
       const unit = e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? (vertical ? window.innerHeight : window.innerWidth) : 1;
       const amount = delta * unit;
       if (vertical && grid.value?.classic) return onHomeWheel(e, amount);
-      if (homeScreen.value) return;
       // A trackpad can keep sending wheel events long after the page has changed.
       if (e.timeStamp - wheelTime > 190 || wheelAxis !== axis || amount * wheelDistance < 0) wheelDistance = 0;
       wheelTime = e.timeStamp;
@@ -357,6 +364,10 @@ const App = {
       e.preventDefault();
       wheelDistance += amount;
       if (Math.abs(wheelDistance) >= swipeThreshold) {
+        if (!vertical && showDots.value) {
+          clearTimeout(dotsTimer);
+          showDots.value = false;
+        }
         releasePage(Math.sign(wheelDistance), vertical);
         onGlobalClick();
       }

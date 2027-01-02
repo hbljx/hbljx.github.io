@@ -596,7 +596,9 @@ export const DesktopGrid = {
                 </section>
               </div>
             </div>
-            <slot v-if="frame.classic && !frame.shift" />
+            <div v-if="frame.classic && !frame.shift" class="home-track-slide" :style="slideStyle(0, false)">
+              <slot />
+            </div>
           </div>
         </div>
       </div>
