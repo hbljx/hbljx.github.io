@@ -83,6 +83,11 @@ html[data-high-contrast="true"] .widget-landscape { opacity:.35; }
   color: white;
 }
 .date-widget-today { color: #c2ecff; }
+.widget-holidays .date-widget-info strong,
+.widget-holidays .date-widget-info time,
+.widget-holidays .date-widget-today {
+  font-weight: 700;
+}
 .widget-events .date-widget-list { padding: 0; text-shadow: 0 1px 4px #041325; }
 .widget-events .date-widget-row {
   position: relative;
